@@ -1,0 +1,74 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import axios from 'axios'
+
+const api = axios.create({
+  baseURL: '/api',
+  timeout: 10000
+})
+
+export const useAuthStore = defineStore('auth', () => {
+  const token = ref(localStorage.getItem('token') || null)
+  const userId = ref(localStorage.getItem('userId') || null)
+  const username = ref(localStorage.getItem('username') || null)
+  const displayName = ref(localStorage.getItem('displayName') || null)
+
+  const isLoggedIn = computed(() => !!token.value)
+
+  async function login(username, password) {
+    const response = await api.post('/auth/login', { username, password })
+    if (response.data.code === 200) {
+      const data = response.data.data
+      token.value = data.token
+      userId.value = data.userId
+      username.value = data.username
+      displayName.value = data.displayName
+
+      localStorage.setItem('token', data.token)
+      localStorage.setItem('userId', data.userId)
+      localStorage.setItem('username', data.username)
+      localStorage.setItem('displayName', data.displayName)
+
+      api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`
+      return true
+    }
+    throw new Error(response.data.message)
+  }
+
+  async function register(username, password, displayName) {
+    const response = await api.post('/auth/register', { username, password, displayName })
+    if (response.data.code === 200) {
+      return true
+    }
+    throw new Error(response.data.message)
+  }
+
+  function logout() {
+    token.value = null
+    userId.value = null
+    username.value = null
+    displayName.value = null
+    localStorage.clear()
+    delete api.defaults.headers.common['Authorization']
+  }
+
+  function initAuth() {
+    if (token.value) {
+      api.defaults.headers.common['Authorization'] = `Bearer ${token.value}`
+    }
+  }
+
+  return {
+    token,
+    userId,
+    username,
+    displayName,
+    isLoggedIn,
+    login,
+    register,
+    logout,
+    initAuth
+  }
+})
+
+export { api }

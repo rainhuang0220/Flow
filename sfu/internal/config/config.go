@@ -1,0 +1,99 @@
+package config
+
+import (
+	"os"
+	"strconv"
+)
+
+type Config struct {
+	Server   ServerConfig
+	Redis    RedisConfig
+	WebRTC   WebRTCConfig
+	Room     RoomConfig
+}
+
+type ServerConfig struct {
+	Port         string
+	ReadTimeout  int
+	WriteTimeout int
+}
+
+type RedisConfig struct {
+	Host     string
+	Port     string
+	Password string
+	DB       int
+}
+
+type WebRTCConfig struct {
+	ICEServers           []ICEServer
+	MaxBitrate           uint32
+	MaxParticipants      int
+	SimulcastLayers      int
+	TWCCEnabled          bool
+	REMBEnabled          bool
+}
+
+type ICEServer struct {
+	URLs       []string
+	Username   string
+	Credential string
+}
+
+type RoomConfig struct {
+	MaxParticipants  int
+	MaxRooms         int
+	IdleTimeoutSec   int64
+	RecordEnabled    bool
+	TranscriptionURL string
+}
+
+func DefaultConfig() *Config {
+	return &Config{
+		Server: ServerConfig{
+			Port:         getEnv("SFU_PORT", "7000"),
+			ReadTimeout:  60,
+			WriteTimeout: 60,
+		},
+		Redis: RedisConfig{
+			Host:     getEnv("REDIS_HOST", "localhost"),
+			Port:     getEnv("REDIS_PORT", "6379"),
+			Password: getEnv("REDIS_PASSWORD", ""),
+			DB:       0,
+		},
+		WebRTC: WebRTCConfig{
+			ICEServers: []ICEServer{
+				{URLs: []string{"stun:stun.l.google.com:19302"}},
+				{URLs: []string{"stun:stun1.l.google.com:19302"}},
+			},
+			MaxBitrate:      2500000, // 2.5 Mbps
+			MaxParticipants: 500,
+			SimulcastLayers: 3,
+			TWCCEnabled:     true,
+			REMBEnabled:     true,
+		},
+		Room: RoomConfig{
+			MaxParticipants:  500,
+			MaxRooms:         10000,
+			IdleTimeoutSec:   300,
+			RecordEnabled:    false,
+			TranscriptionURL: "http://localhost:5000",
+		},
+	}
+}
+
+func getEnv(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
+}
+
+func getEnvInt(key string, defaultValue int) int {
+	if value := os.Getenv(key); value != "" {
+		if intVal, err := strconv.Atoi(value); err == nil {
+			return intVal
+		}
+	}
+	return defaultValue
+}

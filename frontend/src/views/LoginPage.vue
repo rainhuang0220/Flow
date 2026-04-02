@@ -1,0 +1,131 @@
+<template>
+  <div class="login-page">
+    <div class="login-container">
+      <el-card class="login-card">
+        <template #header>
+          <div class="card-header">
+            <h2>{{ isRegister ? '注册账号' : '登录账号' }}</h2>
+          </div>
+        </template>
+
+        <el-form :model="form" :rules="rules" ref="formRef" label-width="80px">
+          <el-form-item label="用户名" prop="username">
+            <el-input v-model="form.username" placeholder="请输入用户名" />
+          </el-form-item>
+
+          <el-form-item label="密码" prop="password">
+            <el-input
+              v-model="form.password"
+              type="password"
+              placeholder="请输入密码"
+              show-password
+            />
+          </el-form-item>
+
+          <el-form-item label="昵称" prop="displayName" v-if="isRegister">
+            <el-input v-model="form.displayName" placeholder="请输入显示名称" />
+          </el-form-item>
+        </el-form>
+
+        <div class="actions">
+          <el-button type="primary" @click="submit" :loading="loading">
+            {{ isRegister ? '注册' : '登录' }}
+          </el-button>
+          <el-button @click="isRegister = !isRegister">
+            {{ isRegister ? '已有账号？登录' : '没有账号？注册' }}
+          </el-button>
+        </div>
+      </el-card>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useAuthStore } from '@/stores/auth'
+
+const router = useRouter()
+const authStore = useAuthStore()
+
+const isRegister = ref(false)
+const loading = ref(false)
+const formRef = ref(null)
+
+const form = ref({
+  username: '',
+  password: '',
+  displayName: ''
+})
+
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  displayName: [{ required: true, message: '请输入显示名称', trigger: 'blur' }]
+}
+
+async function submit() {
+  try {
+    await formRef.value.validate()
+  } catch (e) {
+    return
+  }
+
+  loading.value = true
+  try {
+    if (isRegister.value) {
+      await authStore.register(
+        form.value.username,
+        form.value.password,
+        form.value.displayName
+      )
+      ElMessage.success('注册成功，请登录')
+      isRegister.value = false
+    } else {
+      await authStore.login(form.value.username, form.value.password)
+      ElMessage.success('登录成功')
+      router.push('/')
+    }
+  } catch (e) {
+    ElMessage.error(e.message || '操作失败')
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style scoped>
+.login-page {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.login-container {
+  width: 400px;
+}
+
+.login-card {
+  border-radius: 16px;
+}
+
+.card-header h2 {
+  text-align: center;
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.actions .el-button {
+  width: 100%;
+}
+</style>
