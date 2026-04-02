@@ -1,0 +1,52 @@
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+vendor/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Build outputs
+bin/
+dist/
+build/
+
+# Dependencies
+node_modules/
+Frontend/node_modules/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+
+# Database
+*.db
+*.sqlite
+
+# Redis dump
+dump.rdb
+
+# Audio/Video recordings
+*.wav
+*.mp3
+*.mp4
+*.webm
+
+# Misc
+*.tmp
+*.bak
