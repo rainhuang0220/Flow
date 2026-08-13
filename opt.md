@@ -475,6 +475,16 @@ C→S:  leave {}
 - `RTPTransceiverInit.SendEncodings []RTPEncodingParameters`（rtptransceiverinit.go:10），`RTPCodingParameters{RID, SSRC, RTX, FEC}`（rtpcodingparameters.go:21）——进程内压测/测试客户端可真实发布多层，不需要伪造 SDP。
 - 决策：simulcast 的 Go 测试留到 P1 实施时写（发布侧机制选型影响测试形态，现在写是投机）；设计文档已含验收标准。
 
+### 步骤 46 — M3b 交付 + 亲自复验 + commit（20722b6）
+- 子代理报告：12 客户端/15s 投递率 100.03%、20 客户端/10s 100.00%、jitter RMS 均值 0.5-0.7ms、goroutine 稳态 2124→结束 2（无泄漏）、-race 干净、SFU 核心零改动。
+- **亲自复跑** `-n 12 -dur 10`：投递率 100.00%、jitter 0.397ms、无泄漏，与报告一致。真实数据已录入 sfu/README.md 压测节。
+- 报告识别出的良性噪音：teardown 期两条 `connection closed` 日志（leave 后残余信令竞态），不影响指标——留档不掩瞒。
+
+### 步骤 47 — M3d-P1+P2 实施委派（子代理 agent-3，后台）
+- 归层键定为 `(publisher, StreamID, ID, kind)`（TrackRemote 无 MID()，msid 组键为最优替代，已核实）。
+- 测试设计要点移交：**载荷标记字节断言层归属**（q=0x01/h=0x02/f=0x03），因为 pion 发送侧重写 SSRC，不能拿 SSRC 断层。
+- 验收门槛：三个旧测试 + 新 simulcast 测试 + loadtest 8 客户端回归，全部亲自复跑。
+
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。
 - **D17 修正**：探测降级是脆弱设计（环境不可枚举）。改为 **guest 主通路**：未登录用户创建/加入一律直连 SFU（零探测、零延迟、行为确定）；已登录用户才走 backend 完整链路。"免登录"从 fallback 升格为默认体验——这本就是 M1 的字面要求。
