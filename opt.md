@@ -450,6 +450,18 @@ C→S:  leave {}
 - `npm run build` exit 0；M2 后 `verify-app.js` 回归 PASS（A 804→8155 / B 1145→8475）。
 - M2 commit `e86ee09`（另有两个 gitignore 卫生提交）。**M1/M2 两个硬判定至此全部满足。**
 
+### 步骤 40 — M3a 依赖升级完成（commit e8e6230）
+- vite 5→8.2.1（Rolldown 内核）、plugin-vue 6、vue 3.5.41、vue-router 5.2、pinia 4、axios 1.19、element-plus 2.14.4；移除死依赖 socket.io-client、uuid（Grep 零引用实证）。
+- 验收：build exit 0；vite 8 dev 下全链 e2e PASS。
+
+### 步骤 41 — M3b 压测委派（后台子代理 agent-2）
+- 规格：`sfu/cmd/loadtest`，进程内自举 SFU，N 客户端 PCMU 压测，投递率/jitter/goroutine 真实指标。验收要求 ≥99% 投递率，亲自跑 12/20 客户端两档。
+
+### 步骤 42 — M3c 断线重连实现（主线程）
+- 设计取舍：不做真 ICE restart/会话恢复（复杂、收益在后期），做**客户端自动重进房**——WS 意外断开 → 指数退避（1/2/4/8s，5 次封顶）→ 新 peer 身份重进 → 媒体面重建。服务端零改动（原有离开清理+新加入流程天然支持）。
+- 关键自纠：reconnect() 初版与页面 onJoined 双 publish 会双 offer 撞车——改为 connect 后由页面 onJoined 统一 publish；onJoined 重置 participants/remoteStreams（防重连残留）；initLocalStream 仅在无本地流时调用（保住摄像头轨）。
+- 验证脚本 `verify-reconnect.js`：掐 WS → 断言新 peerId 重连 + 双方远端流恢复 + 音频字节恢复增长。运行中。
+
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。
 - **D17 修正**：探测降级是脆弱设计（环境不可枚举）。改为 **guest 主通路**：未登录用户创建/加入一律直连 SFU（零探测、零延迟、行为确定）；已登录用户才走 backend 完整链路。"免登录"从 fallback 升格为默认体验——这本就是 M1 的字面要求。

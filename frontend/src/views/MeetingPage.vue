@@ -254,9 +254,15 @@ async function initSFUClient() {
       meetingStore.isConnected = true
       joined.value = true
 
-      // 初始化本地流并通过唯一 PC 发布
+      // 重连场景：以服务端名单为准重建，避免重复/残留
+      participants.value = []
+      remoteStreams.value = {}
+
+      // 初始化本地流并通过唯一 PC 发布（重连时本地流仍在，直接重发）
       try {
-        await sfuClient.initLocalStream(false, true)
+        if (!sfuClient.localStream) {
+          await sfuClient.initLocalStream(false, true)
+        }
         await sfuClient.publish()
 
         // 开始音频录制用于转录
@@ -325,6 +331,15 @@ async function initSFUClient() {
       console.log('Left SFU room')
       meetingStore.isConnected = false
       joined.value = false
+    },
+
+    onReconnecting: (attempt, delay) => {
+      ElMessage.warning(`连接断开，${Math.round(delay / 1000)} 秒后尝试第 ${attempt} 次重连…`)
+    },
+
+    onReconnected: () => {
+      joined.value = true
+      ElMessage.success('已重新连接')
     }
   })
 

@@ -28,6 +28,13 @@ export class SFUClient {
     this.onRemoteStream = options.onRemoteStream || (() => {})
     this.onError = options.onError || (() => {})
     this.onMessage = options.onMessage || (() => {})
+    this.onReconnecting = options.onReconnecting || (() => {})
+    this.onReconnected = options.onReconnected || (() => {})
+
+    // 断线重连状态
+    this._intentionalClose = false
+    this._reconnectAttempts = 0
+    this._maxReconnectAttempts = 5
 
     this.config = {
       iceServers: [
@@ -74,10 +81,14 @@ export class SFUClient {
 
         this.ws.onclose = () => {
           console.log('SFU WebSocket closed')
-          this.onLeft()
           if (!settled) {
             settled = true
             reject(new Error('WebSocket closed before joined'))
+            return
+          }
+          this.onLeft()
+          if (!this._intentionalClose) {
+            this.scheduleReconnect()
           }
         }
       } catch (error) {
@@ -391,7 +402,42 @@ export class SFUClient {
     await this.replaceVideoTrack(cameraTrack)
   }
 
+  // 意外断线 → 指数退避重连（重进房 = 新 peer，信令与媒体面随之重建）
+  scheduleReconnect() {
+    if (this._reconnectAttempts >= this._maxReconnectAttempts) {
+      this.onError(new Error('重连多次失败，请重新进入会议'))
+      return
+    }
+    const delay = Math.min(1000 * 2 ** this._reconnectAttempts, 8000)
+    this._reconnectAttempts++
+    this.onReconnecting(this._reconnectAttempts, delay)
+    setTimeout(() => this.reconnect(), delay)
+  }
+
+  async reconnect() {
+    // 拆除旧 PC；本地流轨道未停，可直接重新发布
+    if (this.pc) {
+      this.pc.close()
+      this.pc = null
+      this.videoSender = null
+    }
+    this.remoteStreams.clear()
+    this.pendingCandidates = []
+
+    try {
+      // connect 会在 joined 时触发页面 onJoined，由它完成 initLocalStream + publish，
+      // 这里不要再 publish，否则双 offer 撞车
+      await this.connect()
+      this._reconnectAttempts = 0
+      this.onReconnected()
+    } catch (e) {
+      console.error('Reconnect failed:', e)
+      this.scheduleReconnect()
+    }
+  }
+
   disconnect() {
+    this._intentionalClose = true
     this.send({ type: 'leave' })
 
     if (this.pc) {
