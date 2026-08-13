@@ -470,6 +470,11 @@ C→S:  leave {}
 - 文档 `docs/simulcast-design.md`：router 归层改造（trackState→layers map[RID]）、订阅者选层 + 切层 PLI 催帧、remoteCodec fmtp 补全、协议 v1.1（set-layer）、P1/P2/P3 分阶段验收。
 - **实施排序决策**：前端 sendEncodings 不能先于 router 归层上线（否则每层被当成独立 track，一人三块磁贴，直接退化 M1/M2 已验证行为）。故 P1 从服务端开始；且 M3b 子代理有权改 router.go，为避免并发改同一文件，P1 等 M3b 交付后开工。
 
+### 步骤 45 — M3d 调研补完：pion 发布侧 API 核实（全部存在于 v4.2.18）
+- `TrackLocalStaticRTP` 支持 `WithRTPStreamID(rid)` 选项（track_local_static.go:60）；
+- `RTPTransceiverInit.SendEncodings []RTPEncodingParameters`（rtptransceiverinit.go:10），`RTPCodingParameters{RID, SSRC, RTX, FEC}`（rtpcodingparameters.go:21）——进程内压测/测试客户端可真实发布多层，不需要伪造 SDP。
+- 决策：simulcast 的 Go 测试留到 P1 实施时写（发布侧机制选型影响测试形态，现在写是投机）；设计文档已含验收标准。
+
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。
 - **D17 修正**：探测降级是脆弱设计（环境不可枚举）。改为 **guest 主通路**：未登录用户创建/加入一律直连 SFU（零探测、零延迟、行为确定）；已登录用户才走 backend 完整链路。"免登录"从 fallback 升格为默认体验——这本就是 M1 的字面要求。
