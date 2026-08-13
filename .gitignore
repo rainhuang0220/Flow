@@ -56,3 +56,6 @@ sfu/test/browser/.sfu-bin
 sfu/test/browser/result.json
 frontend/src/auto-imports.d.ts
 frontend/src/components.d.ts
+
+# Java
+target/
