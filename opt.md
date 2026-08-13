@@ -462,6 +462,14 @@ C→S:  leave {}
 - 关键自纠：reconnect() 初版与页面 onJoined 双 publish 会双 offer 撞车——改为 connect 后由页面 onJoined 统一 publish；onJoined 重置 participants/remoteStreams（防重连残留）；initLocalStream 仅在无本地流时调用（保住摄像头轨）。
 - 验证脚本 `verify-reconnect.js`：掐 WS → 断言新 peerId 重连 + 双方远端流恢复 + 音频字节恢复增长。运行中。
 
+### 步骤 43 — M3c 判定 PASS + commit（ed2f678）
+- 掐 WS 后 ~2s 内 A 以新 peerId（peer-9d969a39→peer-1544bc14）自动重连；双端音频恢复增长（A 1065→10205，B 1004→8962）。
+
+### 步骤 44 — M3d Simulcast 设计文档落地（commit 已入）
+- **源码级求证**（pion v4.2.18 本地缓存）：`TrackRemote.RID()` 存在（track_remote.go:71），OnTrack 逐层触发，`rtpreceiver.go` 有 receiveForRid 通路，官方 examples/simulcast 演示按层收取。设计不是空中楼阁。
+- 文档 `docs/simulcast-design.md`：router 归层改造（trackState→layers map[RID]）、订阅者选层 + 切层 PLI 催帧、remoteCodec fmtp 补全、协议 v1.1（set-layer）、P1/P2/P3 分阶段验收。
+- **实施排序决策**：前端 sendEncodings 不能先于 router 归层上线（否则每层被当成独立 track，一人三块磁贴，直接退化 M1/M2 已验证行为）。故 P1 从服务端开始；且 M3b 子代理有权改 router.go，为避免并发改同一文件，P1 等 M3b 交付后开工。
+
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。
 - **D17 修正**：探测降级是脆弱设计（环境不可枚举）。改为 **guest 主通路**：未登录用户创建/加入一律直连 SFU（零探测、零延迟、行为确定）；已登录用户才走 backend 完整链路。"免登录"从 fallback 升格为默认体验——这本就是 M1 的字面要求。
