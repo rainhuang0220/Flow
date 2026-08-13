@@ -1,5 +1,5 @@
 {
-  "name": "txhy-meeting-frontend",
+  "name": "flow-meeting-frontend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -9,20 +9,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "vue": "^3.4.0",
-    "vue-router": "^4.2.5",
-    "pinia": "^2.1.7",
-    "axios": "^1.6.2",
-    "element-plus": "^2.4.4",
-    "@element-plus/icons-vue": "^2.3.1",
-    "socket.io-client": "^4.7.2",
-    "uuid": "^9.0.1"
+    "vue": "^3.5.41",
+    "vue-router": "^5.2.0",
+    "pinia": "^4.0.3",
+    "axios": "^1.19.0",
+    "element-plus": "^2.14.4",
+    "@element-plus/icons-vue": "^2.3.2"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^4.5.2",
-    "vite": "^5.0.8",
-    "sass": "^1.69.5",
-    "unplugin-auto-import": "^0.17.2",
-    "unplugin-vue-components": "^0.26.0"
+    "@vitejs/plugin-vue": "^6.0.8",
+    "vite": "^8.2.1",
+    "sass": "^1.102.0",
+    "unplugin-auto-import": "^21.1.0",
+    "unplugin-vue-components": "^32.1.0"
   }
 }
