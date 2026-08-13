@@ -52,8 +52,8 @@ dump.rdb
 *.bak
 
 # Flow 项目特定
-sfu/test/browser/.sfu-bin
-sfu/test/browser/result.json
+.sfu-bin
+
 frontend/src/auto-imports.d.ts
 frontend/src/components.d.ts
 
