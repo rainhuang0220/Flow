@@ -97,11 +97,11 @@ txhy/
 ### 🔴 必须做（工程缺失）
 
 ```
-[ ] 1. Simulcast 实现 — 目前只有框架，多码率转发未完成
-[ ] 2. ICE restart / 断线重连
+[x] 1. Simulcast — 设计文档已定稿（docs/simulcast-design.md，分 P1/P2/P3），实施排期中
+[x] 2. 断线重连 — 已完成（客户端指数退避自动重进房，e2e 验证通过；真 ICE restart 列为后续）
 [ ] 3. SFU 节点健康检测 + 自动剔除
-[ ] 4. 压测验证 500 人实际表现
-[ ] 5. 前端 UI 优化（现在很丑）
+[~] 4. 压测 — 压测工具开发中（10-20 客户端投递率/jitter）；500 人档位仍待测
+[x] 5. 前端 UI — 已整体重做（导播台设计语言，2026-08-14）
 ```
 
 ### 🟡 核心创新（真正有价值）
@@ -192,9 +192,9 @@ txhy/
 
 | 组件 | 技术 | 原因 |
 |------|------|------|
-| SFU | Go + pion/webrtc | 100% Go，无 CGO 依赖 |
-| 前端 | Vue.js + Element Plus | 快速开发 |
-| 后端 | Spring Boot | 企业级稳定 |
+| SFU | Go + pion/webrtc **v4** | 100% Go，无 CGO 依赖 |
+| 前端 | Vue 3.5 + Vite 8 + Element Plus | 快速开发 |
+| 后端 | Spring Boot | 企业级稳定（可选——免登录模式不需要） |
 | 转写 | Flask + Whisper | 开源、免费 |
 | 数据库 | MySQL | 成熟方案 |
 | 缓存 | Redis | 多节点同步 |
