@@ -438,7 +438,14 @@ C→S:  leave {}
 - 落地：SFU 默认端口 7100（config+双 README 同步）；vite `/sfu` 代理（ws+rewrite）；sfu-client 默认相对路径；MeetingPage guest 模式（`?guest=1&name=` 跳 backend 直连 SFU，转录按钮降级提示）；HomePage 创建/加入在 backend 不可达时自动降级游客模式；顺手补了 onPeerJoined 不进参与者列表的旧缺漏。
 - `npm run build` exit 0。
 - **e2e 脚本 bug 自首**：首跑 20s 超时——我写的 clickButton 全局找「加入」文本，el-dialog teleport 到 body 尾部导致先命中卡片按钮。已加 scope 参数修正。这属于测试脚本自身错误，按条款修正并记录。
-- M2 技能规范已读：frontend-design 要求大胆且自觉的设计方向；现 HomePage 的紫渐变正是该规范点名的"AI 套路"第一条。方向已定：**"导播台/on-air"**（深墨底 + 信号色点缀 + 等宽字体房号 + 视频网格密度控制），CJK 字体栈另配。
+### 步骤 38 — M2 设计重做实施（导播台方向）
+- 设计系统 `styles/global.css`：墨色阶梯（ink-0~4）+ 信号红点睛（主行动/直播中）+ 绿（麦克开）/琥珀（共享）辅色；展示字体 Avenir Next/Futura + 等宽读数 + PingFang 正文（零网络字体依赖）；ON AIR 呼吸灯、入场错落上浮、CSS 噪点。
+- EP 官方 dark css-vars + token 映射（--el-color-primary → signal 等），消灭默认皮。
+- HomePage 全重写：内联快速入会（消灭弹窗层级）、READY 呼吸灯、玻璃拟态面板、最近会议深色行；登录降为右上角可选入口。
+- MeetingPage 全重写：顶栏（呼吸灯+房名+等宽房号复制 chip）、自适应视频网格（本地 fallback 头像/远端磁贴/共享磁贴）、右侧抽屉（参与者+转录合并模式）、底部悬浮控制坞（圆钮+状态色+红色离开）。
+- **顺手补功能**：摄像头开关（首次 addTrack+客户端重协商，之后 replaceTrack 零协商）；修复子代理遗留限制——纯音频入会后共享屏幕现在会 addTrack+重协商真正发布；stopScreenShare(restoreCamera) 不再替用户强开摄像头。
+- LoginPage 轻量跟进（暗色 token），index.html 标题改 Flow·会议、删 EP CDN 重复加载。
+- e2e 选择器契约同步更新（内联表单，无弹窗）。
 
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。

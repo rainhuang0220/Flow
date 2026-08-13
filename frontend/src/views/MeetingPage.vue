@@ -1,183 +1,145 @@
 <template>
-  <div class="meeting-page">
-    <!-- 顶部栏 -->
-    <div class="meeting-header">
-      <div class="meeting-info">
-        <span class="room-name">{{ room?.roomName }}</span>
-        <span class="room-id">会议号: {{ roomId }}</span>
+  <div class="mp grain">
+    <!-- 顶栏 -->
+    <header class="topbar">
+      <div class="tb-left">
+        <span v-if="joined" class="onair-dot"></span>
+        <span class="room-name">{{ room?.roomName || '会议' }}</span>
+        <button class="room-chip" title="点击复制会议号" @click="copyRoomId">
+          <span class="rc-label">会议号</span>
+          <span class="rc-value">{{ roomId }}</span>
+        </button>
       </div>
-      <div class="meeting-actions">
-        <el-button
-          :type="isRecording ? 'danger' : 'default'"
+      <div class="tb-right">
+        <button
+          v-if="!isGuest"
+          class="text-btn"
+          :class="{ recording: isRecording }"
           @click="toggleRecording"
-          size="small"
         >
           {{ isRecording ? '停止转录' : '开始转录' }}
-        </el-button>
-        <el-tag v-if="participants.length > 0" size="large">
-          {{ participants.length + 1 }} 人在线
-        </el-tag>
+        </button>
+        <button class="text-btn" @click="showParticipants = !showParticipants">
+          参与者 {{ participants.length + 1 }}
+        </button>
       </div>
-    </div>
+    </header>
 
-    <!-- 主内容区 -->
-    <div class="meeting-content">
-      <!-- 左侧：参与者列表 -->
-      <div class="participants-panel">
-        <div class="panel-header">
-          <span>参与者 ({{ participants.length + 1 }})</span>
+    <!-- 视频区 -->
+    <main class="stage">
+      <div class="grid">
+        <!-- 本地 -->
+        <div class="tile">
+          <video v-show="isVideoOn" ref="localVideoRef" autoplay playsinline muted></video>
+          <div v-if="!isVideoOn" class="fallback">
+            <span class="avatar">{{ avatarChar(displayName) }}</span>
+          </div>
+          <div class="tag">
+            <span class="tag-name">{{ displayName }}（我）</span>
+            <el-icon v-if="isMuted" class="tag-ico"><Mute /></el-icon>
+          </div>
         </div>
-        <div class="participants-list">
-          <!-- 本地用户 -->
-          <div class="participant-item local">
-            <div class="avatar">
-              <el-icon :size="24"><User /></el-icon>
-            </div>
-            <div class="info">
-              <span class="name">{{ displayName }} (我)</span>
-              <span class="status">
-                <el-icon v-if="isMuted"><Mute /></el-icon>
-                <el-icon v-else><Microphone /></el-icon>
-                <el-icon v-if="isScreenSharing"><Monitor /></el-icon>
-              </span>
-            </div>
+
+        <!-- 远端 -->
+        <div v-for="(stream, uid) in remoteStreams" :key="uid" class="tile">
+          <video v-if="hasVideo(stream)" :ref="el => setVideoRef(uid, el)" autoplay playsinline></video>
+          <div v-else class="fallback">
+            <span class="avatar">{{ avatarChar(getParticipantName(uid)) }}</span>
           </div>
-          <!-- 远程用户 -->
-          <div
-            v-for="p in participants"
-            :key="p.userId"
-            class="participant-item"
-          >
-            <div class="avatar">
-              <el-icon :size="24"><User /></el-icon>
-            </div>
-            <div class="info">
-              <span class="name">{{ p.displayName }}</span>
-              <span class="status">
-                <el-icon v-if="p.isMuted"><Mute /></el-icon>
-                <el-icon v-else><Microphone /></el-icon>
-                <el-icon v-if="p.isScreenSharing"><Monitor /></el-icon>
-              </span>
-            </div>
+          <div class="tag">
+            <span class="tag-name">{{ getParticipantName(uid) }}</span>
           </div>
+        </div>
+
+        <!-- 屏幕共享 -->
+        <div v-if="currentScreenShare" class="tile screen">
+          <video ref="screenVideoRef" autoplay playsinline></video>
+          <div class="tag"><span class="tag-name">我的屏幕共享</span></div>
         </div>
       </div>
 
-      <!-- 中间：共享屏幕/视频区域 -->
-      <div class="main-content">
-        <!-- 屏幕共享区域 -->
-        <div class="screen-share-area" v-if="currentScreenShare">
-          <div class="screen-preview">
-            <span class="share-label">正在共享屏幕</span>
-            <video ref="screenVideoRef" autoplay playsinline></video>
-          </div>
-        </div>
+      <div v-if="Object.keys(remoteStreams).length === 0 && !currentScreenShare" class="empty">
+        <el-icon :size="14"><Connection /></el-icon>
+        <span>等待其他人加入 —— 分享会议号 <span class="mono">{{ roomId }}</span> 即可入会</span>
+      </div>
+    </main>
 
-        <!-- 远程视频/音频显示 -->
-        <div class="remote-streams">
-          <div
-            v-for="(stream, userId) in remoteStreams"
-            :key="userId"
-            class="remote-stream-item"
-          >
-            <video
-              :ref="el => setVideoRef(userId, el)"
-              autoplay
-              playsinline
-            ></video>
-            <div class="remote-info">
-              <span>{{ getParticipantName(userId) }}</span>
-            </div>
-          </div>
+    <!-- 参与者抽屉 -->
+    <aside class="drawer" :class="{ open: showParticipants }">
+      <div class="drawer-head">参与者（{{ participants.length + 1 }}）</div>
+      <div class="drawer-list">
+        <div class="p-row me">
+          <span class="p-avatar">{{ avatarChar(displayName) }}</span>
+          <span class="p-name">{{ displayName }}（我）</span>
+          <el-icon v-if="isMuted" class="p-ico off"><Mute /></el-icon>
+          <el-icon v-else class="p-ico on"><Microphone /></el-icon>
         </div>
-
-        <!-- 空状态 -->
-        <div class="empty-state" v-if="Object.keys(remoteStreams).length === 0 && !currentScreenShare">
-          <el-icon :size="64"><Microphone /></el-icon>
-          <p>等待其他人加入...</p>
-          <p class="hint">会议号: {{ roomId }}</p>
+        <div v-for="p in participants" :key="p.userId" class="p-row">
+          <span class="p-avatar">{{ avatarChar(p.displayName) }}</span>
+          <span class="p-name">{{ p.displayName }}</span>
         </div>
       </div>
+    </aside>
 
-      <!-- 右侧：转录面板 -->
-      <div class="transcription-panel" v-if="showTranscription">
-        <div class="panel-header">
-          <span>会议转录</span>
-          <el-button size="small" @click="showTranscription = false">
-            <el-icon><Close /></el-icon>
-          </el-button>
-        </div>
-        <div class="transcription-list" ref="transcriptionListRef">
-          <div
-            v-for="(item, index) in transcriptions"
-            :key="index"
-            class="transcription-item"
-          >
-            <div class="transcription-header">
-              <span class="speaker">{{ item.speaker }}</span>
-              <span class="time">{{ item.timestamp }}</span>
-            </div>
-            <div class="transcription-content">{{ item.text }}</div>
-          </div>
-          <div v-if="transcriptions.length === 0" class="empty-transcription">
-            暂无转录内容
-          </div>
-        </div>
+    <!-- 转录抽屉（登录链路） -->
+    <aside class="drawer" :class="{ open: showTranscription && !isGuest }">
+      <div class="drawer-head">
+        <span>会议转录</span>
+        <el-icon class="drawer-close" @click="showTranscription = false"><Close /></el-icon>
       </div>
-    </div>
-
-    <!-- 底部控制栏 -->
-    <div class="meeting-controls">
-      <div class="control-group">
-        <el-tooltip :content="isMuted ? '取消静音' : '静音'">
-          <el-button
-            :type="isMuted ? 'danger' : 'default'"
-            circle
-            size="large"
-            @click="toggleMute"
-          >
-            <el-icon v-if="isMuted" :size="24"><Mute /></el-icon>
-            <el-icon v-else :size="24"><Microphone /></el-icon>
-          </el-button>
-        </el-tooltip>
-
-        <el-tooltip content="屏幕共享">
-          <el-button
-            :type="isScreenSharing ? 'warning' : 'default'"
-            circle
-            size="large"
-            @click="toggleScreenShare"
-            :disabled="isScreenSharing"
-          >
-            <el-icon :size="24"><Monitor /></el-icon>
-          </el-button>
-        </el-tooltip>
-
-        <el-tooltip content="查看转录">
-          <el-button
-            :type="showTranscription ? 'primary' : 'default'"
-            circle
-            size="large"
-            @click="showTranscription = !showTranscription"
-          >
-            <el-icon :size="24"><Document /></el-icon>
-          </el-button>
-        </el-tooltip>
+      <div class="drawer-list" ref="transcriptionListRef">
+        <div v-for="(item, index) in transcriptions" :key="index" class="t-item">
+          <div class="t-head">
+            <span class="t-speaker">{{ item.speaker }}</span>
+            <span class="t-time">{{ item.timestamp }}</span>
+          </div>
+          <div class="t-text">{{ item.text }}</div>
+        </div>
+        <div v-if="transcriptions.length === 0" class="t-empty">暂无转录内容</div>
       </div>
+    </aside>
 
-      <div class="control-group">
-        <el-button type="danger" @click="leaveMeeting">
-          离开会议
-        </el-button>
-        <el-button
-          v-if="isHost"
-          type="danger"
-          @click="endMeeting"
+    <!-- 控制坞 -->
+    <footer class="dock-wrap">
+      <div class="dock">
+        <button
+          class="dock-btn"
+          :class="{ off: isMuted }"
+          :title="isMuted ? '取消静音' : '静音'"
+          @click="toggleMute"
         >
-          结束会议
-        </el-button>
+          <el-icon :size="20"><Mute v-if="isMuted" /><Microphone v-else /></el-icon>
+        </button>
+        <button
+          class="dock-btn"
+          :class="{ off: !isVideoOn }"
+          :title="isVideoOn ? '关闭摄像头' : '开启摄像头'"
+          @click="toggleVideo"
+        >
+          <el-icon :size="20"><VideoPause v-if="isVideoOn" /><VideoCamera v-else /></el-icon>
+        </button>
+        <button
+          class="dock-btn"
+          :class="{ warn: isScreenSharing }"
+          title="屏幕共享"
+          @click="toggleScreenShare"
+        >
+          <el-icon :size="20"><Monitor /></el-icon>
+        </button>
+        <button
+          v-if="!isGuest"
+          class="dock-btn"
+          :class="{ on: showTranscription }"
+          title="会议转录"
+          @click="showTranscription = !showTranscription"
+        >
+          <el-icon :size="20"><Document /></el-icon>
+        </button>
+        <span class="dock-sep"></span>
+        <button class="leave-btn" @click="leaveMeeting">离开</button>
+        <button v-if="isHost" class="leave-btn solid" @click="endMeeting">结束会议</button>
       </div>
-    </div>
+    </footer>
   </div>
 </template>
 
@@ -218,6 +180,11 @@ const screenStream = ref(null)
 const showTranscription = ref(false)
 const transcriptions = ref([])
 const isRecording = ref(false)
+
+const joined = ref(false)
+const isVideoOn = ref(false)
+const showParticipants = ref(false)
+const localVideoRef = ref(null)
 
 const screenVideoRef = ref(null)
 const transcriptionListRef = ref(null)
@@ -285,6 +252,7 @@ async function initSFUClient() {
     onJoined: async (data) => {
       console.log('Joined SFU room:', data)
       meetingStore.isConnected = true
+      joined.value = true
 
       // 初始化本地流并通过唯一 PC 发布
       try {
@@ -356,6 +324,7 @@ async function initSFUClient() {
     onLeft: () => {
       console.log('Left SFU room')
       meetingStore.isConnected = false
+      joined.value = false
     }
   })
 
@@ -389,6 +358,42 @@ function toggleMute() {
   isMuted.value = !isMuted.value
   sfuClient?.toggleMute(isMuted.value)
   sfuClient?.broadcast(isMuted.value ? 'mute' : 'unmute', {})
+}
+
+async function toggleVideo() {
+  if (!sfuClient) return
+  try {
+    if (isVideoOn.value) {
+      await sfuClient.disableVideo()
+      isVideoOn.value = false
+    } else {
+      await sfuClient.enableVideo()
+      isVideoOn.value = true
+      await nextTick()
+      if (localVideoRef.value && sfuClient.localStream) {
+        localVideoRef.value.srcObject = sfuClient.localStream
+      }
+    }
+  } catch (e) {
+    console.error('toggleVideo failed:', e)
+    ElMessage.warning('无法开启摄像头，请检查权限设置')
+  }
+}
+
+function copyRoomId() {
+  navigator.clipboard?.writeText(String(roomId.value)).then(
+    () => ElMessage.success('会议号已复制'),
+    () => ElMessage.info(`会议号：${roomId.value}`)
+  )
+}
+
+function avatarChar(name) {
+  return (name || '游').trim().charAt(0).toUpperCase()
+}
+
+// 远端流是否含视频轨（纯音频发布者渲染头像占位，而非黑屏）
+function hasVideo(stream) {
+  return !!stream && stream.getVideoTracks().length > 0
 }
 
 async function toggleScreenShare() {
@@ -434,9 +439,9 @@ async function stopScreenShare() {
   // 通知其他人停止屏幕共享
   sfuClient?.broadcast('screen-share-stop', {})
 
-  // 恢复摄像头
+  // 恢复摄像头（若共享前摄像头本就关闭，则回到无视频状态）
   try {
-    await sfuClient.stopScreenShare()
+    await sfuClient.stopScreenShare(isVideoOn.value)
   } catch (e) {
     console.error('Failed to stop screen share:', e)
   }
@@ -649,274 +654,259 @@ function cleanup() {
 </script>
 
 <style scoped>
-.meeting-page {
+.mp {
   width: 100%;
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #1a1a2e;
-  color: white;
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgba(255, 59, 48, 0.05), transparent 60%),
+    var(--ink-1);
+  color: var(--text-1);
+  overflow: hidden;
 }
 
-.meeting-header {
-  height: 60px;
+/* ---- 顶栏 ---- */
+.topbar {
+  height: 58px;
   padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #16213e;
-  border-bottom: 1px solid #0f3460;
+  border-bottom: 1px solid var(--line-soft);
+  position: relative;
+  z-index: 5;
 }
-
-.meeting-info {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
+.tb-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .room-name {
-  font-size: 18px;
+  font-family: var(--font-display);
   font-weight: 600;
-}
-
-.room-id {
-  font-size: 14px;
-  color: #888;
-}
-
-.meeting-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.meeting-content {
-  flex: 1;
-  display: flex;
+  font-size: 15px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-
-.participants-panel {
-  width: 240px;
-  background: #16213e;
-  border-right: 1px solid #0f3460;
-  display: flex;
-  flex-direction: column;
-}
-
-.panel-header {
-  padding: 16px;
-  font-weight: 600;
-  border-bottom: 1px solid #0f3460;
-}
-
-.participants-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px;
-}
-
-.participant-item {
+.room-chip {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 8px;
-  margin-bottom: 4px;
-}
-
-.participant-item:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.participant-item.local {
-  background: rgba(102, 126, 234, 0.2);
-}
-
-.avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #0f3460;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.participant-item .info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.participant-item .name {
-  font-size: 14px;
-}
-
-.participant-item .status {
-  display: flex;
   gap: 8px;
-  font-size: 12px;
-  color: #888;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: border-color 0.2s;
 }
+.room-chip:hover { border-color: var(--text-3); }
+.rc-label { font-size: 11px; color: var(--text-3); }
+.rc-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-1);
+  letter-spacing: 0.08em;
+}
+.tb-right { display: flex; align-items: center; gap: 10px; }
+.text-btn {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  border-radius: var(--radius-s);
+  padding: 7px 13px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.text-btn:hover { color: var(--text-1); border-color: var(--text-3); }
+.text-btn.recording { color: var(--signal); border-color: var(--signal); }
 
-.main-content {
+/* ---- 视频区 ---- */
+.stage {
   flex: 1;
-  padding: 20px;
+  position: relative;
+  padding: 18px 20px 96px; /* 底部留出控制坞悬浮空间 */
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  z-index: 1;
 }
-
-.screen-share-area {
-  position: relative;
-  background: #0a0a0a;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.screen-preview {
-  position: relative;
-}
-
-.screen-preview video {
-  width: 100%;
-  max-height: 400px;
-  object-fit: contain;
-}
-
-.share-label {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  background: rgba(255, 69, 58, 0.9);
-  padding: 4px 12px;
-  border-radius: 4px;
-  font-size: 12px;
-  z-index: 10;
-}
-
-.remote-streams {
+.grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
-}
-
-.remote-stream-item {
-  position: relative;
-  background: #16213e;
-  border-radius: 12px;
-  overflow: hidden;
-  aspect-ratio: 16/9;
-}
-
-.remote-stream-item video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.remote-info {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 8px 12px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
-  font-size: 12px;
-}
-
-.empty-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 620px));
   justify-content: center;
-  color: #666;
+  gap: 14px;
+  max-width: 1400px;
+  margin: 0 auto;
 }
-
-.empty-state p {
-  margin-top: 16px;
+.tile {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: var(--ink-0);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-m);
+  overflow: hidden;
 }
-
-.empty-state .hint {
-  font-size: 14px;
-  margin-top: 8px;
+.tile video { width: 100%; height: 100%; object-fit: cover; }
+.tile.screen video { object-fit: contain; background: #000; }
+.fallback {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(300px 200px at 50% 40%, rgba(255, 59, 48, 0.08), transparent 70%),
+    var(--ink-2);
 }
+.avatar {
+  width: 76px; height: 76px;
+  border-radius: 50%;
+  background: var(--ink-4);
+  border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.tag {
+  position: absolute;
+  left: 10px; bottom: 10px;
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(6, 8, 11, 0.62);
+  backdrop-filter: blur(8px);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--text-1);
+}
+.tag-ico { color: var(--signal); font-size: 13px; }
 
-.transcription-panel {
-  width: 320px;
-  background: #16213e;
-  border-left: 1px solid #0f3460;
+.empty {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(23, 28, 39, 0.75);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  pointer-events: none;
+  z-index: 10;
+  white-space: nowrap;
+}
+.mono { font-family: var(--font-mono); color: var(--text-1); letter-spacing: 0.08em; }
+
+/* ---- 抽屉（参与者/转录共用） ---- */
+.drawer {
+  position: fixed;
+  top: 58px; right: 0; bottom: 0;
+  width: 300px;
+  background: var(--ink-2);
+  border-left: 1px solid var(--line);
+  transform: translateX(100%);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 20;
   display: flex;
   flex-direction: column;
 }
-
-.transcription-panel .panel-header {
+.drawer.open { transform: translateX(0); }
+.drawer-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-}
-
-.transcription-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px;
-}
-
-.transcription-item {
-  margin-bottom: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #0f3460;
-}
-
-.transcription-item:last-child {
-  border-bottom: none;
-}
-
-.transcription-header {
-  display: flex;
   justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-.transcription-header .speaker {
+  padding: 15px 16px;
+  font-size: 13px;
   font-weight: 600;
-  color: #667eea;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--line-soft);
+  letter-spacing: 0.05em;
 }
-
-.transcription-header .time {
-  font-size: 12px;
-  color: #666;
+.drawer-close { cursor: pointer; color: var(--text-3); }
+.drawer-close:hover { color: var(--text-1); }
+.drawer-list { flex: 1; overflow-y: auto; padding: 10px; }
+.p-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-s);
 }
+.p-row:hover { background: var(--ink-3); }
+.p-row.me { background: var(--signal-soft); }
+.p-avatar {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--ink-4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.p-name { flex: 1; font-size: 13.5px; }
+.p-ico.on { color: var(--green); }
+.p-ico.off { color: var(--signal); }
+.t-item { padding: 10px; border-bottom: 1px solid var(--line-soft); }
+.t-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.t-speaker { font-size: 12.5px; font-weight: 600; color: var(--signal); }
+.t-time { font-size: 11.5px; color: var(--text-3); font-family: var(--font-mono); }
+.t-text { font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
+.t-empty { text-align: center; color: var(--text-3); padding: 40px 0; font-size: 13px; }
 
-.transcription-content {
+/* ---- 控制坞 ---- */
+.dock-wrap {
+  position: fixed;
+  left: 0; right: 0; bottom: 22px;
+  display: flex;
+  justify-content: center;
+  z-index: 30;
+  pointer-events: none;
+}
+.dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(23, 28, 39, 0.82);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 10px 14px;
+  box-shadow: var(--dock-shadow);
+}
+.dock-btn {
+  width: 46px; height: 46px;
+  border-radius: 50%;
+  border: none;
+  background: var(--ink-4);
+  color: var(--text-1);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s, color 0.2s;
+}
+.dock-btn:hover { background: var(--ink-3); transform: translateY(-2px); }
+.dock-btn.off { background: var(--signal); color: #fff; }
+.dock-btn.warn { background: var(--amber); color: #1a1405; }
+.dock-btn.on { background: var(--signal-soft); color: var(--signal); border: 1px solid var(--signal); }
+.dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
+.leave-btn {
+  border: 1px solid var(--signal);
+  background: transparent;
+  color: var(--signal);
+  border-radius: 999px;
+  padding: 11px 20px;
   font-size: 14px;
-  line-height: 1.6;
-  color: #ccc;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
 }
+.leave-btn:hover { background: var(--signal-soft); }
+.leave-btn.solid { background: var(--signal); color: #fff; }
+.leave-btn.solid:hover { background: #ff5147; }
 
-.empty-transcription {
-  text-align: center;
-  color: #666;
-  padding: 40px 0;
-}
-
-.meeting-controls {
-  height: 80px;
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #16213e;
-  border-top: 1px solid #0f3460;
-}
-
-.control-group {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+@media (max-width: 640px) {
+  .dock { gap: 6px; padding: 8px 10px; }
+  .dock-btn { width: 42px; height: 42px; }
+  .room-chip .rc-label { display: none; }
 }
 </style>

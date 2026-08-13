@@ -102,7 +102,9 @@ async function submit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background:
+    radial-gradient(1000px 500px at 75% -10%, rgba(255, 59, 48, 0.07), transparent 60%),
+    var(--ink-1);
 }
 
 .login-container {
@@ -110,12 +112,15 @@ async function submit() {
 }
 
 .login-card {
-  border-radius: 16px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--line);
 }
 
 .card-header h2 {
   text-align: center;
   margin: 0;
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
 }
 
 .actions {

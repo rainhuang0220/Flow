@@ -17,10 +17,9 @@
 html, body, #app {
   width: 100%;
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 #app {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--ink-1);
 }
 </style>

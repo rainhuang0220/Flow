@@ -60,3 +60,4 @@ frontend/src/components.d.ts
 # Java
 target/
 result.json
+frontend/test/e2e/shots/

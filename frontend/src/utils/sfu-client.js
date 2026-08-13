@@ -17,6 +17,7 @@ export class SFUClient {
     this.localStream = null
     this.localPeerId = null
     this.remoteStreams = new Map()
+    this.videoSender = null // 视频轨 sender（摄像头/屏幕共享共用）
     // 远端 description 设置之前收到的下行 ICE 候选先排队
     this.pendingCandidates = []
 
@@ -286,21 +287,66 @@ export class SFUClient {
     }
   }
 
+  // 摄像头：首次开启需 addTrack + 客户端重协商；之后 replaceTrack 开关即可
+  async enableVideo() {
+    if (!this.localStream) {
+      await this.initLocalStream(false, true)
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
+    })
+    const track = stream.getVideoTracks()[0]
+    await this.replaceVideoTrack(track)
+    return track
+  }
+
+  async disableVideo() {
+    if (this.videoSender) {
+      await this.videoSender.replaceTrack(null) // 保留 m-line，不再发帧
+    }
+    const t = this.localStream?.getVideoTracks()[0]
+    if (t) {
+      t.stop()
+      this.localStream.removeTrack(t)
+    }
+  }
+
+  // 客户端发起的重协商（等服务端进行中的 offer 落定，防 glare）
+  async renegotiate() {
+    const pc = this.createPeerConnection()
+    for (let i = 0; i < 30 && pc.signalingState !== 'stable'; i++) {
+      await new Promise(r => setTimeout(r, 100))
+    }
+    const offer = await pc.createOffer()
+    await pc.setLocalDescription(offer)
+    this.send({ type: 'offer', data: { sdp: pc.localDescription } })
+  }
+
   async replaceVideoTrack(track) {
     if (this.localStream) {
       const oldTrack = this.localStream.getVideoTracks()[0]
-      if (oldTrack) {
+      if (oldTrack && oldTrack !== track) {
         this.localStream.removeTrack(oldTrack)
         oldTrack.stop()
       }
-      this.localStream.addTrack(track)
+      if (!this.localStream.getVideoTracks().includes(track)) {
+        this.localStream.addTrack(track)
+      }
     }
 
-    if (this.pc) {
-      const sender = this.pc.getSenders().find(s => s.track?.kind === 'video')
-      if (sender) {
-        await sender.replaceTrack(track)
-      }
+    if (this.videoSender) {
+      await this.videoSender.replaceTrack(track)
+      return
+    }
+    const pc = this.createPeerConnection()
+    const sender = pc.getSenders().find(s => s.track?.kind === 'video')
+    if (sender) {
+      this.videoSender = sender
+      await sender.replaceTrack(track)
+    } else {
+      // 纯音频入会后再开摄像头/共享：无视频 sender，需 addTrack + 重协商
+      this.videoSender = pc.addTrack(track, this.localStream)
+      await this.renegotiate()
     }
   }
 
@@ -328,7 +374,12 @@ export class SFUClient {
     }
   }
 
-  async stopScreenShare() {
+  async stopScreenShare(restoreCamera = true) {
+    if (!restoreCamera) {
+      // 共享前摄像头是关的：回到无视频状态，而不是替用户开摄像头
+      await this.disableVideo()
+      return
+    }
     const cameraStream = await navigator.mediaDevices.getUserMedia({
       video: {
         width: { ideal: 1280 },

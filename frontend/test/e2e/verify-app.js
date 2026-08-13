@@ -78,13 +78,11 @@ async function joinViaUI(browser, name) {
   page.on("pageerror", (e) => log(`[${name}] pageerror: ${e.message}`));
   await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
 
-  // HomePage：卡片输入会议号 → 加入 → 对话框输入昵称 → 加入
+  // HomePage：内联表单输入会议号 + 昵称 → 加入会议（guest 主通路，无弹窗）
   await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
   await page.type('input[placeholder="请输入会议号"]', ROOM);
-  await clickButton(page, "加入", ".actions");        // 卡片上的「加入」
-  await page.waitForSelector('.el-dialog input[placeholder="请输入您的名称"]', { timeout: 10000 });
-  await page.type('.el-dialog input[placeholder="请输入您的名称"]', name);
-  await clickButton(page, "加入", ".el-dialog");      // 对话框里的「加入」
+  await page.type('input[placeholder="请输入您的名称"]', name);
+  await clickButton(page, "加入会议", ".actions");
 
   // 等路由跳到 MeetingPage 且 SFUClient 连上（backend 缺席时走游客降级）
   await page.waitForFunction(() => location.pathname.startsWith("/meeting/"), { timeout: 20000, polling: 500 });
