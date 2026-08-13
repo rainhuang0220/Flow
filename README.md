@@ -1,6 +1,6 @@
 # Flow 
 
-来自简单、实用、高效的在线协作工具箱。
+来自简单、实用、高效的协作工具箱。
 
 ---
 
@@ -139,6 +139,27 @@ txhy/
 ---
 
 ## 开发日志
+
+### 2026-08-14
+
+**今日目标：SFU 真正跑通（pion v4 重写 + 双端真实验证）**
+
+**已完成（全部经硬证据验证）：**
+- SFU 核心按真 SFU 单 PC 模型重写：pion/webrtc v3 → **v4.2.18**（v3 依赖树已随上游仓库删除而不可构建）；包依赖单向化 `peer ← router ← room ← sfu ← main`，循环 import 消灭
+- 真实媒体面落地：`ReadRTP → WriteRTP` 转发泵、PLI/FIR 重写 SSRC 回传、新订阅者催关键帧
+- 信令协议 v1：joined/offer/answer/双向 ICE trickle/broadcast/leave；服务端重协商由 OnNegotiationNeeded 驱动，含 glare 防护（初始 offer 门闸）
+- Go 集成测试：进程内双 pion 客户端经 SFU 互收 RTP（10 包 SSRC 逐包校验）+ glare 回归测试，`go test -count=3` 稳定全绿
+- **浏览器端到端验证**：headless Chrome 双页面进同一房间，音视频双向 RTP 流通（`getStats` 字节数递增硬断言），脚本 `sfu/test/browser/verify.js` 可复跑
+- 前端 `sfu-client.js` 重写为单 PC 模型（mesh 残留清除），`vite build` 通过；死代码 `webrtc.js` 删除
+- `sfu/README.md` 重写为实话文档（旧版的 Simulcast/带宽控制/性能指标宣称均为未验证内容，已清除）
+
+**顺手修掉的老 bug**：60s HTTP Read/WriteTimeout 会掐断所有长 WebSocket 通话；`UpdateActivity` 非法指针转换；idleChecker 从未启动。
+
+**下一步（按优先级）：**
+1. 10-20 人压测
+2. Simulcast 实现 + `remoteCodec` fmtp 补全（当前只复制 MimeType）
+3. ICE restart / 断线重连；客户端 perfect negotiation 加固
+4. 前端依赖整体升级（vite 5 → 8，含安全补丁）
 
 ### 2026-04-03
 

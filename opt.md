@@ -1,0 +1,404 @@
+# opt.md — 操作 / 决策 / 自问自答日志
+
+> 用途：记录本会话中每一步操作、每个重要决策、以及"本应询问用户但由模型代为判断"的选择。
+> 用户将依据本文件复盘、纠正模型行为。写得越诚实、越具体，复盘价值越高。
+
+---
+
+## 0. 最高原则（用户指定，置顶）
+
+**释放模型性能：算力/性能强制增强，置于所有内容的第一位。**
+
+我的理解与执行方式：
+
+- 面对任何分支选择，默认选**信息更充分、验证更彻底、性能上限更高**的方案，而不是"省 token / 省步骤"的方案。
+- 该手动核实的就手动核实（注册表、元数据、git 实际状态），不凭印象下结论。
+- 若此原则与其他原则冲突（如"最小改动"），在本项目中以此原则为先，并在决策记录中注明冲突与取舍。
+
+**冲突备注：** 系统指令中有"最小改动 / 不要给用户超出其要求的东西"的通用要求。本轮任务是"阅读理解 + 版本对比 + 记录"，不涉及代码改动，因此冲突暂未实际发生；后续进入实现阶段时，"性能优先"与"最小侵入"如何权衡需要用户确认（见 Q4）。
+
+## 1. 会话背景
+
+- 日期：2026-08-13（会话起始时间，可能不精确）
+- 权限模式：**auto**（系统自动批准工具调用；禁用 AskUserQuestion，须自行判断）
+- 已加载技能：brainstorming（头脑风暴 → 设计 → 规范流程；在获得用户批准设计前禁止实现代码）
+- 用户指令：
+  1. 阅读理解项目野心（GitHub: rainhuang0220/Flow）
+  2. 比较项目是否落后版本
+  3. 性能/算力增强置顶（见第 0 节）
+  4. 每步操作、重要决策、应问未问的选择，全部记录到本文件
+
+## 2. 项目野心理解（阅读原文后的提炼）
+
+来自 README（本地 + 远端）：
+
+- **定位**：一个"简单、实用、高效"的在线协作工具箱；Flow 是其中的**会议工具**（另规划 PlainList 清单、网盘、文档编辑器——后两者只见于远端 README，本地落后）。
+- **本质**：自我坦承为**学习/原型项目**，非成熟 SFU 产品；技术栈 Go + pion/webrtc，参考 ion-sfu / LiveKit / mediasoup。
+- **野心所在**（不是"又一个会议壳子"，而是）：
+  - 自研 Router → 为**调度算法**留口子；
+  - 真正的核心创新目标：Speaker Priority 调度（RFC6464 音频电平）、Bandwidth Budget 分配器、区域路由、Graceful Degradation——即"**有限算力/带宽下的智能调度**"；
+  - 规模目标：理论 500+ 人（未压测）。
+- **当前真实进度**：骨架阶段。SFU 编译验证、信令调通、2-3 人通话均**未完成**（README 开发日志自 2026-04-03 起无更新，距今约 4 个月）。
+- **判断**：项目野心（调度算法、500 人）与工程现状（骨架未跑通）之间存在明显落差；任何"创新"都必须先过"能跑"这一关。
+
+## 3. 步骤日志
+
+| # | 操作 | 工具/命令 | 结果 |
+|---|------|-----------|------|
+| 1 | 读本地 README.md | Read | 获得项目定位、架构、路线图 |
+| 2 | 看最近提交 | `git log --oneline -10` | 仅 2 个本地提交（初始 + gitignore/license） |
+| 3 | 读四个模块的依赖清单 | Read: `sfu/go.mod`, `frontend/package.json`, `backend/pom.xml`, `flask-service/requirements.txt` | 拿到全部待对比版本 |
+| 4 | 抓取 GitHub 仓库主页 | FetchURL | 远端 README 多出"网盘 / docxEditor"两行规划 → 怀疑本地落后 |
+| 5 | 核实 git 状态 | `git fetch origin && git status -sb` | **本地落后 origin/main 3 个提交**（均为 README 更新）；且工作区 README.md 有未提交改动（仅"在线"两字之差） |
+| 6 | 查 pion/webrtc、Go、Vite、Spring Boot、Whisper 最新版 | WebSearch ×5 | 见第 5 节对比表 |
+| 7 | 查 Vue、PyTorch、go-redis 最新版 | WebSearch ×3 | 同上 |
+| 8 | 精确核对前端 13 个依赖 | `npm view <pkg> version` | 精确到具体版本号（比搜索更可靠） |
+| 9 | 精确核对 Python 10 个依赖 | PyPI JSON API (`pypi.org/pypi/<pkg>/json`) | 精确到具体版本号 |
+| 10 | 核对 Maven 依赖 | search.maven.org solr API → 返回空；改走 `repo1.maven.org` maven-metadata.xml | 成功拿到 4 个 artifact 最新版 |
+| 11 | 查看本地 README 改动内容 | `git diff README.md` | 仅删去"在线"二字，未提交 |
+
+**方法说明（决策 D2 的延伸）：** 版本号一律以官方注册表（npm / PyPI / Maven Central / Go 模块代理与 GitHub Releases）为准；WebSearch 只用于定位大版本动态（如 pion v4 发布、Spring Boot 4.x 时代来临），不作为最终版本依据。
+
+## 4. 决策记录（含"应问未问"清单）
+
+### D1 — 任务定性：先做分析，不写代码
+- **判断**：用户本轮要的是"理解 + 对比 + 记录"，属于研究/分析，不是实现。brainstorming 技能的硬门禁（未经批准的设计不得写代码）在此天然满足。
+- **风险**：若用户本意是"边分析边动手升级依赖"，则我保守了。缓解：在本文件和回复末尾明确给出下一步选项，由用户定夺。
+
+### D2 — 版本核实方式：注册表直查优先于搜索
+- **本应问用户**：无（纯技术手段选择）。
+- **选择**：npm/PyPI/Maven 元数据 API 直查；搜索仅作补充。
+- **理由**：搜索结果摘要可能过期或张冠李戴（本次搜索中就混入了 v2fly、镜像站等噪声）；注册表是事实源。性能原则要求结论可靠，而非快速。
+
+### D3 — 对比范围：聚焦"会影响下一步开发"的依赖
+- **本应问用户**："要不要把间接依赖（go.mod 里 indirect 的十几个包）也逐一对比？"
+- **我的代答**：不逐一对比。间接依赖会随主依赖（pion/webrtc v4 等）升级而被拉齐，单独对比是噪音。只列直接依赖 + 工具链（Go / JDK 版本）。
+- **理由**：信息密度优先；间接依赖升级属于执行期动作。
+
+### D4 — 本地落后远端 3 个提交：只报告，不拉取
+- **本应问用户**："本地落后 origin/main 3 个提交（都是 README），且工作区有一处未提交改动（删了'在线'二字），要不要 sync？"
+- **我的代答**：不动。`git fetch` 已执行（只读引用，不改工作区），但不 merge / 不 pull / 不提交。
+- **理由**：git 变更需用户明确授权；且工作区已有未提交改动，直接 pull 可能覆盖用户意图。这属于"硬规则"，优先级高于性能原则。
+
+### D5 — 不为版本落后焦虑：区分"落后但无害"与"落后且阻塞"
+- **判断**：见第 5 节"影响评级"。不是所有落后都值得升级——例如 uuid 9→14 对该项目毫无影响。
+- **理由**：性能原则 ≠ 追新原则。盲目追新会引入破坏性变更（pion v3→v4 有 API breaking changes），反而拖慢"先跑起来"的第一目标。
+
+### Q-列表 — 本应问用户但因 auto 模式自行判断的问题汇总
+1. **Q1**：本轮是否要直接开始升级依赖？→ 代答：否，先出报告。
+2. **Q2**：版本对比要覆盖间接依赖吗？→ 代答：否（D3）。
+3. **Q3**：发现本地落后远端，要 sync 吗？→ 代答：不动（D4）。
+4. **Q4**：后续实现阶段，"性能/算力优先"与"最小改动"冲突时听谁的？→ 代答：暂记为"性能优先"，但列入待用户确认事项（第 7 节）。
+5. **Q5**：opt.md 用什么语言写？→ 代答：中文（用户全程中文交流，复盘便利性优先）。
+6. **Q6**：opt.md 放哪？→ 代答：仓库根目录 `/Users/rainhuang/Desktop/Flow/opt.md`（用户说"还没新建"，未指定路径；根目录最显眼，便于复盘）。
+
+## 5. 版本对比（当前 → 最新，截至 2026-08-13）
+
+### SFU（Go）—— 落后最严重，且卡在主版本上
+| 依赖 | 当前 | 最新 | 落后程度 | 影响评级 |
+|------|------|------|----------|----------|
+| Go 工具链 | 1.21 | 1.26.5（支持期：1.25 / 1.26） | 5 个大版本，**已出支持期** | 🟡 中 |
+| **pion/webrtc** | v3.2.15 | **v4.2.18**（v4 已发布，含性能改进与 API 变更） | **落后一个主版本** | 🔴 高 |
+| pion/interceptor | v0.1.25 | 随 webrtc v4 拉齐 | — | 随主依赖 |
+| pion/rtp、rtcp 等 | v1.8.4 等 | 随 webrtc v4 拉齐 | — | 随主依赖 |
+| redis/go-redis | v9.4.0 | v9.22.0 | 18 个小版本 | 🟢 低（可选组件） |
+| google/uuid | v1.5.0 | v1.6.x | 小版本 | 🟢 低 |
+
+**关键判断**：pion/webrtc 卡在 v3 是全项目最实质的版本落后。v4 有性能改进（与"算力优先"原则直接相关），但含 breaking changes，升级 = 一次小型迁移，不是改数字。
+
+### 前端（Vue 生态）—— 全面落后，含安全相关
+| 依赖 | 当前 | 最新 | 影响评级 |
+|------|------|------|----------|
+| **vite** | ^5.0.8 | **8.2.1**（Vite 8 于 2026-03 发布） | 🔴 高（落后 3 个主版本；且 6.4.1/7.3.1/8.0.4 以下存在 CVE-2026-39363/39365 任意文件读取漏洞——vite5 虽不在受影响列表，但已无人维护安全补丁的可能性高） |
+| vue | ^3.4.0 | 3.5.41 | 🟡 中 |
+| vue-router | ^4.2.5 | 5.2.0 | 🟡 中（主版本升级） |
+| pinia | ^2.1.7 | 4.0.3 | 🟡 中（落后 2 个主版本） |
+| element-plus | ^2.4.4 | 2.14.4 | 🟡 中 |
+| socket.io-client | ^4.7.2 | 4.8.3 | 🟢 低 |
+| axios | ^1.6.2 | 1.19.0 | 🟡 中（axios 历史 CVE 较多，宜跟进） |
+| uuid | ^9.0.1 | 14.0.1 | 🟢 低（功能无差异） |
+| @vitejs/plugin-vue | ^4.5.2 | 6.0.8 | 随 vite 升级 |
+| sass / unplugin-* | 1.69.5 / 0.17.x / 0.26.x | 1.102.0 / 21.1.0 / 32.1.0 | 🟡 随构建链一起升 |
+
+### 后端（Spring Boot）—— 落后一个大时代
+| 依赖 | 当前 | 最新 | 影响评级 |
+|------|------|------|----------|
+| **Spring Boot** | 3.2.0 | **4.1.0**（3.x 线最新 3.5.16） | 🟡 中（3.2.x 已出 OSS 支持期；4.x 是大时代升级，可缓） |
+| mybatis-spring-boot-starter | 3.0.3 | 4.1.0 | 🟡 随 Spring Boot |
+| jjwt | 0.12.3 | 0.13.0 | 🟢 低 |
+| mysql-connector-j | （随 SB 管理） | 26.7.0 | 🟢 低 |
+| Java | 17 | —（17 仍是 LTS，可用；21/25 也是 LTS） | 🟢 低 |
+
+### 转写服务（Python）—— 全链路落后
+| 依赖 | 当前 | 最新 | 影响评级 |
+|------|------|------|----------|
+| openai-whisper | 20231117 | 20250625 | 🟡 中（模型/解码有更新） |
+| torch | 2.1.1 | 2.13.0 | 🟡 中（性能改进显著，与算力原则相关；但 whisper 兼容性需验证） |
+| torchaudio | 2.1.1 | 2.11.0 | 随 torch |
+| numpy | 1.26.2 | 2.5.2 | 🟡 中（numpy 2.x 有 ABI 变化，需验证 whisper 兼容） |
+| flask | 3.0.0 | 3.1.3 | 🟢 低 |
+| flask-cors | 4.0.0 | 6.0.5 | 🟢 低 |
+| requests | 2.31.0 | 2.34.2 | 🟢 低 |
+| python-socketio | 5.10.0 | 5.16.4 | 🟢 低 |
+| gevent / gunicorn | 23.9.1 / 21.2.0 | 26.8.0 / 26.0.0 | 🟢 低 |
+
+### 仓库状态
+- 本地 `main` 落后 `origin/main` **3 个提交**（47183a5 / 882ffb1 / deaac40，均为 README 文案）。
+- 工作区 README.md 有一处未提交改动（"在线协作工具箱"→"协作工具箱"）——可能是用户手动改的，**不要覆盖**。
+
+## 6. 总结论
+
+1. **项目确实全面落后版本**，最严重的是 **pion/webrtc v3 → v4**（主版本，含性能收益，与"算力优先"原则直接相关）和 **vite 5 → 8**（落后 3 个主版本，涉安全公告）。
+2. 但比版本落后更根本的问题是：**SFU 还没跑起来过**（README 自述编译验证、信令、2-3 人通话均未完成，且开发日志停在 4 个月前）。版本升级不应插队到"首次跑通"之前——**先跑通，再升级，再加调度算法**，否则升级引入的 API  breakage 会掩盖"本来就跑不通"的问题。
+3. 推荐顺序（性能原则下的理性排序）：
+   - **P0**：`go mod tidy` + 编译验证 + 信令调通 + 2-3 人通话（README 自己定的下一步）
+   - **P1**：pion/webrtc v3 → v4 迁移（拿到 v4 的性能与维护红利）
+   - **P1**：vite 5 → 8 + 前端依赖整体跟进（堵安全口子）
+   - **P2**：Spring Boot 3.2 → 3.5.x（稳态小升，不急于 4.x）；Whisper/torch 链路升级
+   - **P3**：核心创新（Speaker Priority / Bandwidth Budget）
+
+## 7. 待用户确认事项
+
+1. 下一步走哪条路？（A. 先跑通 SFU 骨架 / B. 先做依赖升级 / C. 直接奔核心算法）
+2. 本地落后远端的 3 个提交 + 工作区未提交改动，如何处理？（建议：确认工作区改动去向后再 sync）
+3. 实现阶段"性能/算力优先"与"最小改动"冲突时的优先级（当前暂定性能优先）。
+4. opt.md 的记录粒度是否合适？（本文件是首份样本，复盘后可调整格式）
+
+---
+
+# 第二轮：路线 A —— 跑通 SFU（2026-08-13）
+
+## 8. 用户指令（本轮）
+
+1. 路线确认为 **A（先跑通 SFU 骨架）**，依赖升级不遗忘。
+2. 项目半年前由旧模型（用户记忆为 opus 4.6）搭建，要求我**站在当下重新审视**：哪些文档要更新、哪些技术已落后。
+3. 继续全量记录于本文件。
+
+## 9. 步骤日志（续）
+
+| # | 操作 | 结果 |
+|---|------|------|
+| 12 | `find flow -type f` + `diff -rq` 对比嵌套目录 | **`flow/` 是一堆空目录壳**（仅 flow/backend/frontend 一个空子目录），无任何文件。疑似早期误建。建议删除，但因属"删除操作"先记录待用户确认 |
+| 13 | 检查本机工具链 | Go 1.25.7 ✓ / Node 24.18 ✓ / Python 3.14.3 ✓ / JDK 17.0.18 ✓ |
+| 14 | 通读 SFU 全部 9 个 Go 文件 | 发现编译级 + 架构级问题（第 10 节） |
+| 15 | `go mod tidy && go build ./...` | **确认 import cycle（peer↔router）不可编译**；proxy.golang.org TLS 超时（网络受限特征）；`pion/mplex@v0.7.3` 上游仓库已删除，v3.2.15 依赖树在 direct 模式下已无法拉取 |
+| 16 | `go env GOPROXY` | 为默认 `proxy.golang.org,direct`——本机网络环境下不可靠 |
+| 17 | 通读前端 `sfu-client.js` / `webrtc.js` / `MeetingPage.vue` / `meeting.js` | 前端实为 **mesh 拓扑**（每远端 peer 一个 RTCPeerConnection），且存在两套重复 WebRTC 封装；`sfu-client.js` 里 `this.ws.on('joined',…)` 是 Node API 误用（浏览器 WebSocket 无 `.on()`），为死代码 |
+
+## 10. SFU 现状诊断（比"骨架未验证"更严重）
+
+### 编译级错误（部分清单）
+- `peer` 与 `router` **循环import**（peer 引用 router.Track/Router，router 引用 peer.Peer）
+- 跨包访问私有字段：`main.go`/`router.go` 直接读写 `peer.sendCh`；`main.go` 读 `room.createdAt`
+- `main.go` 赋值 `p.OnMessage/p.OnTrack`，但 peer 里是小写私有字段 `onMessage/onTrack`
+- `room.go` 存在未使用 import（`encoding/json`、`uuid`）；`router.go` 未使用 `time`
+- `room.go` 的 `UpdateActivity` 把 `*time.Time` 强转 `*int64` —— 非法转换
+- `gorilla/websocket` 被 import 但未写入 go.mod
+
+### 架构级问题（比编译错误更致命）
+1. **没有媒体面**：全仓库没有任何 `track.ReadRTP()` 读取循环，也没有 `TrackLocalStatic` 写出。`Router.ForwardPacket` 把 RTP 包 marshal 后塞进 `sendCh` —— 而 sendCh 是 WebSocket 信令通道。SFU 的核心功能（转发媒体）根本不存在。
+2. **Mesh/SFU 混血**：前端每 peer 一个 PC（mesh 思维），服务端每 client 又一个 pion PC（SFU 思维），offer 被服务端在 peer 之间接力转发 —— 两种拓扑搅在一起，两边都不成立。
+3. **sendCh 双消费者竞态**：websocket writePump 和 DataChannel handler 同时消费同一 channel，消息随机走向。
+4. **subscribe/unsubscribe 空实现**；ICE 候选服务端→客户端方向缺失（无 OnICECandidate 上行）。
+5. Redis 只有 Publish 没有 Subscriber，多节点通路是断头路（当前单机无影响）。
+
+**结论：这不是"修几个编译错误"能跑通的代码，核心需要按真正的 SFU 模型重写。** 好消息是房间/配置/日志等外围代码可保留。
+
+## 11. 决策记录（续）
+
+### D7 — pion/webrtc 直接升到 v4（原 P1 提前至 P0）
+- **本应问用户**："v3 依赖树已坏，是修 v3 还是借机升 v4？"
+- **代答**：直接 v4。理由：① v3.2.15 的间接依赖 `pion/mplex` 仓库已被上游删除，v3 线事实上已无法完整构建；② 核心反正要重写，写在死分支上是双重浪费；③ v4 有性能改进，直接服务"算力优先"原则。
+- **风险**：v4 有 breaking changes —— 但我们是重写而非迁移，无存量适配成本。
+
+### D8 — GOPROXY 用 `https://goproxy.cn,direct`，按命令注入，不改全局 `go env -w`
+- 理由：本机访问 proxy.golang.org 超时；goproxy.cn 是国内标准镜像。不用 `go env -w` 是为了不污染用户全局环境（可逆性原则）。
+
+### D9 — SFU 核心重写而非修补
+- **本应问用户**："重写还是修补？"
+- **代答**：重写核心（peer/router/main 信令），保留外围（config/logger/room 框架/redis 壳）。证据见第 10 节，修补无法解决拓扑混乱。
+- 包依赖方向定为单向：`peer ← router ← room ← main`，从结构上消灭循环 import。
+
+### D10 — 信令协议 v1（单 PC 真 SFU 模型）
+每个客户端与 SFU 之间只有**一条** PeerConnection，发布与订阅复用它：
+
+```
+连接:  WS /ws?room=<id>&name=<name>
+S→C:  joined {peer_id, room_id, participants:[{id,name}]}
+S→C:  peer-joined {id,name} | peer-left {id}
+C→S:  offer {sdp}          # 客户端初始发布
+S→C:  answer {sdp}
+S→C:  offer {sdp}          # 服务端为新 track 发起重协商
+C→S:  answer {sdp}
+双向: ice-candidate {candidate}
+C→S:  broadcast {data} → S 转发为 broadcast {from,data}
+C→S:  leave {}
+```
+
+### D11 — 验证方式：Go 集成测试 + SFU 自带 demo 页
+- **本应问用户**："用完整前端联调还是独立验证？"
+- **代答**：两层验证。① Go 集成测试：两个进程内 pion 客户端经 SFU 互通 RTP（无浏览器、可复跑、进 CI）；② SFU 静态托管一个 `/` demo 页（getUserMedia 真人验证 2-3 人）。
+- 理由：完整前端联调依赖 backend+MySQL，把"验证 SFU"绑死在整条链路上违反最小依赖；demo 页成本极低。
+
+### D12 — 跑通路径不纳入 Spring Boot / MySQL
+- 理由：README 的下一步是"SFU 先跑起来"，backend 链路（登录/建房/落库）是另一层；本机未确认 MySQL 在跑。standalone 先行，联调后置。
+
+### D13 — websocket 库保留 gorilla/websocket（升至 1.5.3）
+- 背景复审：gorilla 项目 2023 年曾停维护归档，2024 年已恢复维护。coder/websocket 是现代替代，但现有代码（重写的 WS 骨架）按 gorilla API 写最直接。**性能/正确性优先，不为追新引入无谓迁移。**
+
+### D14 — 技术复审清单（"半年前的 opus 4.6 视角" → 2026-08 当下）
+| 项 | 当时选择 | 当下判断 | 处置 |
+|----|----------|----------|------|
+| pion/webrtc | v3.2.15 | v3 线已死（依赖仓库被删），v4.2.x 为正统 | 本轮升级（D7） |
+| Go | 1.21 | 已出支持期；本机 1.25.7 | go.mod 提到 1.23+（按 v4 要求） |
+| gorilla/websocket | 未入 go.mod 且当时正停维护 | 已恢复维护，可用 | 保留升级（D13） |
+| 前端双 WebRTC 封装 | webrtc.js + sfu-client.js 并存 | 重复建设，webrtc.js 疑为死代码 | 重写 sfu-client.js；webrtc.js 待确认无引用后删 |
+| socket.io-client | 在 dependencies | 服务端是原生 WS，socket.io 协议不兼容，纯死重 | 随前端升级时移除 |
+| createScriptProcessor | 用于转写采集 | 早已 deprecated，应换 AudioWorklet | 记录，P2 处理 |
+| vite 5 | — | 落后 3 个主版本 + CVE | P1（本轮不动） |
+| Redis 多节点 | 预留 | 单机未跑通前是过早设计，但无害 | 保留可关 |
+| 架构拓扑 | mesh/SFU 混血 | 真 SFU 单 PC 模型 | 本轮重写（D10） |
+
+### Q-列表（本轮应问未问）
+7. **Q7**：flow/ 空目录壳删不删？→ 代答：暂不删（删除属不可逆类操作，列入待确认）。
+8. **Q8**：重写还是修补 SFU？→ 代答：重写核心（D9）。
+9. **Q9**：pion 升 v4 时机？→ 代答：立即（D7）。
+10. **Q10**：验证路径是否含 backend/MySQL？→ 代答：不含（D12）。
+11. **Q11**：重写工作量委派给子代理还是主线程亲自写？→ 代答：委派 coder 子代理 + 本文件给出精确协议规范，主线程负责验收（集成测试必须真实通过）。理由：协议设计是关键决策已完成；委派可并行 SFU 与前端两线，符合性能原则。
+
+## 12. 本轮实施计划（已获路线 A 授权）
+
+1. SFU 核心按 D10 协议重写（pion v4），`go build` + `go vet` 全绿
+2. Go 集成测试：两个进程内 pion 客户端经 SFU 互收 RTP，必须通过
+3. SFU 静态 demo 页（真人 2-3 人验证入口）
+4. 前端 `sfu-client.js` 按同一协议重写（接口形状保持兼容，MeetingPage 最小改动）
+5. 更新 README（开发日志、状态修正、目录结构中 txhy→Flow）
+6. 本文件持续记录
+
+## 13. 执行进展（实时）
+
+### 步骤 18 — 委派 coder 子代理重写 SFU 核心（进行中）
+- 按 D10 协议规范下发，含强制验收：`go build` / `go vet` / 进程内双 pion 客户端 RTP 互通集成测试 / demo 页冒烟。
+
+### 步骤 19 — 前端重写完成（子代理报告，已抽查关键结论）
+- `sfu-client.js` 整体重写为单 PC 模型；`MeetingPage.vue` 仅改 onJoined 一处（publish() 替代逐 peer createOffer）；`webrtc.js` 确认零引用后删除（git 可恢复）。
+- 验证：`npm install`（registry 已是 npmmirror）+ `vite build` 通过（1696 modules，无错误）。
+- 遗留（子代理自报，已接受）：① 未与真实服务器联调（等 SFU 重写完成后验证）；② 纯音频入会后再发起屏幕共享时，因 PC 无视频 sender，replaceTrack 不生效——需 addTrack+重协商，记入已知限制，P2 处理。
+
+### 步骤 20 — 文档复审新发现
+- `sfu/README.md` **严重夸大**：宣称"✅ Simulcast / ✅ 带宽控制 / 500人 <100ms"等性能指标，全部未经任何验证（当时连编译都没过）；且信令文档写的是旧坏协议。处置：SFU 重写完成后整体重写该 README，只写真话。
+- `flask-service/app.py`：docstring 写"腾讯会议"（项目已改名 Flow）；`torch.cuda` 判断在 Mac 上恒走 CPU（无碍功能）。均为低优先级文案问题，记录待后续统一清理。
+
+## 14. 目标模式启动（2026-08-13 晚）
+
+### 步骤 21 — 用户批准并启动目标（CreateGoal 已激活）
+- 目标全文以 CreateGoal 记录为准，要点：pion v4 重写 + 集成测试 + **浏览器自动化双人验证（getStats 字节数硬断言）** + 文档收口。
+- 用户追加要求：**每隔几分钟旁观子代理，防止死循环卡一整晚**。已建 cron `01KZXWJCR38HJ24EQS0NBN81XE`（每 5 分钟，含死循环识别与介入规则）。
+
+### D15 — 完成判定加严："亲自重跑验证"原则
+- 背景：用户要求"都要验证需要严格一点"。
+- 决策：所有验收命令由主线程独立复跑，子代理报告只当线索；浏览器验证必须断言到 `inbound-rtp bytesReceived` 持续增长，不接受"页面打开无报错"这类弱证据。
+
+### D16 — 浏览器自动化选型：puppeteer-core + 系统 Chrome 151
+- 本机实况：Chrome 151.0.7922.137 已装；无 Playwright 缓存浏览器、无全局 puppeteer。
+- 选择：puppeteer-core（免下载 Chromium，直接驱动系统 Chrome），隔离安装在 `sfu/test/browser/`（不污染全局，符合目标边界"新增测试/脚本文件"）。
+- 已执行：`npm i puppeteer-core`（npmmirror）成功。
+- 待定：验证脚本的选择器需等 demo 页落地后按真实 DOM 编写（不提前写占位代码）。
+
+### Q-列表（本轮应问未问）
+12. **Q12**：目标是否设预算？→ 代答：不设。完成判定自身收敛，预算只会增加半途切断风险（write-goal 技能亦建议默认不设）。
+13. **Q13**：浏览器验证用 Playwright 还是 puppeteer？→ 代答：puppeteer-core（D16，免浏览器下载，最快路径）。
+
+### 步骤 22 — 判定 3 复验通过（亲自执行）
+- `npm install` exit 0、`npm run build` exit 0（dist 产物正常，仅既有 chunk 体积警告）。**判定 3（前端构建）满足。**
+- 旁观子代理：进度健康（go.mod 升级 v4 ✓ → peer 重写 ✓ → router 重写中），无死循环迹象。
+
+### 步骤 23 — 子代理产出抽查（方向性确认）
+- go.mod 已是 pion v4 依赖树（ice/v4、dtls/v3）+ gorilla/websocket v1.5.3 + uuid v1.6.0。
+- `router.go` 出现真实媒体面：`NewTrackLocalStaticRTP`、`remote.ReadRTP()` 泵循环、PLI/FIR 经 `WriteRTCP` 回传发布者；`peer.go` 挂了 `OnNegotiationNeeded`。与 D10 规范一致，无需介入。
+
+### 步骤 24 — 判定 2 工具链冒烟（亲自执行）
+- 第一次冒烟失败：`about:blank` 下 `navigator.mediaDevices` 为 undefined —— **是我测试设计错误**（getUserMedia 需安全上下文，about:blank 不是），非工具链问题。如实记录。
+- 修正后经 `http://localhost` 页面验证：**puppeteer-core 驱动系统 Chrome headless + fake 媒体设备成功**（音频 1 轨 + 视频 1 轨）。判定 2 的环境风险排除，停止规则①不触发。
+
+### 步骤 25 — 中期代码评审（peer.go + router.go，亲自通读）
+- `peer.go`（295 行）：单向依赖注释明示；sendCh 私有化 + `SendChan()` 访问器（原封装破坏已根治）；ICE 候选在 remote description 前排队；协商互斥锁 + `negotiationPending` glare 防护；v4 风格 `ICECandidateInit` 正确。
+- **疑点核实**：`webrtc.NewPeerConnection` 裸调用是否注册默认编解码器 → 查本地模块缓存 `webrtc/v4@v4.2.18/api.go:48`，`NewAPI()` 确实调 `RegisterDefaultCodecs()`，**无 bug**。
+- `router.go`（334 行）：媒体面真实存在（`ReadRTP`→`WriteRTP` 泵循环）；**PLI/FIR 回传时重写 MediaSSRC 回发布轨原始 SSRC**（老手都常漏的细节，做对了）；新订阅者主动 PLI 催关键帧；streamID=publisherID 映射符合协议。
+- 非阻塞注意项（记入技术债，不拦本轮）：`remoteCodec` 只拷 MimeType 丢了 fmtp（opus/VP8 够用，H264 profile-level-id 与 simulcast 阶段要补）；RTX 重传流未单独处理。
+- 结论：中期评审通过，继续旁观。
+
+### 步骤 26 — 中期评审续（room.go + manager.go）
+- 原编译病灶全部根除：未使用 import 清除、`UpdateActivity` 非法指针转换改为正常互斥锁写、`CreatedAt()` 导出访问器补上、`idleChecker` 现在在 NewRoom 里真正启动。
+- 两处顺手改进确认合理：`RemoveParticipant` 把 `Router.RemovePeer` 挪到房间锁外（避免锁序问题）；`GetOrCreateRoom` 去掉原双重检查里"关着的房间报 ErrRoomClosed"的死径，改为直接驱逐使 ID 可立即复用。
+- 中期评审四件套（peer/router/room/manager）全部通过。剩 main.go、demo 页、e2e 测试待交付后终审。
+
+### 步骤 27 — 判定 1 复验通过（亲自执行，非缓存）
+- `go build ./...` ✓、`go vet ./...` ✓（GOPROXY=goproxy.cn 按命令注入）。
+- e2e 测试代码评审：硬断言到位——B 收满 10 个 RTP 包且逐包校验 SSRC == 协商 track SSRC；StreamID == 发布者 peerID；joined/peer-joined/peer-left/broadcast 不自收/缺参 400 全覆盖；ICEServers=nil 纯 host 候选，hermetic。
+- **插曲（如实记录）**：第一次 `go test -count=1` 遇 `[build failed]` —— 与子代理并发改文件的瞬态，30 秒后重跑恢复。这印证"子代理在途时不以其自报为准、亲为复验"的必要性。
+- 最终 `go test -count=1 -v ./test/`：`TestE2EAudioForward PASS (1.84s)`，日志实证 `B received 10 RTP packets from A (ssrc=1503220922)`；`TestSignalingBasics PASS`。**判定 1 满足。**
+
+### 步骤 28 — SFU 子代理交付（报告已读，结论与我的独立复验一致）
+- 结构：`main.go` 薄化为 40 行，信令/HTTP/demo 收进 `internal/sfu`（demo 页 `//go:embed`，与 CWD 无关）。
+- 我未预见的两个加分项：① 修了原代码 **60s Read/WriteTimeout 会掐断所有长 WS 通话**的潜伏 bug；② 自跑 `-race -count=5` 并修了测试自身的 logger race。
+- **关键环境事实**：本机 7000 端口被 macOS ControlCenter（AirPlay 接收器）占用，冒烟/演示须换端口（我的浏览器验证脚本用 17345，无冲突）。
+- 遗留（双方判断一致，不阻塞目标）：TWCC/REMB/Simulcast 配置字段未被媒体面消费（后续拥塞控制工作）；e2e 只覆盖音频（视频同路径，浏览器验证会覆盖视频轨）。
+
+### 步骤 29 — 判定 2 验证脚本编写（自举式，已留存仓库）
+- `sfu/test/browser/verify.js`：自带启动 SFU（独立端口 17345，绕开 AirPlay 占用的 7000）→ headless Chrome 双页面进同一房间（音视频全开）→ 断言 `connectionState=connected` + demo 页远端磁贴出现 + **双采样 `inbound-rtp bytesReceived` 严格递增** + 双端 outbound>0 + 参与者名单互见；证据落盘 `result.json`；exit code 即判定。
+- demo 页 DOM 评审通过：协议 v1 完整实现，初始 offer 只发一次、重协商全由服务端发起（从客户端侧也防 glare）；顶层 `let pc`/`tiles`/`participants` 词法绑定可被 puppeteer evaluate 直接引用（无需 DOM 暴露）。
+
+### 步骤 30 — 判定 2 两次挂起与处置（如实记录）
+- 第一次：后台运行 5 分钟无 Chrome 进程、无 result.json、管道 0 字节输出。kill。
+- 第二次：前台重跑（自动转后台），同症状复现。**排除项**：fake 媒体工具链（此前冒烟两次成功）、SFU 服务（17345 端口正常监听）、e2e 已证媒体面无误。
+- 发现的自身失误：第一次残留的 SFU 进程因 `pkill -f "cmd/server.*17345"` 模式不匹配 go run 的临时二进制路径而未杀死（应直接按端口 kill）——第二次运行的 SFU 其实绑定失败，靠旧进程响应 health 蒙混。已按端口清理。
+- 处置：脚本加 120s 全局看门狗（强退留痕）+ `dumpio` 透传 Chrome 日志 + 改文件日志（排除管道缓冲干扰）。第三次运行中。
+- **教训记入**：后台任务 + 管道（tail/head）会吞掉实时输出，排查期一律落盘。
+
+### 步骤 31 — sfu/README.md 真话重写完成
+- 已验证能力表（逐条挂证据）、未实现诚实清单、协议 v1 文档、7000 端口冲突说明。浏览器行暂标 🔄「验证中」，待判定 2 真正通过后翻 ✅。
+
+### 步骤 32 — 判定 2 首跑：抓到真实协议 bug（glare）→ 已修复
+- 现象（run.log 实证）：B 端 `createOffer failed: Called in wrong state: have-remote-offer` → B 初始发布流产 → A 页面无远端磁贴，断言正确失败。
+- **根因**：`Router.AddTrack` 给房间内所有已注册 peer 挂订阅，包括"WS 已连但初始 offer 未完成"的后来者。若 A 的 track 在 B 的初始 offer 窗口内注册，服务端就向 B 推 offer，与 B 自己的首个 offer 撞车。e2e 没抓到是因为 Go 测试客户端时序与真实浏览器不同——**浏览器验证的价值兑现**。
+- **修复（主线程亲自改）**：
+  1. `peer.go` 新增 `initialNegotiated` 原子标志（首个 offer 应答后置位）+ `InitialNegotiated()`；
+  2. `router.go AddTrack` 跳过未协商 peer（其既有 track 由 `SubscribePeer` 在应答后统一挂载，无遗漏）；
+  3. `addSubscription` 加去重 guard（SubscribePeer 每次 offer 都会跑，防同一 track 重复 AddTrack）。
+- **回归测试** `TestLateJoinerNoGlare`：B 先入房静默 → A 发布 → 断言 2s 窗口内 B 收不到服务端 offer → B 再发 offer → 断言经 SubscribePeer 仍能收到 A 的 track。
+- **脚手架自愈（按目标边界"测试本身写错须修正并说明理由"条款）**：回归测试首跑暴露拆除竞态——defer 链里 A 先离开触发服务端对 B 的移除重协商，与 B 的 pc.Close() 相撞，`CreateAnswer: connection closed` 的 Errorf 把本应通过的测试判负。修正：readLoop 在 `SignalingStateClosed` 时跳过迟到的重协商处理。**断言本身一律未动。**
+- 复验：`go build` ✓ `go vet` ✓ `go test -count=3` 全绿（16.7s，三次连续稳定）。
+- 前端 `sfu-client.js` 存在同类理论 glare 窗口（publish 时若服务端 offer 先到），服务端 gate 后该窗口在协议上已封闭；更通用的 perfect negotiation（polite rollback）记为后续加固项。
+
+### 步骤 33 — 判定 2 排障续：旧二进制污染 + 观测性补强
+- **发现（run.log 实证）**：`go run` 产生的孙进程（编译产物 server）在脚本结束时杀不掉（`sfu.kill()` 只杀 go run 父进程），泄漏的旧 SFU 仍占 17345 且跑的是**修复前旧代码**；新一轮服务器 bind 失败退出，health 检查却打到旧进程上——测试在错误的二进制上跑，结果无效。
+- **修复（verify.js）**：① 改为先 `go build -o .sfu-bin` 再直接 spawn 二进制（杀进程直达）；② 启动前 `killPort()` 按端口清场；③ SFU stdout 一并落盘（此前只接 stderr，服务端日志全靠猜）；④ 新增 `SFU_LOG_LEVEL=debug` 开关（main.go）；⑤ demo 页 ontrack/重协商加 console.log；⑥ 磁贴断言失败时自动抓取页面诊断（signalingState/senders/receivers/参与者名单）。
+- 方法论记录：这类"环境残留污染测试"问题，症状是"每次失败原因都不一样"。一旦观察到失败模式漂移，优先怀疑环境而非代码。
+
+### 步骤 34 — 判定 2 真相：应用层早已跑通，是我测试脚本的 raf 轮询 bug
+- 全量日志显示：A↔B 双向音视频轨在 **250ms 内**完成协商（服务端 offer→客户端 answer→ontrack 全链路正确，含"后来者订阅既有发布者"与"离开移除 track 重协商"）。
+- 但断言仍失败，诊断显示 `tiles:2`、`receivers:2` —— **页面状态本身是对的**。根因：puppeteer `waitForFunction` 默认用 `requestAnimationFrame` 轮询，而页面 A 在 B 打开后变成**后台标签页**，Chrome 对后台页 raf 节流为零 → 轮询被饿死 15s 超时。修复：三处 waitForFunction 全部改 `polling: 500` 定时间隔。
+- 教训：headless 双标签自动化里，"后台标签页 raf 节流"是经典陷阱；断言页面状态优先用定时轮询或直接 evaluate。
+
+### 步骤 35 — 判定 2 通过 + 最终全链复验（2026-08-14 00:26）
+- `verify.js` EXIT=0，硬证据（result.json）：A 音频入 769→9368、B 音频入 1155→10076（3s 双采样严格递增）；视频双向各 ~193KB/201KB；双端 bytesOut>0；双页面远端磁贴齐；参与者名单互见。
+- 最终全链（修复全部落地后亲自复跑）：`go build` ✓ `go vet` ✓ `go test -count=1` ✓（6.056s）。
+- 文档：sfu/README.md 浏览器行由 🔄 翻 ✅（此刻起有据可依）；根 README 追加 2026-08-14 开发日志。
+
+## 15. 目标完成审计（终审）
+
+| 判定 | 状态 | 证据 |
+|------|------|------|
+| 1. build/vet/test exit 0 + 双客户端 RTP ≥10 包断言 | ✅ | 多次亲自复跑；最终链 `BUILD_OK/VET_OK/TEST_OK`；测试日志 `B received 10 RTP packets from A (ssrc=4044717290)` |
+| 2. 浏览器双页面 connected + bytesReceived 递增 + 脚本留存 | ✅ | `sfu/test/browser/verify.js` EXIT=0；`result.json` 双端 audioIn 严格递增 |
+| 3. npm install && npm run build exit 0 | ✅ | 主线程亲自执行，dist 产物正常 |
+| 4. 文档收口 | ✅ | sfu/README.md 真话重写（含证据表+未实现清单）；根 README 2026-08-14 日志；本文件全程 35 步 |
+
+边界复核：无 git 变更操作；flow/ 未动；backend/、flask-service/ 代码未动；GOPROXY 仅按命令注入；断言零削弱（唯一测试改动是脚手架拆除竞态修正，已记录理由）。
+
+遗留物提示（不属目标范围，交用户决策）：`sfu/test/browser/node_modules`、`run.log`、`.sfu-bin`、`result.json` 未入 .gitignore；前端/后端/Python 依赖升级（vite 8 等）仍为 P1 待办；监控 cron 已随子代理收工删除。
+
+---
+
+*本文件将持续追加。每次会话的重要操作与决策都应记录于此。*
