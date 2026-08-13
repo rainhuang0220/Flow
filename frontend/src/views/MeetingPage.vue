@@ -274,9 +274,10 @@ async function initSFUClient() {
       console.log('Joined SFU room:', data)
       meetingStore.isConnected = true
 
-      // 初始化本地流
+      // 初始化本地流并通过唯一 PC 发布
       try {
         await sfuClient.initLocalStream(false, true)
+        await sfuClient.publish()
 
         // 开始音频录制用于转录
         if (room.value?.isRecording) {
@@ -287,16 +288,14 @@ async function initSFUClient() {
         ElMessage.warning('无法获取麦克风，请检查权限设置')
       }
 
-      // 与现有参与者建立连接
+      // 记录现有参与者（订阅由 SFU 通过重协商推送，无需逐 peer 建连）
       if (data.participants) {
         for (const p of data.participants) {
           if (p.id !== sfuClient.localPeerId) {
-            const participant = {
+            participants.value.push({
               userId: p.id,
               displayName: p.name
-            }
-            participants.value.push(participant)
-            await sfuClient.createOffer(p.id)
+            })
           }
         }
       }

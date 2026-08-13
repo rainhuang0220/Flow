@@ -1,6 +1,7 @@
 /**
  * SFU Client - 自研 SFU 的前端客户端
- * 负责与 SFU 服务器通信，处理 WebRTC 信令
+ * 真 SFU 单 PC 模型：每个客户端与 SFU 之间只有一条 RTCPeerConnection，
+ * 发布与订阅复用它。远端流通过服务器设置的 streamID（= 发布者 peerID）关联参与者。
  */
 
 export class SFUClient {
@@ -12,8 +13,10 @@ export class SFUClient {
     this.ws = null
     this.pc = null
     this.localStream = null
+    this.localPeerId = null
     this.remoteStreams = new Map()
-    this.pendingCandidates = new Map()
+    // 远端 description 设置之前收到的下行 ICE 候选先排队
+    this.pendingCandidates = []
 
     this.onJoined = options.onJoined || (() => {})
     this.onLeft = options.onLeft || (() => {})
@@ -23,7 +26,6 @@ export class SFUClient {
     this.onError = options.onError || (() => {})
     this.onMessage = options.onMessage || (() => {})
 
-    this.peerConnections = new Map()
     this.config = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
@@ -34,6 +36,8 @@ export class SFUClient {
 
   async connect() {
     return new Promise((resolve, reject) => {
+      let settled = false
+
       try {
         const url = `${this.sfuUrl}?room=${this.roomId}&name=${encodeURIComponent(this.name)}`
         this.ws = new WebSocket(url)
@@ -45,7 +49,12 @@ export class SFUClient {
         this.ws.onmessage = async (event) => {
           try {
             const msg = JSON.parse(event.data)
-            await this.handleMessage(msg)
+            await this.handleMessage(msg, () => {
+              if (!settled) {
+                settled = true
+                resolve()
+              }
+            })
           } catch (e) {
             console.error('Failed to handle message:', e)
           }
@@ -54,64 +63,62 @@ export class SFUClient {
         this.ws.onerror = (error) => {
           console.error('WebSocket error:', error)
           this.onError(error)
+          if (!settled) {
+            settled = true
+            reject(error)
+          }
         }
 
         this.ws.onclose = () => {
           console.log('SFU WebSocket closed')
           this.onLeft()
+          if (!settled) {
+            settled = true
+            reject(new Error('WebSocket closed before joined'))
+          }
         }
-
-        this.ws.on('joined', (data) => {
-          this.localPeerId = data.peer_id
-          this.onJoined(data)
-          resolve()
-        })
       } catch (error) {
         reject(error)
       }
     })
   }
 
-  async handleMessage(msg) {
+  async handleMessage(msg, onJoinedReceived = () => {}) {
     switch (msg.type) {
       case 'joined':
+        this.localPeerId = msg.data.peer_id
         this.onJoined(msg.data)
+        onJoinedReceived()
         break
 
-      case 'left':
+      case 'peer-joined':
+        this.onPeerJoined(msg.data)
+        break
+
+      case 'peer-left':
         this.handlePeerLeft(msg.data)
         break
 
       case 'offer':
-        await this.handleOffer(msg)
+        // 服务端为新订阅 track 发起的重协商
+        await this.handleOffer(msg.data)
         break
 
       case 'answer':
-        await this.handleAnswer(msg)
+        await this.handleAnswer(msg.data)
         break
 
       case 'ice-candidate':
-        await this.handleIceCandidate(msg)
-        break
-
-      case 'track-added':
-        this.handleTrackAdded(msg)
-        break
-
-      case 'track-removed':
-        this.handleTrackRemoved(msg)
+        await this.handleIceCandidate(msg.data)
         break
 
       case 'broadcast':
         this.onMessage(msg.from, msg.data)
         break
 
-      case 'participant':
-        if (msg.event === 'joined') {
-          this.onPeerJoined(msg.data)
-        } else if (msg.event === 'left') {
-          this.handlePeerLeft(msg.data)
-        }
+      case 'error':
+        console.error('SFU server error:', msg.data?.message)
+        this.onError(new Error(msg.data?.message || 'SFU error'))
         break
 
       default:
@@ -142,126 +149,118 @@ export class SFUClient {
     }
   }
 
-  createPeerConnection(peerId) {
-    if (this.peerConnections.has(peerId)) {
-      return this.peerConnections.get(peerId)
+  createPeerConnection() {
+    if (this.pc) {
+      return this.pc
     }
 
     const pc = new RTCPeerConnection(this.config)
-    this.peerConnections.set(peerId, pc)
-
-    if (this.localStream) {
-      this.localStream.getTracks().forEach(track => {
-        pc.addTrack(track, this.localStream)
-      })
-    }
+    this.pc = pc
 
     pc.onicecandidate = (event) => {
       if (event.candidate) {
-        this.sendIceCandidate(peerId, event.candidate)
+        this.send({
+          type: 'ice-candidate',
+          data: {
+            candidate: event.candidate
+          }
+        })
       }
     }
 
     pc.ontrack = (event) => {
-      const [stream] = event.streams
+      // 服务器为每个转发 track 设置 streamID = 发布者 peerID
+      const stream = event.streams[0]
+      const peerId = stream?.id
+      if (!peerId) {
+        console.warn('Received track without stream id, cannot map to peer')
+        return
+      }
       this.remoteStreams.set(peerId, stream)
       this.onRemoteStream(peerId, stream)
     }
 
     pc.onconnectionstatechange = () => {
-      console.log(`Connection state with ${peerId}: ${pc.connectionState}`)
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-        this.peerConnections.delete(peerId)
-        this.remoteStreams.delete(peerId)
+      console.log(`SFU connection state: ${pc.connectionState}`)
+      if (pc.connectionState === 'failed') {
+        this.onError(new Error('PeerConnection failed'))
+      } else if (pc.connectionState === 'closed') {
+        this.remoteStreams.clear()
       }
     }
 
     return pc
   }
 
-  async createOffer(peerId) {
-    const pc = this.createPeerConnection(peerId)
+  // 初始发布：把本地 track 加入唯一 PC 并发送 offer
+  async publish() {
+    const pc = this.createPeerConnection()
+
+    if (this.localStream) {
+      const senders = pc.getSenders()
+      this.localStream.getTracks().forEach(track => {
+        if (!senders.some(s => s.track === track)) {
+          pc.addTrack(track, this.localStream)
+        }
+      })
+    }
+
     const offer = await pc.createOffer()
     await pc.setLocalDescription(offer)
 
     this.send({
       type: 'offer',
-      to: peerId,
       data: {
-        sdp: offer
+        sdp: pc.localDescription
       }
     })
-
-    return offer
   }
 
-  async handleOffer(msg) {
-    const { from, from_name, sdp } = msg.data
-
-    const pc = this.createPeerConnection(from)
-    await pc.setRemoteDescription(new RTCSessionDescription(sdp))
+  async handleOffer(data) {
+    const pc = this.createPeerConnection()
+    await pc.setRemoteDescription(new RTCSessionDescription(data.sdp))
+    await this.flushPendingCandidates()
 
     const answer = await pc.createAnswer()
     await pc.setLocalDescription(answer)
 
     this.send({
       type: 'answer',
-      to: from,
       data: {
-        sdp: answer
+        sdp: pc.localDescription
       }
     })
   }
 
-  async handleAnswer(msg) {
-    const { from, sdp } = msg.data
-    const pc = this.peerConnections.get(from)
-    if (pc) {
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp))
+  async handleAnswer(data) {
+    if (!this.pc) return
+    await this.pc.setRemoteDescription(new RTCSessionDescription(data.sdp))
+    await this.flushPendingCandidates()
+  }
+
+  async handleIceCandidate(data) {
+    const candidate = data.candidate
+    if (!candidate) return
+
+    if (this.pc && this.pc.remoteDescription) {
+      await this.pc.addIceCandidate(new RTCIceCandidate(candidate))
+    } else {
+      this.pendingCandidates.push(candidate)
     }
   }
 
-  async sendIceCandidate(to, candidate) {
-    this.send({
-      type: 'ice-candidate',
-      to,
-      data: {
-        candidate: candidate
-      }
-    })
-  }
-
-  async handleIceCandidate(msg) {
-    const { from, candidate } = msg.data
-    const pc = this.peerConnections.get(from)
-
-    if (pc && pc.remoteDescription) {
-      await pc.addIceCandidate(new RTCIceCandidate(candidate))
-    } else {
-      if (!this.pendingCandidates.has(from)) {
-        this.pendingCandidates.set(from, [])
-      }
-      this.pendingCandidates.get(from).push(candidate)
+  async flushPendingCandidates() {
+    if (!this.pc) return
+    while (this.pendingCandidates.length > 0) {
+      const candidate = this.pendingCandidates.shift()
+      await this.pc.addIceCandidate(new RTCIceCandidate(candidate))
     }
   }
 
   handlePeerLeft(data) {
     const peerId = data.id || data
-    const pc = this.peerConnections.get(peerId)
-    if (pc) {
-      pc.close()
-      this.peerConnections.delete(peerId)
-    }
     this.remoteStreams.delete(peerId)
     this.onPeerLeft(peerId)
-  }
-
-  handleTrackAdded(data) {
-    console.log('Track added:', data)
-  }
-
-  handleTrackRemoved(data) {
-    console.log('Track removed:', data)
   }
 
   send(message) {
@@ -295,8 +294,8 @@ export class SFUClient {
       this.localStream.addTrack(track)
     }
 
-    for (const [peerId, pc] of this.peerConnections) {
-      const sender = pc.getSenders().find(s => s.track?.kind === 'video')
+    if (this.pc) {
+      const sender = this.pc.getSenders().find(s => s.track?.kind === 'video')
       if (sender) {
         await sender.replaceTrack(track)
       }
@@ -328,13 +327,6 @@ export class SFUClient {
   }
 
   async stopScreenShare() {
-    if (this.localStream) {
-      const videoTrack = this.localStream.getVideoTracks()[0]
-      if (videoTrack) {
-        videoTrack.stop()
-      }
-    }
-
     const cameraStream = await navigator.mediaDevices.getUserMedia({
       video: {
         width: { ideal: 1280 },
@@ -344,16 +336,17 @@ export class SFUClient {
 
     const cameraTrack = cameraStream.getVideoTracks()[0]
     await this.replaceVideoTrack(cameraTrack)
-
-    cameraStream.getTracks().forEach(t => t.stop())
   }
 
   disconnect() {
-    for (const [peerId, pc] of this.peerConnections) {
-      pc.close()
+    this.send({ type: 'leave' })
+
+    if (this.pc) {
+      this.pc.close()
+      this.pc = null
     }
-    this.peerConnections.clear()
     this.remoteStreams.clear()
+    this.pendingCandidates = []
 
     if (this.localStream) {
       this.localStream.getTracks().forEach(track => track.stop())
