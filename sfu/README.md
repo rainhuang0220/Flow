@@ -1,231 +1,91 @@
-# TXHY SFU - 自研 WebRTC SFU 服务器
+# Flow SFU — 自研 WebRTC SFU 服务器
 
-基于 Go + Pion WebRTC 实现的自主可控 SFU 服务器，支持大规模多人实时音视频会议。
+基于 Go + pion/webrtc **v4** 的纯 Go SFU。每个客户端与服务器之间只有**一条** PeerConnection，发布与订阅复用它。
 
-## 核心特性
+> 本文档只描述**已验证**的能力。验证证据：`go test ./test/`（进程内双客户端 RTP 互通）与 `test/browser/verify.js`（真实 Chrome 双页面端到端）。未验证的功能一律列在"尚未实现"一节。
 
-- ✅ **100% 自主研发** - 基于 pion/webrtc 库，从零构建，不依赖任何外部 SDK
-- ✅ **水平扩展** - Redis PubSub 支持多节点分布式部署
-- ✅ ** Simulcast 支持** - 多码率自适应，适配不同网络条件
-- ✅ **带宽控制** - TWCC + REMB 拥塞控制
-- ✅ **高并发** - 单房间支持 500+ 参与者
-- ✅ **低延迟** - 优化的路由算法，最小化转发延迟
+## 当前状态（2026-08-14）
 
-## 架构设计
+| 能力 | 状态 | 证据 |
+|------|------|------|
+| 编译 / vet / 集成测试 | ✅ 通过 | `go build/vet/test ./...` exit 0 |
+| 双客户端音频经 SFU 互通 | ✅ 通过 | `TestE2EAudioForward`：B 收满 10 个 RTP 包、SSRC 逐包校验 |
+| 信令协议 v1（join/offer/answer/ICE/broadcast/leave） | ✅ 通过 | `TestSignalingBasics` |
+| 浏览器双页面真实通话（demo 页） | ✅ 通过 | `test/browser/verify.js`（headless Chrome + getStats 字节数断言，证据 `result.json`） |
+| 信令→媒体重协商（服务端发起，防 glare） | ✅ 通过 | 同上两条覆盖 |
+| PLI/FIR 回传（SSRC 重写）、新订阅者催关键帧 | ✅ 实现已验证 | 集成测试/浏览器验证间接覆盖 |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        Client (WebRTC)                      │
-└─────────────────────────────────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────┐
-│                      SFU Node (Go)                          │
-│  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐         │
-│  │  Room   │  │  Peer   │  │ Router  │  │  Track  │         │
-│  │Manager  │  │Manager  │  │(Forward)│  │ Manager │         │
-│  └─────────┘  └─────────┘  └─────────┘  └─────────┘         │
-└─────────────────────────────────────────────────────────────┘
-                                │
-                                ▼ (可选)
-┌─────────────────────────────────────────────────────────────┐
-│                        Redis Cluster                         │
-│                    (PubSub + 状态同步)                        │
-└─────────────────────────────────────────────────────────────┘
-```
+## 尚未实现（诚实清单）
 
-## 核心组件
-
-### 1. Room Manager (房间管理器)
-- 房间创建、销毁
-- 参与者管理
-- 空闲超时检测
-
-### 2. Peer Manager (对等端管理器)
-- WebRTC PeerConnection 管理
-- ICE 信令处理
-- SDP offer/answer 交换
-
-### 3. Router (路由器)
-- 媒体流路由转发
-- Simulcast 层选择
-- 带宽估计 (TWCC/REMB)
-
-### 4. Track Manager (轨道管理器)
-- 音视频轨追踪
-- Mute 状态管理
-- 订阅关系维护
-
-## 性能指标
-
-| 指标 | 数值 |
-|------|------|
-| 单房间最大人数 | 500 |
-| 单服务器最大房间 | 10,000 |
-| 音频延迟 | < 100ms |
-| 视频延迟 | < 200ms |
-| CPU 利用率 | ~20% per 100 users |
+- Simulcast 多码率转发（config 里 `SimulcastLayers` 字段暂未消费）
+- 拥塞控制（`TWCCEnabled/REMBEnabled` 字段暂未消费；RTCP 目前只转发 PLI/FIR）
+- ICE restart / 断线重连
+- 录制、 Speaker Priority 调度、Bandwidth Budget
+- Redis 多节点：只有 Publish 通路，无 Subscriber，属预留断头路（单机无影响）
+- `remoteCodec` 只复制 MimeType（丢 fmtp 参数）；RTX 重传流未单独处理——基础音视频够用，H264/simulcast 阶段需补
 
 ## 快速开始
 
-### 环境要求
-- Go 1.21+
-- Redis 6.0+ (可选，用于分布式)
-
-### 编译运行
+要求：Go 1.24+（本机验证工具链 go1.25.7）。国内网络建议 `GOPROXY=https://goproxy.cn,direct`。
 
 ```bash
 cd sfu
-go mod tidy
-go run cmd/server/main.go -port 7000
+GOPROXY=https://goproxy.cn,direct go run ./cmd/server -port 7100
 ```
 
-### 配置
+**端口注意**：macOS 默认用 7000 会与 ControlCenter（AirPlay 接收器）冲突。要么换端口（如 7100），要么在 系统设置 → 通用 → 隔空播放与连续互通 中关闭"隔空播放接收器"。
 
-通过环境变量配置：
+打开浏览器访问 `http://localhost:7100/`：输入房间号 + 昵称（可勾选摄像头），**开两个标签页进同一房间即可双向通话**。
+
+## 测试
 
 ```bash
-export SFU_PORT=7000
-export REDIS_HOST=localhost
-export REDIS_PORT=6379
-export MAX_PARTICIPANTS=500
+# 集成测试：进程内双 pion 客户端经 SFU 互收 RTP
+GOPROXY=https://goproxy.cn,direct go test -count=1 -v ./test/
+
+# 浏览器端到端：headless Chrome 双页面 + getStats 字节数硬断言
+# （需要本机装有 Chrome；脚本自动启动/关闭 SFU，证据写 result.json）
+cd test/browser && npm install && node verify.js
 ```
 
-## API 接口
-
-### WebSocket 信令
-
-连接地址: `ws://localhost:7000/ws?room={room_id}&name={user_name}`
-
-#### 消息格式
-
-```json
-{
-  "type": "offer|answer|ice-candidate|subscribe|unsubscribe|broadcast",
-  "from": "peer_id",
-  "to": "target_peer_id",
-  "data": {}
-}
-```
-
-#### 事件
-
-| 事件 | 描述 |
-|------|------|
-| joined | 成功加入房间 |
-| left | 有人离开 |
-| offer | 收到 WebRTC offer |
-| answer | 收到 WebRTC answer |
-| ice-candidate | 收到 ICE 候选 |
-| track-added | 有新轨道发布 |
-| track-removed | 有轨道移除 |
-| broadcast | 广播消息 |
-
-### HTTP API
-
-#### 健康检查
-```
-GET /health
-```
-
-#### 房间列表
-```
-GET /api/rooms
-```
-
-#### 创建房间
-```
-POST /api/room/create
-Content-Type: application/json
-
-{"name": "Meeting Name"}
-```
-
-## 与前端集成
-
-前端使用 pion/webrtc 或标准 WebRTC API：
-
-```javascript
-const pc = new RTCPeerConnection({
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-});
-
-const ws = new WebSocket('ws://localhost:7000/ws?room=ROOMID&name=USERNAME');
-
-ws.onmessage = async (event) => {
-  const msg = JSON.parse(event.data);
-
-  switch (msg.type) {
-    case 'joined':
-      // 创建 offer
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      ws.send(JSON.stringify({
-        type: 'offer',
-        to: msg.data.peer_id,
-        sdp: offer
-      }));
-      break;
-
-    case 'offer':
-      await pc.setRemoteDescription(msg.data.sdp);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      ws.send(JSON.stringify({
-        type: 'answer',
-        to: msg.data.from,
-        sdp: answer
-      }));
-      break;
-
-    case 'answer':
-      await pc.setRemoteDescription(msg.data.sdp);
-      break;
-
-    case 'ice-candidate':
-      pc.addIceCandidate(msg.data.candidate);
-      break;
-  }
-};
-
-pc.ontrack = (event) => {
-  const [stream] = event.streams;
-  document.querySelector('video').srcObject = stream;
-};
-```
-
-## 分布式部署
+## 架构
 
 ```
-                    ┌─────────────┐
-                    │   Nginx     │
-                    │  (LB/WSS)   │
-                    └──────┬──────┘
-                           │
-         ┌─────────────────┼─────────────────┐
-         │                 │                 │
-    ┌────▼────┐       ┌────▼────┐       ┌────▼────┐
-    │ SFU 1  │       │ SFU 2  │       │ SFU 3  │
-    │ :7000  │       │ :7001  │       │ :7002  │
-    └────┬────┘       └────┬────┘       └────┬────┘
-         │                 │                 │
-         └─────────────────┼─────────────────┘
-                           │
-                    ┌──────▼──────┐
-                    │    Redis    │
-                    │  (PubSub)  │
-                    └────────────┘
+client A ─┐                         ┌── TrackLocalStaticRTP ──▶ client B
+          │ WS 信令 + 1 条 PC        │
+          ▼                         ▼
+        Server (internal/sfu) ──▶ Room ──▶ Router（媒体面）
+                                          ├─ forwardLoop: ReadRTP → WriteRTP
+                                          └─ forwardRTCP: PLI/FIR 改写 SSRC 回传发布者
 ```
 
-启动多个 SFU 节点，通过 Redis PubSub 实现房间状态同步。
+包依赖单向：`peer ← router ← room ← sfu ← main`（循环 import 已消灭）。
 
-## 未来优化方向
+- `internal/peer`：单条 PeerConnection 封装；信令发送队列（仅信令）；协商互斥锁 + glare 防护；ICE 候选在 remote description 就绪前排队。
+- `internal/router`：track 分发。为每个订阅者建 `TrackLocalStaticRTP`（**streamID = 发布者 peerID**，客户端据此把流关联到参与者）。
+- `internal/room`：参与者管理、空闲房间回收。
+- `internal/sfu`：信令 v1 + HTTP API + demo 页（embed）。
+- `pkg/redis`：可选预留，连接失败自动降级为单机模式。
 
-1. **SFU 节点健康检测** - 自动剔除故障节点
-2. **智能路由** - 根据用户地理位置选择最优节点
-3. **录制服务** - 支持会议录制存储
-4. **实时转写** - 集成 Whisper 语音转写
+## 信令协议 v1
+
+连接：`ws://<host>:<port>/ws?room=<roomID>&name=<name>`（缺参返回 400）
+
+```
+S→C  joined     {peer_id, room_id, participants:[{id,name}]}
+S→C  peer-joined {id,name}      S→C  peer-left {id}
+C→S  offer {sdp}      # 客户端初始发布（只发一次）
+S→C  answer {sdp}
+S→C  offer {sdp}      # 服务端为新订阅 track 发起重协商（OnNegotiationNeeded 驱动）
+C→S  answer {sdp}
+双向 ice-candidate {candidate}   # 双向 trickle；远端描述未就绪时服务端侧会排队
+C→S  broadcast {data} → 其他人收到 broadcast {from, data}（自己不回声）
+C→S  leave {}
+S→C  error {message}
+```
+
+HTTP API：`GET /health`、`GET /api/rooms`、`POST /api/room/create {"name":"..."}`、`GET /`（demo 页）。
 
 ## License
 
-MIT License
+MIT

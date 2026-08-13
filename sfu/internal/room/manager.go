@@ -67,32 +67,23 @@ func (m *Manager) CreateRoom(name string) (*Room, error) {
 }
 
 func (m *Manager) GetOrCreateRoom(roomID, name string) (*Room, error) {
-	m.mu.RLock()
-	room, exists := m.rooms[roomID]
-	m.mu.RUnlock()
-
-	if exists {
-		if room.IsClosed() {
-			return nil, ErrRoomClosed
-		}
-		return room, nil
-	}
-
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if room, exists = m.rooms[roomID]; exists {
-		if room.IsClosed() {
-			return nil, ErrRoomClosed
+	if room, exists := m.rooms[roomID]; exists {
+		if !room.IsClosed() {
+			return room, nil
 		}
-		return room, nil
+		// A closed room is still sitting in the map waiting for the
+		// cleanup loop; drop it now so the ID can be reused immediately.
+		delete(m.rooms, roomID)
 	}
 
 	if len(m.rooms) >= m.config.Room.MaxRooms {
 		return nil, errors.New("max rooms limit reached")
 	}
 
-	room = NewRoom(roomID, name, m.config, m.pubsub)
+	room := NewRoom(roomID, name, m.config, m.pubsub)
 	m.rooms[roomID] = room
 
 	logger.Info("Room created: %s (%s), total rooms: %d", name, roomID, len(m.rooms))

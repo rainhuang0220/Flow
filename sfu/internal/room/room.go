@@ -2,12 +2,10 @@ package room
 
 import (
 	"context"
-	"encoding/json"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/txhy/sfu/internal/config"
 	"github.com/txhy/sfu/internal/peer"
 	"github.com/txhy/sfu/internal/router"
@@ -40,10 +38,10 @@ type Participant struct {
 func NewRoom(id, name string, cfg *config.Config, pubsub *redis.Client) *Room {
 	ctx, cancel := context.WithCancel(context.Background())
 
-	return &Room{
+	r := &Room{
 		ID:           id,
 		Name:         name,
-		Router:       router.NewRouter(id, &cfg.WebRTC),
+		Router:       router.NewRouter(id),
 		config:       &cfg.Room,
 		webrtcConfig: &cfg.WebRTC,
 		participants: make(map[string]*Participant),
@@ -53,6 +51,10 @@ func NewRoom(id, name string, cfg *config.Config, pubsub *redis.Client) *Room {
 		cancel:       cancel,
 		pubsub:       pubsub,
 	}
+
+	go r.idleChecker()
+
+	return r
 }
 
 func (r *Room) AddParticipant(p *peer.Peer) error {
@@ -85,18 +87,23 @@ func (r *Room) AddParticipant(p *peer.Peer) error {
 
 func (r *Room) RemoveParticipant(pid string) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 
 	p, ok := r.participants[pid]
 	if !ok {
+		r.mu.Unlock()
 		return
 	}
 
 	delete(r.participants, pid)
+	r.lastActiveAt = time.Now()
+	r.mu.Unlock()
+
+	// Outside the room lock: detaches the peer's tracks from every other
+	// PeerConnection and triggers renegotiation on the remaining peers.
 	r.Router.RemovePeer(pid)
 
 	logger.Info("Room %s: participant %s (%s) left, total: %d",
-		r.ID, p.Name, pid, len(r.participants))
+		r.ID, p.Name, pid, r.GetParticipantCount())
 }
 
 func (r *Room) GetParticipants() []*Participant {
@@ -114,6 +121,13 @@ func (r *Room) GetParticipantCount() int {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return len(r.participants)
+}
+
+// CreatedAt returns the room creation time.
+func (r *Room) CreatedAt() time.Time {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.createdAt
 }
 
 func (r *Room) Close() {
@@ -156,10 +170,10 @@ func (r *Room) idleChecker() {
 
 func (r *Room) broadcastParticipantEvent(event string, data interface{}) error {
 	msg := map[string]interface{}{
-		"type":   "participant",
-		"event":  event,
+		"type":    "participant",
+		"event":   event,
 		"room_id": r.ID,
-		"data":   data,
+		"data":    data,
 	}
 
 	if r.pubsub != nil {
@@ -170,10 +184,14 @@ func (r *Room) broadcastParticipantEvent(event string, data interface{}) error {
 	return nil
 }
 
+// UpdateActivity bumps the room's last-active timestamp.
 func (r *Room) UpdateActivity() {
-	atomic.StoreInt64((*int64)(&r.lastActiveAt), time.Now().UnixNano())
+	r.mu.Lock()
+	r.lastActiveAt = time.Now()
+	r.mu.Unlock()
 }
 
+// BroadcastParticipant sends a signaling message to every participant.
 func (r *Room) BroadcastParticipant(msgType string, data interface{}) {
-	r.Router.Broadcast("", msgType, data)
+	r.Router.BroadcastExcept("", msgType, data)
 }
