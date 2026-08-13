@@ -168,14 +168,22 @@ async function createMeeting() {
 
   creating.value = true
   try {
-    const room = await meetingStore.createRoom(
-      createForm.value.roomName,
-      createForm.value.password,
-      createForm.value.maxParticipants
-    )
-    ElMessage.success('会议创建成功')
-    showCreateDialog.value = false
-    router.push(`/meeting/${room.roomId}`)
+    if (authStore.isLoggedIn) {
+      // 登录用户：走 backend（房间落库、密码、转写等完整功能）
+      const room = await meetingStore.createRoom(
+        createForm.value.roomName,
+        createForm.value.password,
+        createForm.value.maxParticipants
+      )
+      ElMessage.success('会议创建成功')
+      showCreateDialog.value = false
+      router.push(`/meeting/${room.roomId}`)
+    } else {
+      // 免登录主通路：会议号即房间标识，SFU 按需自动创建
+      const id = genRoomId()
+      showCreateDialog.value = false
+      router.push(`/meeting/${id}?guest=1&name=${encodeURIComponent(displayNameOrDefault())}`)
+    }
   } catch (e) {
     ElMessage.error(e.message || '创建会议失败')
   } finally {
@@ -200,17 +208,31 @@ async function confirmJoin() {
 
   joining.value = true
   try {
-    const room = await meetingStore.getRoom(joinForm.value.roomId)
-    if (room.status !== 1) {
-      ElMessage.error('会议已结束')
-      return
+    if (authStore.isLoggedIn) {
+      const room = await meetingStore.getRoom(joinForm.value.roomId)
+      if (room.status !== 1) {
+        ElMessage.error('会议已结束')
+        return
+      }
+      router.push(`/meeting/${joinForm.value.roomId}`)
+    } else {
+      // 免登录主通路：直接进房，SFU 按需自动创建/加入
+      showJoinDialog.value = false
+      router.push(`/meeting/${joinForm.value.roomId.trim()}?guest=1&name=${encodeURIComponent(joinForm.value.displayName.trim() || displayNameOrDefault())}`)
     }
-    router.push(`/meeting/${joinForm.value.roomId}`)
   } catch (e) {
     ElMessage.error(e.message || '加入会议失败')
   } finally {
     joining.value = false
   }
+}
+
+function genRoomId() {
+  return Math.random().toString(36).slice(2, 10)
+}
+
+function displayNameOrDefault() {
+  return authStore.displayName || `用户${Math.floor(Math.random() * 1000)}`
 }
 
 function quickJoin(roomId) {

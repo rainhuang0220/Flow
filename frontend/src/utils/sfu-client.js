@@ -8,7 +8,9 @@ export class SFUClient {
   constructor(options = {}) {
     this.roomId = options.roomId
     this.name = options.name || 'Anonymous'
-    this.sfuUrl = options.sfuUrl || 'ws://localhost:7000/ws'
+    // 默认同源相对路径 /sfu/ws（dev 经 vite 代理到 SFU，prod 由反向代理承接）
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+    this.sfuUrl = options.sfuUrl || `${proto}://${location.host}/sfu/ws`
 
     this.ws = null
     this.pc = null

@@ -33,6 +33,13 @@ export default defineConfig({
       '/ws': {
         target: 'ws://localhost:8080',
         ws: true
+      },
+      // SFU（信令 WebSocket + HTTP API 同端口）：/sfu/ws → ws://localhost:7100/ws
+      '/sfu': {
+        target: 'http://localhost:7100',
+        ws: true,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/sfu/, '')
       }
     }
   }

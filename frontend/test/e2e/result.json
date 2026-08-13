@@ -1,0 +1,24 @@
+{
+  "room": "app-e2e-90yrmr",
+  "a0": {
+    "state": "connected",
+    "audioIn": 805,
+    "out": 1626
+  },
+  "a1": {
+    "state": "connected",
+    "audioIn": 8930,
+    "out": 10364
+  },
+  "b0": {
+    "state": "connected",
+    "audioIn": 1175,
+    "out": 871
+  },
+  "b1": {
+    "state": "connected",
+    "audioIn": 9913,
+    "out": 8996
+  },
+  "at": "2026-08-13T17:04:52.716Z"
+}

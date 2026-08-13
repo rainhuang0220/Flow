@@ -201,6 +201,11 @@ const joinToken = ref('')
 const participantId = ref(null)
 const isHost = ref(false)
 
+// 免登录（游客）模式：/meeting/:roomId?guest=1&name=xxx
+// 跳过 backend（房间信息/ joinToken），直连 SFU 协议 v1
+const isGuest = route.query.guest === '1'
+const guestName = typeof route.query.name === 'string' ? route.query.name.trim() : ''
+
 const participants = ref([])
 const remoteStreams = ref({})
 const videoRefs = ref({})
@@ -222,7 +227,6 @@ let audioContext = null
 let transcriptionAudioChunks = []
 
 const FLASK_SERVICE_URL = 'http://localhost:5000'
-const SFU_URL = 'ws://localhost:7000/ws'
 
 onMounted(async () => {
   authStore.initAuth()
@@ -235,6 +239,14 @@ onUnmounted(() => {
 
 async function initMeeting() {
   try {
+    if (isGuest) {
+      // 免登录模式：不进 backend，房间由 SFU 按需自动创建
+      displayName.value = guestName || '游客'
+      room.value = { id: roomId.value, roomName: `会议 ${roomId.value}`, isRecording: 0 }
+      await initSFUClient()
+      return
+    }
+
     // 获取会议室信息
     room.value = await meetingStore.getRoom(roomId.value)
     isHost.value = authStore.userId === room.value?.hostId
@@ -268,7 +280,7 @@ async function initSFUClient() {
   sfuClient = new SFUClient({
     roomId: roomId.value,
     name: displayName.value,
-    sfuUrl: SFU_URL,
+    // sfuUrl 缺省走同源 /sfu/ws（vite 代理到 SFU）
 
     onJoined: async (data) => {
       console.log('Joined SFU room:', data)
@@ -303,6 +315,9 @@ async function initSFUClient() {
 
     onPeerJoined: async (data) => {
       console.log('Peer joined:', data)
+      if (!participants.value.some(p => p.userId === data.id)) {
+        participants.value.push({ userId: data.id, displayName: data.name })
+      }
       ElMessage.info(`${data.name} 加入了会议`)
     },
 
@@ -345,6 +360,7 @@ async function initSFUClient() {
   })
 
   await sfuClient.connect()
+  window.__sfu = sfuClient // 测试/调试钩子（e2e 断言用）
 }
 
 function updateParticipant(userId, data) {
@@ -427,6 +443,10 @@ async function stopScreenShare() {
 }
 
 async function toggleRecording() {
+  if (isGuest) {
+    ElMessage.info('免登录模式暂不支持转录（需启动后端服务）')
+    return
+  }
   if (isRecording.value) {
     stopRecording()
   } else {

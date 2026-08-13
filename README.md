@@ -204,18 +204,20 @@ txhy/
 ## 启动
 
 ```bash
-# 1. SFU 服务器
-cd sfu && go run cmd/server/main.go -port 7000
+# 1. SFU 服务器（默认端口 7100；macOS 的 7000 被 AirPlay 占用）
+cd sfu && go run ./cmd/server
 
-# 2. 后端 API
+# 2. 后端 API（可选——免登录模式下不需要）
 cd backend && mvn spring-boot:run
 
-# 3. 前端
+# 3. 前端（开发模式自带 /sfu 代理到 SFU）
 cd frontend && npm install && npm run dev
 
 # 4. 语音转写 (可选)
 cd flask-service && python app.py
 ```
+
+**免登录模式**：不启动后端也能开会——首页输入会议号+昵称即可进房（后端不可达时自动降级，房间由 SFU 按需创建）。
 
 ---
 

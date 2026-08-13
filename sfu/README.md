@@ -30,10 +30,10 @@
 
 ```bash
 cd sfu
-GOPROXY=https://goproxy.cn,direct go run ./cmd/server -port 7100
+GOPROXY=https://goproxy.cn,direct go run ./cmd/server    # 默认端口 7100
 ```
 
-**端口注意**：macOS 默认用 7000 会与 ControlCenter（AirPlay 接收器）冲突。要么换端口（如 7100），要么在 系统设置 → 通用 → 隔空播放与连续互通 中关闭"隔空播放接收器"。
+**端口说明**：默认 7100。macOS 的 7000 被 ControlCenter（AirPlay 接收器）占用，故不用作默认值。
 
 打开浏览器访问 `http://localhost:7100/`：输入房间号 + 昵称（可勾选摄像头），**开两个标签页进同一房间即可双向通话**。
 

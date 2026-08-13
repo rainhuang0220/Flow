@@ -51,7 +51,8 @@ type RoomConfig struct {
 func DefaultConfig() *Config {
 	return &Config{
 		Server: ServerConfig{
-			Port:         getEnv("SFU_PORT", "7000"),
+			// 默认 7100：macOS 的 AirPlay 接收器占用 7000
+			Port:         getEnv("SFU_PORT", "7100"),
 			ReadTimeout:  60,
 			WriteTimeout: 60,
 		},
