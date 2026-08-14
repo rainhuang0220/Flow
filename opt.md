@@ -754,3 +754,20 @@ localStorage 恢复的 userId 是字符串、hostId 是数字，`===` 恒假—�
 - 处置：`git merge origin/main`（非 rebase——56 个本地提交不改写历史，远端仅 +2 行 README 自动合并干净）→ `git push origin main` 成功，本地远端已同步。
 - 署名核查：全量 trailer 扫描无 co-authored/AI 字样；作者为用户本人 git 身份（rainhuang0220 / ZhenYu Huang，同邮箱）。
 - 用户新规（长期有效）：**每完成一版迭代就提交 GitHub**，不再攒着。
+
+# 第十一轮：Redis WARN 根治 + flask 自举 + 电平柱真实语音标定（2026-08-15 凌晨）
+
+## 41. 用户三问的回答与处置（commit 3bce20f/433f5e2/e7b8e71，已推 GitHub）
+
+1. **"SFU 启动 Redis failed 正常吗？"**——功能上正常（Redis 只用于多节点 pub/sub，单机用不到），但**默认配置去连一个默认不存在的服务并打 WARN，是设计不诚实**。根治：REDIS_HOST 默认改空 = 不配置就不尝试，启动零 WARN；显式配置了却连不上才 WARN（且文案改中文说明后果）。没有为了消 WARN 去 brew 装 Redis——那是给一个不需要它的部署形态强加依赖。
+2. **"flask python app.py 抛异常正常吗？"**——不正常，且是**第二次**踩同一个坑：用户永远会直接 `python app.py`，没人记得先激活 .venv。这次从入口根治：app.py 顶部 `_ensure_venv()`——依赖缺失时自动重 exec 到项目内 .venv（FLOW_BOOTSTRAPPED 防重入死循环，print flush=True 保证提示不丢）。顺手把默认端口 5000→5100（macOS AirPlay 占 5000，与 SFU 让开 7000 同类坑）。系统 python3 实测：缺 flask_cors → 自举后 Flask 正常起服。
+3. **"我说话电平柱没有任何变化"**——三层原因与处置：
+   - **标定错误（主因，我认领）**：增益 3.2 是按 Chrome 假麦蜂鸣（纯音 RMS 高）调的；真人语音 RMS 仅 0.02-0.1，12px 柱只动 2-3px——等于没动。增益改 6.0 按真实语音重新标定，电平柱加大到 14px。
+   - **autoplay 悬念（未确诊但已兜底）**：无头浏览器不带特权旗标也复现不出 suspended（点击前峰值即 1.0），说明本测试环境不触发；但真实 Chrome 策略更严，已加双保险：真实手势（pointerdown/keydown）唤醒 + 采样循环每秒节流重试 resume。
+   - **诚实声明**：真机麦克风的表现我无法在无头环境完全复现，增益与 resume 是按已知机制修的——需要用户复测；若仍不动，下一步在页面加临时诊断读数（ctx.state + 实时 RMS 数值）来定位。
+- **环境备注**：用户本轮自己起了 SFU/backend 终端实例；我的 verify-app killPort 误伤过用户的 7100 实例一次——e2e 清场逻辑与用户手开服务的冲突，后续 e2e 改用独立端口段（记为待办）。
+
+## 42. 验证与推送
+
+- SFU go build ✓ + 冷启动日志零 redis 字样 ✓；flask 系统 python3 自举起服 ✓；npm build ✓；autoplay-probe（无特权）电平峰值 1.0 ✓；ui-round9 15 断言 EXIT=0 ✓；verify-app EXIT=0 ✓。
+- 三个 commit 已推 origin/main（每版迭代即推送的规矩从本轮开始执行）。
