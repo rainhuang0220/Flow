@@ -852,7 +852,7 @@ function cleanup() {
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(900px 420px at 85% -10%, rgba(255, 59, 48, 0.05), transparent 60%),
+    radial-gradient(900px 420px at 85% -10%, rgba(37, 99, 235, 0.05), transparent 60%),
     var(--ink-1);
   color: var(--text-1);
   overflow: hidden;
@@ -965,7 +965,7 @@ function cleanup() {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
   background:
-    radial-gradient(300px 200px at 50% 40%, rgba(255, 59, 48, 0.08), transparent 70%),
+    radial-gradient(300px 200px at 50% 40%, rgba(37, 99, 235, 0.08), transparent 70%),
     var(--ink-2);
 }
 .avatar {
@@ -1034,13 +1034,13 @@ function cleanup() {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  background: rgba(23, 28, 39, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(14px);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   padding: 22px 30px 18px;
   z-index: 10;
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 16px 44px rgba(15, 23, 42, 0.12);
   animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .guide-title { font-size: 15px; font-weight: 600; }
@@ -1059,7 +1059,7 @@ function cleanup() {
   cursor: pointer;
   transition: background 0.2s, transform 0.15s;
 }
-.btn-copy:hover { background: #ff5147; transform: translateY(-1px); }
+.btn-copy:hover { background: #3b74f0; transform: translateY(-1px); }
 .btn-copy .ok { color: #b6ffce; }
 .mic-test {
   display: flex;
@@ -1134,7 +1134,7 @@ function cleanup() {
   cursor: pointer;
   transition: background 0.2s;
 }
-.btn-primary:hover { background: #ff5147; }
+.btn-primary:hover { background: #3b74f0; }
 .btn-ghost {
   background: transparent;
   border: 1px solid var(--line);
@@ -1237,7 +1237,7 @@ function cleanup() {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(23, 28, 39, 0.82);
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(16px);
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1272,7 +1272,7 @@ function cleanup() {
 }
 .leave-btn:hover { background: var(--signal-soft); }
 .leave-btn.solid { background: var(--signal); color: #fff; }
-.leave-btn.solid:hover { background: #ff5147; }
+.leave-btn.solid:hover { background: #3b74f0; }
 
 @media (max-width: 640px) {
   .dock { gap: 6px; padding: 8px 10px; }

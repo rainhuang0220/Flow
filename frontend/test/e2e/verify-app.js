@@ -80,8 +80,18 @@ async function joinViaUI(browser, name) {
 
   // HomePage：内联表单输入会议号 + 昵称 → 加入会议（guest 主通路，无弹窗）
   await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
-  await page.type('input[placeholder="请输入会议号"]', ROOM);
-  await page.type('input[placeholder="请输入您的名称"]', name);
+  // 名称输入框可能被 localStorage 预填（guestName 记忆功能），
+  // page.type 是追加不是覆盖——用原生 setter + input 事件确定性赋值
+  await page.evaluate((room, n) => {
+    const setVal = (ph, v) => {
+      const el = document.querySelector(`input[placeholder="${ph}"]`)
+      const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+      s.call(el, v)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    setVal('请输入会议号', room)
+    setVal('请输入您的名称', n)
+  }, ROOM, name);
   await clickButton(page, "加入会议", ".actions");
 
   // 等路由跳到 MeetingPage 且 SFUClient 连上（backend 缺席时走游客降级）

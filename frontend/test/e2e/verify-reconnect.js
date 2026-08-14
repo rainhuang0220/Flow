@@ -57,8 +57,18 @@ async function join(browser, name) {
   page.on("pageerror", (e) => log(`[${name}] pageerror: ${e.message}`));
   await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
-  await page.type('input[placeholder="请输入会议号"]', ROOM);
-  await page.type('input[placeholder="请输入您的名称"]', name);
+  // 名称输入框可能被 localStorage 预填（guestName 记忆功能），
+  // page.type 是追加不是覆盖——用原生 setter + input 事件确定性赋值
+  await page.evaluate((room, n) => {
+    const setVal = (ph, v) => {
+      const el = document.querySelector(`input[placeholder="${ph}"]`)
+      const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+      s.call(el, v)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    setVal('请输入会议号', room)
+    setVal('请输入您的名称', n)
+  }, ROOM, name);
   await clickButton(page, "加入会议", ".actions");
   await page.waitForFunction(() => window.__sfu?.pc?.connectionState === "connected", { timeout: 25000, polling: 500 });
   return page;

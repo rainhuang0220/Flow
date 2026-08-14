@@ -103,7 +103,7 @@ async function submit() {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(1000px 500px at 75% -10%, rgba(255, 59, 48, 0.07), transparent 60%),
+    radial-gradient(1000px 500px at 75% -10%, rgba(37, 99, 235, 0.07), transparent 60%),
     var(--ink-1);
 }
 

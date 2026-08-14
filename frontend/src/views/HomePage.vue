@@ -174,9 +174,9 @@ function startWave() {
   window.addEventListener('resize', resize)
 
   const layers = [
-    { color: 'rgba(255, 59, 48, 0.14)', amp: 46, freq: 0.0038, speed: 0.55, phase: 0 },
+    { color: 'rgba(37, 99, 235, 0.15)', amp: 46, freq: 0.0038, speed: 0.55, phase: 0 },
     { color: 'rgba(48, 209, 88, 0.08)', amp: 30, freq: 0.006, speed: -0.38, phase: 2.1 },
-    { color: 'rgba(238, 242, 247, 0.055)', amp: 20, freq: 0.0085, speed: 0.26, phase: 4.4 }
+    { color: 'rgba(17, 20, 24, 0.07)', amp: 20, freq: 0.0085, speed: 0.26, phase: 4.4 }
   ]
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let t = 0
@@ -284,7 +284,7 @@ function displayNameOrDefault() {
 .home {
   min-height: 100vh;
   background:
-    radial-gradient(1100px 520px at 78% -12%, rgba(255, 59, 48, 0.08), transparent 60%),
+    radial-gradient(1100px 520px at 78% -12%, rgba(37, 99, 235, 0.08), transparent 60%),
     radial-gradient(700px 420px at 8% 108%, rgba(48, 209, 88, 0.05), transparent 60%),
     var(--ink-1);
   display: flex;
@@ -401,17 +401,17 @@ function displayNameOrDefault() {
   display: inline-block;
 }
 .dot-live { background: var(--green); box-shadow: 0 0 6px rgba(48, 209, 88, 0.7); }
-.dot-peer { background: var(--signal); box-shadow: 0 0 6px rgba(255, 59, 48, 0.7); }
+.dot-peer { background: var(--signal); box-shadow: 0 0 6px rgba(37, 99, 235, 0.6); }
 .stat-sep { width: 1px; height: 12px; background: var(--line); }
 
 /* ---- 右：面板 ---- */
 .panel {
-  background: rgba(23, 28, 39, 0.78);
+  background: rgba(255, 255, 255, 0.82);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   padding: 28px 28px 24px;
   backdrop-filter: blur(14px);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
 }
 
 .field { display: block; margin-bottom: 18px; }
@@ -461,8 +461,8 @@ function displayNameOrDefault() {
   color: #fff;
 }
 .btn-primary:not(:disabled):hover {
-  background: #ff5147;
-  box-shadow: 0 10px 26px rgba(255, 59, 48, 0.35);
+  background: #3b74f0;
+  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.3);
   transform: translateY(-1px);
 }
 .btn-ghost {
@@ -517,7 +517,7 @@ function displayNameOrDefault() {
   margin-bottom: 8px;
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
-  background: rgba(23, 28, 39, 0.5);
+  background: rgba(255, 255, 255, 0.6);
 }
 .recent-row:hover { background: var(--ink-2); border-color: var(--line); }
 .recent-row.dead { opacity: 0.45; cursor: default; }

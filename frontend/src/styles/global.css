@@ -1,26 +1,27 @@
-/* Flow 设计系统 —— "导播台 / ON AIR"
-   深墨底色 + 信号红点睛 + 等宽字体技术读数。克制密度，一次性定调。 */
+/* Flow 设计系统 —— "导播台 / ON AIR"（浅色版）
+   白纸底色 + 信号蓝点睛 + 等宽字体技术读数。克制密度，一次性定调。 */
 
 :root {
-  /* 底色阶梯 */
-  --ink-0: #06080b;
-  --ink-1: #0b0e13;
-  --ink-2: #11151d;
-  --ink-3: #171c27;
-  --ink-4: #1f2634;
-  --line: #232b3b;
-  --line-soft: #1a2029;
+  /* 底色阶梯（浅） */
+  --ink-0: #eef0f3;   /* 沉底（视频磁贴/骨架） */
+  --ink-1: #f7f8fa;   /* 页面 */
+  --ink-2: #ffffff;   /* 面板 */
+  --ink-3: #f1f3f6;   /* 悬停 */
+  --ink-4: #e5e8ed;   /* 激活/坞按钮 */
+  --line: #e2e6eb;
+  --line-soft: #eceff3;
 
-  /* 文本 */
-  --text-1: #eef2f7;
-  --text-2: #9aa5b4;
-  --text-3: #5b6675;
+  /* 文本（深） */
+  --text-1: #111418;
+  --text-2: #5a6472;
+  --text-3: #9aa3af;
 
   /* 信号色（点到为止） */
-  --signal: #ff3b30;        /* ON AIR 红：主行动、直播中 */
-  --signal-soft: rgba(255, 59, 48, 0.14);
-  --amber: #ffb224;         /* 屏幕共享/警告 */
-  --green: #30d158;         /* 麦克风开/在线 */
+  --signal: #2563eb;        /* 信号蓝：主行动、ON AIR、离开、错误 */
+  --signal-soft: rgba(37, 99, 235, 0.1);
+  --amber: #d97706;         /* 屏幕共享/警告/重连中 */
+  --green: #16a34a;         /* 麦克风开/在线 */
+  --blue: #2563eb;          /* 信息（与 signal 同源） */
 
   /* 字体：展示字体与正文分开，房号用等宽 */
   --font-display: "Avenir Next", "Futura", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -30,23 +31,23 @@
   --radius-s: 8px;
   --radius-m: 12px;
   --radius-l: 18px;
-  --dock-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  --dock-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
 }
 
-/* ---- Element Plus 暗色映射（在官方 dark css-vars 之上微调）---- */
-html.dark {
+/* ---- Element Plus 浅色映射 ---- */
+:root {
   --el-color-primary: var(--signal);
-  --el-color-primary-light-3: #ff6f66;
-  --el-color-primary-light-5: #ff958e;
-  --el-color-primary-light-7: #ffb3ae;
-  --el-color-primary-light-8: #ffc9c6;
-  --el-color-primary-light-9: #3d2322;
-  --el-color-primary-dark-2: #d92d23;
+  --el-color-primary-light-3: #5b8af0;
+  --el-color-primary-light-5: #8cb0f4;
+  --el-color-primary-light-7: #b7ccf8;
+  --el-color-primary-light-8: #d0dffa;
+  --el-color-primary-light-9: #e8f0fd;
+  --el-color-primary-dark-2: #1d4fc4;
   --el-color-success: var(--green);
   --el-color-warning: var(--amber);
   --el-color-danger: var(--signal);
   --el-bg-color: var(--ink-2);
-  --el-bg-color-overlay: var(--ink-3);
+  --el-bg-color-overlay: var(--ink-2);
   --el-fill-color-blank: var(--ink-2);
   --el-border-color: var(--line);
   --el-border-color-light: var(--line);
@@ -66,25 +67,25 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: rgba(255, 59, 48, 0.35); }
+::selection { background: rgba(37, 99, 235, 0.22); }
 
 *::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-thumb { background: var(--ink-4); border-radius: 4px; }
+*::-webkit-scrollbar-thumb { background: #d3d9e0; border-radius: 4px; }
 *::-webkit-scrollbar-track { background: transparent; }
 
 /* ---- 共享元素 ---- */
 
-/* ON AIR 呼吸灯 */
+/* ON AIR 呼吸灯（信号蓝） */
 .onair-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--signal);
-  box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.6);
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.5);
   animation: onair-pulse 2s infinite;
 }
 @keyframes onair-pulse {
-  0%   { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.55); }
-  70%  { box-shadow: 0 0 0 9px rgba(255, 59, 48, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+  70%  { box-shadow: 0 0 0 9px rgba(37, 99, 235, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
 }
 
 /* 页面入场：一次成编的错落上浮 */
@@ -97,14 +98,13 @@ html, body {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* 细颗粒噪点，制造放映室氛围（纯 CSS，无资源） */
+/* 细颗粒噪点（浅版，几乎不可见的纸感） */
 .grain::before {
   content: "";
   position: fixed; inset: 0;
   pointer-events: none;
   background-image: repeating-linear-gradient(
-    0deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 3px
+    0deg, rgba(15, 23, 42, 0.012) 0 1px, transparent 1px 3px
   );
-  mix-blend-mode: overlay;
   z-index: 0;
 }
