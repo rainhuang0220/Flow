@@ -74,7 +74,8 @@ async function main() {
   await killPort(7100); await killPort(3000);
   await exec("go", ["build", "-o", SFU_BIN, "./cmd/server"], { cwd: SFU_DIR, env: { ...process.env, GOPROXY: "https://goproxy.cn,direct" } });
   const sfu = spawn(SFU_BIN, ["-port", "7100"], { cwd: SFU_DIR, stdio: ["ignore", "pipe", "pipe"] });
-  const vite = spawn("npm", ["run", "dev"], { cwd: FRONTEND_DIR, stdio: ["ignore", "pipe", "pipe"] });
+  // 直接 spawn vite 的 JS 入口（经 npm 会留下杀不掉的孙进程）
+  const vite = spawn(process.execPath, [path.join(FRONTEND_DIR, "node_modules/vite/bin/vite.js")], { cwd: FRONTEND_DIR, stdio: ["ignore", "pipe", "pipe"] });
   const cleanup = () => { for (const p of [sfu, vite]) { try { p.kill("SIGKILL"); } catch (_) {} } };
   process.on("exit", cleanup);
 

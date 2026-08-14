@@ -1,28 +1,22 @@
-# 腾讯会议 - 语音转文字服务
+# Flow - 语音转文字服务（可选组件）
 
-## 技术方案
-
-使用 OpenAI Whisper 进行语音识别转写。
+使用 OpenAI Whisper 进行语音识别转写。**免登录开会不需要本服务**；只有走后端登录链路、开启"转录"功能时才需要。
 
 ### 环境要求
-- Python 3.9+
-- CUDA (可选，用于 GPU 加速)
+- Python 3.10+
+- 首次运行会下载 Whisper 模型（base 约 140MB，请保持网络畅通）
 
-### 安装依赖
-
-```bash
-pip install -r requirements.txt
-```
-
-### 运行服务
+### 安装与运行（推荐 venv，避免污染系统 Python）
 
 ```bash
-# CPU 模式
+cd flask-service
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt     # 国内可加 -i https://pypi.tuna.tsinghua.edu.cn/simple
 python app.py
-
-# GPU 模式 (需要 CUDA)
-CUDA_VISIBLE_DEVICES=0 python app.py
 ```
+
+GPU 加速（可选）：`CUDA_VISIBLE_DEVICES=0 python app.py`（无 CUDA 自动走 CPU；macOS 恒为 CPU）。
 
 ### API 接口
 

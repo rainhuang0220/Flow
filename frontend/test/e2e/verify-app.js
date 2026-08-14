@@ -122,7 +122,8 @@ async function main() {
   sfu.stderr.on("data", (d) => process.stderr.write(`[sfu] ${d}`));
 
   log("starting vite dev :" + WEB_PORT);
-  const vite = spawn("npm", ["run", "dev"], {
+  // 直接 spawn vite 的 JS 入口（经 npm 会留下杀不掉的孙进程）
+  const vite = spawn(process.execPath, [path.join(FRONTEND_DIR, "node_modules/vite/bin/vite.js")], {
     cwd: FRONTEND_DIR, stdio: ["ignore", "pipe", "pipe"],
   });
   vite.stdout.on("data", (d) => process.stdout.write(`[vite] ${d}`));

@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	port := flag.String("port", "7000", "SFU server port")
+	port := flag.String("port", "7100", "SFU server port (macOS 7000 被 AirPlay 占用)")
 	configPath := flag.String("config", "", "Config file path")
 	flag.Parse()
 
