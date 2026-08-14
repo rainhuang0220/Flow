@@ -354,14 +354,26 @@ const FLASK_SERVICE_URL = 'http://localhost:5100'
 onMounted(async () => {
   authStore.initAuth()
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('pagehide', onPageHide)
   await initMeeting()
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('pagehide', onPageHide)
   stopMicMeter()
   cleanup()
 })
+
+// 关标签页/刷新兜底：sendBeacon 登记离开（正常离开走 cleanup 里的 API 调用，
+// 两条路幂等——后端 leaveMeeting 重复执行无副作用）
+function onPageHide() {
+  if (!participantId.value) return
+  navigator.sendBeacon(
+    '/api/meeting/leave',
+    new Blob([JSON.stringify({ participantId: participantId.value })], { type: 'application/json' })
+  )
+}
 
 async function initMeeting() {
   try {
@@ -906,6 +918,13 @@ function cleanup() {
   if (audioContext) {
     audioContext.close()
     audioContext = null
+  }
+
+  // 登记离开：后端在最后一人离开时自动结束会议（防幽灵会议）。
+  // 不 await——cleanup 也可能跑在卸载路径上，失败静默（对账由后端读时 reconcile 兜底）
+  if (participantId.value) {
+    meetingStore.leaveMeeting(participantId.value).catch(() => {})
+    participantId.value = null
   }
 
   sfuClient?.disconnect()
