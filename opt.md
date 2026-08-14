@@ -740,3 +740,17 @@ localStorage 恢复的 userId 是字符串、hostId 是数字，`===` 恒假—�
 
 ### D30 — 房号输入框只收数字（代答 Q28）
 9 位数字是新房号的确定格式，输入框即做硬约束（非数字不入、自动分组）；老 hex 房号已全部结案，不提供混合输入。
+
+# 第十轮：端口交还 + 首次推送 GitHub（2026-08-15 凌晨）
+
+## 39. "Port 8080 already in use" 的真相与修复
+
+- 用户手动 `mvn spring-boot:run` 失败：8080 被**我的常驻后台 backend**（bash-nc4adwuh）占着。不是代码问题，是我留的进程挡了用户的路。
+- 处置：三个常驻后台服务（backend 8080 / SFU 7100 / vite 3000）全部停掉并核实端口释放——同类陷阱不能只修一个端口。教训：**留给用户可用环境 ≠ 替用户占着端口；验证完常驻任务应主动交还或明确告知**。
+
+## 40. 首次推送 GitHub（用户明确要求，commit fefe0fe）
+
+- 状态：本地领先 56 个提交，远端 3 个 README 提交未合并。
+- 处置：`git merge origin/main`（非 rebase——56 个本地提交不改写历史，远端仅 +2 行 README 自动合并干净）→ `git push origin main` 成功，本地远端已同步。
+- 署名核查：全量 trailer 扫描无 co-authored/AI 字样；作者为用户本人 git 身份（rainhuang0220 / ZhenYu Huang，同邮箱）。
+- 用户新规（长期有效）：**每完成一版迭代就提交 GitHub**，不再攒着。
