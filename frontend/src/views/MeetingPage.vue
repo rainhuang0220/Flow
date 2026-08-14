@@ -1,5 +1,39 @@
 <template>
   <div class="mp grain">
+    <!-- 私密会议密码门：未过门前不 join、不连 SFU -->
+    <div v-if="pwGate" class="gate">
+      <form class="gate-card" @submit.prevent="submitPw">
+        <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">PRIVATE</span></div>
+        <h1 class="gate-title">私密会议</h1>
+        <p class="gate-sub">{{ room?.roomName || '会议' }} · {{ formatRoomId(roomId) }}</p>
+        <span class="pw-wrap">
+          <input
+            ref="pwInputRef"
+            v-model="pwInput"
+            :type="pwShow ? 'text' : 'password'"
+            class="fi has-eye"
+            :class="{ invalid: pwError }"
+            placeholder="请输入会议密码"
+            autocomplete="off"
+            @input="pwError = ''"
+          />
+          <button
+            type="button"
+            class="eye"
+            :aria-label="pwShow ? '隐藏密码' : '显示密码'"
+            @click="pwShow = !pwShow"
+          >
+            <el-icon><View v-if="!pwShow" /><Hide v-else /></el-icon>
+          </button>
+        </span>
+        <p v-if="pwError" class="gate-err" role="alert">{{ pwError }}</p>
+        <button type="submit" class="btn btn-primary" :disabled="pwJoining || !pwInput">
+          <span v-if="pwJoining" class="spinner"></span>{{ pwJoining ? '加入中…' : '加入会议' }}
+        </button>
+        <button type="button" class="gate-back" @click="router.push('/')">返回首页</button>
+      </form>
+    </div>
+
     <!-- 顶栏 -->
     <header class="topbar">
       <div class="tb-left">
@@ -7,7 +41,7 @@
         <span class="room-name">{{ room?.roomName || '会议' }}</span>
         <button class="room-chip" title="点击复制会议号" aria-label="复制会议号" @click="copyRoomId">
           <span class="rc-label">会议号</span>
-          <span class="rc-value">{{ roomId }}</span>
+          <span class="rc-value">{{ formatRoomId(roomId) }}</span>
         </button>
       </div>
       <div class="tb-right">
@@ -40,13 +74,14 @@
     <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
       <div class="grid" :class="gridClass">
         <!-- 本地（无摄像头——部署无 HTTPS，设计文档 §1 决策；始终音频态头像） -->
-        <div class="tile" role="figure" :aria-label="`${displayName}（我）`">
+        <div class="tile" :class="{ speaking: !isMuted && micLevel > 0.12 }" role="figure" :aria-label="`${displayName}（我）`">
           <div class="fallback">
             <span class="avatar">{{ avatarChar(displayName) }}</span>
           </div>
           <div class="tag">
             <span class="tag-name">{{ displayName }}（我）</span>
             <el-icon v-if="isMuted" class="tag-ico"><Mute /></el-icon>
+            <LevelBars v-else :level="micLevel" />
           </div>
         </div>
 
@@ -55,7 +90,7 @@
           v-for="(stream, uid) in visibleRemoteStreams"
           :key="uid"
           class="tile"
-          :class="{ screen: stream[0] === sharingPeerId }"
+          :class="{ screen: stream[0] === sharingPeerId, speaking: (remoteLevels[stream[0]] || 0) > 0.12 }"
           role="figure"
           :aria-label="`${getParticipantName(stream[0])}的共享画面`"
         >
@@ -75,6 +110,7 @@
           <span v-if="stream[0] === sharingPeerId" class="share-badge">共享中</span>
           <div class="tag">
             <span class="tag-name">{{ getParticipantName(stream[0]) }}</span>
+            <LevelBars :level="remoteLevels[stream[0]] || 0" />
           </div>
         </div>
 
@@ -245,6 +281,8 @@ import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
+import LevelBars from '@/components/LevelBars.vue'
+import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
 const router = useRouter()
@@ -258,6 +296,14 @@ const joinToken = ref('')
 const participantId = ref(null)
 const isHost = ref(false)
 // 登录前置由路由守卫保证（router/index.js），进到此页必有 token
+
+// ---- 私密会议密码门（hasPassword 时先过门再 join，不过门不占参会名额）----
+const pwGate = ref(false)
+const pwInput = ref('')
+const pwShow = ref(false)
+const pwError = ref('')
+const pwJoining = ref(false)
+const pwInputRef = ref(null)
 
 const participants = ref([])
 const remoteStreams = ref({})
@@ -361,7 +407,7 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', onPageHide)
-  stopMicMeter()
+  stopLevelEngine()
   cleanup()
 })
 
@@ -379,30 +425,52 @@ async function initMeeting() {
   try {
     // 获取会议室信息
     room.value = await meetingStore.getRoom(roomId.value)
-    isHost.value = authStore.userId === room.value?.hostId
+    // userId 从 localStorage 恢复是字符串，hostId 是数字——统一转 Number 再比
+    isHost.value = Number(authStore.userId) === Number(room.value?.hostId)
     displayName.value = authStore.displayName || '参会者'
 
-    // 加入会议
-    const joinResult = await meetingStore.joinRoom(
-      roomId.value,
-      displayName.value
-    )
-    joinToken.value = joinResult.joinToken
-    participantId.value = joinResult.participantId
-    if (joinResult.displayName) {
-      displayName.value = joinResult.displayName
+    // 私密会议：先过密码门，过了才 join（不过门不占参会名额）；主持人本人免密（后端同样放行）
+    if (room.value?.hasPassword && !isHost.value) {
+      pwGate.value = true
+      nextTick(() => pwInputRef.value?.focus())
+      return
     }
-
-    // 初始化 SFU Client
-    await initSFUClient()
-
-    // 获取历史转录
-    if (room.value?.isRecording) {
-      await loadTranscriptions()
-    }
+    await joinAndConnect(null)
   } catch (e) {
     toast.error(e.message || '加入会议失败')
     router.push('/')
+  }
+}
+
+async function submitPw() {
+  if (!pwInput.value || pwJoining.value) return
+  pwJoining.value = true
+  pwError.value = ''
+  try {
+    await joinAndConnect(pwInput.value)
+    pwGate.value = false
+  } catch (e) {
+    pwError.value = e.message || '加入会议失败'
+  } finally {
+    pwJoining.value = false
+  }
+}
+
+async function joinAndConnect(password) {
+  // 加入会议（私密会议带密码）
+  const joinResult = await meetingStore.joinRoom(roomId.value, displayName.value, password)
+  joinToken.value = joinResult.joinToken
+  participantId.value = joinResult.participantId
+  if (joinResult.displayName) {
+    displayName.value = joinResult.displayName
+  }
+
+  // 初始化 SFU Client
+  await initSFUClient()
+
+  // 获取历史转录
+  if (room.value?.isRecording) {
+    await loadTranscriptions()
   }
 }
 
@@ -430,8 +498,8 @@ async function initSFUClient() {
         }
         await sfuClient.publish()
 
-        // 空房时启动麦克风测试音柱（引导卡）
-        if (isAlone.value) startMicMeter(sfuClient.localStream)
+        // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
+        attachLocalMeter(sfuClient.localStream)
 
         // 开始音频录制用于转录
         if (room.value?.isRecording) {
@@ -475,13 +543,14 @@ async function initSFUClient() {
       }
       participants.value = participants.value.filter(p => p.userId !== peerId)
       delete remoteStreams.value[peerId]
+      detachRemoteMeter(peerId)
       if (sharingPeerId.value === peerId) sharingPeerId.value = null
     },
 
     onRemoteStream: (peerId, stream) => {
       console.log('Remote stream from:', peerId)
-      stopMicMeter() // 有人进房，收起麦克风测试音柱
       remoteStreams.value[peerId] = stream
+      attachRemoteMeter(peerId, stream) // 远端说话电平柱
       nextTick(() => {
         const videoEl = videoRefs.value[peerId]
         if (videoEl) {
@@ -501,6 +570,11 @@ async function initSFUClient() {
           sharingPeerId.value = null
           annoEnabled.value = false // 共享结束，批注随之退出
         }
+      } else if (data.type === 'meeting-ended') {
+        // 主持人结束了会议：全体被请出（SFU 房随所有人离开而空）
+        toast.info('主持人已结束会议')
+        cleanup()
+        router.push('/')
       } else if (data.type?.startsWith('anno-')) {
         routeAnno(data)
       }
@@ -600,37 +674,86 @@ function copyInvite() {
 }
 
 const micLevel = ref(0)
+const remoteLevels = ref({})
 let levelCtx = null
 let levelRaf = null
+let localSource = null
+let localAnalyser = null
+const remoteNodes = {} // peerId -> { source, analyser }
 
-function startMicMeter(stream) {
-  stopMicMeter()
-  if (!stream || !stream.getAudioTracks().length) return
-  levelCtx = new (window.AudioContext || window.webkitAudioContext)()
-  const source = levelCtx.createMediaStreamSource(stream)
-  const analyser = levelCtx.createAnalyser()
-  analyser.fftSize = 256
-  source.connect(analyser)
-  const buf = new Uint8Array(analyser.frequencyBinCount)
+// 电平引擎：本地麦克风 + 全部远端流共享一个 AudioContext，单 rAF 循环采样 RMS。
+// 用途有三：空房引导卡的麦克风测试音柱、自己磁贴的说话电平柱、远端磁贴的说话电平柱。
+function ensureLevelCtx() {
+  if (!levelCtx) levelCtx = new (window.AudioContext || window.webkitAudioContext)()
+  if (levelCtx.state === 'suspended') levelCtx.resume().catch(() => {})
+  return levelCtx
+}
+
+function rmsOf(analyser, buf) {
+  analyser.getByteTimeDomainData(buf)
+  let sum = 0
+  for (let i = 0; i < buf.length; i++) {
+    const v = (buf[i] - 128) / 128
+    sum += v * v
+  }
+  return Math.min(1, Math.sqrt(sum / buf.length) * 3.2)
+}
+
+function startLevelLoop() {
+  if (levelRaf) return
+  const buf = new Uint8Array(256) // fftSize=256，时域数据长度同为 256
   const tick = () => {
-    analyser.getByteTimeDomainData(buf)
-    let sum = 0
-    for (let i = 0; i < buf.length; i++) {
-      const v = (buf[i] - 128) / 128
-      sum += v * v
+    if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
+    for (const [pid, n] of Object.entries(remoteNodes)) {
+      remoteLevels.value[pid] = rmsOf(n.analyser, buf)
     }
-    micLevel.value = Math.min(1, Math.sqrt(sum / buf.length) * 3.2)
     levelRaf = requestAnimationFrame(tick)
   }
   tick()
 }
 
-function stopMicMeter() {
+function attachLocalMeter(stream) {
+  if (!stream || !stream.getAudioTracks().length) return
+  const ctx = ensureLevelCtx()
+  if (localSource) localSource.disconnect()
+  localSource = ctx.createMediaStreamSource(stream)
+  localAnalyser = ctx.createAnalyser()
+  localAnalyser.fftSize = 256
+  localSource.connect(localAnalyser)
+  startLevelLoop()
+}
+
+function attachRemoteMeter(peerId, stream) {
+  detachRemoteMeter(peerId)
+  if (!stream || !stream.getAudioTracks().length) return
+  const ctx = ensureLevelCtx()
+  const source = ctx.createMediaStreamSource(stream)
+  const analyser = ctx.createAnalyser()
+  analyser.fftSize = 256
+  source.connect(analyser)
+  remoteNodes[peerId] = { source, analyser }
+  startLevelLoop()
+}
+
+function detachRemoteMeter(peerId) {
+  const n = remoteNodes[peerId]
+  if (n) {
+    n.source.disconnect()
+    delete remoteNodes[peerId]
+  }
+  delete remoteLevels.value[peerId]
+}
+
+function stopLevelEngine() {
   if (levelRaf) cancelAnimationFrame(levelRaf)
   levelRaf = null
+  localSource = null
+  localAnalyser = null
+  for (const pid of Object.keys(remoteNodes)) detachRemoteMeter(pid)
   if (levelCtx) levelCtx.close().catch(() => {})
   levelCtx = null
   micLevel.value = 0
+  remoteLevels.value = {}
 }
 
 // 麦克风权限被拒后的重试
@@ -639,7 +762,7 @@ async function retryMic() {
     await sfuClient.initLocalStream(false, true)
     micDenied.value = false
     await sfuClient.publish()
-    if (isAlone.value) startMicMeter(sfuClient.localStream)
+    attachLocalMeter(sfuClient.localStream)
   } catch (e) {
     toast.warning('仍无法获取麦克风，请检查浏览器权限设置')
   }
@@ -904,6 +1027,7 @@ async function endMeeting() {
   }
 
   try {
+    sfuClient?.broadcast('meeting-ended', {}) // 先广播请出所有人，再结束后端房间
     await meetingStore.endMeeting(roomId.value)
     toast.success('会议已结束')
   } catch (e) {
@@ -1395,6 +1519,141 @@ function cleanup() {
 .leave-btn:hover { background: var(--signal-soft); }
 .leave-btn.solid { background: var(--signal); color: #fff; }
 .leave-btn.solid:hover { background: #3b74f0; }
+
+/* ---- 说话高亮：谁在说话，磁贴描边给出答案 ---- */
+.tile.speaking { box-shadow: 0 0 0 2px var(--green); }
+
+/* ---- 私密会议密码门（与登录页同一语言） ---- */
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(1100px 520px at 78% -12%, rgba(37, 99, 235, 0.08), transparent 60%),
+    var(--ink-1);
+  padding: 20px;
+}
+.gate-card {
+  width: 360px;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  padding: 28px 28px 22px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+  animation: rise-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.gate .onair-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: var(--signal);
+}
+.gate-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.gate-sub {
+  margin: 8px 0 20px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.gate-err {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--signal-soft);
+  color: var(--signal);
+  font-size: 13px;
+}
+.gate-back {
+  display: block;
+  margin: 14px auto 0;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.gate-back:hover { color: var(--text-1); }
+
+.gate .fi {
+  width: 100%;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  color: var(--text-1);
+  padding: 13px 15px;
+  font-size: 15px;
+  font-family: var(--font-body);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.gate .fi::placeholder { color: var(--text-3); }
+.gate .fi:focus {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 3px var(--signal-soft);
+}
+.gate .fi.invalid { border-color: var(--signal); }
+.gate .pw-wrap { position: relative; display: block; margin-bottom: 16px; }
+.gate .fi.has-eye { padding-right: 46px; }
+.gate .eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-s);
+  color: var(--text-3);
+  font-size: 17px;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+.gate .eye:hover { color: var(--text-1); background: var(--ink-3); }
+.gate .btn {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-s);
+  padding: 13px 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
+}
+.gate .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.gate .btn-primary { background: var(--signal); color: #fff; }
+.gate .btn-primary:not(:disabled):hover {
+  background: #3b74f0;
+  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.3);
+  transform: translateY(-1px);
+}
+.gate .spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* 设计文档 §6：<1200 抽屉改底部上拉；<768 坞按钮 42px、房号 chip 只留 Mono 值 */
 @media (max-width: 1199px) {
