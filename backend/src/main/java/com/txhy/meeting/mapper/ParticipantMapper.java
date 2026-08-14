@@ -8,6 +8,9 @@ import java.util.List;
 @Mapper
 public interface ParticipantMapper {
 
+    @Select("SELECT * FROM meeting_participant WHERE id = #{id}")
+    ParticipantEntity findById(@Param("id") Long id);
+
     @Select("SELECT * FROM meeting_participant WHERE room_id = #{roomId} AND leave_time IS NULL")
     List<ParticipantEntity> findActiveByRoomId(@Param("roomId") Long roomId);
 

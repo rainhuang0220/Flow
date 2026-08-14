@@ -8,6 +8,7 @@ import com.txhy.meeting.model.entity.ParticipantEntity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,7 +43,20 @@ public class MeetingService {
     }
 
     public List<MeetingRoomEntity> getRecentRooms() {
-        return meetingRoomMapper.findRecentActive();
+        List<MeetingRoomEntity> rooms = meetingRoomMapper.findRecent();
+        // 懒对账：创建超过 10 分钟仍无在线参会者 = 幽灵会议（掉线/关页未走 leave），
+        // 读列表时顺带结案，保证"进行中"三个字永远属实
+        LocalDateTime grace = LocalDateTime.now().minusMinutes(10);
+        for (MeetingRoomEntity room : rooms) {
+            if (room.getStatus() == 1
+                    && room.getStartTime() != null
+                    && room.getStartTime().isBefore(grace)
+                    && participantMapper.countActiveByRoomId(room.getId()) == 0) {
+                meetingRoomMapper.endMeeting(room.getId());
+                room.setStatus(0);
+            }
+        }
+        return rooms;
     }
 
     public void endMeeting(Long roomId) {
@@ -80,6 +94,12 @@ public class MeetingService {
 
     public void leaveMeeting(Long participantId) {
         participantMapper.leaveMeeting(participantId);
+        // 最后一人离开即散会：房间空了自动结束，防"幽灵会议"（状态永远进行中）
+        ParticipantEntity participant = participantMapper.findById(participantId);
+        if (participant != null
+                && participantMapper.countActiveByRoomId(participant.getRoomId()) == 0) {
+            meetingRoomMapper.endMeeting(participant.getRoomId());
+        }
     }
 
     private String generateRoomId() {

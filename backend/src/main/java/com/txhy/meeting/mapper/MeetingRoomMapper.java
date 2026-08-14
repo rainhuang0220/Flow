@@ -17,8 +17,8 @@ public interface MeetingRoomMapper {
     @Select("SELECT * FROM meeting_room WHERE host_id = #{hostId} AND status = 1")
     List<MeetingRoomEntity> findActiveByHostId(@Param("hostId") Long hostId);
 
-    @Select("SELECT * FROM meeting_room WHERE status = 1 ORDER BY create_time DESC LIMIT 50")
-    List<MeetingRoomEntity> findRecentActive();
+    @Select("SELECT * FROM meeting_room ORDER BY create_time DESC LIMIT 10")
+    List<MeetingRoomEntity> findRecent();
 
     @Insert("INSERT INTO meeting_room(room_id, room_name, host_id, password, max_participants, status, start_time) " +
             "VALUES(#{roomId}, #{roomName}, #{hostId}, #{password}, #{maxParticipants}, 1, NOW())")
