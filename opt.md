@@ -620,6 +620,14 @@ C→S:  leave {}
 20. shots/ 解除 gitignore——设计文档 §9.6 明确要求基线入库。
 21. main.js EP 按需化——设计文档 §7 包体纪律的既定任务，非临时起意。
 
+## 26. 反馈层自研（用户批评"弹窗太俗、和整体风格不一样"，commit b953639）
+
+- **认领**：EP 默认 toast/MessageBox（大圆角白卡 + 图标 + 默认蓝）确实是"组件库默认审美"，与导播台体系违和。设计文档补 §5.4 规格后才动手。
+- **处置**：`utils/feedback.js`（toast 四型 + Promise 式 confirmBox，同时只允许一个确认框）+ `components/FeedbackHost.vue`（胶囊 toast：左 7px 状态点 success=green/info=text-3/warning=amber/error=signal，2.6s 自消，150ms 过渡；确认卡 340px L2，Esc/overlay 取消、Enter 确认、自动聚焦确认键）。三个视图 27 处 `ElMessage.*` + 2 处 `ElMessageBox.confirm` 全替换，EP 函数式反馈组件从依赖中剔除。
+- **附带收益**：首屏 JS 再降 ~92KB→**~48KB gzip**（message/message-box 代码不再打包）。
+- **测试基建教训（第三次同类）**：截图脚本等待 `.el-message-box` 选择器，新实现下超时失败，旧 PNG 残留造成"样式没换"的假象——**e2e 选择器是产品实现的耦合点，改实现必须同步改选择器；且看到"没变化"的截图先查文件时间戳再下结论**。已改 `.fb-dialog` 并全量复跑 12 张。
+- 复查：toast 胶囊（灰点"bob 加入了会议"）、确认卡（取消 ghost + 离开 signal + 焦点环）达标；verify-app EXIT=0。
+
 ---
 
 *本文件将持续追加。每次会话的重要操作与决策都应记录于此。*
