@@ -580,4 +580,46 @@ C→S:  leave {}
 
 ---
 
+# 第六轮：flask 起手式闭环 + 设计文档 P2/P3 交付（2026-08-14 午后）
+
+## 21. flask_cors 报错的根治（用户第二次撞同一坑）
+
+- **根因**：上一轮依赖只装进 /tmp 验证 venv，用户 `python app.py` 走的系统 Python，永远缺包。README 写得再好，不如把环境做进项目里。
+- **处置**：`flask-service/.venv` 项目内建栈（torch 2.13.0/whisper 20250625/flask 3.1.3 等 45 包），`IMPORTS OK` + `PORT=5100` 冒烟 `/health` 200。
+- **端口决策（Q19 代答）**：macOS AirPlay 占 5000（与 SFU 7000 同类坑），`app.py` 原生支持 `PORT` 环境变量 → **业务代码零改动**，统一 5100；前端 `FLASK_SERVICE_URL` 同步改 5100；README 写明起手式与端口原因。
+- `.gitignore` 补 `.venv/` 规则。
+
+## 22. P2 视觉精修实施（commit d03a7f8）
+
+- **主讲视图远端化**：远端共享靠 `broadcast('screen-share-start/stop')` 跟踪 `sharingPeerId`（共享内容走共享者本人磁贴，因 `startScreenShare` 是 replaceVideoTrack 模型）；磁贴切 contain + amber「共享中」角标；`.tile.screen` 显式 `grid-column:1` 保证 DOM 序在后也能进 2.6fr 主区；**迟到者同步**——有人进房时本地若正在共享则补发 start；共享者离开清态。
+- **抽屉 Tab 化**：两个独立 drawer 合并为单 drawer + 参与者/转录 Tab（游客仅参与者）；`drawerOpen/drawerTab` 取代 `showParticipants/showTranscription` 全部引用；<1200 底部上拉（设计文档 §6）。
+- **响应式**：坞 42px 与房号 chip 极简化的断点 640→768（对齐设计文档）。
+- **动效复核**：抽屉过渡 0.28s→0.25s（设计上限 250ms）；全站仅首页一组 rise 编排，达标。
+- **文案**：「复制邀请链接」→「复制邀请」（§8 动词化）；离开/结束弹窗按钮动词化（离开/结束会议）。
+
+## 23. 截图复查抓到的三个问题与修复（流程价值再次兑现）
+
+1. **抽屉截图定格在半开状态**——根因不是 CSS：puppeteer 后台标签页 rAF 被节流，CSS 过渡采样停在中间帧。修复：截图前 `bringToFront()`。**教训：无头浏览器的"页面可见性"会污染一切依赖合成器动画的断言与截图。**
+2. **375px 顶栏两处换行**（房号 chip 折成两行、参与者按钮折行）→ `.room-chip`/`.text-btn` nowrap + flex-shrink:0。
+3. **首页 wordmark「FLOW·会议」在 375px 折行** → nowrap；登录 hint 窄屏隐藏。
+
+## 24. P3 无障碍与包体（commit 61faf49）
+
+- **包体拆分（Q21 代答，设计文档 §7 明确要求）**：`main.js` 从全量 `app.use(ElementPlus)` + 全图标注册改为 **8 组件 + 8 图标显式注册**；**首屏 JS 346KB→~92KB gzip**（预算 350KB，余量 3.8 倍）。新增 EP 组件的规矩写进设计文档 §7。zh-cn locale 随之移除——所用组件无内置中文文案依赖（MessageBox 按钮文案均显式传入），登录页/弹窗截图复核无回归。
+- **aria**：磁贴 `role="figure"` + `aria-label`；坞 `role="toolbar"` + 四钮 `aria-pressed`（语义：pressed=功能开启中）；+N 磁贴 `role="button"` + tabindex + Enter 触发；room-chip aria-label。全局 `:focus-visible` 2px signal 焦点环。
+- **对比度**：text-2/ink-1 = 7.2:1（AA 达标）；text-3 仅用于非必要辅助文案（设计文档 §6 既有声明），不动令牌。
+- **基线（Q20 代答）**：设计文档 §9.6 要求截图基线入库，但 `.gitignore` 早先把 `shots/` 忽略了——以设计文档为准解除忽略，12 张基线 + `shots/README.md`（含 headless 假画面说明：绿屏=摄像头、黑屏=共享，勿以画面内容判伪）。
+
+## 25. 回归与裸手开环（规矩执行）
+
+- `npm run build` ✓；`verify-app.js` EXIT=0（A 804→8853 / B 1191→9607）；`screenshot.js` 12 张全出、375px 双页无横滚断言通过。
+- **裸手开环**：`go run ./cmd/server` + `vite` 手动起（与用户姿势一致），`/health`、vite 200、`/sfu/health` 代理 200；一次性 puppeteer 走真实用户路径（首页输房号称呼→加入→connected + 引导卡 + ON AIR 灯）PASS。
+
+### 本轮应问未问（Q19-Q21，均按既有授权/设计文档代答，理由已逐条记录）
+19. flask 端口改 5100——未改业务代码，仅环境变量与文档；前端常量同步。
+20. shots/ 解除 gitignore——设计文档 §9.6 明确要求基线入库。
+21. main.js EP 按需化——设计文档 §7 包体纪律的既定任务，非临时起意。
+
+---
+
 *本文件将持续追加。每次会话的重要操作与决策都应记录于此。*
