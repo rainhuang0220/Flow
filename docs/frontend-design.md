@@ -159,6 +159,14 @@ CJK 与拉丁混排时基线对齐到 1px 容差内；数字读数一律 Mono（
 
 次要通路，不做视觉竞争：居中 400px 面板（L1），H1"登录以解锁转写与存档"，表单两字段 + 主键，下方"先随便开个会？← 返回首页直接进"的逃生链接。登录失败红字内联，不用 toast。
 
+### 5.4 反馈层（Toast / 确认弹窗）—— 自研，禁用 EP 默认皮
+
+EP 默认 toast/弹窗（大圆角白卡 + 图标 + 默认蓝）与本设计体系不符，**一律走自研反馈层**（`utils/feedback.js` + `components/FeedbackHost.vue`）。禁止再引入 `ElMessage` / `ElMessageBox`。
+
+- **Toast**：顶栏下方居中胶囊（999px），L2 微影，左 7px 状态点（success=green / info=text-3 / warning=amber / error=signal），Caption 13px，2.6s 自消，150ms 上下浮过渡。设备回显感：无图标、无边起色块，信息全在文案。
+- **确认弹窗**：居中 340px 卡片（L2），标题 Display 15/600，正文 13px `--text-2`，按钮右对齐（ghost 取消 + signal 实底确认，danger 场景 hover 转深），overlay `rgba(15,23,42,.32)`。Esc/点 overlay 取消，Enter 确认，打开即聚焦确认键。同时只存在一个，新请求顶掉旧的。
+- 文案沿用 §8：按钮动词化（"离开"非"确定"），一条 toast 只说一件事。
+
 ## 6. 响应式与无障碍
 
 - 断点：≥1200 桌面全布局；768–1199 抽屉改为底部上拉；<768 单列磁贴滚动、控制坞按钮缩至 42px、顶栏房号只留 Mono 值。

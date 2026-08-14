@@ -1,8 +1,8 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 // Element Plus 按需注册（设计文档 §7 包体纪律）：全量 app.use(ElementPlus)
-// 会把全部组件与 300+ 图标打进主 chunk。模板只用下列 8 个组件 + 8 个图标，
-// ElMessage/ElMessageBox 由各视图按需 import（函数式 API，无需注册）。
+// 会把全部组件与 300+ 图标打进主 chunk。模板只用下列 8 个组件 + 8 个图标；
+// toast/确认弹窗走自研反馈层（@/utils/feedback，设计文档 §5.4），不依赖 EP。
 import {
   ElButton,
   ElCard,

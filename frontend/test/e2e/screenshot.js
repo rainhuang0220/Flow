@@ -124,13 +124,13 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1200));
     await a.screenshot({ path: path.join(SHOTS, "meeting-camera.png") });
     log("meeting-camera.png");
-    // 离开确认弹窗（覆盖 ElMessageBox + overlay + button 按需样式）
+    // 离开确认弹窗（自研反馈层 .fb-dialog，设计文档 §5.4）
     await a.evaluate(() => [...document.querySelectorAll(".leave-btn")].find((x) => x.textContent.trim() === "离开")?.click());
-    await a.waitForSelector(".el-message-box", { timeout: 5000 });
+    await a.waitForSelector(".fb-dialog", { timeout: 5000 });
     await new Promise((r) => setTimeout(r, 400));
     await a.screenshot({ path: path.join(SHOTS, "leave-dialog.png") });
     log("leave-dialog.png");
-    await a.evaluate(() => [...document.querySelectorAll(".el-message-box button")].find((x) => x.textContent.trim() === "取消")?.click());
+    await a.evaluate(() => [...document.querySelectorAll(".fb-dialog button")].find((x) => x.textContent.trim() === "取消")?.click());
     await new Promise((r) => setTimeout(r, 400));
 
     // 3. 双人（含远端磁贴网格）

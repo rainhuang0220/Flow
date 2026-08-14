@@ -43,7 +43,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/feedback'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -80,15 +80,15 @@ async function submit() {
         form.value.password,
         form.value.displayName
       )
-      ElMessage.success('注册成功，请登录')
+      toast.success('注册成功，请登录')
       isRegister.value = false
     } else {
       await authStore.login(form.value.username, form.value.password)
-      ElMessage.success('登录成功')
+      toast.success('登录成功')
       router.push('/')
     }
   } catch (e) {
-    ElMessage.error(e.message || '操作失败')
+    toast.error(e.message || '操作失败')
   } finally {
     loading.value = false
   }

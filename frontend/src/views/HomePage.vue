@@ -101,7 +101,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 
@@ -210,7 +210,7 @@ function startWave() {
 async function quickJoin() {
   const id = joinForm.value.roomId.trim()
   if (!id) {
-    ElMessage.warning('请输入会议号')
+    toast.warning('请输入会议号')
     return
   }
   const name = joinForm.value.displayName.trim() || displayNameOrDefault()
@@ -224,12 +224,12 @@ async function quickJoin() {
     }
     const room = await meetingStore.getRoom(id)
     if (room.status !== 1) {
-      ElMessage.error('会议已结束')
+      toast.error('会议已结束')
       return
     }
     router.push(`/meeting/${id}`)
   } catch (e) {
-    ElMessage.error(e.message || '加入会议失败')
+    toast.error(e.message || '加入会议失败')
   } finally {
     joining.value = false
   }
@@ -242,7 +242,7 @@ function quickCreate() {
     const name = joinForm.value.displayName.trim() || displayNameOrDefault()
     navigator.clipboard?.writeText(id).catch(() => {})
     router.push(`/meeting/${id}?guest=1&name=${encodeURIComponent(name)}`)
-    ElMessage.success('已创建会议，会议号已复制，发给伙伴即可加入')
+    toast.success('已创建会议，会议号已复制，发给伙伴即可加入')
     return
   }
   showCreateDialog.value = true
@@ -250,7 +250,7 @@ function quickCreate() {
 
 async function createMeetingBackend() {
   if (!createForm.value.roomName.trim()) {
-    ElMessage.warning('请输入会议名称')
+    toast.warning('请输入会议名称')
     return
   }
   creating.value = true
@@ -260,11 +260,11 @@ async function createMeetingBackend() {
       createForm.value.password,
       createForm.value.maxParticipants
     )
-    ElMessage.success('会议创建成功')
+    toast.success('会议创建成功')
     showCreateDialog.value = false
     router.push(`/meeting/${room.roomId}`)
   } catch (e) {
-    ElMessage.error(e.message || '创建会议失败')
+    toast.error(e.message || '创建会议失败')
   } finally {
     creating.value = false
   }

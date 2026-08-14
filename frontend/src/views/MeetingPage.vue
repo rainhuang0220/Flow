@@ -227,7 +227,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
@@ -372,7 +372,7 @@ async function initMeeting() {
       await loadTranscriptions()
     }
   } catch (e) {
-    ElMessage.error(e.message || '加入会议失败')
+    toast.error(e.message || '加入会议失败')
     router.push('/')
   }
 }
@@ -430,7 +430,7 @@ async function initSFUClient() {
       if (!participants.value.some(p => p.userId === data.id)) {
         participants.value.push({ userId: data.id, displayName: data.name })
       }
-      ElMessage.info(`${data.name} 加入了会议`)
+      toast.info(`${data.name} 加入了会议`)
       // 迟到者同步共享态：本地正在共享则补发一次 start（broadcast 无持久态）
       if (isScreenSharing.value) {
         sfuClient?.broadcast('screen-share-start', {})
@@ -441,7 +441,7 @@ async function initSFUClient() {
       console.log('Peer left:', peerId)
       const p = participants.value.find(p => p.userId === peerId)
       if (p) {
-        ElMessage.info(`${p.displayName} 离开了会议`)
+        toast.info(`${p.displayName} 离开了会议`)
       }
       participants.value = participants.value.filter(p => p.userId !== peerId)
       delete remoteStreams.value[peerId]
@@ -462,7 +462,7 @@ async function initSFUClient() {
 
     onMessage: (from, data) => {
       if (data.type === 'chat') {
-        ElMessage.info(`${from}: ${data.message}`)
+        toast.info(`${from}: ${data.message}`)
       } else if (data.type === 'screen-share-start') {
         // 远端开始共享：其磁贴切入主讲视图（contain + amber 角标）
         sharingPeerId.value = from
@@ -473,7 +473,7 @@ async function initSFUClient() {
 
     onError: (error) => {
       console.error('SFU Error:', error)
-      ElMessage.error('连接错误')
+      toast.error('连接错误')
     },
 
     onLeft: () => {
@@ -490,7 +490,7 @@ async function initSFUClient() {
     onReconnected: () => {
       connState.value = 'connected'
       joined.value = true
-      ElMessage.success('已重新连接')
+      toast.success('已重新连接')
     },
 
     onReconnectFailed: () => {
@@ -546,14 +546,14 @@ async function toggleVideo() {
     }
   } catch (e) {
     console.error('toggleVideo failed:', e)
-    ElMessage.warning('无法开启摄像头，请检查权限设置')
+    toast.warning('无法开启摄像头，请检查权限设置')
   }
 }
 
 function copyRoomId() {
   navigator.clipboard?.writeText(String(roomId.value)).then(
-    () => ElMessage.success('会议号已复制'),
-    () => ElMessage.info(`会议号：${roomId.value}`)
+    () => toast.success('会议号已复制'),
+    () => toast.info(`会议号：${roomId.value}`)
   )
 }
 
@@ -578,9 +578,9 @@ function copyInvite() {
     () => {
       inviteCopied.value = true
       setTimeout(() => (inviteCopied.value = false), 1500)
-      ElMessage.success('邀请链接已复制')
+      toast.success('邀请链接已复制')
     },
-    () => ElMessage.info(`邀请链接：${link}`)
+    () => toast.info(`邀请链接：${link}`)
   )
 }
 
@@ -626,7 +626,7 @@ async function retryMic() {
     await sfuClient.publish()
     if (isAlone.value) startMicMeter(sfuClient.localStream)
   } catch (e) {
-    ElMessage.warning('仍无法获取麦克风，请检查浏览器权限设置')
+    toast.warning('仍无法获取麦克风，请检查浏览器权限设置')
   }
 }
 
@@ -680,7 +680,7 @@ async function startScreenShare() {
     }
   } catch (e) {
     console.error('Screen share failed:', e)
-    ElMessage.error('屏幕共享失败')
+    toast.error('屏幕共享失败')
   }
 }
 
@@ -705,7 +705,7 @@ async function stopScreenShare() {
 
 async function toggleRecording() {
   if (isGuest) {
-    ElMessage.info('免登录模式暂不支持转录（需启动后端服务）')
+    toast.info('免登录模式暂不支持转录（需启动后端服务）')
     return
   }
   if (isRecording.value) {
@@ -718,13 +718,13 @@ async function toggleRecording() {
 async function startRecording() {
   isRecording.value = true
   room.value.isRecording = 1
-  ElMessage.success('开始转录')
+  toast.success('开始转录')
 }
 
 function stopRecording() {
   isRecording.value = false
   room.value.isRecording = 0
-  ElMessage.success('停止转录')
+  toast.success('停止转录')
 }
 
 function startAudioRecording(localStream) {
@@ -863,10 +863,11 @@ function addTranscription(text, speaker) {
 
 async function leaveMeeting() {
   try {
-    await ElMessageBox.confirm('确定要离开会议吗？', '离开会议', {
-      confirmButtonText: '离开',
-      cancelButtonText: '取消',
-      type: 'warning'
+    await confirmBox({
+      title: '离开会议',
+      message: '确定要离开会议吗？',
+      confirmText: '离开',
+      cancelText: '取消'
     })
   } catch {
     return
@@ -878,10 +879,12 @@ async function leaveMeeting() {
 
 async function endMeeting() {
   try {
-    await ElMessageBox.confirm('结束后所有人将被请出会议。', '结束会议', {
-      confirmButtonText: '结束会议',
-      cancelButtonText: '取消',
-      type: 'error'
+    await confirmBox({
+      title: '结束会议',
+      message: '结束后所有人将被请出会议。',
+      confirmText: '结束会议',
+      cancelText: '取消',
+      danger: true
     })
   } catch {
     return
@@ -889,7 +892,7 @@ async function endMeeting() {
 
   try {
     await meetingStore.endMeeting(roomId.value)
-    ElMessage.success('会议已结束')
+    toast.success('会议已结束')
   } catch (e) {
     console.error('End meeting failed:', e)
   }

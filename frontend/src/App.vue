@@ -1,10 +1,12 @@
 <template>
   <div id="app">
     <router-view />
+    <FeedbackHost />
   </div>
 </template>
 
 <script setup>
+import FeedbackHost from '@/components/FeedbackHost.vue'
 </script>
 
 <style>
