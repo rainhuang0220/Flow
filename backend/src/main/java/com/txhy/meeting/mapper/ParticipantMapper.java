@@ -14,6 +14,9 @@ public interface ParticipantMapper {
     @Select("SELECT * FROM meeting_participant WHERE room_id = #{roomId} AND leave_time IS NULL")
     List<ParticipantEntity> findActiveByRoomId(@Param("roomId") Long roomId);
 
+    @Select("SELECT * FROM meeting_participant WHERE room_id = #{roomId} AND leave_time IS NULL AND user_id IS NOT NULL ORDER BY join_time ASC LIMIT 1")
+    ParticipantEntity findOldestActiveByRoomId(@Param("roomId") Long roomId);
+
     @Select("SELECT COUNT(*) FROM meeting_participant WHERE room_id = #{roomId} AND leave_time IS NULL")
     int countActiveByRoomId(@Param("roomId") Long roomId);
 

@@ -144,11 +144,26 @@ public class MeetingService {
 
     public void leaveMeeting(Long participantId) {
         participantMapper.leaveMeeting(participantId);
-        // 最后一人离开即散会：房间空了自动结束，防"幽灵会议"（状态永远进行中）
         ParticipantEntity participant = participantMapper.findById(participantId);
-        if (participant != null
-                && participantMapper.countActiveByRoomId(participant.getRoomId()) == 0) {
-            meetingRoomMapper.endMeeting(participant.getRoomId());
+        if (participant == null) {
+            return;
+        }
+        Long roomDbId = participant.getRoomId();
+        // 最后一人离开即散会：房间空了自动结束，防"幽灵会议"（状态永远进行中）
+        if (participantMapper.countActiveByRoomId(roomDbId) == 0) {
+            meetingRoomMapper.endMeeting(roomDbId);
+            return;
+        }
+        // 主持人顺延：主持人只是离开（未点"结束会议"）→ 最早加入的在会者接任
+        MeetingRoomEntity room = meetingRoomMapper.findById(roomDbId);
+        if (room != null
+                && room.getStatus() == 1
+                && participant.getUserId() != null
+                && room.getHostId().equals(participant.getUserId())) {
+            ParticipantEntity successor = participantMapper.findOldestActiveByRoomId(roomDbId);
+            if (successor != null) {
+                meetingRoomMapper.updateHost(roomDbId, successor.getUserId());
+            }
         }
     }
 

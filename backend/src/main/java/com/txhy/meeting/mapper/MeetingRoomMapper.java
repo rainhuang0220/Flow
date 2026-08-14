@@ -28,6 +28,9 @@ public interface MeetingRoomMapper {
     @Update("UPDATE meeting_room SET status = 0, end_time = NOW() WHERE id = #{id}")
     int endMeeting(@Param("id") Long id);
 
+    @Update("UPDATE meeting_room SET host_id = #{hostId} WHERE id = #{id}")
+    int updateHost(@Param("id") Long id, @Param("hostId") Long hostId);
+
     @Update("UPDATE meeting_room SET is_recording = #{isRecording} WHERE id = #{id}")
     int updateRecordingStatus(@Param("id") Long id, @Param("isRecording") Integer isRecording);
 }
