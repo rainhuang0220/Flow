@@ -8,12 +8,12 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
+const { ensureBackend, makeUser, makeRoom, seedAuth } = require("./helpers");
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SFU_DIR = path.resolve(__dirname, "../../../sfu");
 const FRONTEND_DIR = path.resolve(__dirname, "../..");
 const SFU_BIN = path.join(__dirname, ".sfu-bin");
-const ROOM = "reconn-" + Math.random().toString(36).slice(2, 8);
 const RESULT = path.join(__dirname, "result.json");
 
 const log = (m) => console.log(`[reconnect] ${new Date().toISOString().slice(11, 19)} ${m}`);
@@ -52,23 +52,19 @@ async function clickButton(page, text, scope) {
   }, text, scope || null);
   if (!ok) fail(`按钮「${text}」不可点`);
 }
-async function join(browser, name) {
+async function join(browser, user, roomId) {
   const page = await browser.newPage();
-  page.on("pageerror", (e) => log(`[${name}] pageerror: ${e.message}`));
+  page.on("pageerror", (e) => log(`[${user.username}] pageerror: ${e.message}`));
+  await seedAuth(page, user);
   await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
-  // 名称输入框可能被 localStorage 预填（guestName 记忆功能），
-  // page.type 是追加不是覆盖——用原生 setter + input 事件确定性赋值
-  await page.evaluate((room, n) => {
-    const setVal = (ph, v) => {
-      const el = document.querySelector(`input[placeholder="${ph}"]`)
-      const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-      s.call(el, v)
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-    }
-    setVal('请输入会议号', room)
-    setVal('请输入您的名称', n)
-  }, ROOM, name);
+  // 原生 setter + input 事件确定性赋值（page.type 是追加语义，不可用）
+  await page.evaluate((room) => {
+    const el = document.querySelector('input[placeholder="请输入会议号"]')
+    const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    s.call(el, room)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  }, roomId);
   await clickButton(page, "加入会议", ".actions");
   await page.waitForFunction(() => window.__sfu?.pc?.connectionState === "connected", { timeout: 25000, polling: 500 });
   return page;
@@ -91,6 +87,12 @@ async function main() {
 
   let browser;
   try {
+    await ensureBackend();
+    const host = await makeUser("rc-host");
+    const peer = await makeUser("rc-peer");
+    const roomId = await makeRoom(host.token, "reconnect 冒烟房");
+    log(`backend ready, room=${roomId}`);
+
     await waitHttp("http://localhost:7100/health", 20000, "SFU");
     await waitHttp("http://localhost:3000/", 40000, "vite");
     browser = await puppeteer.launch({
@@ -98,8 +100,8 @@ async function main() {
       args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--no-sandbox", "--autoplay-policy=no-user-gesture-required"],
     });
 
-    const a = await join(browser, "alice");
-    const b = await join(browser, "bob");
+    const a = await join(browser, host, roomId);
+    const b = await join(browser, peer, roomId);
     for (const [p, n] of [[a, "A"], [b, "B"]]) {
       await p.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000, polling: 500 })
         .catch(() => fail(`${n} 初始无远端流`));
@@ -132,7 +134,7 @@ async function main() {
     const a2 = await sample(a);
     const b2 = await sample(b);
 
-    const evidence = { room: ROOM, before: aBefore, reconnected: aAfter, after: { a1, a2, b1, b2 }, at: new Date().toISOString() };
+    const evidence = { room: roomId, before: aBefore, reconnected: aAfter, after: { a1, a2, b1, b2 }, at: new Date().toISOString() };
     fs.writeFileSync(RESULT, JSON.stringify(evidence, null, 2));
 
     if (!(a2.audioIn > a1.audioIn)) fail(`A 重连后音频入未恢复增长 ${a1.audioIn}→${a2.audioIn}`);

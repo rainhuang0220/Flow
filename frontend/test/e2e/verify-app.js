@@ -1,9 +1,10 @@
 /**
- * Flow 前端应用级端到端验证（M1 免登录链路判定）
+ * Flow 前端应用级端到端验证（登录前置全链路判定）
  *
- * 真实链路：SFU 二进制 + vite dev server + 系统 Chrome（fake 媒体）双页面，
- * 从 HomePage 输入会议号+昵称 →（backend 缺席 → 自动降级免登录模式）→
- * MeetingPage → 断言双端 window.__sfu.pc connected 且 inbound-rtp 字节数增长。
+ * 真实链路：backend(8080, 需已启动) + SFU 二进制 + vite dev server + 系统
+ * Chrome（fake 媒体）双页面。两个真实注册用户，host 建房，双方从 HomePage
+ * 输入会议号 → MeetingPage → 断言双端 window.__sfu.pc connected 且
+ * inbound-rtp 字节数增长。
  *
  * 用法: node verify-app.js   （exit 0 = 通过；证据写 result.json）
  */
@@ -11,6 +12,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
+const { ensureBackend, makeUser, makeRoom, seedAuth } = require("./helpers");
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SFU_DIR = path.resolve(__dirname, "../../../sfu");
@@ -19,7 +21,6 @@ const SFU_BIN = path.join(__dirname, ".sfu-bin");
 const SFU_PORT = 7100;   // 与 vite.config.js 的 /sfu 代理目标一致
 const WEB_PORT = 3000;   // vite dev 默认端口
 const BASE = `http://localhost:${WEB_PORT}`;
-const ROOM = "app-e2e-" + Math.random().toString(36).slice(2, 8);
 const RESULT_FILE = path.join(__dirname, "result.json");
 
 const log = (m) => console.log(`[verify-app] ${new Date().toISOString().slice(11, 19)} ${m}`);
@@ -73,33 +74,28 @@ async function clickButton(page, text, scope) {
   if (!ok) fail(`按钮「${text}」(${scope || "全局"}) 不可点`);
 }
 
-async function joinViaUI(browser, name) {
+async function joinViaUI(browser, user, roomId) {
   const page = await browser.newPage();
-  page.on("pageerror", (e) => log(`[${name}] pageerror: ${e.message}`));
+  page.on("pageerror", (e) => log(`[${user.username}] pageerror: ${e.message}`));
+  await seedAuth(page, user);
   await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
 
-  // HomePage：内联表单输入会议号 + 昵称 → 加入会议（guest 主通路，无弹窗）
+  // HomePage：输入会议号 → 加入会议（登录前置，称呼取账号 displayName）
   await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
-  // 名称输入框可能被 localStorage 预填（guestName 记忆功能），
-  // page.type 是追加不是覆盖——用原生 setter + input 事件确定性赋值
-  await page.evaluate((room, n) => {
-    const setVal = (ph, v) => {
-      const el = document.querySelector(`input[placeholder="${ph}"]`)
-      const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-      s.call(el, v)
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-    }
-    setVal('请输入会议号', room)
-    setVal('请输入您的名称', n)
-  }, ROOM, name);
+  await page.evaluate((room) => {
+    const el = document.querySelector('input[placeholder="请输入会议号"]')
+    const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    s.call(el, room)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  }, roomId);
   await clickButton(page, "加入会议", ".actions");
 
-  // 等路由跳到 MeetingPage 且 SFUClient 连上（backend 缺席时走游客降级）
+  // 等路由跳到 MeetingPage 且 SFUClient 连上
   await page.waitForFunction(() => location.pathname.startsWith("/meeting/"), { timeout: 20000, polling: 500 });
   await page.waitForFunction(
     () => window.__sfu && window.__sfu.pc && window.__sfu.pc.connectionState === "connected",
     { timeout: 25000, polling: 500 }
-  ).catch(() => fail(`${name} 未 connected（游客链路未走通）`));
+  ).catch(() => fail(`${user.username} 未 connected（登录链路未走通）`));
   return page;
 }
 
@@ -146,9 +142,14 @@ async function main() {
 
   let browser;
   try {
+    await ensureBackend();
+    const host = await makeUser("e2e-host");
+    const peer = await makeUser("e2e-peer");
+    const roomId = await makeRoom(host.token, "verify-app 冒烟房");
+    log(`backend ready, room=${roomId} host=${host.username}`);
+
     await waitHttp(`http://localhost:${SFU_PORT}/health`, 20000, "SFU");
     await waitHttp(BASE + "/", 40000, "vite dev");
-    log("both servers ready, room=" + ROOM);
 
     browser = await puppeteer.launch({
       executablePath: CHROME,
@@ -158,9 +159,9 @@ async function main() {
              "--no-sandbox", "--autoplay-policy=no-user-gesture-required"],
     });
 
-    const a = await joinViaUI(browser, "alice");
+    const a = await joinViaUI(browser, host, roomId);
     log("A in meeting & connected");
-    const b = await joinViaUI(browser, "bob");
+    const b = await joinViaUI(browser, peer, roomId);
     log("B in meeting & connected");
 
     // 双端互见远端流（remoteStreams 以发布者 peerID 为键）
@@ -176,7 +177,7 @@ async function main() {
     const a1 = await sampleInbound(a);
     const b1 = await sampleInbound(b);
 
-    const evidence = { room: ROOM, a0, a1, b0, b1, at: new Date().toISOString() };
+    const evidence = { room: roomId, a0, a1, b0, b1, at: new Date().toISOString() };
     fs.writeFileSync(RESULT_FILE, JSON.stringify(evidence, null, 2));
 
     if (a1.state !== "connected" || b1.state !== "connected") fail(`状态异常 A=${a1.state} B=${b1.state}`);
@@ -184,7 +185,7 @@ async function main() {
     if (!(b1.audioIn > b0.audioIn && b1.audioIn > 0)) fail(`B 音频入未增长 ${b0.audioIn}→${b1.audioIn}`);
     if (!(a1.out > 0 && b1.out > 0)) fail("存在未发送的一端");
 
-    log(`PASS: A audioIn ${a0.audioIn}→${a1.audioIn}, B audioIn ${b0.audioIn}→${b1.audioIn}（免登录全链路）`);
+    log(`PASS: A audioIn ${a0.audioIn}→${a1.audioIn}, B audioIn ${b0.audioIn}→${b1.audioIn}（登录前置全链路）`);
   } finally {
     if (browser) {
       // browser.close 偶发挂死（headless 已知问题），限时后由 cleanup 强杀子进程

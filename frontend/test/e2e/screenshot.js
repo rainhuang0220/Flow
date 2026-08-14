@@ -1,19 +1,20 @@
 /**
- * M2 判定辅助：对各页面截图，供人工/模型查看设计质量。
- * 产物：shots/home.png、meeting-solo.png、meeting-duo.png（本目录下）
+ * 截图基线脚本（设计文档 §9）：登录前置链路。
+ * backend(8080) 必须在跑；真实注册用户 + 真实建房，HomePage 输入房号进会。
+ * 产物：shots/*.png（基线清单见 shots/README.md）
  * 用法: node screenshot.js
  */
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const puppeteer = require("puppeteer-core");
+const { ensureBackend, makeUser, makeRoom, seedAuth } = require("./helpers");
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SFU_DIR = path.resolve(__dirname, "../../../sfu");
 const FRONTEND_DIR = path.resolve(__dirname, "../..");
 const SFU_BIN = path.join(__dirname, ".sfu-bin");
 const SHOTS = path.join(__dirname, "shots");
-const ROOM = "shot-" + Math.random().toString(36).slice(2, 8);
 
 const log = (m) => console.log(`[shots] ${m}`);
 const exec = (cmd, args, opts) => new Promise((resolve, reject) => {
@@ -48,30 +49,37 @@ async function clickButton(page, text, scope) {
   }, text, scope || null);
   if (!ok) throw new Error(`button ${text} not found`);
 }
-async function join(browser, name, viewport) {
+async function join(browser, user, roomId, viewport) {
   const page = await browser.newPage();
   const vp = viewport || { width: 1440, height: 900 };
   await page.setViewport(vp);
+  await seedAuth(page, user);
   await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
-  // 名称输入框可能被 localStorage 预填（guestName 记忆功能），
-  // page.type 是追加不是覆盖——用原生 setter + input 事件确定性赋值
-  await page.evaluate((room, n) => {
-    const setVal = (ph, v) => {
-      const el = document.querySelector(`input[placeholder="${ph}"]`)
-      const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-      s.call(el, v)
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-    }
-    setVal('请输入会议号', room)
-    setVal('请输入您的名称', n)
-  }, ROOM, name);
+  // 原生 setter + input 事件确定性赋值（page.type 是追加语义，不可用）
+  await page.evaluate((room) => {
+    const el = document.querySelector('input[placeholder="请输入会议号"]')
+    const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    s.call(el, room)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  }, roomId);
   await clickButton(page, "加入会议", ".actions");
   await page.waitForFunction(
     () => window.__sfu?.pc?.connectionState === "connected",
     { timeout: 25000, polling: 500 }
   );
   return page;
+}
+// 画布上有墨点数（批注同步的功能性断言）
+function inkPoints(page) {
+  return page.evaluate(() => {
+    const cv = document.querySelector(".tile.screen canvas");
+    if (!cv || !cv.width) return 0;
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 16) if (d[i] > 0) n++;
+    return n;
+  });
 }
 
 async function main() {
@@ -89,6 +97,13 @@ async function main() {
 
   let browser;
   try {
+    await ensureBackend();
+    const host = await makeUser("shot-host");
+    const peer = await makeUser("shot-peer");
+    const third = await makeUser("shot-m");
+    const roomId = await makeRoom(host.token, "截图基线房");
+    log(`backend ready, room=${roomId}`);
+
     await waitHttp("http://localhost:7100/health", 20000);
     await waitHttp("http://localhost:3000/", 40000);
 
@@ -100,7 +115,7 @@ async function main() {
              "--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--force-device-scale-factor=1"],
     });
 
-    // 1. 首页
+    // 1. 首页（未登录态：登录 CTA）
     const home = await browser.newPage();
     await home.setViewport({ width: 1440, height: 900 });
     await home.goto("http://localhost:3000/", { waitUntil: "networkidle0" });
@@ -114,16 +129,11 @@ async function main() {
     log("login.png");
     await home.close();
 
-    // 2. 会议页（单人，开摄像头）
-    const a = await join(browser, "alice");
+    // 2. 会议页（单人空房引导卡）
+    const a = await join(browser, host, roomId);
     await new Promise((r) => setTimeout(r, 600));
     await a.screenshot({ path: path.join(SHOTS, "meeting-solo.png") });
     log("meeting-solo.png");
-    // 开摄像头（dock 第二个按钮）
-    await a.evaluate(() => document.querySelectorAll(".dock .dock-btn")[1]?.click());
-    await new Promise((r) => setTimeout(r, 1200));
-    await a.screenshot({ path: path.join(SHOTS, "meeting-camera.png") });
-    log("meeting-camera.png");
     // 离开确认弹窗（自研反馈层 .fb-dialog，设计文档 §5.4）
     await a.evaluate(() => [...document.querySelectorAll(".leave-btn")].find((x) => x.textContent.trim() === "离开")?.click());
     await a.waitForSelector(".fb-dialog", { timeout: 5000 });
@@ -134,7 +144,7 @@ async function main() {
     await new Promise((r) => setTimeout(r, 400));
 
     // 3. 双人（含远端磁贴网格）
-    const b = await join(browser, "bob");
+    const b = await join(browser, peer, roomId);
     await a.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000, polling: 500 });
     await b.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000, polling: 500 });
     await new Promise((r) => setTimeout(r, 1500));
@@ -154,9 +164,9 @@ async function main() {
     });
     await new Promise((r) => setTimeout(r, 400));
 
-    // 4. 主讲视图（本地屏幕共享；headless 下拿不到共享源则记 WARN 跳过，不判死）
+    // 4. 主讲视图 + 互动批注（headless 下拿不到共享源则记 WARN 跳过，不判死）
     try {
-      await a.evaluate(() => document.querySelectorAll(".dock .dock-btn")[2]?.click());
+      await a.evaluate(() => document.querySelector('button[aria-label="屏幕共享"]')?.click());
       await a.waitForFunction(
         () => document.querySelector(".tile.screen .share-badge"),
         { timeout: 6000, polling: 300 }
@@ -165,7 +175,7 @@ async function main() {
       await a.bringToFront();
       await a.screenshot({ path: path.join(SHOTS, "meeting-presenter.png") });
       log("meeting-presenter.png");
-      // 远端视角：bob 应看到 alice 磁贴切主讲 + 共享中角标
+      // 远端视角：peer 应看到 host 磁贴切主讲 + 共享中角标
       await b.waitForFunction(
         () => document.querySelector(".tile.screen .share-badge"),
         { timeout: 6000, polling: 300 }
@@ -174,8 +184,36 @@ async function main() {
       await b.bringToFront();
       await b.screenshot({ path: path.join(SHOTS, "meeting-presenter-remote.png") });
       log("meeting-presenter-remote.png");
+
+      // 批注：peer 端开批注模式画一道，断言 host 端画布有墨（同步通路）
+      await b.evaluate(() => document.querySelector('button[aria-label="互动批注"]')?.click());
+      await b.waitForFunction(
+        () => document.querySelector(".anno-tools"),
+        { timeout: 5000, polling: 300 }
+      );
+      const box = await (await b.$(".tile.screen canvas")).boundingBox();
+      await b.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3);
+      await b.mouse.down();
+      for (let i = 1; i <= 12; i++) {
+        await b.mouse.move(
+          box.x + box.width * (0.25 + i * 0.04),
+          box.y + box.height * (0.3 + Math.sin(i / 2) * 0.15)
+        );
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      await b.mouse.up();
+      await new Promise((r) => setTimeout(r, 700)); // 等流式同步到达对端
+      await b.screenshot({ path: path.join(SHOTS, "meeting-anno.png") });
+      log("meeting-anno.png");
+      const inkB = await inkPoints(b);
+      const inkA = await inkPoints(a);
+      log(`anno ink: drawer=${inkB} owner=${inkA}`);
+      if (inkB < 50 || inkA < 50) {
+        log("FAIL 批注未同步到对端画布");
+        process.exitCode = 1;
+      }
     } catch (e) {
-      log("WARN presenter shot skipped: " + e.message);
+      log("WARN presenter/anno shot skipped: " + e.message);
     }
     await b.close();
 
@@ -190,7 +228,7 @@ async function main() {
     log("home 375px horizontal-scroll: " + (homeHScroll ? "FAIL" : "none"));
     await mHome.close();
 
-    const m = await join(browser, "carol", { width: 375, height: 812 });
+    const m = await join(browser, third, roomId, { width: 375, height: 812 });
     await new Promise((r) => setTimeout(r, 1200));
     await m.screenshot({ path: path.join(SHOTS, "meeting-mobile.png") });
     log("meeting-mobile.png");

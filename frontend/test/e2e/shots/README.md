@@ -15,13 +15,14 @@
 
 | 文件 | 内容 |
 |------|------|
-| `login.png` | 登录页（次要通路） |
-| `meeting-camera.png` | 本地摄像头开启态 |
+| `login.png` | 登录页（开会需要账号） |
+| `leave-dialog.png` | 离开确认弹窗（自研反馈层） |
 | `meeting-drawer.png` | 参与者抽屉（Tab 化侧栏） |
 | `meeting-presenter.png` | 主讲视图·本地共享视角 |
 | `meeting-presenter-remote.png` | 主讲视图·远端视角（共享者磁贴 + amber 角标） |
-| `leave-dialog.png` | 离开确认弹窗（ElMessageBox 按需样式） |
+| `meeting-anno.png` | 互动批注（远端在共享画面上画线 + 工具条） |
 | `home-mobile.png` / `meeting-mobile.png` | 375px 响应式（断言无横向滚动） |
 
 注：headless 环境摄像头为绿色假画面、屏幕共享为黑色画面，属预期，
-看布局与状态即可，不要以画面内容判伪。
+看布局与状态即可，不要以画面内容判伪。摄像头入口已按产品决策移除
+（无 HTTPS），`meeting-camera.png` 基线作废删除。
