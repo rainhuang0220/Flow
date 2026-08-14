@@ -38,13 +38,21 @@ public class AuthService {
     }
 
     public UserEntity register(String username, String password, String displayName) {
-        UserEntity existUser = userMapper.findByUsername(username);
+        // 服务端兜底校验（前端同样有校验，但 API 可被直连，规则以后端为准）
+        if (username == null || username.trim().length() < 2 || username.trim().length() > 20) {
+            throw new RuntimeException("用户名长度需为 2-20 个字符");
+        }
+        if (password == null || password.length() < 6) {
+            throw new RuntimeException("密码至少 6 位");
+        }
+
+        UserEntity existUser = userMapper.findByUsername(username.trim());
         if (existUser != null) {
             throw new RuntimeException("用户名已存在");
         }
 
         UserEntity user = new UserEntity();
-        user.setUsername(username);
+        user.setUsername(username.trim());
         user.setPassword(password);
         user.setDisplayName(displayName);
         user.setStatus(1);
