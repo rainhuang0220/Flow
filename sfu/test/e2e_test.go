@@ -39,8 +39,15 @@ type testClient struct {
 	broadcastCh  chan peer.Message
 	serverOffers chan struct{}
 	serverErrors chan string
+	layerChanged chan layerChangedMsg
 
 	done chan struct{}
+}
+
+// layerChangedMsg carries a layer-changed receipt (signaling v1.1).
+type layerChangedMsg struct {
+	Publisher string
+	Layer     string
 }
 
 type participantInfo struct {
@@ -75,6 +82,7 @@ func newTestClient(t *testing.T, wsBase, room, name string) *testClient {
 		broadcastCh:  make(chan peer.Message, 8),
 		serverOffers: make(chan struct{}, 4),
 		serverErrors: make(chan string, 8),
+		layerChanged: make(chan layerChangedMsg, 8),
 		done:         make(chan struct{}),
 	}
 
@@ -217,6 +225,15 @@ func (c *testClient) readLoop() {
 
 		case "broadcast":
 			c.broadcastCh <- msg
+
+		case "layer-changed":
+			var data struct {
+				Publisher string `json:"publisher"`
+				Layer     string `json:"layer"`
+			}
+			if err := json.Unmarshal(msg.Data, &data); err == nil {
+				c.layerChanged <- layerChangedMsg{Publisher: data.Publisher, Layer: data.Layer}
+			}
 
 		case "error":
 			var data struct {
