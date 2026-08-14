@@ -485,6 +485,22 @@ C→S:  leave {}
 - 测试设计要点移交：**载荷标记字节断言层归属**（q=0x01/h=0x02/f=0x03），因为 pion 发送侧重写 SSRC，不能拿 SSRC 断层。
 - 验收门槛：三个旧测试 + 新 simulcast 测试 + loadtest 8 客户端回归，全部亲自复跑。
 
+### 步骤 48 — 前端 simulcast 发布侧先行落地（未提交，等服务端联验）
+- `publish()`/视频补发路径改 `addTransceiver` + sendEncodings(q/h/f, 4/2/1 缩放)；新增 `setLayer()` 与 `layer-changed` 处理；build exit 0。
+- **纪律记录**：此改动在服务端归层落地前会使"每层一磁贴"退化现身，故不提交、不跑 e2e，等服务端就绪后联验再一并提交（工作区暂存属受控状态，非半成品入库）。
+
+### 步骤 49 — 探针破局 + 子代理交接（防死循环干预执行）
+- 子代理在"发送侧通路核实"耗时 ~40 分钟无产物，按用户防死循环指令介入：主线程写探针 `/tmp/simprobe`（pion→pion 回环）实测，**一次跑通关键事实**：`AddTransceiverFromTrack+SendEncodings` 不产生 a=rid/a=simulcast SDP（接收端只见一个合并 track）；正确通路是 `RTPSender.AddEncoding`（每层一个带 `WithRTPStreamID` 的 TrackLocalStaticRTP，base 先 AddTrack 再逐层 AddEncoding）。
+- 停止子代理并带答案恢复（后因计费配额问题恢复失败）——**事后证明它自己也已走到 AddEncoding 方案**（其 todo 显示探针已过，殊途同归）。
+- 配额插曲：恢复子代理时触发 403 配额上限，目标被系统自动暂停；用户手动 go on 恢复。
+
+### 步骤 50 — Simulcast 服务端验收（全部亲自复跑）
+- 子代理交付前已完成主体：router.go 348→567 行（layers 归层/pinned/upgradeUnpinned/SetLayer+PLI/layerRank 启发式）、sfu.go set-layer+layer-changed、simulcast_test.go 340 行、e2e_test.go 小修。
+- `go build` ✓ `go vet` ✓ `go test -count=1` 全绿（5.1s）。
+- `TestSimulcastLayerForward` 详查：服务端注册 q/h/f 三层（SSRC 各异）→ 默认层 f（载荷标记 0x03）→ set-layer q 收到 layer-changed 回执且载荷变 0x01。**PASS**。
+- loadtest 回归 `-n 8 -dur 8`：56/56 订阅对、投递率 100.00%、无泄漏。注意项：jitter 均值 2.06ms（此前 0.4-0.7ms）——归层转发的开销，可接受，列入观测。
+- 代码抽查：SetLayer 带 pinned+回执、upgradeUnpinned 处理高层后至、layerRank 启发式带注释——与设计文档一致。
+
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。
 - **D17 修正**：探测降级是脆弱设计（环境不可枚举）。改为 **guest 主通路**：未登录用户创建/加入一律直连 SFU（零探测、零延迟、行为确定）；已登录用户才走 backend 完整链路。"免登录"从 fallback 升格为默认体验——这本就是 M1 的字面要求。

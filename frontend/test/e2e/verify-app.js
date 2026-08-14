@@ -175,9 +175,14 @@ async function main() {
 
     log(`PASS: A audioIn ${a0.audioIn}→${a1.audioIn}, B audioIn ${b0.audioIn}→${b1.audioIn}（免登录全链路）`);
   } finally {
-    if (browser) await browser.close();
+    if (browser) {
+      // browser.close 偶发挂死（headless 已知问题），限时后由 cleanup 强杀子进程
+      await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
+    }
     cleanup();
   }
+  // 子进程句柄可能拖住事件循环：明确退出，退出码即判定
+  process.exit(process.exitCode || 0);
 }
 
-main().catch((e) => { if (!process.exitCode) process.exitCode = 1; console.error(e.message); });
+main().catch((e) => { if (!process.exitCode) process.exitCode = 1; console.error(e.message); process.exit(process.exitCode); });

@@ -130,6 +130,11 @@ export class SFUClient {
         this.onMessage(msg.from, msg.data)
         break
 
+      case 'layer-changed':
+        // 服务端确认已切换转发层（协议 v1.1 回执）
+        console.log('layer-changed:', msg.data?.publisher, '->', msg.data?.layer)
+        break
+
       case 'error':
         console.error('SFU server error:', msg.data?.message)
         this.onError(new Error(msg.data?.message || 'SFU error'))
@@ -206,17 +211,30 @@ export class SFUClient {
     return pc
   }
 
-  // 初始发布：把本地 track 加入唯一 PC 并发送 offer
+  // 初始发布：把本地 track 加入唯一 PC 并发送 offer。
+  // 视频轨走 simulcast 三层（q/h/f），SFU 归层后按订阅者选层转发
   async publish() {
     const pc = this.createPeerConnection()
 
     if (this.localStream) {
       const senders = pc.getSenders()
-      this.localStream.getTracks().forEach(track => {
-        if (!senders.some(s => s.track === track)) {
+      for (const track of this.localStream.getTracks()) {
+        if (senders.some(s => s.track === track)) continue
+        if (track.kind === 'video') {
+          const transceiver = pc.addTransceiver(track, {
+            direction: 'sendonly',
+            streams: [this.localStream],
+            sendEncodings: [
+              { rid: 'q', scaleResolutionDownBy: 4 },
+              { rid: 'h', scaleResolutionDownBy: 2 },
+              { rid: 'f', scaleResolutionDownBy: 1 }
+            ]
+          })
+          this.videoSender = transceiver.sender
+        } else {
           pc.addTrack(track, this.localStream)
         }
-      })
+      }
     }
 
     const offer = await pc.createOffer()
@@ -228,6 +246,11 @@ export class SFUClient {
         sdp: pc.localDescription
       }
     })
+  }
+
+  // 协议 v1.1：请求切换某发布者的转发层（'q'|'h'|'f'）
+  setLayer(publisherID, layer) {
+    this.send({ type: 'set-layer', data: { publisher: publisherID, layer } })
   }
 
   async handleOffer(data) {
@@ -355,8 +378,17 @@ export class SFUClient {
       this.videoSender = sender
       await sender.replaceTrack(track)
     } else {
-      // 纯音频入会后再开摄像头/共享：无视频 sender，需 addTrack + 重协商
-      this.videoSender = pc.addTrack(track, this.localStream)
+      // 纯音频入会后再开摄像头/共享：无视频 sender，需加轨 + 重协商（走 simulcast 三层）
+      const transceiver = pc.addTransceiver(track, {
+        direction: 'sendonly',
+        streams: [this.localStream],
+        sendEncodings: [
+          { rid: 'q', scaleResolutionDownBy: 4 },
+          { rid: 'h', scaleResolutionDownBy: 2 },
+          { rid: 'f', scaleResolutionDownBy: 1 }
+        ]
+      })
+      this.videoSender = transceiver.sender
       await this.renegotiate()
     }
   }

@@ -2,6 +2,7 @@
 // room manager and the media routers. It implements signaling protocol v1:
 // one PeerConnection per client, client offers first, the server
 // re-negotiates with server-initiated offers as tracks come and go.
+// Protocol v1.1 adds set-layer/layer-changed for simulcast layer selection.
 package sfu
 
 import (
@@ -207,6 +208,8 @@ func (s *Server) readPump(conn *websocket.Conn, p *peer.Peer, rm *room.Room) {
 			s.handleICECandidate(p, msg.Data)
 		case "broadcast":
 			s.handleBroadcast(p, rm, msg.Data)
+		case "set-layer":
+			s.handleSetLayer(p, rm, msg.Data)
 		case "leave":
 			return
 		default:
@@ -289,6 +292,33 @@ func (s *Server) handleBroadcast(p *peer.Peer, rm *room.Room, data json.RawMessa
 			continue
 		}
 		_ = other.SendRaw(out)
+	}
+}
+
+// handleSetLayer implements signaling v1.1: the subscriber picks which
+// simulcast layer of a publisher's track it wants to receive. On success
+// the server confirms with a layer-changed receipt; unknown publishers and
+// layers get an error message instead.
+func (s *Server) handleSetLayer(p *peer.Peer, rm *room.Room, data json.RawMessage) {
+	var body struct {
+		Publisher string `json:"publisher"`
+		Layer     string `json:"layer"`
+	}
+	if err := json.Unmarshal(data, &body); err != nil || body.Publisher == "" || body.Layer == "" {
+		p.SendError("invalid set-layer")
+		return
+	}
+
+	if err := rm.Router.SetLayer(p.ID, body.Publisher, body.Layer); err != nil {
+		p.SendError(err.Error())
+		return
+	}
+
+	if err := p.SendJSON("layer-changed", map[string]string{
+		"publisher": body.Publisher,
+		"layer":     body.Layer,
+	}); err != nil {
+		logger.Warn("Peer %s: failed to send layer-changed: %v", p.ID, err)
 	}
 }
 

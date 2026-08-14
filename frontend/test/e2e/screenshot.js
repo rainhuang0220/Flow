@@ -123,10 +123,13 @@ async function main() {
     log("meeting-drawer.png");
     await b.close();
   } finally {
-    if (browser) await browser.close();
+    if (browser) {
+      await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
+    }
     cleanup();
   }
   log("done -> " + SHOTS);
+  process.exit(process.exitCode || 0);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

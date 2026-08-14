@@ -3,10 +3,19 @@
 // TrackLocalStaticRTP per subscriber, pumps RTP from publisher to
 // subscribers, and relays PLI/FIR from subscribers back to the publisher.
 //
+// Simulcast: the layers of one published source (same publisher, same msid
+// stream/track ID, same kind — i.e. one browser MID) are grouped into a
+// single trackState keyed by RID. Every layer has its own read pump; a
+// subscription carries the RID of the layer it currently forwards. New
+// subscribers default to the highest-ranked layer; a subscriber that never
+// sent set-layer (not pinned) is upgraded automatically when a higher layer
+// arrives.
+//
 // Dependency rule: router may import peer, never room.
 package router
 
 import (
+	"fmt"
 	"io"
 	"strconv"
 	"sync"
@@ -17,22 +26,38 @@ import (
 	"github.com/txhy/sfu/pkg/logger"
 )
 
+// layerState is one simulcast layer of a published source: its own
+// TrackRemote and read pump. A non-simulcast track has exactly one layer,
+// keyed by the empty RID.
+type layerState struct {
+	rid    string
+	ssrc   webrtc.SSRC
+	remote *webrtc.TrackRemote
+}
+
 // subscription is one subscriber's view of a published track.
 type subscription struct {
 	local  *webrtc.TrackLocalStaticRTP
 	sender *webrtc.RTPSender
+
+	// layer is the RID of the layer currently forwarded to this subscriber.
+	// pinned is set by an explicit set-layer request: pinned subscriptions
+	// are excluded from automatic upgrades when higher layers arrive.
+	layer  string
+	pinned bool
 }
 
-// trackState is one published track and all its subscriptions.
+// trackState is one published source (all its simulcast layers) and all
+// its subscriptions.
 type trackState struct {
-	id          string // unique track id: <publisherID>-<ssrc>
+	id          string // subscriber-visible track id: <publisherID>-<first layer ssrc>
 	publisherID string
-	ssrc        webrtc.SSRC
-	remote      *webrtc.TrackRemote
 	kind        webrtc.RTPCodecType
+	codec       webrtc.RTPCodecCapability
 
-	mu   sync.RWMutex // guards subs
-	subs map[string]*subscription
+	mu     sync.RWMutex // guards subs + layers
+	subs   map[string]*subscription
+	layers map[string]*layerState
 }
 
 // Router distributes tracks between the peers of one room.
@@ -75,6 +100,8 @@ func (r *Router) RemovePeer(peerID string) {
 	delete(r.peers, peerID)
 
 	// Tracks published by the leaving peer: detach from all subscribers.
+	// All layers of the source go away with the trackState; the per-layer
+	// read pumps end when the publisher's connection is closed by its owner.
 	for id, ts := range r.tracks {
 		if ts.publisherID != peerID {
 			continue
@@ -122,53 +149,176 @@ func (r *Router) SubscribePeer(p *peer.Peer) {
 	}
 }
 
-// AddTrack registers a track newly published by p and subscribes every
-// other peer in the room to it.
+// AddTrack registers a track newly published by p. Simulcast layers of an
+// already-known source are merged into its trackState (grouped by
+// publisher + msid + kind, layered by RID); a brand-new source is
+// subscribed by every other peer in the room.
 func (r *Router) AddTrack(publisher *peer.Peer, remote *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
-	ts := &trackState{
-		id:          trackID(publisher.ID, remote.SSRC()),
-		publisherID: publisher.ID,
-		ssrc:        remote.SSRC(),
-		remote:      remote,
-		kind:        remote.Kind(),
-		subs:        make(map[string]*subscription),
-	}
+	rid := remote.RID()
+	key := trackKey(publisher.ID, remote)
 
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
 		return
 	}
-	if _, dup := r.tracks[ts.id]; dup {
-		r.mu.Unlock()
-		return
-	}
-	r.tracks[ts.id] = ts
-	peers := make([]*peer.Peer, 0, len(r.peers))
-	for id, other := range r.peers {
-		// Skip peers that have not finished their initial negotiation:
-		// pushing a server offer now would glare with their first offer.
-		// SubscribePeer (run right after their answer) attaches every
-		// existing track, so they miss nothing.
-		if id != publisher.ID && other.InitialNegotiated() {
-			peers = append(peers, other)
+	ts, exists := r.tracks[key]
+	if !exists {
+		ts = &trackState{
+			id:          trackID(publisher.ID, remote.SSRC()),
+			publisherID: publisher.ID,
+			kind:        remote.Kind(),
+			codec:       remoteCodec(remote),
+			subs:        make(map[string]*subscription),
+			layers:      make(map[string]*layerState),
 		}
+		r.tracks[key] = ts
 	}
 	r.mu.Unlock()
 
-	for _, other := range peers {
-		r.addSubscription(ts, other)
+	ls := &layerState{rid: rid, ssrc: remote.SSRC(), remote: remote}
+	ts.mu.Lock()
+	if _, dup := ts.layers[rid]; dup {
+		ts.mu.Unlock()
+		return
+	}
+	ts.layers[rid] = ls
+	layerCount := len(ts.layers)
+	ts.mu.Unlock()
+
+	if !exists {
+		r.mu.RLock()
+		peers := make([]*peer.Peer, 0, len(r.peers))
+		for id, other := range r.peers {
+			// Skip peers that have not finished their initial negotiation:
+			// pushing a server offer now would glare with their first offer.
+			// SubscribePeer (run right after their answer) attaches every
+			// existing track, so they miss nothing.
+			if id != publisher.ID && other.InitialNegotiated() {
+				peers = append(peers, other)
+			}
+		}
+		r.mu.RUnlock()
+
+		for _, other := range peers {
+			r.addSubscription(ts, other)
+		}
+
+		logger.Info("Router %s: track %s (%s) published by %s, %d subscriber(s)",
+			r.ID, ts.id, ts.kind, publisher.ID, len(peers))
+	} else {
+		// A new layer of a known source: subscribers that never pinned a
+		// layer ride the highest available one, so upgrade them now.
+		upgraded := r.upgradeUnpinned(ts, ls)
+		if upgraded > 0 {
+			logger.Debug("Router %s: %d subscriber(s) of %s auto-upgraded to layer %q",
+				r.ID, upgraded, ts.id, rid)
+		}
+		logger.Info("Router %s: track %s gained layer %q (ssrc=%d), %d layer(s) total",
+			r.ID, ts.id, rid, ls.ssrc, layerCount)
 	}
 
-	logger.Info("Router %s: track %s (%s) published by %s, %d subscriber(s)",
-		r.ID, ts.id, ts.kind, publisher.ID, len(peers))
+	go r.forwardLayerLoop(ts, ls)
+	go drainReceiverRTCP(receiver, rid)
+}
 
-	go r.forwardLoop(ts)
-	go drainReceiverRTCP(receiver)
+// upgradeUnpinned moves every unpinned subscription of ts to ls when ls
+// outranks their current layer, and nudges the publisher for a keyframe on
+// the new layer. Returns the number of upgraded subscriptions.
+func (r *Router) upgradeUnpinned(ts *trackState, ls *layerState) int {
+	ts.mu.Lock()
+	upgraded := 0
+	for _, sub := range ts.subs {
+		if sub.pinned || layerRank(ls.rid) <= layerRank(sub.layer) {
+			continue
+		}
+		sub.layer = ls.rid
+		upgraded++
+	}
+	ts.mu.Unlock()
+
+	if upgraded > 0 {
+		r.pliToPublisher(ts.publisherID, ls.ssrc)
+	}
+	return upgraded
+}
+
+// SetLayer pins subscriberID's subscription of every matching track
+// published by publisherID to the layer with the given RID, and nudges the
+// publisher for a keyframe on that layer. It is an error to name a
+// publisher with no tracks in the room or a layer the publisher does not
+// have.
+func (r *Router) SetLayer(subscriberID, publisherID, rid string) error {
+	r.mu.RLock()
+	tracks := make([]*trackState, 0, len(r.tracks))
+	for _, ts := range r.tracks {
+		if ts.publisherID == publisherID {
+			tracks = append(tracks, ts)
+		}
+	}
+	r.mu.RUnlock()
+
+	if len(tracks) == 0 {
+		return fmt.Errorf("unknown publisher %q", publisherID)
+	}
+
+	switched := false
+	layerKnown := false
+	for _, ts := range tracks {
+		ts.mu.Lock()
+		ls, hasLayer := ts.layers[rid]
+		sub, hasSub := ts.subs[subscriberID]
+		if hasLayer {
+			layerKnown = true
+		}
+		if hasLayer && hasSub {
+			sub.layer = rid
+			sub.pinned = true
+			switched = true
+		}
+		ts.mu.Unlock()
+
+		if hasLayer && hasSub {
+			// Nudge the publisher so the new layer starts with a keyframe
+			// and the subscriber can decode after a short blackout instead
+			// of waiting for the next periodic IDR.
+			r.pliToPublisher(publisherID, ls.ssrc)
+		}
+	}
+
+	switch {
+	case !layerKnown:
+		return fmt.Errorf("unknown layer %q for publisher %q", rid, publisherID)
+	case !switched:
+		return fmt.Errorf("peer %q is not subscribed to publisher %q", subscriberID, publisherID)
+	}
+	return nil
+}
+
+// LayerCount returns the number of registered simulcast layers across all
+// of a publisher's tracks (for diagnostics and tests).
+func (r *Router) LayerCount(publisherID string) int {
+	r.mu.RLock()
+	tracks := make([]*trackState, 0, len(r.tracks))
+	for _, ts := range r.tracks {
+		if ts.publisherID == publisherID {
+			tracks = append(tracks, ts)
+		}
+	}
+	r.mu.RUnlock()
+
+	n := 0
+	for _, ts := range tracks {
+		ts.mu.RLock()
+		n += len(ts.layers)
+		ts.mu.RUnlock()
+	}
+	return n
 }
 
 // addSubscription creates a TrackLocalStaticRTP for ts on sub's
-// PeerConnection and nudges the publisher for a keyframe.
+// PeerConnection, defaulting to the highest-ranked known layer, and nudges
+// the publisher for a keyframe on that layer.
 //
 // The streamID is set to the publisher's peer ID so clients can associate
 // incoming streams with the participant list (track.StreamID()).
@@ -182,8 +332,11 @@ func (r *Router) addSubscription(ts *trackState, sub *peer.Peer) {
 		return
 	}
 
+	layer := highestLayerRIDLocked(ts)
+	ls := ts.layers[layer]
+
 	local, err := webrtc.NewTrackLocalStaticRTP(
-		remoteCodec(ts.remote),
+		ts.codec,
 		ts.id,
 		ts.publisherID,
 	)
@@ -200,35 +353,35 @@ func (r *Router) addSubscription(ts *trackState, sub *peer.Peer) {
 		return
 	}
 
-	ts.subs[sub.ID] = &subscription{local: local, sender: sender}
+	subscription := &subscription{local: local, sender: sender, layer: layer}
+	ts.subs[sub.ID] = subscription
 	ts.mu.Unlock()
 
-	go r.forwardRTCP(ts, sub, sender)
+	go r.forwardRTCP(ts, sub, subscription)
 
 	// Nudge the publisher for a keyframe so the new subscriber can start
 	// decoding immediately instead of waiting for the next periodic IDR.
-	publisher := r.publisherPeer(ts.publisherID)
-	if publisher != nil {
-		pli := &rtcp.PictureLossIndication{MediaSSRC: uint32(ts.ssrc)}
-		if err := publisher.WriteRTCP(pli); err != nil {
-			logger.Debug("Router %s: initial PLI to %s failed: %v", r.ID, ts.publisherID, err)
-		}
+	if ls != nil {
+		r.pliToPublisher(ts.publisherID, ls.ssrc)
 	}
 }
 
-// forwardLoop pumps RTP from the published TrackRemote to every
-// subscriber's TrackLocal. It ends when the publisher's connection closes
-// (ReadRTP errors out).
-func (r *Router) forwardLoop(ts *trackState) {
+// forwardLayerLoop pumps RTP from one layer's TrackRemote to every
+// subscriber currently selecting that layer. It ends when the publisher's
+// connection closes (ReadRTP errors out).
+func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 	for {
-		pkt, _, err := ts.remote.ReadRTP()
+		pkt, _, err := ls.remote.ReadRTP()
 		if err != nil {
-			logger.Debug("Router %s: read loop for track %s ended: %v", r.ID, ts.id, err)
+			logger.Debug("Router %s: read loop for track %s layer %q ended: %v", r.ID, ts.id, ls.rid, err)
 			return
 		}
 
 		ts.mu.RLock()
 		for subID, sub := range ts.subs {
+			if sub.layer != ls.rid {
+				continue
+			}
 			if err := sub.local.WriteRTP(pkt); err != nil && err != io.ErrClosedPipe {
 				logger.Debug("Router %s: write to %s failed: %v", r.ID, subID, err)
 			}
@@ -238,27 +391,34 @@ func (r *Router) forwardLoop(ts *trackState) {
 }
 
 // forwardRTCP reads RTCP from a subscriber's sender and relays PLI/FIR to
-// the publisher, rewriting the media SSRC back to the published track's
-// original SSRC.
-func (r *Router) forwardRTCP(ts *trackState, sub *peer.Peer, sender *webrtc.RTPSender) {
+// the publisher, rewriting the media SSRC to the SSRC of the layer the
+// subscriber currently receives.
+func (r *Router) forwardRTCP(ts *trackState, subPeer *peer.Peer, sub *subscription) {
 	for {
-		pkts, _, err := sender.ReadRTCP()
+		pkts, _, err := sub.sender.ReadRTCP()
 		if err != nil {
 			return
 		}
-		if sub.IsClosed() {
+		if subPeer.IsClosed() {
 			return
+		}
+
+		ts.mu.RLock()
+		ls := ts.layers[sub.layer]
+		ts.mu.RUnlock()
+		if ls == nil {
+			continue
 		}
 
 		var fwd []rtcp.Packet
 		for _, pkt := range pkts {
 			switch p := pkt.(type) {
 			case *rtcp.PictureLossIndication:
-				p.MediaSSRC = uint32(ts.ssrc)
+				p.MediaSSRC = uint32(ls.ssrc)
 				fwd = append(fwd, p)
 			case *rtcp.FullIntraRequest:
 				for i := range p.FIR {
-					p.FIR[i].SSRC = uint32(ts.ssrc)
+					p.FIR[i].SSRC = uint32(ls.ssrc)
 				}
 				fwd = append(fwd, p)
 			}
@@ -275,13 +435,28 @@ func (r *Router) forwardRTCP(ts *trackState, sub *peer.Peer, sender *webrtc.RTPS
 	}
 }
 
-// drainReceiverRTCP keeps the publisher-side receiver RTCP buffer drained
-// (sender reports etc. are not needed by this SFU).
-func drainReceiverRTCP(receiver *webrtc.RTPReceiver) {
+// drainReceiverRTCP keeps the publisher-side receiver RTCP buffer of one
+// layer drained (sender reports etc. are not needed by this SFU). It reads
+// per RID: on a multi-layer receiver the plain Read logs an error and only
+// drains the first track. A non-simulcast layer has rid "" and matches its
+// single track the same way.
+func drainReceiverRTCP(receiver *webrtc.RTPReceiver, rid string) {
 	for {
-		if _, _, err := receiver.ReadRTCP(); err != nil {
+		if _, _, err := receiver.ReadSimulcastRTCP(rid); err != nil {
 			return
 		}
+	}
+}
+
+// pliToPublisher asks the publisher for a keyframe on the given layer SSRC.
+func (r *Router) pliToPublisher(publisherID string, ssrc webrtc.SSRC) {
+	publisher := r.publisherPeer(publisherID)
+	if publisher == nil {
+		return
+	}
+	pli := &rtcp.PictureLossIndication{MediaSSRC: uint32(ssrc)}
+	if err := publisher.WriteRTCP(pli); err != nil {
+		logger.Debug("Router %s: PLI to %s failed: %v", r.ID, publisherID, err)
 	}
 }
 
@@ -321,7 +496,8 @@ func (r *Router) BroadcastExcept(excludeID, msgType string, data any) {
 	}
 }
 
-// TrackCount returns the number of published tracks (for diagnostics).
+// TrackCount returns the number of published sources (for diagnostics).
+// Simulcast layers of one source count once.
 func (r *Router) TrackCount() int {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -339,10 +515,53 @@ func (r *Router) Close() {
 	logger.Info("Router %s closed", r.ID)
 }
 
+// trackKey groups the simulcast layers of one published source. A browser
+// sends every layer of a source under the same MID and msid; TrackRemote
+// has no MID accessor, so the msid pair (StreamID + track ID) plus kind is
+// the grouping key. Layers of the same key differ only in RID.
+func trackKey(publisherID string, remote *webrtc.TrackRemote) string {
+	return publisherID + "|" + remote.StreamID() + "|" + remote.ID() + "|" + remote.Kind().String()
+}
+
 func trackID(publisherID string, ssrc webrtc.SSRC) string {
 	return publisherID + "-" + strconv.FormatUint(uint64(ssrc), 10)
 }
 
+// layerRank orders simulcast layers by expected quality. Two RID naming
+// conventions are recognized: q/h/f (quarter/half/full, browsers) and
+// 0/1/2 (low/mid/high). Unknown or empty RIDs rank lowest so that an
+// explicit simulcast layer always wins over an unlabeled one; a
+// non-simulcast track has a single "" layer and is unaffected.
+func layerRank(rid string) int {
+	switch rid {
+	case "f", "2":
+		return 3
+	case "h", "1":
+		return 2
+	case "q", "0":
+		return 1
+	default:
+		return 1
+	}
+}
+
+// highestLayerRIDLocked returns the RID of the highest-ranked known layer.
+// Callers must hold ts.mu.
+func highestLayerRIDLocked(ts *trackState) string {
+	best := ""
+	bestRank := -1
+	for rid := range ts.layers {
+		if rank := layerRank(rid); rank > bestRank {
+			best, bestRank = rid, rank
+		}
+	}
+	return best
+}
+
 func remoteCodec(remote *webrtc.TrackRemote) webrtc.RTPCodecCapability {
-	return webrtc.RTPCodecCapability{MimeType: remote.Codec().MimeType}
+	return webrtc.RTPCodecCapability{
+		MimeType: remote.Codec().MimeType,
+		// H264 (profile-level-id) and VP9 need the fmtp line to decode.
+		SDPFmtpLine: remote.Codec().SDPFmtpLine,
+	}
 }
