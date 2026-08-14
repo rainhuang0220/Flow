@@ -33,7 +33,11 @@
             <input
               v-model="joinForm.roomId"
               class="fi fi-mono"
-              placeholder="请输入会议号"
+              placeholder="123 456 789"
+              inputmode="numeric"
+              maxlength="11"
+              data-testid="room-id-input"
+              @input="onRoomInput"
               @keyup.enter="quickJoin"
             />
           </label>
@@ -63,7 +67,7 @@
             :class="{ dead: r.status !== 1 }"
             @click="r.status === 1 && joinById(r.roomId)"
           >
-            <span class="recent-id">{{ r.roomId }}</span>
+            <span class="recent-id">{{ formatRoomId(r.roomId) }}</span>
             <span class="recent-name">{{ r.roomName }}</span>
             <span class="recent-status" :class="r.status === 1 ? 'live' : 'off'">
               {{ r.status === 1 ? '进行中' : '已结束' }}
@@ -75,31 +79,50 @@
 
     <footer class="foot rise rise-3">声音与想法，即点即通</footer>
 
-    <!-- 登录用户的创建会议对话框（带密码/人数） -->
-    <el-dialog v-model="showCreateDialog" title="创建会议" width="400px">
-      <el-form :model="createForm" label-width="80px">
-        <el-form-item label="会议名称">
-          <el-input v-model="createForm.roomName" placeholder="请输入会议名称" />
-        </el-form-item>
-        <el-form-item label="会议密码">
-          <el-input v-model="createForm.password" type="password" placeholder="可选" show-password />
-        </el-form-item>
-        <el-form-item label="最大人数">
-          <el-input-number v-model="createForm.maxParticipants" :min="2" :max="200" :step="10" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showCreateDialog = false">取消</el-button>
-        <el-button type="primary" @click="createMeetingBackend" :loading="creating">创建</el-button>
-      </template>
-    </el-dialog>
+    <!-- 创建会议弹窗（自研，设计文档 §5.1：只问要不要密码，房号随机生成） -->
+    <div v-if="showCreateDialog" class="overlay" @click.self="showCreateDialog = false">
+      <form class="create-card" role="dialog" aria-modal="true" aria-label="创建会议" @submit.prevent="createMeetingBackend">
+        <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">NEW</span></div>
+        <h2 class="create-title">创建会议</h2>
+        <p class="create-sub">会议号将随机生成（9 位数字，三段易读）</p>
+        <label class="field">
+          <span class="field-label">会议密码（可选）</span>
+          <span class="pw-wrap">
+            <input
+              ref="createPwRef"
+              v-model="createForm.password"
+              :type="showCreatePw ? 'text' : 'password'"
+              class="fi has-eye"
+              placeholder="留空为公开会议"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="eye"
+              :aria-label="showCreatePw ? '隐藏密码' : '显示密码'"
+              @click="showCreatePw = !showCreatePw"
+            >
+              <el-icon><View v-if="!showCreatePw" /><Hide v-else /></el-icon>
+            </button>
+          </span>
+        </label>
+        <p class="create-hint">设置密码后为私密会议，凭密码才能加入</p>
+        <div class="create-actions">
+          <button type="button" class="btn btn-ghost" @click="showCreateDialog = false">取消</button>
+          <button type="submit" class="btn btn-primary" :disabled="creating">
+            <span v-if="creating" class="spinner"></span>{{ creating ? '创建中…' : '创建' }}
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
+import { formatRoomId, normalizeRoomId } from '@/utils/roomId'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 
@@ -108,6 +131,8 @@ const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
 
 const showCreateDialog = ref(false)
+const showCreatePw = ref(false)
+const createPwRef = ref(null)
 const creating = ref(false)
 const joining = ref(false)
 const recentRooms = ref([])
@@ -116,11 +141,8 @@ const waveRef = ref(null)
 
 const joinForm = ref({ roomId: '' })
 
-const createForm = ref({
-  roomName: '',
-  password: '',
-  maxParticipants: 50
-})
+// 创建只问一件事：要不要密码。房名/人数取默认，不打扰（设计文档 §5.1）
+const createForm = ref({ password: '' })
 
 let waveRaf = null
 let waveResize = null
@@ -129,6 +151,7 @@ onMounted(async () => {
   authStore.initAuth()
   startWave()
   fetchStats()
+  window.addEventListener('keydown', onGlobalKeydown)
   if (authStore.isLoggedIn) {
     try {
       recentRooms.value = await meetingStore.getRecentRooms()
@@ -141,7 +164,18 @@ onMounted(async () => {
 onUnmounted(() => {
   if (waveRaf) cancelAnimationFrame(waveRaf)
   if (waveResize) window.removeEventListener('resize', waveResize)
+  window.removeEventListener('keydown', onGlobalKeydown)
 })
+
+// Esc 关闭创建弹窗（行业通行细节）
+function onGlobalKeydown(e) {
+  if (e.key === 'Escape') showCreateDialog.value = false
+}
+
+// 会议号输入：自动三段分组（123 456 789），只收数字，最多 9 位
+function onRoomInput(e) {
+  joinForm.value.roomId = formatRoomId(e.target.value)
+}
 
 // SFU 实时数据（mono 读数，让首页"活"起来；静默失败不显示）
 async function fetchStats() {
@@ -203,9 +237,13 @@ function startWave() {
 
 // 主通路（登录前置）：未登录 → 带去登录（join 带 redirect 原路返回）；已登录 → backend 校验后进入
 async function quickJoin() {
-  const id = joinForm.value.roomId.trim()
+  const id = normalizeRoomId(joinForm.value.roomId)
   if (!id) {
     toast.warning('请输入会议号')
+    return
+  }
+  if (id.length !== 9) {
+    toast.warning('会议号为 9 位数字')
     return
   }
   if (!authStore.isLoggedIn) {
@@ -233,7 +271,9 @@ function quickCreate() {
     router.push('/login')
     return
   }
+  createForm.value.password = ''
   showCreateDialog.value = true
+  nextTick(() => createPwRef.value?.focus())
 }
 
 function logout() {
@@ -243,18 +283,14 @@ function logout() {
 }
 
 async function createMeetingBackend() {
-  if (!createForm.value.roomName.trim()) {
-    toast.warning('请输入会议名称')
-    return
-  }
   creating.value = true
   try {
     const room = await meetingStore.createRoom(
-      createForm.value.roomName,
-      createForm.value.password,
-      createForm.value.maxParticipants
+      `${authStore.displayName || authStore.username} 的会议`,
+      createForm.value.password.trim() || null, // 留空 = 公开会议
+      50
     )
-    toast.success('会议创建成功')
+    toast.success(`会议已创建：${formatRoomId(room.roomId)}`)
     showCreateDialog.value = false
     router.push(`/meeting/${room.roomId}`)
   } catch (e) {
@@ -554,6 +590,77 @@ function joinById(roomId) {
   position: relative;
   z-index: 1;
 }
+
+/* ---- 创建会议弹窗（自研，与反馈层同一语言） ---- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 20px;
+}
+
+.create-card {
+  width: 360px;
+  max-width: 100%;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  padding: 26px 26px 22px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+  animation: rise-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.create-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.create-sub {
+  margin: 6px 0 20px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.create-hint {
+  margin: -6px 0 18px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.create-actions {
+  display: flex;
+  gap: 10px;
+}
+.create-actions .btn { flex: 1; padding: 12px 0; font-size: 14px; }
+
+.pw-wrap { position: relative; display: block; }
+.fi.has-eye { padding-right: 46px; }
+.eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-s);
+  color: var(--text-3);
+  font-size: 17px;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+.eye:hover { color: var(--text-1); background: var(--ink-3); }
 
 @media (max-width: 900px) {
   .stage {
