@@ -319,6 +319,7 @@ function displayNameOrDefault() {
   font-weight: 700;
   font-size: 20px;
   letter-spacing: 0.22em;
+  white-space: nowrap;
 }
 .wordmark-dot { color: var(--signal); margin: 0 2px; }
 .wordmark-sub {
@@ -565,5 +566,6 @@ function displayNameOrDefault() {
   }
   .display { font-size: clamp(64px, 18vw, 96px); }
   .tagline { font-size: 20px; }
+  .login-hint { display: none; } /* 窄屏顶栏只留"登录"本体，防换行 */
 }
 </style>

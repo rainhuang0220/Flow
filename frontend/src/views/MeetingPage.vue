@@ -19,7 +19,7 @@
         >
           {{ isRecording ? '停止转录' : '开始转录' }}
         </button>
-        <button class="text-btn" @click="showParticipants = !showParticipants">
+        <button class="text-btn" @click="toggleDrawer('participants')">
           参与者 {{ participants.length + 1 }}
         </button>
       </div>
@@ -53,18 +53,24 @@
         </div>
 
         <!-- 远端 -->
-        <div v-for="(stream, uid) in visibleRemoteStreams" :key="uid" class="tile">
+        <div
+          v-for="(stream, uid) in visibleRemoteStreams"
+          :key="uid"
+          class="tile"
+          :class="{ screen: stream[0] === sharingPeerId }"
+        >
           <video v-if="hasVideo(stream[1])" :ref="el => setVideoRef(stream[0], el)" autoplay playsinline></video>
           <div v-else class="fallback">
             <span class="avatar">{{ avatarChar(getParticipantName(stream[0])) }}</span>
           </div>
+          <span v-if="stream[0] === sharingPeerId" class="share-badge">共享中</span>
           <div class="tag">
             <span class="tag-name">{{ getParticipantName(stream[0]) }}</span>
           </div>
         </div>
 
         <!-- 10+ 人：+N 角标磁贴 -->
-        <div v-if="hiddenRemoteCount > 0" class="tile more-tile" @click="showParticipants = true">
+        <div v-if="hiddenRemoteCount > 0" class="tile more-tile" @click="openDrawer('participants')">
           <span class="more-num">+{{ hiddenRemoteCount }}</span>
           <span class="more-text">查看全部</span>
         </div>
@@ -72,6 +78,7 @@
         <!-- 屏幕共享 -->
         <div v-if="currentScreenShare" class="tile screen">
           <video ref="screenVideoRef" autoplay playsinline></video>
+          <span class="share-badge">共享中</span>
           <div class="tag"><span class="tag-name">我的屏幕共享</span></div>
         </div>
       </div>
@@ -82,7 +89,7 @@
         <p class="guide-sub">把邀请发给伙伴，会议马上开始</p>
         <button class="btn-copy" @click="copyInvite">
           <el-icon v-if="inviteCopied" class="ok"><Check /></el-icon>
-          {{ inviteCopied ? '已复制' : '复制邀请链接' }}
+          {{ inviteCopied ? '已复制' : '复制邀请' }}
         </button>
         <div class="mic-test" v-if="!micDenied">
           <span class="mic-test-label">麦克风测试</span>
@@ -109,10 +116,27 @@
       </div>
     </main>
 
-    <!-- 参与者抽屉 -->
-    <aside class="drawer" :class="{ open: showParticipants }">
-      <div class="drawer-head">参与者（{{ participants.length + 1 }}）</div>
-      <div class="drawer-list">
+    <!-- 侧栏抽屉：参与者 / 转录 Tab 二合一（设计文档 5.2） -->
+    <aside class="drawer" :class="{ open: drawerOpen }">
+      <div class="drawer-head">
+        <div v-if="!isGuest" class="drawer-tabs">
+          <button
+            class="dtab"
+            :class="{ active: drawerTab === 'participants' }"
+            @click="drawerTab = 'participants'"
+          >参与者 {{ participants.length + 1 }}</button>
+          <button
+            class="dtab"
+            :class="{ active: drawerTab === 'transcription' }"
+            @click="drawerTab = 'transcription'"
+          >转录</button>
+        </div>
+        <span v-else>参与者（{{ participants.length + 1 }}）</span>
+        <el-icon class="drawer-close" @click="drawerOpen = false"><Close /></el-icon>
+      </div>
+
+      <!-- 参与者 -->
+      <div v-show="drawerTab === 'participants' || isGuest" class="drawer-list">
         <div class="p-row me">
           <span class="p-avatar">{{ avatarChar(displayName) }}</span>
           <span class="p-name">{{ displayName }}（我）</span>
@@ -124,15 +148,9 @@
           <span class="p-name">{{ p.displayName }}</span>
         </div>
       </div>
-    </aside>
 
-    <!-- 转录抽屉（登录链路） -->
-    <aside class="drawer" :class="{ open: showTranscription && !isGuest }">
-      <div class="drawer-head">
-        <span>会议转录</span>
-        <el-icon class="drawer-close" @click="showTranscription = false"><Close /></el-icon>
-      </div>
-      <div class="drawer-list" ref="transcriptionListRef">
+      <!-- 转录（登录链路） -->
+      <div v-if="!isGuest" v-show="drawerTab === 'transcription'" class="drawer-list" ref="transcriptionListRef">
         <div v-for="(item, index) in transcriptions" :key="index" class="t-item">
           <div class="t-head">
             <span class="t-speaker">{{ item.speaker }}</span>
@@ -174,9 +192,9 @@
         <button
           v-if="!isGuest"
           class="dock-btn"
-          :class="{ on: showTranscription }"
+          :class="{ on: drawerOpen && drawerTab === 'transcription' }"
           title="会议转录"
-          @click="showTranscription = !showTranscription"
+          @click="toggleDrawer('transcription')"
         >
           <el-icon :size="20"><Document /></el-icon>
         </button>
@@ -222,14 +240,31 @@ const isScreenSharing = ref(false)
 const currentScreenShare = ref(null)
 const screenStream = ref(null)
 
-const showTranscription = ref(false)
+// 抽屉状态由 drawerOpen/drawerTab 承担（见下），勿再引入独立抽屉态
 const transcriptions = ref([])
 const isRecording = ref(false)
 
 const joined = ref(false)
 const isVideoOn = ref(false)
-const showParticipants = ref(false)
 const localVideoRef = ref(null)
+
+// ---- P2：侧栏抽屉（参与者/转录 Tab 二合一，任一时刻最多开一个）----
+const drawerOpen = ref(false)
+const drawerTab = ref('participants') // participants | transcription
+function openDrawer(tab) {
+  drawerTab.value = tab
+  drawerOpen.value = true
+}
+function toggleDrawer(tab) {
+  if (drawerOpen.value && drawerTab.value === tab) {
+    drawerOpen.value = false
+  } else {
+    openDrawer(tab)
+  }
+}
+
+// ---- P2：远端屏幕共享跟踪（replaceVideoTrack 模型下，共享内容走共享者本人磁贴）----
+const sharingPeerId = ref(null)
 
 // ---- P1 状态系统（设计文档 5.2 状态表）----
 const connState = ref('connecting') // connecting | connected | reconnecting | failed
@@ -241,7 +276,8 @@ const tileCount = computed(
   () => 1 + Object.keys(remoteStreams.value).length + (currentScreenShare.value ? 1 : 0)
 )
 const gridClass = computed(() => {
-  if (currentScreenShare.value) return 'layout-presenter'
+  // 本地或远端任一共享激活 → 主讲视图（共享磁贴占主区）
+  if (currentScreenShare.value || sharingPeerId.value) return 'layout-presenter'
   const n = tileCount.value
   if (n <= 1) return 'layout-1'
   if (n === 2) return 'layout-2'
@@ -269,7 +305,8 @@ let sfuClient = null
 let audioContext = null
 let transcriptionAudioChunks = []
 
-const FLASK_SERVICE_URL = 'http://localhost:5000'
+// macOS 5000 被 AirPlay 占用，flask-service 统一走 5100（见 flask-service/README）
+const FLASK_SERVICE_URL = 'http://localhost:5100'
 
 onMounted(async () => {
   authStore.initAuth()
@@ -376,6 +413,10 @@ async function initSFUClient() {
         participants.value.push({ userId: data.id, displayName: data.name })
       }
       ElMessage.info(`${data.name} 加入了会议`)
+      // 迟到者同步共享态：本地正在共享则补发一次 start（broadcast 无持久态）
+      if (isScreenSharing.value) {
+        sfuClient?.broadcast('screen-share-start', {})
+      }
     },
 
     onPeerLeft: (peerId) => {
@@ -386,6 +427,7 @@ async function initSFUClient() {
       }
       participants.value = participants.value.filter(p => p.userId !== peerId)
       delete remoteStreams.value[peerId]
+      if (sharingPeerId.value === peerId) sharingPeerId.value = null
     },
 
     onRemoteStream: (peerId, stream) => {
@@ -403,6 +445,11 @@ async function initSFUClient() {
     onMessage: (from, data) => {
       if (data.type === 'chat') {
         ElMessage.info(`${from}: ${data.message}`)
+      } else if (data.type === 'screen-share-start') {
+        // 远端开始共享：其磁贴切入主讲视图（contain + amber 角标）
+        sharingPeerId.value = from
+      } else if (data.type === 'screen-share-stop') {
+        if (sharingPeerId.value === from) sharingPeerId.value = null
       }
     },
 
@@ -579,11 +626,10 @@ function onKeydown(e) {
       toggleScreenShare()
       break
     case 'p':
-      showParticipants.value = !showParticipants.value
+      toggleDrawer('participants')
       break
     case 'escape':
-      showParticipants.value = false
-      showTranscription.value = false
+      drawerOpen.value = false
       break
   }
 }
@@ -799,8 +845,8 @@ function addTranscription(text, speaker) {
 
 async function leaveMeeting() {
   try {
-    await ElMessageBox.confirm('确定要离开会议吗？', '提示', {
-      confirmButtonText: '确定',
+    await ElMessageBox.confirm('确定要离开会议吗？', '离开会议', {
+      confirmButtonText: '离开',
       cancelButtonText: '取消',
       type: 'warning'
     })
@@ -814,8 +860,8 @@ async function leaveMeeting() {
 
 async function endMeeting() {
   try {
-    await ElMessageBox.confirm('确定要结束会议吗？所有人将被踢出。', '警告', {
-      confirmButtonText: '确定结束',
+    await ElMessageBox.confirm('结束后所有人将被请出会议。', '结束会议', {
+      confirmButtonText: '结束会议',
       cancelButtonText: '取消',
       type: 'error'
     })
@@ -888,6 +934,8 @@ function cleanup() {
   padding: 5px 12px;
   cursor: pointer;
   transition: border-color 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .room-chip:hover { border-color: var(--text-3); }
 .rc-label { font-size: 11px; color: var(--text-3); }
@@ -907,6 +955,8 @@ function cleanup() {
   font-size: 13px;
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .text-btn:hover { color: var(--text-1); border-color: var(--text-3); }
 .text-btn.recording { color: var(--signal); border-color: var(--signal); }
@@ -943,6 +993,8 @@ function cleanup() {
   max-width: 1400px;
 }
 .layout-presenter .tile.screen {
+  /* 显式占主列：远端共享者磁贴 DOM 序在本地磁贴之后，靠显式定位保证它进 2.6fr 主区 */
+  grid-column: 1;
   grid-row: 1 / span 3;
   aspect-ratio: auto;
 }
@@ -991,6 +1043,20 @@ function cleanup() {
   color: var(--text-1);
 }
 .tag-ico { color: var(--signal); font-size: 13px; }
+
+/* 屏幕共享角标（amber，右上） */
+.share-badge {
+  position: absolute;
+  top: 10px; right: 10px;
+  background: var(--amber);
+  color: #1a1405;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  border-radius: 6px;
+  padding: 3px 8px;
+  z-index: 2;
+}
 
 /* ---- 状态横幅 ---- */
 .banner {
@@ -1175,7 +1241,7 @@ function cleanup() {
   background: var(--ink-2);
   border-left: 1px solid var(--line);
   transform: translateX(100%);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); /* 设计文档：面板进出 ≤250ms */
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -1185,13 +1251,28 @@ function cleanup() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 16px;
+  padding: 12px 16px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-2);
   border-bottom: 1px solid var(--line-soft);
   letter-spacing: 0.05em;
 }
+/* Tab 化（参与者/转录二合一） */
+.drawer-tabs { display: flex; gap: 4px; }
+.dtab {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.dtab:hover { color: var(--text-1); }
+.dtab.active { background: var(--signal-soft); color: var(--signal); }
 .drawer-close { cursor: pointer; color: var(--text-3); }
 .drawer-close:hover { color: var(--text-1); }
 .drawer-list { flex: 1; overflow-y: auto; padding: 10px; }
@@ -1274,7 +1355,22 @@ function cleanup() {
 .leave-btn.solid { background: var(--signal); color: #fff; }
 .leave-btn.solid:hover { background: #3b74f0; }
 
-@media (max-width: 640px) {
+/* 设计文档 §6：<1200 抽屉改底部上拉；<768 坞按钮 42px、房号 chip 只留 Mono 值 */
+@media (max-width: 1199px) {
+  .drawer {
+    top: auto; left: 0; right: 0; bottom: 0;
+    width: 100%;
+    height: min(46vh, 420px);
+    border-left: none;
+    border-top: 1px solid var(--line);
+    border-radius: var(--radius-m) var(--radius-m) 0 0;
+    transform: translateY(100%);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .drawer.open { transform: translateY(0); }
+}
+
+@media (max-width: 768px) {
   .dock { gap: 6px; padding: 8px 10px; }
   .dock-btn { width: 42px; height: 42px; }
   .room-chip .rc-label { display: none; }
