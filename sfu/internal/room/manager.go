@@ -38,7 +38,7 @@ func NewManager(cfg *config.Config) *Manager {
 			cfg.Redis.DB,
 		)
 		if err != nil {
-			logger.Warn("Redis connection failed, running without Redis: %v", err)
+			logger.Warn("Redis 已配置（REDIS_HOST=%s）但连接失败，将以单机模式运行（跨节点同步不可用）: %v", cfg.Redis.Host, err)
 		} else {
 			m.pubsub = client
 		}

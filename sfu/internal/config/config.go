@@ -57,7 +57,9 @@ func DefaultConfig() *Config {
 			WriteTimeout: 60,
 		},
 		Redis: RedisConfig{
-			Host:     getEnv("REDIS_HOST", "localhost"),
+			// 默认空 = 不尝试连接（Redis 只用于多节点 pub/sub，单机不需要）。
+			// 多节点部署显式设 REDIS_HOST 才启用；那时连不上才值得 WARN。
+			Host:     getEnv("REDIS_HOST", ""),
 			Port:     getEnv("REDIS_PORT", "6379"),
 			Password: getEnv("REDIS_PASSWORD", ""),
 			DB:       0,
