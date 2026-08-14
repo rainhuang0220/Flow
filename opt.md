@@ -501,6 +501,15 @@ C→S:  leave {}
 - loadtest 回归 `-n 8 -dur 8`：56/56 订阅对、投递率 100.00%、无泄漏。注意项：jitter 均值 2.06ms（此前 0.4-0.7ms）——归层转发的开销，可接受，列入观测。
 - 代码抽查：SetLayer 带 pinned+回执、upgradeUnpinned 处理高层后至、layerRank 启发式带注释——与设计文档一致。
 
+### 步骤 51 — Simulcast 联验通过 + 提交（46e9291）
+- 浏览器联验：verify-app PASS（音频链无损）；新鲜截图确认**单人单磁贴**（alice 三层发布，bob 只见一块 alice 磁贴；自己预览正常）。
+- 途中修复自身测试基建：verify-app 曾 PASS 后被看门狗误杀（browser.close 偶发挂死 + 子进程拖住事件循环）——加 5s 限时 close + 显式退出码，复跑 EXIT=0。
+- 又清理一个我自己 M1 调试期遗留的孤 vite 进程（占 3000 端口）——环境残留的教训第二次上演，此后每次手动起的服务用完即杀。
+
+### 步骤 52 — M3e 启动（a-d 完成、时间有余，按队列条件启动）
+- 后端：Spring Boot 3.2.0→**3.5.16**（3.x 最新稳态，不追 4.x 大迁移）、mybatis-spring-boot-starter 3.0.3→3.0.5（3.0.x 线配 SB3，4.1.0 是给 SB4 的）、jjwt 0.12.3→0.13.0。`mvn compile` exit 0（JDK 17 + Maven 3.9.12）。已入库。
+- Python：whisper 官方依赖不含 torchaudio → 从 requirements 移除（死重，且 torch 2.13 无对应 torchaudio 版本会撞配对）；flask 3.1.3/whisper 20250625/torch 2.13.0/numpy 2.5.2 等全量升级，/tmp venv 隔离安装验证中（不进仓库环境）。
+
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。
 - **D17 修正**：探测降级是脆弱设计（环境不可枚举）。改为 **guest 主通路**：未登录用户创建/加入一律直连 SFU（零探测、零延迟、行为确定）；已登录用户才走 backend 完整链路。"免登录"从 fallback 升格为默认体验——这本就是 M1 的字面要求。
