@@ -24,4 +24,11 @@ const router = createRouter({
   routes
 })
 
+// 登录前置（设计文档 §1 决策）：会议页必须登录，未登录带 redirect 去登录页
+router.beforeEach((to) => {
+  if (to.name === 'Meeting' && !localStorage.getItem('token')) {
+    return { name: 'Login', query: { redirect: to.fullPath } }
+  }
+})
+
 export default router

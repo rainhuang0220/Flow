@@ -4,7 +4,11 @@
 
     <header class="topbar rise rise-1">
       <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
-      <router-link to="/login" class="login-link">登录<span class="login-hint">（可选，解锁转写与存档）</span></router-link>
+      <div v-if="authStore.isLoggedIn" class="user-box">
+        <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
+        <button class="login-link as-btn" @click="logout">退出</button>
+      </div>
+      <router-link v-else to="/login" class="login-link">登录<span class="login-hint">（开会需要账号）</span></router-link>
     </header>
 
     <main class="stage">
@@ -13,7 +17,7 @@
         <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">READY</span></div>
         <h1 class="display">FLOW<span class="display-dot">.</span></h1>
         <p class="tagline">让想法流动起来</p>
-        <p class="subline">打开浏览器就开会 —— 免登录，输入会议号即可加入</p>
+        <p class="subline">打开浏览器就开会 —— 输入会议号即可加入</p>
         <div v-if="stats" class="stats">
           <span class="stat"><i class="dot dot-live"></i><span class="stat-num">{{ stats.rooms }}</span>个房间进行中</span>
           <span class="stat-sep"></span>
@@ -33,15 +37,6 @@
               @keyup.enter="quickJoin"
             />
           </label>
-          <label class="field">
-            <span class="field-label">你的称呼</span>
-            <input
-              v-model="joinForm.displayName"
-              class="fi"
-              placeholder="请输入您的名称"
-              @keyup.enter="quickJoin"
-            />
-          </label>
           <div class="actions">
             <button class="btn btn-primary" :disabled="!joinForm.roomId.trim() || joining" @click="quickJoin">
               <span v-if="joining" class="spinner"></span>{{ joining ? '接入中…' : '加入会议' }}
@@ -51,7 +46,10 @@
             </button>
           </div>
         </div>
-        <p class="panel-foot">无需下载，无需账号</p>
+        <p v-if="!authStore.isLoggedIn" class="panel-foot">
+          需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
+        </p>
+        <p v-else class="panel-foot">无需下载，浏览器即开</p>
         <p v-if="stats === null" class="sfu-down">
           未检测到会议服务器（SFU）。请先启动：<code>cd sfu && go run ./cmd/server</code>
         </p>
@@ -116,10 +114,7 @@ const recentRooms = ref([])
 const stats = ref(null)
 const waveRef = ref(null)
 
-const joinForm = ref({
-  roomId: '',
-  displayName: authStore.displayName || localStorage.getItem('guestName') || ''
-})
+const joinForm = ref({ roomId: '' })
 
 const createForm = ref({
   roomName: '',
@@ -206,22 +201,20 @@ function startWave() {
   draw()
 }
 
-// 主通路：未登录 → 免登录直连 SFU；已登录 → backend 校验后进入
+// 主通路（登录前置）：未登录 → 带去登录（join 带 redirect 原路返回）；已登录 → backend 校验后进入
 async function quickJoin() {
   const id = joinForm.value.roomId.trim()
   if (!id) {
     toast.warning('请输入会议号')
     return
   }
-  const name = joinForm.value.displayName.trim() || displayNameOrDefault()
-  localStorage.setItem('guestName', name)
+  if (!authStore.isLoggedIn) {
+    router.push(`/login?redirect=${encodeURIComponent(`/meeting/${id}`)}`)
+    return
+  }
 
   joining.value = true
   try {
-    if (!authStore.isLoggedIn) {
-      router.push(`/meeting/${id}?guest=1&name=${encodeURIComponent(name)}`)
-      return
-    }
     const room = await meetingStore.getRoom(id)
     if (room.status !== 1) {
       toast.error('会议已结束')
@@ -236,16 +229,17 @@ async function quickJoin() {
 }
 
 function quickCreate() {
-  localStorage.setItem('guestName', joinForm.value.displayName.trim() || displayNameOrDefault())
   if (!authStore.isLoggedIn) {
-    const id = genRoomId()
-    const name = joinForm.value.displayName.trim() || displayNameOrDefault()
-    navigator.clipboard?.writeText(id).catch(() => {})
-    router.push(`/meeting/${id}?guest=1&name=${encodeURIComponent(name)}`)
-    toast.success('已创建会议，会议号已复制，发给伙伴即可加入')
+    router.push('/login')
     return
   }
   showCreateDialog.value = true
+}
+
+function logout() {
+  authStore.logout()
+  recentRooms.value = []
+  toast.info('已退出登录')
 }
 
 async function createMeetingBackend() {
@@ -272,14 +266,6 @@ async function createMeetingBackend() {
 
 function joinById(roomId) {
   router.push(`/meeting/${roomId}`)
-}
-
-function genRoomId() {
-  return Math.random().toString(36).slice(2, 10)
-}
-
-function displayNameOrDefault() {
-  return authStore.displayName || `用户${Math.floor(Math.random() * 1000)}`
 }
 </script>
 
@@ -337,6 +323,16 @@ function displayNameOrDefault() {
 }
 .login-link:hover { color: var(--text-1); }
 .login-hint { color: var(--text-3); }
+.user-box { display: flex; align-items: center; gap: 12px; }
+.user-name { font-size: 13px; color: var(--text-1); font-weight: 600; }
+.login-link.as-btn {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.login-link.as-btn:hover { border-color: var(--text-3); }
 
 .stage {
   flex: 1;
@@ -501,6 +497,8 @@ function displayNameOrDefault() {
   color: var(--text-3);
   letter-spacing: 0.06em;
 }
+.foot-link { color: var(--signal); text-decoration: none; }
+.foot-link:hover { text-decoration: underline; }
 
 .sfu-down {
   margin-top: 10px;

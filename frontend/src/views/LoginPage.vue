@@ -42,10 +42,11 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
 import { useAuthStore } from '@/stores/auth'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
@@ -85,7 +86,9 @@ async function submit() {
     } else {
       await authStore.login(form.value.username, form.value.password)
       toast.success('登录成功')
-      router.push('/')
+      // 登录前置跳转（路由守卫带来的 ?redirect=）原路返回
+      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+      router.push(redirect.startsWith('/') ? redirect : '/')
     }
   } catch (e) {
     toast.error(e.message || '操作失败')

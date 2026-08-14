@@ -20,8 +20,7 @@ import {
   Microphone,
   Monitor,
   Mute,
-  VideoCamera,
-  VideoPause
+  Brush
 } from '@element-plus/icons-vue'
 import 'element-plus/dist/index.css'
 import './styles/global.css'
@@ -33,7 +32,7 @@ const app = createApp(App)
 
 const epComponents = {
   ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElIcon, ElInput, ElInputNumber,
-  Check, Close, Document, Microphone, Monitor, Mute, VideoCamera, VideoPause
+  Check, Close, Document, Microphone, Monitor, Mute, Brush
 }
 for (const [name, component] of Object.entries(epComponents)) {
   app.component(name, component)

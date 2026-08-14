@@ -12,7 +12,6 @@
       </div>
       <div class="tb-right">
         <button
-          v-if="!isGuest"
           class="text-btn"
           :class="{ recording: isRecording }"
           @click="toggleRecording"
@@ -40,10 +39,9 @@
     <!-- 视频区 -->
     <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
       <div class="grid" :class="gridClass">
-        <!-- 本地 -->
-        <div class="tile" role="figure" :aria-label="`${displayName}（我）的视频`">
-          <video v-show="isVideoOn" ref="localVideoRef" autoplay playsinline muted></video>
-          <div v-if="!isVideoOn" class="fallback">
+        <!-- 本地（无摄像头——部署无 HTTPS，设计文档 §1 决策；始终音频态头像） -->
+        <div class="tile" role="figure" :aria-label="`${displayName}（我）`">
+          <div class="fallback">
             <span class="avatar">{{ avatarChar(displayName) }}</span>
           </div>
           <div class="tag">
@@ -59,12 +57,21 @@
           class="tile"
           :class="{ screen: stream[0] === sharingPeerId }"
           role="figure"
-          :aria-label="`${getParticipantName(stream[0])}的视频`"
+          :aria-label="`${getParticipantName(stream[0])}的共享画面`"
         >
           <video v-if="hasVideo(stream[1])" :ref="el => setVideoRef(stream[0], el)" autoplay playsinline></video>
           <div v-else class="fallback">
             <span class="avatar">{{ avatarChar(getParticipantName(stream[0])) }}</span>
           </div>
+          <!-- 远端共享磁贴：批注层 -->
+          <AnnotationLayer
+            v-if="stream[0] === sharingPeerId"
+            :ref="setAnnoRemote"
+            :active="annoEnabled"
+            :broadcast="broadcastAnno"
+            :owner-id="sfuPeerId"
+            @done="annoEnabled = false"
+          />
           <span v-if="stream[0] === sharingPeerId" class="share-badge">共享中</span>
           <div class="tag">
             <span class="tag-name">{{ getParticipantName(stream[0]) }}</span>
@@ -88,6 +95,13 @@
         <!-- 屏幕共享 -->
         <div v-if="currentScreenShare" class="tile screen">
           <video ref="screenVideoRef" autoplay playsinline></video>
+          <AnnotationLayer
+            ref="annoLocalRef"
+            :active="annoEnabled"
+            :broadcast="broadcastAnno"
+            :owner-id="sfuPeerId"
+            @done="annoEnabled = false"
+          />
           <span class="share-badge">共享中</span>
           <div class="tag"><span class="tag-name">我的屏幕共享</span></div>
         </div>
@@ -129,7 +143,7 @@
     <!-- 侧栏抽屉：参与者 / 转录 Tab 二合一（设计文档 5.2） -->
     <aside class="drawer" :class="{ open: drawerOpen }">
       <div class="drawer-head">
-        <div v-if="!isGuest" class="drawer-tabs">
+        <div class="drawer-tabs">
           <button
             class="dtab"
             :class="{ active: drawerTab === 'participants' }"
@@ -141,12 +155,11 @@
             @click="drawerTab = 'transcription'"
           >转录</button>
         </div>
-        <span v-else>参与者（{{ participants.length + 1 }}）</span>
         <el-icon class="drawer-close" @click="drawerOpen = false"><Close /></el-icon>
       </div>
 
       <!-- 参与者 -->
-      <div v-show="drawerTab === 'participants' || isGuest" class="drawer-list">
+      <div v-show="drawerTab === 'participants'" class="drawer-list">
         <div class="p-row me">
           <span class="p-avatar">{{ avatarChar(displayName) }}</span>
           <span class="p-name">{{ displayName }}（我）</span>
@@ -159,8 +172,8 @@
         </div>
       </div>
 
-      <!-- 转录（登录链路） -->
-      <div v-if="!isGuest" v-show="drawerTab === 'transcription'" class="drawer-list" ref="transcriptionListRef">
+      <!-- 转录 -->
+      <div v-show="drawerTab === 'transcription'" class="drawer-list" ref="transcriptionListRef">
         <div v-for="(item, index) in transcriptions" :key="index" class="t-item">
           <div class="t-head">
             <span class="t-speaker">{{ item.speaker }}</span>
@@ -187,16 +200,6 @@
         </button>
         <button
           class="dock-btn"
-          :class="{ off: !isVideoOn }"
-          :title="isVideoOn ? '关闭摄像头' : '开启摄像头'"
-          :aria-pressed="isVideoOn"
-          aria-label="摄像头"
-          @click="toggleVideo"
-        >
-          <el-icon :size="20"><VideoPause v-if="isVideoOn" /><VideoCamera v-else /></el-icon>
-        </button>
-        <button
-          class="dock-btn"
           :class="{ warn: isScreenSharing }"
           title="屏幕共享"
           :aria-pressed="isScreenSharing"
@@ -206,7 +209,17 @@
           <el-icon :size="20"><Monitor /></el-icon>
         </button>
         <button
-          v-if="!isGuest"
+          v-if="currentScreenShare || sharingPeerId"
+          class="dock-btn"
+          :class="{ on: annoEnabled }"
+          title="互动批注"
+          :aria-pressed="annoEnabled"
+          aria-label="互动批注"
+          @click="annoEnabled = !annoEnabled"
+        >
+          <el-icon :size="20"><Brush /></el-icon>
+        </button>
+        <button
           class="dock-btn"
           :class="{ on: drawerOpen && drawerTab === 'transcription' }"
           title="会议转录"
@@ -231,6 +244,7 @@ import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
+import AnnotationLayer from '@/components/AnnotationLayer.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -243,11 +257,7 @@ const displayName = ref('')
 const joinToken = ref('')
 const participantId = ref(null)
 const isHost = ref(false)
-
-// 免登录（游客）模式：/meeting/:roomId?guest=1&name=xxx
-// 跳过 backend（房间信息/ joinToken），直连 SFU 协议 v1
-const isGuest = route.query.guest === '1'
-const guestName = typeof route.query.name === 'string' ? route.query.name.trim() : ''
+// 登录前置由路由守卫保证（router/index.js），进到此页必有 token
 
 const participants = ref([])
 const remoteStreams = ref({})
@@ -263,8 +273,6 @@ const transcriptions = ref([])
 const isRecording = ref(false)
 
 const joined = ref(false)
-const isVideoOn = ref(false)
-const localVideoRef = ref(null)
 
 // ---- P2：侧栏抽屉（参与者/转录 Tab 二合一，任一时刻最多开一个）----
 const drawerOpen = ref(false)
@@ -283,6 +291,23 @@ function toggleDrawer(tab) {
 
 // ---- P2：远端屏幕共享跟踪（replaceVideoTrack 模型下，共享内容走共享者本人磁贴）----
 const sharingPeerId = ref(null)
+
+// ---- 互动批注（设计文档 §5.5）----
+const annoEnabled = ref(false)
+const annoLocalRef = ref(null)
+const annoRemoteRef = ref(null)
+const sfuPeerId = ref('me')
+function setAnnoRemote(el) {
+  if (el) annoRemoteRef.value = el
+}
+function broadcastAnno(type, payload) {
+  sfuClient?.broadcast(type, payload)
+}
+// 远端批注路由到"当前主讲"磁贴的层：本地共享优先，其次远端共享
+function routeAnno(data) {
+  const target = currentScreenShare.value ? annoLocalRef.value : annoRemoteRef.value
+  target?.handleRemote(data)
+}
 
 // ---- P1 状态系统（设计文档 5.2 状态表）----
 const connState = ref('connecting') // connecting | connected | reconnecting | failed
@@ -340,18 +365,10 @@ onUnmounted(() => {
 
 async function initMeeting() {
   try {
-    if (isGuest) {
-      // 免登录模式：不进 backend，房间由 SFU 按需自动创建
-      displayName.value = guestName || '游客'
-      room.value = { id: roomId.value, roomName: `会议 ${roomId.value}`, isRecording: 0 }
-      await initSFUClient()
-      return
-    }
-
     // 获取会议室信息
     room.value = await meetingStore.getRoom(roomId.value)
     isHost.value = authStore.userId === room.value?.hostId
-    displayName.value = authStore.displayName || '游客'
+    displayName.value = authStore.displayName || '参会者'
 
     // 加入会议
     const joinResult = await meetingStore.joinRoom(
@@ -392,6 +409,7 @@ async function initSFUClient() {
       // 重连场景：以服务端名单为准重建，避免重复/残留
       participants.value = []
       remoteStreams.value = {}
+      sfuPeerId.value = sfuClient.localPeerId || 'me'
 
       // 初始化本地流并通过唯一 PC 发布（重连时本地流仍在，直接重发）
       try {
@@ -467,7 +485,12 @@ async function initSFUClient() {
         // 远端开始共享：其磁贴切入主讲视图（contain + amber 角标）
         sharingPeerId.value = from
       } else if (data.type === 'screen-share-stop') {
-        if (sharingPeerId.value === from) sharingPeerId.value = null
+        if (sharingPeerId.value === from) {
+          sharingPeerId.value = null
+          annoEnabled.value = false // 共享结束，批注随之退出
+        }
+      } else if (data.type?.startsWith('anno-')) {
+        routeAnno(data)
       }
     },
 
@@ -528,26 +551,6 @@ function toggleMute() {
   isMuted.value = !isMuted.value
   sfuClient?.toggleMute(isMuted.value)
   sfuClient?.broadcast(isMuted.value ? 'mute' : 'unmute', {})
-}
-
-async function toggleVideo() {
-  if (!sfuClient) return
-  try {
-    if (isVideoOn.value) {
-      await sfuClient.disableVideo()
-      isVideoOn.value = false
-    } else {
-      await sfuClient.enableVideo()
-      isVideoOn.value = true
-      await nextTick()
-      if (localVideoRef.value && sfuClient.localStream) {
-        localVideoRef.value.srcObject = sfuClient.localStream
-      }
-    }
-  } catch (e) {
-    console.error('toggleVideo failed:', e)
-    toast.warning('无法开启摄像头，请检查权限设置')
-  }
 }
 
 function copyRoomId() {
@@ -637,9 +640,6 @@ function onKeydown(e) {
     case 'm':
       toggleMute()
       break
-    case 'v':
-      toggleVideo()
-      break
     case 's':
       toggleScreenShare()
       break
@@ -647,7 +647,11 @@ function onKeydown(e) {
       toggleDrawer('participants')
       break
     case 'escape':
-      drawerOpen.value = false
+      if (annoEnabled.value) {
+        annoEnabled.value = false
+      } else {
+        drawerOpen.value = false
+      }
       break
   }
 }
@@ -691,23 +695,20 @@ async function stopScreenShare() {
   screenStream.value = null
   currentScreenShare.value = null
   isScreenSharing.value = false
+  annoEnabled.value = false // 共享结束，批注随之退出
 
   // 通知其他人停止屏幕共享
   sfuClient?.broadcast('screen-share-stop', {})
 
-  // 恢复摄像头（若共享前摄像头本就关闭，则回到无视频状态）
+  // 无摄像头（§1 决策）：共享结束即回到无视频发布状态
   try {
-    await sfuClient.stopScreenShare(isVideoOn.value)
+    await sfuClient.stopScreenShare(false)
   } catch (e) {
     console.error('Failed to stop screen share:', e)
   }
 }
 
 async function toggleRecording() {
-  if (isGuest) {
-    toast.info('免登录模式暂不支持转录（需启动后端服务）')
-    return
-  }
   if (isRecording.value) {
     stopRecording()
   } else {
