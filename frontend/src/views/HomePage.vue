@@ -52,6 +52,9 @@
           </div>
         </div>
         <p class="panel-foot">无需下载，无需账号</p>
+        <p v-if="stats === null" class="sfu-down">
+          未检测到会议服务器（SFU）。请先启动：<code>cd sfu && go run ./cmd/server</code>
+        </p>
 
         <div v-if="recentRooms.length > 0" class="recent">
           <h2 class="recent-title">最近的会议</h2>
@@ -496,6 +499,22 @@ function displayNameOrDefault() {
   font-size: 12px;
   color: var(--text-3);
   letter-spacing: 0.06em;
+}
+
+.sfu-down {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--amber);
+  text-align: center;
+}
+.sfu-down code {
+  font-family: var(--font-mono);
+  background: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11.5px;
+  color: var(--text-1);
 }
 
 /* ---- 最近会议 ---- */
