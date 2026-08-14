@@ -510,6 +510,26 @@ C→S:  leave {}
 - 后端：Spring Boot 3.2.0→**3.5.16**（3.x 最新稳态，不追 4.x 大迁移）、mybatis-spring-boot-starter 3.0.3→3.0.5（3.0.x 线配 SB3，4.1.0 是给 SB4 的）、jjwt 0.12.3→0.13.0。`mvn compile` exit 0（JDK 17 + Maven 3.9.12）。已入库。
 - Python：whisper 官方依赖不含 torchaudio → 从 requirements 移除（死重，且 torch 2.13 无对应 torchaudio 版本会撞配对）；flask 3.1.3/whisper 20250625/torch 2.13.0/numpy 2.5.2 等全量升级，/tmp venv 隔离安装验证中（不进仓库环境）。
 
+### 步骤 53 — M3e-2 验证通过 + 提交（d420799）
+- /tmp venv 全新安装 exit 0；`import whisper/torch/flask` 正常；**whisper tiny 模型（72MB）真实加载并对静音 WAV 转写成功**（text=''，符合预期）。
+- M3 队列至此**全部完成**（a-e），比目标最低要求（d 允许只交设计文档）超额：d 拿到了实现+测试，e 两项都验证落地。
+
+## 18. 目标完成审计（终审，2026-08-14）
+
+| 判定 | 状态 | 证据（全部亲自复跑） |
+|------|------|----------------------|
+| M1 免登录全链路 e2e exit 0 | ✅ | `frontend/test/e2e/verify-app.js` 多次 PASS（最新 EXIT=0，A 804→8951 / B 1197→9531），无 backend/MySQL |
+| M2 build exit 0 + 截图自查 | ✅ | vite build exit 0；两轮截图亲自查看（首轮发现 3 处视觉问题并修复，复轮确认） |
+| M3a vite 8 | ✅ | build + e2e 于 vite 8.2.1 通过 |
+| M3b 压测 | ✅ | 12c 100.03% / 20c 100.00% 投递，数据在 sfu/README |
+| M3c 断线重连 | ✅ | verify-reconnect.js：新 peerId 重连 + 媒体恢复 |
+| M3d simulcast | ✅ | TestSimulcastLayerForward（默认 f、切 q 带回执、载荷标记断言）；浏览器单人单磁贴；loadtest 回归 100% |
+| M3e 后端/Python | ✅ | mvn compile exit 0；venv whisper tiny 真实转写 |
+| M4 版本记录 | ✅ | 20+ 个细粒度 commit，无 AI 署名；本文件全程 53 步 |
+
+边界复核：仅本地 commit 无 push；backend/flask-service 仅依赖版本变动（M3e 授权内）；GOPROXY 按命令注入；断言零削弱（仅脚手架修复，均记录理由）；信令 v1 稳定、v1.1 后向兼容。
+遗留：/tmp/flow-venv、/tmp/simprobe 为临时物（系统自清）；500 人压测、Bandwidth Budget、真 ICE restart 为下一目标候选。
+
 ### 步骤 37 — M1 判定排障：探测式降级被证伪，改 guest 主通路
 - e2e 二跑仍超时。手动复现发现两件事：① `/sfu` 代理工作正常；② **`localhost:8080` 上有一个用户的 Python 服务在应答 404**——vite 代理根本没把请求打到死目标上，"backend 不可达"的假设在该机不成立，探测式降级（≥500 才降级）被 404 击穿，confirmJoin 走业务错误分支弹"加入会议失败"，导航永不发生。
 - **D17 修正**：探测降级是脆弱设计（环境不可枚举）。改为 **guest 主通路**：未登录用户创建/加入一律直连 SFU（零探测、零延迟、行为确定）；已登录用户才走 backend 完整链路。"免登录"从 fallback 升格为默认体验——这本就是 M1 的字面要求。
