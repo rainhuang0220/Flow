@@ -36,7 +36,7 @@ public class MeetingController {
         }
         Long userId = jwtConfig.getUserIdFromToken(token);
         MeetingRoomEntity room = meetingService.createRoom(request, userId);
-        return ApiResponse.success(room);
+        return ApiResponse.success(maskPassword(room));
     }
 
     @GetMapping("/room/{roomId}")
@@ -45,7 +45,7 @@ public class MeetingController {
         if (room == null) {
             return ApiResponse.error(404, "会议室不存在");
         }
-        return ApiResponse.success(room);
+        return ApiResponse.success(maskPassword(room));
     }
 
     @GetMapping("/recent")
@@ -75,6 +75,19 @@ public class MeetingController {
             }
         }
 
+        // 私密会议门禁：房间设了密码就必须带对密码才能进；主持人本人免密（行业惯例，同 Zoom）
+        String roomPassword = room.getPassword();
+        boolean isHost = userId != null && room.getHostId().equals(userId);
+        if (!isHost && roomPassword != null && !roomPassword.isBlank()) {
+            String provided = request.get("password");
+            if (provided == null || provided.isBlank()) {
+                return ApiResponse.error(403, "这是私密会议，请输入密码");
+            }
+            if (!provided.equals(roomPassword)) {
+                return ApiResponse.error(403, "会议密码错误");
+            }
+        }
+
         int currentCount = meetingService.getActiveParticipantCount(room.getId());
         if (currentCount >= room.getMaxParticipants()) {
             return ApiResponse.error(400, "会议室人数已满");
@@ -90,7 +103,7 @@ public class MeetingController {
                 "joinToken", joinToken,
                 "participantId", participant.getId(),
                 "displayName", displayName,
-                "room", room
+                "room", maskPassword(room)
         );
         return ApiResponse.success(result);
     }
@@ -137,5 +150,14 @@ public class MeetingController {
             return token.substring(7);
         }
         return null;
+    }
+
+    /** 出参掩码：password 永不随 JSON 下发，只告诉前端"要不要密码" */
+    private MeetingRoomEntity maskPassword(MeetingRoomEntity room) {
+        if (room != null) {
+            room.setHasPassword(room.getPassword() != null && !room.getPassword().isBlank());
+            room.setPassword(null);
+        }
+        return room;
     }
 }
