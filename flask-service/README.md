@@ -10,11 +10,14 @@
 
 ```bash
 cd flask-service
-python3 -m venv .venv
+python3 -m venv .venv        # 仓库内已建好的话跳过
 source .venv/bin/activate
 pip install -r requirements.txt     # 国内可加 -i https://pypi.tuna.tsinghua.edu.cn/simple
-python app.py
+PORT=5100 python app.py
 ```
+
+> **macOS 注意**：默认 5000 端口被系统"隔空播放接收器"（AirPlay Receiver）占用，
+> 务必用 `PORT=5100` 启动（前端 `FLASK_SERVICE_URL` 已指向 5100）。
 
 GPU 加速（可选）：`CUDA_VISIBLE_DEVICES=0 python app.py`（无 CUDA 自动走 CPU；macOS 恒为 CPU）。
 
