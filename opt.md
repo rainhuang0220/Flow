@@ -628,6 +628,31 @@ C→S:  leave {}
 - **测试基建教训（第三次同类）**：截图脚本等待 `.el-message-box` 选择器，新实现下超时失败，旧 PNG 残留造成"样式没换"的假象——**e2e 选择器是产品实现的耦合点，改实现必须同步改选择器；且看到"没变化"的截图先查文件时间戳再下结论**。已改 `.fb-dialog` 并全量复跑 12 张。
 - 复查：toast 胶囊（灰点"bob 加入了会议"）、确认卡（取消 ghost + 离开 signal + 焦点环）达标；verify-app EXIT=0。
 
+# 第七轮：登录前置 + 去摄像头 + 互动批注（2026-08-14 傍晚）
+
+## 27. 用户三条指令的处置与证据
+
+1. **"本地怎么测试 + 登录必须"**：
+   - 侦察：MySQL 在跑但 `txhy_meeting` 库从未建（init.sql 没执行过）——这就是登录链路一直不可用的根因。已执行建库（4 表），curl 冒烟注册/登录/建房全通（roomId 5DB5BCA8）。
+   - 登录强制化：路由守卫（/meeting 无 token → /login?redirect=原路）；LoginPage 登录后按 redirect 返回；HomePage 游客通路删除（单房号输入框，未登录点按钮去登录，称呼取账号 displayName 不再手填）；MeetingPage 游客分支删除。
+2. **去摄像头（保留接口）**：坞摄像头钮/快捷键 V/本地视频元素/toggleVideo 全删；sfu-client 的 enableVideo/disableVideo/replaceVideoTrack 与 SFU 视频转发原样保留（注释注明无 HTTPS 决策，未来可启用）。stopScreenShare 改 `stopScreenShare(false)`（无摄像头可恢复）。
+3. **互动批注**（设计文档 §5.5 先行后码）：AnnotationLayer.vue（canvas 覆盖主讲磁贴、归一化坐标、ResizeObserver 重绘、120ms 流式批量广播 anno-start/points/end/clear）；坞批注钮仅共享激活时出现；Esc 退出批注优先于关抽屉；共享停止批注自动退出。
+
+## 28. e2e 登录链路重写与验证（全部亲自复跑）
+
+- `helpers.js`：真实 register/login/建房 API + evaluateOnNewDocument 种 localStorage；backend 不在则明确报错退出（exit 3，不静默降级）。
+- verify-app：**EXIT=0**（真实用户双端 A 454→8813 / B 721→9502）；verify-reconnect：**EXIT=0**（新 peerId + 媒体恢复）；screenshot：12 张全出，375px 无横滚。
+- **批注同步硬断言**：peer 端画正弦线 → host 端画布墨点 504 个（peer 本地 566）——广播通路双向实证，截图 meeting-anno.png 入库。
+- 顺手删除作废基线 meeting-camera.png。
+
+## 29. 决策记录（续）
+
+### D23 — 登录前置的边界（代答 Q22）
+游客通路整体删除而非保留开关：用户措辞"当然是必须的，而不是什么可以游客登录进入的"无歧义。本地开发成本变化：必须 MySQL+backend 在跑——README 起手式已写明（含一次性 init.sql、AirPlay 两个端口坑 5000/7000）。
+
+### D24 — 批注 MVP 边界（代答 Q23）
+无橡皮擦/撤销/落库；后加入者看不到历史笔画；双方同时共享时批注只落本地优先的主讲磁贴。理由：互动批注的核心价值是"讲的时候圈给大家看"，实时性>持久性；这些边界写进了设计文档 §5.5，防后续误读为缺陷。
+
 ---
 
 *本文件将持续追加。每次会话的重要操作与决策都应记录于此。*
