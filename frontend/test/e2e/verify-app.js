@@ -81,9 +81,9 @@ async function joinViaUI(browser, user, roomId) {
   await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
 
   // HomePage：输入会议号 → 加入会议（登录前置，称呼取账号 displayName）
-  await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
+  await page.waitForSelector('[data-testid="room-id-input"]', { timeout: 15000 });
   await page.evaluate((room) => {
-    const el = document.querySelector('input[placeholder="请输入会议号"]')
+    const el = document.querySelector('[data-testid="room-id-input"]')
     const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
     s.call(el, room)
     el.dispatchEvent(new Event('input', { bubbles: true }))

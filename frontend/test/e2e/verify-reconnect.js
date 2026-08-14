@@ -57,10 +57,10 @@ async function join(browser, user, roomId) {
   page.on("pageerror", (e) => log(`[${user.username}] pageerror: ${e.message}`));
   await seedAuth(page, user);
   await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('input[placeholder="请输入会议号"]', { timeout: 15000 });
+  await page.waitForSelector('[data-testid="room-id-input"]', { timeout: 15000 });
   // 原生 setter + input 事件确定性赋值（page.type 是追加语义，不可用）
   await page.evaluate((room) => {
-    const el = document.querySelector('input[placeholder="请输入会议号"]')
+    const el = document.querySelector('[data-testid="room-id-input"]')
     const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
     s.call(el, room)
     el.dispatchEvent(new Event('input', { bubbles: true }))
