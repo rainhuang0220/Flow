@@ -69,6 +69,13 @@ html, body {
 
 ::selection { background: rgba(37, 99, 235, 0.22); }
 
+/* 键盘焦点环（设计文档 §6：全功能可 Tab 到达，2px signal） */
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-thumb { background: #d3d9e0; border-radius: 4px; }
 *::-webkit-scrollbar-track { background: transparent; }

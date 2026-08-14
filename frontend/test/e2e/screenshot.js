@@ -107,6 +107,11 @@ async function main() {
     await new Promise((r) => setTimeout(r, 900)); // 入场动画落定
     await home.screenshot({ path: path.join(SHOTS, "home.png") });
     log("home.png");
+    // 登录页（次要通路视觉基线；覆盖 el-card/el-form 按需注册后的样式）
+    await home.goto("http://localhost:3000/login", { waitUntil: "networkidle0" });
+    await new Promise((r) => setTimeout(r, 500));
+    await home.screenshot({ path: path.join(SHOTS, "login.png") });
+    log("login.png");
     await home.close();
 
     // 2. 会议页（单人，开摄像头）
@@ -119,6 +124,14 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1200));
     await a.screenshot({ path: path.join(SHOTS, "meeting-camera.png") });
     log("meeting-camera.png");
+    // 离开确认弹窗（覆盖 ElMessageBox + overlay + button 按需样式）
+    await a.evaluate(() => [...document.querySelectorAll(".leave-btn")].find((x) => x.textContent.trim() === "离开")?.click());
+    await a.waitForSelector(".el-message-box", { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 400));
+    await a.screenshot({ path: path.join(SHOTS, "leave-dialog.png") });
+    log("leave-dialog.png");
+    await a.evaluate(() => [...document.querySelectorAll(".el-message-box button")].find((x) => x.textContent.trim() === "取消")?.click());
+    await new Promise((r) => setTimeout(r, 400));
 
     // 3. 双人（含远端磁贴网格）
     const b = await join(browser, "bob");

@@ -60,7 +60,7 @@ frontend/src/components.d.ts
 # Java
 target/
 result.json
-frontend/test/e2e/shots/
+# shots/ 为设计文档 §9 要求的截图基线，须入库防退化，不可忽略
 
 # Python venv (flask-service)
 .venv/

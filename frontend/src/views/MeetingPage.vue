@@ -5,7 +5,7 @@
       <div class="tb-left">
         <span v-if="joined" class="onair-dot"></span>
         <span class="room-name">{{ room?.roomName || '会议' }}</span>
-        <button class="room-chip" title="点击复制会议号" @click="copyRoomId">
+        <button class="room-chip" title="点击复制会议号" aria-label="复制会议号" @click="copyRoomId">
           <span class="rc-label">会议号</span>
           <span class="rc-value">{{ roomId }}</span>
         </button>
@@ -41,7 +41,7 @@
     <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
       <div class="grid" :class="gridClass">
         <!-- 本地 -->
-        <div class="tile">
+        <div class="tile" role="figure" :aria-label="`${displayName}（我）的视频`">
           <video v-show="isVideoOn" ref="localVideoRef" autoplay playsinline muted></video>
           <div v-if="!isVideoOn" class="fallback">
             <span class="avatar">{{ avatarChar(displayName) }}</span>
@@ -58,6 +58,8 @@
           :key="uid"
           class="tile"
           :class="{ screen: stream[0] === sharingPeerId }"
+          role="figure"
+          :aria-label="`${getParticipantName(stream[0])}的视频`"
         >
           <video v-if="hasVideo(stream[1])" :ref="el => setVideoRef(stream[0], el)" autoplay playsinline></video>
           <div v-else class="fallback">
@@ -70,7 +72,15 @@
         </div>
 
         <!-- 10+ 人：+N 角标磁贴 -->
-        <div v-if="hiddenRemoteCount > 0" class="tile more-tile" @click="openDrawer('participants')">
+        <div
+          v-if="hiddenRemoteCount > 0"
+          class="tile more-tile"
+          role="button"
+          tabindex="0"
+          :aria-label="`还有 ${hiddenRemoteCount} 人，查看全部参与者`"
+          @click="openDrawer('participants')"
+          @keydown.enter="openDrawer('participants')"
+        >
           <span class="more-num">+{{ hiddenRemoteCount }}</span>
           <span class="more-text">查看全部</span>
         </div>
@@ -164,11 +174,13 @@
 
     <!-- 控制坞 -->
     <footer class="dock-wrap">
-      <div class="dock">
+      <div class="dock" role="toolbar" aria-label="会议控制">
         <button
           class="dock-btn"
           :class="{ off: isMuted }"
           :title="isMuted ? '取消静音' : '静音'"
+          :aria-pressed="!isMuted"
+          aria-label="麦克风"
           @click="toggleMute"
         >
           <el-icon :size="20"><Mute v-if="isMuted" /><Microphone v-else /></el-icon>
@@ -177,6 +189,8 @@
           class="dock-btn"
           :class="{ off: !isVideoOn }"
           :title="isVideoOn ? '关闭摄像头' : '开启摄像头'"
+          :aria-pressed="isVideoOn"
+          aria-label="摄像头"
           @click="toggleVideo"
         >
           <el-icon :size="20"><VideoPause v-if="isVideoOn" /><VideoCamera v-else /></el-icon>
@@ -185,6 +199,8 @@
           class="dock-btn"
           :class="{ warn: isScreenSharing }"
           title="屏幕共享"
+          :aria-pressed="isScreenSharing"
+          aria-label="屏幕共享"
           @click="toggleScreenShare"
         >
           <el-icon :size="20"><Monitor /></el-icon>
@@ -194,6 +210,8 @@
           class="dock-btn"
           :class="{ on: drawerOpen && drawerTab === 'transcription' }"
           title="会议转录"
+          :aria-pressed="drawerOpen && drawerTab === 'transcription'"
+          aria-label="会议转录"
           @click="toggleDrawer('transcription')"
         >
           <el-icon :size="20"><Document /></el-icon>
