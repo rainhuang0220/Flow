@@ -61,3 +61,8 @@ frontend/src/components.d.ts
 target/
 result.json
 frontend/test/e2e/shots/
+
+# Python venv (flask-service)
+.venv/
+# e2e build artifacts
+frontend/test/e2e/.sfu-bin
