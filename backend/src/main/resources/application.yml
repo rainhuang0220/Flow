@@ -28,6 +28,10 @@ jwt:
   secret: ${JWT_SECRET:txhy-meeting-secret-key-change-in-production}
   expiration: 86400000  # 24 hours in milliseconds
 
+# SFU HTTP API（幽灵会议对账用：读会议列表时向它核实房间是否真活着）
+sfu:
+  base-url: ${SFU_BASE_URL:http://localhost:7100}
+
 logging:
   level:
     com.txhy.meeting: DEBUG

@@ -28,6 +28,9 @@ public interface ParticipantMapper {
     @Update("UPDATE meeting_participant SET leave_time = NOW() WHERE id = #{id}")
     int leaveMeeting(@Param("id") Long id);
 
+    @Update("UPDATE meeting_participant SET leave_time = NOW() WHERE room_id = #{roomId} AND leave_time IS NULL")
+    int leaveAllByRoomId(@Param("roomId") Long roomId);
+
     @Update("UPDATE meeting_participant SET is_muted = #{isMuted} WHERE id = #{id}")
     int updateMutedStatus(@Param("id") Long id, @Param("isMuted") Integer isMuted);
 }
