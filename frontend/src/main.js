@@ -1,19 +1,10 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 // Element Plus 按需注册（设计文档 §7 包体纪律）：全量 app.use(ElementPlus)
-// 会把全部组件与 300+ 图标打进主 chunk。模板只用下列 8 个组件 + 10 个图标；
-// toast/确认弹窗走自研反馈层（@/utils/feedback，设计文档 §5.4），不依赖 EP。
-// View/Hide 是 el-input show-password（密码小眼睛）的内部依赖，缺了眼睛不渲染。
-import {
-  ElButton,
-  ElCard,
-  ElDialog,
-  ElForm,
-  ElFormItem,
-  ElIcon,
-  ElInput,
-  ElInputNumber
-} from 'element-plus'
+// 会把全部组件与 300+ 图标打进主 chunk。登录页/创建弹窗/密码门全部自研后，
+// 模板只剩 ElIcon 一个组件 + 下列 10 个图标；toast/确认弹窗走自研反馈层
+// （@/utils/feedback，设计文档 §5.4），不依赖 EP。
+import { ElIcon } from 'element-plus'
 import {
   Check,
   Close,
@@ -34,7 +25,7 @@ import router from './router'
 const app = createApp(App)
 
 const epComponents = {
-  ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElIcon, ElInput, ElInputNumber,
+  ElIcon,
   Check, Close, Document, Microphone, Monitor, Mute, Brush, View, Hide
 }
 for (const [name, component] of Object.entries(epComponents)) {
