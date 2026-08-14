@@ -14,15 +14,28 @@
 | 浏览器双页面真实通话（demo 页） | ✅ 通过 | `test/browser/verify.js`（headless Chrome + getStats 字节数断言，证据 `result.json`） |
 | 信令→媒体重协商（服务端发起，防 glare） | ✅ 通过 | 同上两条覆盖 |
 | PLI/FIR 回传（SSRC 重写）、新订阅者催关键帧 | ✅ 实现已验证 | 集成测试/浏览器验证间接覆盖 |
+| **Simulcast 归层转发** | ✅ 通过 | `TestSimulcastLayerForward`（默认最高层、set-layer 切换+回执，载荷标记断言）；浏览器联验单人单磁贴 |
 
 ## 尚未实现（诚实清单）
 
-- Simulcast 多码率转发（config 里 `SimulcastLayers` 字段暂未消费）
-- 拥塞控制（`TWCCEnabled/REMBEnabled` 字段暂未消费；RTCP 目前只转发 PLI/FIR）
-- ICE restart / 断线重连
-- 录制、 Speaker Priority 调度、Bandwidth Budget
+- 真 ICE restart（当前为客户端自动重进房恢复媒体，已验证；会话级恢复是后续项）
+- 录制、Speaker Priority 调度、Bandwidth Budget（Simulcast 是其地基，现已就位）
 - Redis 多节点：只有 Publish 通路，无 Subscriber，属预留断头路（单机无影响）
-- `remoteCodec` 只复制 MimeType（丢 fmtp 参数）；RTX 重传流未单独处理——基础音视频够用，H264/simulcast 阶段需补
+- RTX 重传流未协商（v1 取舍）；`layerRank` 对未知 RID 命名走启发式
+- 500 人档位压测（现有数据见下，仅覆盖 12-20 人）
+
+## 信令协议 v1.1
+
+在 v1 基础上增加 simulcast 选层：
+
+```
+C→S  {"type":"set-layer","data":{"publisher":<peerID>,"layer":"q"|"h"|"f"}}
+S→C  {"type":"layer-changed","data":{"publisher":<peerID>,"layer":<rid>}}   # 切换成功回执；未知发布者/层回 error
+```
+
+- 发布端视频走三层 sendEncodings（q/h/f = 4/2/1 缩放）；SFU 归层后**每个订阅者只收到一层**。
+- 未发 set-layer 的订阅者默认给最高层；更高层后到达时自动升级（显式 set-layer 后则 pin 住）。
+- 切层时 SFU 向发布者对应层 SSRC 发 PLI 催关键帧。
 
 ## 压测（2026-08-14 实测，`cmd/loadtest`）
 

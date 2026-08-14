@@ -140,6 +140,24 @@ txhy/
 
 ## 开发日志
 
+### 2026-08-14（夜间迭代）
+
+**今日目标：免登录可用 + 前端设计重做 + 工程代办推进**
+
+**已完成（全部有自动化证据，脚本在 sfu/test 与 frontend/test/e2e）：**
+- **免登录主通路**：未登录用户输入会议号+昵称直接开会（guest 模式直连 SFU，无需 backend/MySQL）；已登录用户保留 backend 完整链路。应用级双人 e2e 通过。
+- **前端设计整体重做**：导播台/ON AIR 设计语言（墨色 + 信号红 + 等宽读数），HomePage/MeetingPage/LoginPage 重写，悬浮控制坞 + 视频网格 + 参与者/转录抽屉；摄像头开关上线。
+- **断线重连**：WS 意外断开自动指数退避重进房（新 peer），媒体面重建，e2e 验证通过。
+- **依赖升级**：vite 5→8.2.1（Rolldown）、vue 3.5/pinia 4/element-plus 2.14，移除死依赖。
+- **压测工具**（`sfu/cmd/loadtest`）：12 客户端 100.03%、20 客户端 100.00% 投递率，jitter 亚毫秒，无 goroutine 泄漏。
+- **Simulcast 端到端**：服务端按 RID 归层 + 订阅者选层（set-layer/layer-changed，协议 v1.1），前端三层 sendEncodings；默认最高层，切层 PLI 催帧。Go 测试 + 浏览器联验通过。
+
+**下一步（按优先级）：**
+1. 500 人档位压测与节点健康检测
+2. Bandwidth Budget / Speaker Priority 调度（Simulcast 地基已就位）
+3. 真 ICE restart（会话级恢复）
+4. backend/whisper 链依赖升级与联调
+
 ### 2026-08-14
 
 **今日目标：SFU 真正跑通（pion v4 重写 + 双端真实验证）**
