@@ -32,10 +32,10 @@
           />
         </label>
         <div class="actions">
-          <button class="btn btn-primary" :disabled="!joinForm.roomId.trim()" @click="quickJoin">
-            加入会议
+          <button class="btn btn-primary" :disabled="!joinForm.roomId.trim() || joining" @click="quickJoin">
+            <span v-if="joining" class="spinner"></span>{{ joining ? '接入中…' : '加入会议' }}
           </button>
-          <button class="btn btn-ghost" :disabled="creating" @click="quickCreate">
+          <button class="btn btn-ghost" :disabled="creating || joining" @click="quickCreate">
             创建新会议
           </button>
         </div>
@@ -95,6 +95,7 @@ const authStore = useAuthStore()
 
 const showCreateDialog = ref(false)
 const creating = ref(false)
+const joining = ref(false)
 const recentRooms = ref([])
 
 const joinForm = ref({
@@ -128,11 +129,12 @@ async function quickJoin() {
   }
   const name = joinForm.value.displayName.trim() || displayNameOrDefault()
 
-  if (!authStore.isLoggedIn) {
-    router.push(`/meeting/${id}?guest=1&name=${encodeURIComponent(name)}`)
-    return
-  }
+  joining.value = true
   try {
+    if (!authStore.isLoggedIn) {
+      router.push(`/meeting/${id}?guest=1&name=${encodeURIComponent(name)}`)
+      return
+    }
     const room = await meetingStore.getRoom(id)
     if (room.status !== 1) {
       ElMessage.error('会议已结束')
@@ -141,6 +143,8 @@ async function quickJoin() {
     router.push(`/meeting/${id}`)
   } catch (e) {
     ElMessage.error(e.message || '加入会议失败')
+  } finally {
+    joining.value = false
   }
 }
 
@@ -342,6 +346,21 @@ function displayNameOrDefault() {
 .btn-ghost:not(:disabled):hover {
   color: var(--text-1);
   border-color: var(--text-3);
+}
+
+.spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .recent {

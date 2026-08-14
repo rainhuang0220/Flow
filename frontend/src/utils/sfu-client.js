@@ -30,6 +30,7 @@ export class SFUClient {
     this.onMessage = options.onMessage || (() => {})
     this.onReconnecting = options.onReconnecting || (() => {})
     this.onReconnected = options.onReconnected || (() => {})
+    this.onReconnectFailed = options.onReconnectFailed || (() => {})
 
     // 断线重连状态
     this._intentionalClose = false
@@ -437,7 +438,7 @@ export class SFUClient {
   // 意外断线 → 指数退避重连（重进房 = 新 peer，信令与媒体面随之重建）
   scheduleReconnect() {
     if (this._reconnectAttempts >= this._maxReconnectAttempts) {
-      this.onError(new Error('重连多次失败，请重新进入会议'))
+      this.onReconnectFailed()
       return
     }
     const delay = Math.min(1000 * 2 ** this._reconnectAttempts, 8000)

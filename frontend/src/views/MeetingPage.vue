@@ -25,9 +25,21 @@
       </div>
     </header>
 
+    <!-- 状态横幅：重连中 -->
+    <div v-if="connState === 'reconnecting'" class="banner banner-amber">
+      <span class="onair-dot amber"></span>
+      连接中断，正在第 {{ reconnectAttempt }} 次重连…
+    </div>
+
+    <!-- 麦克风权限被拒 -->
+    <div v-if="micDenied" class="banner banner-signal">
+      无法使用麦克风：请在浏览器地址栏允许权限后重试
+      <button class="banner-btn" @click="retryMic">重试</button>
+    </div>
+
     <!-- 视频区 -->
-    <main class="stage">
-      <div class="grid">
+    <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
+      <div class="grid" :class="gridClass">
         <!-- 本地 -->
         <div class="tile">
           <video v-show="isVideoOn" ref="localVideoRef" autoplay playsinline muted></video>
@@ -41,14 +53,20 @@
         </div>
 
         <!-- 远端 -->
-        <div v-for="(stream, uid) in remoteStreams" :key="uid" class="tile">
-          <video v-if="hasVideo(stream)" :ref="el => setVideoRef(uid, el)" autoplay playsinline></video>
+        <div v-for="(stream, uid) in visibleRemoteStreams" :key="uid" class="tile">
+          <video v-if="hasVideo(stream[1])" :ref="el => setVideoRef(stream[0], el)" autoplay playsinline></video>
           <div v-else class="fallback">
-            <span class="avatar">{{ avatarChar(getParticipantName(uid)) }}</span>
+            <span class="avatar">{{ avatarChar(getParticipantName(stream[0])) }}</span>
           </div>
           <div class="tag">
-            <span class="tag-name">{{ getParticipantName(uid) }}</span>
+            <span class="tag-name">{{ getParticipantName(stream[0]) }}</span>
           </div>
+        </div>
+
+        <!-- 10+ 人：+N 角标磁贴 -->
+        <div v-if="hiddenRemoteCount > 0" class="tile more-tile" @click="showParticipants = true">
+          <span class="more-num">+{{ hiddenRemoteCount }}</span>
+          <span class="more-text">查看全部</span>
         </div>
 
         <!-- 屏幕共享 -->
@@ -58,9 +76,36 @@
         </div>
       </div>
 
-      <div v-if="Object.keys(remoteStreams).length === 0 && !currentScreenShare" class="empty">
-        <el-icon :size="14"><Connection /></el-icon>
-        <span>等待其他人加入 —— 分享会议号 <span class="mono">{{ roomId }}</span> 即可入会</span>
+      <!-- 空房引导卡 -->
+      <div v-if="isAlone && connState === 'connected'" class="guide">
+        <p class="guide-title">你已接入频道</p>
+        <p class="guide-sub">把邀请发给伙伴，会议马上开始</p>
+        <button class="btn-copy" @click="copyInvite">
+          <el-icon v-if="inviteCopied" class="ok"><Check /></el-icon>
+          {{ inviteCopied ? '已复制' : '复制邀请链接' }}
+        </button>
+        <div class="mic-test" v-if="!micDenied">
+          <span class="mic-test-label">麦克风测试</span>
+          <div class="meter"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
+          <span class="mic-test-hint">说句话试试</span>
+        </div>
+      </div>
+
+      <!-- 连接中骨架 -->
+      <div v-if="connState === 'connecting'" class="connecting">
+        <span class="onair-dot"></span>
+        <p class="connecting-text">正在接入频道…</p>
+        <div class="skeleton-tile"></div>
+      </div>
+
+      <!-- 重连失败 -->
+      <div v-if="connState === 'failed'" class="failed">
+        <p class="failed-title">连接已断开</p>
+        <p class="failed-sub">多次重连未成功，请检查网络后重试</p>
+        <div class="failed-actions">
+          <button class="btn-primary" @click="reloadPage">重新连接</button>
+          <button class="btn-ghost" @click="router.push('/')">返回首页</button>
+        </div>
       </div>
     </main>
 
@@ -186,6 +231,37 @@ const isVideoOn = ref(false)
 const showParticipants = ref(false)
 const localVideoRef = ref(null)
 
+// ---- P1 状态系统（设计文档 5.2 状态表）----
+const connState = ref('connecting') // connecting | connected | reconnecting | failed
+const reconnectAttempt = ref(0)
+const micDenied = ref(false)
+
+// 网格布局算法（设计文档 5.2 布局表）
+const tileCount = computed(
+  () => 1 + Object.keys(remoteStreams.value).length + (currentScreenShare.value ? 1 : 0)
+)
+const gridClass = computed(() => {
+  if (currentScreenShare.value) return 'layout-presenter'
+  const n = tileCount.value
+  if (n <= 1) return 'layout-1'
+  if (n === 2) return 'layout-2'
+  if (n <= 4) return 'layout-4'
+  if (n <= 9) return 'layout-9'
+  return 'layout-many'
+})
+// 10+ 人时只渲染前 9 个远端，其余进 +N 角标
+const visibleRemoteStreams = computed(() => {
+  const entries = Object.entries(remoteStreams.value)
+  if (gridClass.value !== 'layout-many') return entries
+  return entries.slice(0, 9)
+})
+const hiddenRemoteCount = computed(
+  () => Object.keys(remoteStreams.value).length - visibleRemoteStreams.value.length
+)
+const isAlone = computed(
+  () => Object.keys(remoteStreams.value).length === 0 && !currentScreenShare.value
+)
+
 const screenVideoRef = ref(null)
 const transcriptionListRef = ref(null)
 
@@ -197,10 +273,13 @@ const FLASK_SERVICE_URL = 'http://localhost:5000'
 
 onMounted(async () => {
   authStore.initAuth()
+  window.addEventListener('keydown', onKeydown)
   await initMeeting()
 })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  stopMicMeter()
   cleanup()
 })
 
@@ -253,6 +332,7 @@ async function initSFUClient() {
       console.log('Joined SFU room:', data)
       meetingStore.isConnected = true
       joined.value = true
+      connState.value = 'connected'
 
       // 重连场景：以服务端名单为准重建，避免重复/残留
       participants.value = []
@@ -265,13 +345,16 @@ async function initSFUClient() {
         }
         await sfuClient.publish()
 
+        // 空房时启动麦克风测试音柱（引导卡）
+        if (isAlone.value) startMicMeter(sfuClient.localStream)
+
         // 开始音频录制用于转录
         if (room.value?.isRecording) {
           startAudioRecording(sfuClient.localStream)
         }
       } catch (e) {
         console.error('Failed to get local stream:', e)
-        ElMessage.warning('无法获取麦克风，请检查权限设置')
+        micDenied.value = true
       }
 
       // 记录现有参与者（订阅由 SFU 通过重协商推送，无需逐 peer 建连）
@@ -307,6 +390,7 @@ async function initSFUClient() {
 
     onRemoteStream: (peerId, stream) => {
       console.log('Remote stream from:', peerId)
+      stopMicMeter() // 有人进房，收起麦克风测试音柱
       remoteStreams.value[peerId] = stream
       nextTick(() => {
         const videoEl = videoRefs.value[peerId]
@@ -333,13 +417,19 @@ async function initSFUClient() {
       joined.value = false
     },
 
-    onReconnecting: (attempt, delay) => {
-      ElMessage.warning(`连接断开，${Math.round(delay / 1000)} 秒后尝试第 ${attempt} 次重连…`)
+    onReconnecting: (attempt) => {
+      connState.value = 'reconnecting'
+      reconnectAttempt.value = attempt
     },
 
     onReconnected: () => {
+      connState.value = 'connected'
       joined.value = true
       ElMessage.success('已重新连接')
+    },
+
+    onReconnectFailed: () => {
+      connState.value = 'failed'
     }
   })
 
@@ -402,6 +492,10 @@ function copyRoomId() {
   )
 }
 
+function reloadPage() {
+  location.reload()
+}
+
 function avatarChar(name) {
   return (name || '游').trim().charAt(0).toUpperCase()
 }
@@ -409,6 +503,89 @@ function avatarChar(name) {
 // 远端流是否含视频轨（纯音频发布者渲染头像占位，而非黑屏）
 function hasVideo(stream) {
   return !!stream && stream.getVideoTracks().length > 0
+}
+
+// ---- P1：空态引导卡（复制邀请 + 麦克风测试音柱）----
+const inviteCopied = ref(false)
+function copyInvite() {
+  const link = `${location.origin}/meeting/${roomId.value}?guest=1`
+  navigator.clipboard?.writeText(link).then(
+    () => {
+      inviteCopied.value = true
+      setTimeout(() => (inviteCopied.value = false), 1500)
+      ElMessage.success('邀请链接已复制')
+    },
+    () => ElMessage.info(`邀请链接：${link}`)
+  )
+}
+
+const micLevel = ref(0)
+let levelCtx = null
+let levelRaf = null
+
+function startMicMeter(stream) {
+  stopMicMeter()
+  if (!stream || !stream.getAudioTracks().length) return
+  levelCtx = new (window.AudioContext || window.webkitAudioContext)()
+  const source = levelCtx.createMediaStreamSource(stream)
+  const analyser = levelCtx.createAnalyser()
+  analyser.fftSize = 256
+  source.connect(analyser)
+  const buf = new Uint8Array(analyser.frequencyBinCount)
+  const tick = () => {
+    analyser.getByteTimeDomainData(buf)
+    let sum = 0
+    for (let i = 0; i < buf.length; i++) {
+      const v = (buf[i] - 128) / 128
+      sum += v * v
+    }
+    micLevel.value = Math.min(1, Math.sqrt(sum / buf.length) * 3.2)
+    levelRaf = requestAnimationFrame(tick)
+  }
+  tick()
+}
+
+function stopMicMeter() {
+  if (levelRaf) cancelAnimationFrame(levelRaf)
+  levelRaf = null
+  if (levelCtx) levelCtx.close().catch(() => {})
+  levelCtx = null
+  micLevel.value = 0
+}
+
+// 麦克风权限被拒后的重试
+async function retryMic() {
+  try {
+    await sfuClient.initLocalStream(false, true)
+    micDenied.value = false
+    await sfuClient.publish()
+    if (isAlone.value) startMicMeter(sfuClient.localStream)
+  } catch (e) {
+    ElMessage.warning('仍无法获取麦克风，请检查浏览器权限设置')
+  }
+}
+
+// ---- P1：快捷键（M/V/S/P/Esc，输入框聚焦时不触发）----
+function onKeydown(e) {
+  if (e.repeat || e.target?.matches?.('input, textarea, [contenteditable]')) return
+  switch (e.key.toLowerCase()) {
+    case 'm':
+      toggleMute()
+      break
+    case 'v':
+      toggleVideo()
+      break
+    case 's':
+      toggleScreenShare()
+      break
+    case 'p':
+      showParticipants.value = !showParticipants.value
+      break
+    case 'escape':
+      showParticipants.value = false
+      showTranscription.value = false
+      break
+  }
 }
 
 async function toggleScreenShare() {
@@ -741,14 +918,38 @@ function cleanup() {
   padding: 18px 20px 96px; /* 底部留出控制坞悬浮空间 */
   overflow-y: auto;
   z-index: 1;
+  transition: filter 0.25s, opacity 0.25s;
+}
+.stage.dimmed .grid {
+  filter: grayscale(0.5);
+  opacity: 0.55;
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 620px));
-  justify-content: center;
   gap: 14px;
   max-width: 1400px;
   margin: 0 auto;
+  justify-content: center;
+}
+/* 布局算法档位（设计文档 5.2） */
+.layout-1 { grid-template-columns: minmax(320px, 720px); }
+.layout-2 { grid-template-columns: repeat(2, minmax(320px, 640px)); }
+.layout-4 { grid-template-columns: repeat(2, minmax(280px, 480px)); }
+.layout-9 { grid-template-columns: repeat(3, minmax(240px, 400px)); }
+.layout-many { grid-template-columns: repeat(4, minmax(200px, 320px)); }
+.layout-presenter {
+  grid-template-columns: 2.6fr 1fr;
+  grid-auto-rows: minmax(120px, auto);
+  max-width: 1400px;
+}
+.layout-presenter .tile.screen {
+  grid-row: 1 / span 3;
+  aspect-ratio: auto;
+}
+@media (max-width: 900px) {
+  .layout-2, .layout-4, .layout-9, .layout-many { grid-template-columns: 1fr; }
+  .layout-presenter { grid-template-columns: 1fr; }
+  .layout-presenter .tile.screen { grid-row: auto; }
 }
 .tile {
   position: relative;
@@ -791,26 +992,180 @@ function cleanup() {
 }
 .tag-ico { color: var(--signal); font-size: 13px; }
 
-.empty {
-  position: fixed;
-  left: 50%;
-  bottom: 96px;
-  transform: translateX(-50%);
+/* ---- 状态横幅 ---- */
+.banner {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  background: rgba(23, 28, 39, 0.75);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--line);
-  border-radius: 999px;
   padding: 8px 16px;
-  font-size: 12.5px;
-  color: var(--text-2);
-  pointer-events: none;
-  z-index: 10;
-  white-space: nowrap;
+  font-size: 13px;
+  z-index: 15;
+  position: relative;
 }
-.mono { font-family: var(--font-mono); color: var(--text-1); letter-spacing: 0.08em; }
+.banner-amber {
+  background: var(--amber);
+  color: #1a1405;
+}
+.banner-amber .onair-dot { background: #1a1405; animation: none; }
+.banner-signal {
+  background: var(--signal);
+  color: #fff;
+}
+.banner-btn {
+  margin-left: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  color: #fff;
+  border-radius: 6px;
+  padding: 3px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.banner-btn:hover { background: rgba(255, 255, 255, 0.3); }
+
+/* ---- 空房引导卡 ---- */
+.guide {
+  position: absolute;
+  left: 50%;
+  bottom: 110px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: rgba(23, 28, 39, 0.85);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  padding: 22px 30px 18px;
+  z-index: 10;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.4);
+  animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.guide-title { font-size: 15px; font-weight: 600; }
+.guide-sub { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; }
+.btn-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--signal);
+  border: none;
+  color: #fff;
+  border-radius: var(--radius-s);
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+.btn-copy:hover { background: #ff5147; transform: translateY(-1px); }
+.btn-copy .ok { color: #b6ffce; }
+.mic-test {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.mic-test-label { font-size: 11px; color: var(--text-3); letter-spacing: 0.08em; }
+.meter {
+  width: 140px;
+  height: 6px;
+  background: var(--ink-1);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.meter-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 3px;
+  transition: width 0.08s linear;
+}
+.mic-test-hint { font-size: 11px; color: var(--text-3); }
+
+/* ---- 连接中骨架 ---- */
+.connecting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  z-index: 8;
+}
+.connecting-text { font-size: 14px; color: var(--text-2); letter-spacing: 0.05em; }
+.skeleton-tile {
+  width: min(56vw, 720px);
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-m);
+  background: linear-gradient(100deg, var(--ink-2) 40%, var(--ink-3) 50%, var(--ink-2) 60%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+@keyframes shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -80% 0; }
+}
+
+/* ---- 重连失败 ---- */
+.failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--ink-1);
+  z-index: 12;
+}
+.failed-title { font-size: 20px; font-weight: 600; font-family: var(--font-display); }
+.failed-sub { font-size: 13px; color: var(--text-2); }
+.failed-actions { display: flex; gap: 12px; margin-top: 14px; }
+.btn-primary {
+  background: var(--signal);
+  border: none;
+  color: #fff;
+  border-radius: var(--radius-s);
+  padding: 11px 26px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-primary:hover { background: #ff5147; }
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  border-radius: var(--radius-s);
+  padding: 11px 26px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.btn-ghost:hover { color: var(--text-1); border-color: var(--text-3); }
+
+/* ---- +N 角标磁贴 ---- */
+.more-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  background: var(--ink-2);
+  transition: background 0.2s;
+}
+.more-tile:hover { background: var(--ink-3); }
+.more-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.more-text { font-size: 12px; color: var(--text-3); }
 
 /* ---- 抽屉（参与者/转录共用） ---- */
 .drawer {
