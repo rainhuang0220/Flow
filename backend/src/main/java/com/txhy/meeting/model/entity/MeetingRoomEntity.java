@@ -17,4 +17,7 @@ public class MeetingRoomEntity {
     private LocalDateTime endTime;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+    /** 仅 API 出参使用（不映射数据库列）：true = 私密会议需密码加入。
+     *  出参时 password 字段一律置空，不明文下发。 */
+    private Boolean hasPassword;
 }

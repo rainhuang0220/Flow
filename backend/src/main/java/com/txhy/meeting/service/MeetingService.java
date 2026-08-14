@@ -6,14 +6,28 @@ import com.txhy.meeting.model.dto.CreateRoomRequest;
 import com.txhy.meeting.model.entity.MeetingRoomEntity;
 import com.txhy.meeting.model.entity.ParticipantEntity;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class MeetingService {
+
+    @Value("${sfu.base-url:http://localhost:7100}")
+    private String sfuBaseUrl;
 
     @Autowired
     private MeetingRoomMapper meetingRoomMapper;
@@ -44,19 +58,55 @@ public class MeetingService {
 
     public List<MeetingRoomEntity> getRecentRooms() {
         List<MeetingRoomEntity> rooms = meetingRoomMapper.findRecent();
-        // 懒对账：创建超过 10 分钟仍无在线参会者 = 幽灵会议（掉线/关页未走 leave），
-        // 读列表时顺带结案，保证"进行中"三个字永远属实
+        // 懒对账，两道闸（创建超 10 分钟的房才参与，防"刚创建还没人进"被误杀）：
+        // 1) 零在线参会者 → 直接结案；
+        // 2) 有悬挂参会者（崩溃/强杀没走 leave）→ 问 SFU 这房是否真活着，死了就收尸结案。
+        // SFU 不可达时宁可不对账，绝不错杀活会。
         LocalDateTime grace = LocalDateTime.now().minusMinutes(10);
+        Set<String> liveRoomIds = null; // 懒加载：只有遇到悬挂房间才问 SFU
         for (MeetingRoomEntity room : rooms) {
-            if (room.getStatus() == 1
-                    && room.getStartTime() != null
-                    && room.getStartTime().isBefore(grace)
-                    && participantMapper.countActiveByRoomId(room.getId()) == 0) {
+            if (room.getStatus() != 1
+                    || room.getStartTime() == null
+                    || !room.getStartTime().isBefore(grace)) {
+                continue;
+            }
+            if (participantMapper.countActiveByRoomId(room.getId()) == 0) {
+                meetingRoomMapper.endMeeting(room.getId());
+                room.setStatus(0);
+                continue;
+            }
+            if (liveRoomIds == null) {
+                liveRoomIds = fetchLiveRoomIds();
+            }
+            if (liveRoomIds != null && !liveRoomIds.contains(room.getRoomId())) {
+                participantMapper.leaveAllByRoomId(room.getId());
                 meetingRoomMapper.endMeeting(room.getId());
                 room.setStatus(0);
             }
         }
         return rooms;
+    }
+
+    /** 拉 SFU 当前活着的房间 ID 集合；SFU 不可达返回 null（放弃本轮对账） */
+    private Set<String> fetchLiveRoomIds() {
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofMillis(800))
+                    .build();
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(sfuBaseUrl + "/api/rooms"))
+                    .timeout(Duration.ofMillis(800))
+                    .build();
+            String body = client.send(req, HttpResponse.BodyHandlers.ofString()).body();
+            Set<String> ids = new HashSet<>();
+            Matcher m = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(body);
+            while (m.find()) {
+                ids.add(m.group(1));
+            }
+            return ids;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public void endMeeting(Long roomId) {
@@ -103,6 +153,11 @@ public class MeetingService {
     }
 
     private String generateRoomId() {
-        return UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        // 9 位数字房号（UI 三段分组显示：123 456 789）；撞号重摇
+        String id;
+        do {
+            id = String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000));
+        } while (meetingRoomMapper.findByRoomId(id) != null);
+        return id;
     }
 }
