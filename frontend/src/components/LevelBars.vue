@@ -19,15 +19,15 @@ defineProps({
 .lv {
   display: inline-flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 12px;
+  gap: 2.5px;
+  height: 14px;
   margin-left: 6px;
   vertical-align: baseline;
 }
 .lv i {
-  width: 3px;
-  height: 12px;
-  border-radius: 1.5px;
+  width: 3.5px;
+  height: 14px;
+  border-radius: 2px;
   background: var(--text-3);
   transform-origin: bottom;
   transition: transform 0.08s linear;

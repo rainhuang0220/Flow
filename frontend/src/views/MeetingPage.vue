@@ -401,12 +401,16 @@ onMounted(async () => {
   authStore.initAuth()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pointerdown', resumeLevelCtx) // autoplay 策略唤醒电平引擎
+  window.addEventListener('keydown', resumeLevelCtx)
   await initMeeting()
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pointerdown', resumeLevelCtx)
+  window.removeEventListener('keydown', resumeLevelCtx)
   stopLevelEngine()
   cleanup()
 })
@@ -689,6 +693,12 @@ function ensureLevelCtx() {
   return levelCtx
 }
 
+// 真实浏览器里 AudioContext 可能因 autoplay 策略停在 suspended（无头测试带特权旗标
+// 不会触发，真人会）：任何一次真实点击/按键都尝试唤醒；采样循环里再每秒兜底重试一次。
+function resumeLevelCtx() {
+  if (levelCtx && levelCtx.state === 'suspended') levelCtx.resume().catch(() => {})
+}
+
 function rmsOf(analyser, buf) {
   analyser.getByteTimeDomainData(buf)
   let sum = 0
@@ -696,13 +706,23 @@ function rmsOf(analyser, buf) {
     const v = (buf[i] - 128) / 128
     sum += v * v
   }
-  return Math.min(1, Math.sqrt(sum / buf.length) * 3.2)
+  // 增益 6.0：测试蜂鸣是纯音（RMS 高），真人语音 RMS 只有 0.02-0.1，
+  // 3.2 增益下 12px 电平柱只动 2-3px，肉眼几乎不可见——按真实语音标定
+  return Math.min(1, Math.sqrt(sum / buf.length) * 6.0)
 }
 
 function startLevelLoop() {
   if (levelRaf) return
   const buf = new Uint8Array(256) // fftSize=256，时域数据长度同为 256
+  let resumeTriedAt = 0
   const tick = () => {
+    if (levelCtx && levelCtx.state === 'suspended') {
+      const now = performance.now()
+      if (now - resumeTriedAt > 1000) {
+        resumeTriedAt = now
+        resumeLevelCtx()
+      }
+    }
     if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
     for (const [pid, n] of Object.entries(remoteNodes)) {
       remoteLevels.value[pid] = rmsOf(n.analyser, buf)
