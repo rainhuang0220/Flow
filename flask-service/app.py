@@ -4,6 +4,27 @@
 """
 
 import os
+import sys
+
+
+def _ensure_venv():
+    """`python app.py` 自举：系统 Python 没装依赖时，自动切换到项目内 .venv 重 exec。
+    用户不该需要记住"要用哪个 python"——入口自己兜底。"""
+    try:
+        import flask, flask_cors, whisper, torch  # noqa: F401
+        return  # 依赖齐全（已在 .venv 或全局装好），直接跑
+    except ModuleNotFoundError:
+        venv_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.venv', 'bin', 'python')
+        already = os.environ.get('FLOW_BOOTSTRAPPED') == '1'
+        if already or not os.path.exists(venv_py):
+            raise  # 已重入过或无 .venv 可切：抛出原始错误，别死循环
+        os.environ['FLOW_BOOTSTRAPPED'] = '1'
+        print(f"[bootstrap] 当前 Python 缺少依赖，切换到项目虚拟环境: {venv_py}", flush=True)
+        os.execv(venv_py, [venv_py, os.path.abspath(__file__), *sys.argv[1:]])
+
+
+_ensure_venv()
+
 import base64
 import json
 import time
@@ -156,5 +177,6 @@ def transcribe_stream():
 
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
+    # 默认 5100：macOS 的 AirPlay 接收器占用 5000（与 SFU 让开 7000 同理）
+    port = int(os.environ.get('PORT', 5100))
     app.run(host='0.0.0.0', port=port, debug=False, threaded=True)
