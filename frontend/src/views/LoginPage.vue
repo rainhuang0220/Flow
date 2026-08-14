@@ -22,8 +22,13 @@
             />
           </el-form-item>
 
-          <el-form-item label="昵称" prop="displayName" v-if="isRegister">
-            <el-input v-model="form.displayName" placeholder="请输入显示名称" />
+          <el-form-item label="确认密码" prop="confirmPassword" v-if="isRegister">
+            <el-input
+              v-model="form.confirmPassword"
+              type="password"
+              placeholder="再输一次，防手滑"
+              show-password
+            />
           </el-form-item>
         </el-form>
 
@@ -57,13 +62,20 @@ const formRef = ref(null)
 const form = ref({
   username: '',
   password: '',
-  displayName: ''
+  confirmPassword: ''
 })
 
+// 昵称即用户名（产品决策 2026-08-14）：注册时 displayName 直接取 username
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
-  displayName: [{ required: true, message: '请输入显示名称', trigger: 'blur' }]
+  confirmPassword: [
+    { required: true, message: '请再输入一次密码', trigger: 'blur' },
+    {
+      validator: (_r, v, cb) => (v === form.value.password ? cb() : cb(new Error('两次输入的密码不一致'))),
+      trigger: 'blur'
+    }
+  ]
 }
 
 async function submit() {
@@ -79,10 +91,11 @@ async function submit() {
       await authStore.register(
         form.value.username,
         form.value.password,
-        form.value.displayName
+        form.value.username // 昵称 = 用户名
       )
       toast.success('注册成功，请登录')
       isRegister.value = false
+      form.value.confirmPassword = ''
     } else {
       await authStore.login(form.value.username, form.value.password)
       toast.success('登录成功')

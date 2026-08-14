@@ -15,8 +15,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => !!token.value)
 
-  async function login(username, password) {
-    const response = await api.post('/auth/login', { username, password })
+  async function login(uname, pwd) {
+    // 参数名不可叫 username/password：会遮蔽同名 ref，username.value 会写到字符串上
+    const response = await api.post('/auth/login', { username: uname, password: pwd })
     if (response.data.code === 200) {
       const data = response.data.data
       token.value = data.token
