@@ -41,10 +41,11 @@ export const useMeetingStore = defineStore('meeting', () => {
     return []
   }
 
-  async function joinRoom(roomId, guestName = null) {
+  async function joinRoom(roomId, guestName = null, password = null) {
     const response = await api.post('/meeting/join', {
       roomId,
-      guestName
+      guestName,
+      password // 私密会议凭密码加入（公开会议为 null，后端跳过校验）
     })
     if (response.data.code === 200) {
       return response.data.data
