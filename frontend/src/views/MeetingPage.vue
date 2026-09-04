@@ -230,9 +230,12 @@
       <div v-show="drawerTab === 'test'" class="drawer-list">
         <div class="test-sec">
           <div class="test-title">麦克风</div>
+          <select class="dev-select" v-model="selectedMicId" @change="switchMic">
+            <option v-for="d in micDevices" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
+          </select>
           <div class="meter big"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
           <p class="test-status" :class="{ ok: micOk }">{{ micStatusText }}</p>
-          <p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}</p>
+          <p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}<template v-if="diagDevice"> · {{ diagDevice }}</template></p>
         </div>
         <div class="test-sec">
           <div class="test-title">扬声器</div>
@@ -340,7 +343,6 @@ const transcriptions = ref([])
 const isRecording = ref(false)
 
 const joined = ref(false)
-
 // ---- P2：侧栏抽屉（参与者/转录 Tab 二合一，任一时刻最多开一个）----
 const drawerOpen = ref(false)
 const drawerTab = ref('participants') // participants | transcription
@@ -355,6 +357,11 @@ function toggleDrawer(tab) {
     openDrawer(tab)
   }
 }
+
+// 打开测试面板即枚举输入设备（设备可能热插拔，每次打开都刷新）
+watch([drawerOpen, drawerTab], ([open, tab]) => {
+  if (open && tab === 'test') loadMicDevices()
+})
 
 // ---- P2：远端屏幕共享跟踪（replaceVideoTrack 模型下，共享内容走共享者本人磁贴）----
 const sharingPeerId = ref(null)
@@ -717,6 +724,9 @@ const remoteLevels = ref({})
 const micPeak = ref(0)
 const diagCtx = ref('未启动')
 const diagTrack = ref('无')
+const diagDevice = ref('')
+const micDevices = ref([])
+const selectedMicId = ref('')
 let levelCtx = null
 let levelTimer = null
 let localSource = null
@@ -780,6 +790,46 @@ function updateDiag() {
   diagTrack.value = track
     ? `${track.readyState}${track.muted ? '·muted' : ''}${track.enabled ? '' : '·disabled'}`
     : '无'
+  diagDevice.value = track?.label || ''
+}
+
+// 打开测试面板时枚举输入设备（此时麦克风权限已授予，label 拿得到）。
+// enumerateDevices 在某些环境会挂起（无头假设备实测：刚 join 完即调用永不 resolve），
+// 所以 3s 超时兜底 + 至少展示当前轨道（track.label 不依赖枚举）
+async function loadMicDevices() {
+  let devs = []
+  try {
+    devs = await Promise.race([
+      navigator.mediaDevices.enumerateDevices(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('enumerateDevices 超时')), 3000))
+    ])
+  } catch (e) {
+    console.error('enumerateDevices failed:', e)
+  }
+  micDevices.value = devs
+    .filter(d => d.kind === 'audioinput')
+    .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `输入设备 ${i + 1}` }))
+  if (!micDevices.value.length) {
+    const track = sfuClient?.localStream?.getAudioTracks?.()[0]
+    if (track) {
+      micDevices.value = [{ deviceId: track.getSettings?.().deviceId || '', label: track.label || '当前输入设备' }]
+    }
+  }
+  const current = sfuClient?.localStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId
+  selectedMicId.value = current || micDevices.value[0]?.deviceId || ''
+}
+
+// 切换输入设备：replaceTrack 不断线，电平引擎重挂新流
+async function switchMic() {
+  if (!selectedMicId.value || !sfuClient) return
+  try {
+    const stream = await sfuClient.switchMic(selectedMicId.value)
+    attachLocalMeter(stream)
+    micPeak.value = 0
+    toast.success('已切换麦克风')
+  } catch (e) {
+    toast.error('切换麦克风失败：' + (e.message || '设备不可用'))
+  }
 }
 
 // 设备测试状态文案
@@ -788,7 +838,7 @@ const micStatusText = computed(() => {
   if (micDenied.value) return '麦克风未授权或被占用——点上方错误条的重试'
   if (isMuted.value) return '已静音：取消静音后说话即可看到电平'
   if (micPeak.value > 0.05) return '正常：正在接收你的声音'
-  return '检测不到声音——说句话试试；若一直无变化，请检查系统输入设备'
+  return '检测不到声音——说句话试试；若一直无变化，在上方换个输入设备，或检查系统麦克风权限'
 })
 
 // 扬声器测试：三声递增蜂鸣（点击即手势，AudioContext 必被允许运行）
@@ -1760,7 +1810,22 @@ function cleanup() {
 .meter.big { height: 10px; border-radius: 5px; }
 .test-status { margin: 10px 0 6px; font-size: 12.5px; color: var(--amber); }
 .test-status.ok { color: var(--green); }
-.test-diag { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); margin: 0; }
+.test-diag { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); margin: 0; word-break: break-all; }
+.dev-select {
+  width: 100%;
+  margin-bottom: 12px;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  color: var(--text-1);
+  padding: 9px 11px;
+  font-size: 13px;
+  font-family: var(--font-body);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.dev-select:focus { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
 .test-hint { font-size: 12px; color: var(--text-3); margin: 0 0 10px; }
 .test-btn {
   width: 100%;

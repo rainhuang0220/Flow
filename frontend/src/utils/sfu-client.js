@@ -169,6 +169,40 @@ export class SFUClient {
     }
   }
 
+  // 切换麦克风：新 getUserMedia → 对发送端 replaceTrack（通话不断线）→ 停旧轨。
+  // 用于测试面板的设备选择；静音态随旧轨继承
+  async switchMic(deviceId) {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: deviceId ? { exact: deviceId } : undefined,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      },
+      video: false
+    })
+    const newTrack = stream.getAudioTracks()[0]
+    if (!newTrack) throw new Error('该输入设备没有音频轨道')
+
+    const oldTrack = this.localStream?.getAudioTracks?.()[0]
+    if (oldTrack) newTrack.enabled = oldTrack.enabled
+
+    if (this.pc) {
+      const sender = this.pc.getSenders().find(s => s.track?.kind === 'audio')
+      if (sender) await sender.replaceTrack(newTrack)
+    }
+    if (this.localStream) {
+      if (oldTrack) {
+        this.localStream.removeTrack(oldTrack)
+        oldTrack.stop()
+      }
+      this.localStream.addTrack(newTrack)
+    } else {
+      this.localStream = stream
+    }
+    return this.localStream
+  }
+
   createPeerConnection() {
     if (this.pc) {
       return this.pc

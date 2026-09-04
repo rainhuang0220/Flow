@@ -790,3 +790,27 @@ localStorage 恢复的 userId 是字符串、hostId 是数字，`===` 恒假—�
 - 回归：ui-round9 EXIT=0、verify-app EXIT=0。npm build ✓、mvn compile ✓。
 - 8080 重启说明：用户 00:4x 自起的 backend 跑的是顺延之前的旧代码，已确认系本项目 java 后重启为新代码（其终端会显示 mvn 已退出）。
 - 三个 commit 已推 origin/main。
+
+# 第十三轮：输入设备选择器 + enumerateDevices 挂起根治 + favicon（2026-08-15 深夜收工，09-04 验证入库）
+
+## 45. 用户报告"引擎 running · 轨道 live 但电平不动"的处置
+
+- **推理链**：引擎 running + 轨道 live + enabled + 非 muted + 扬声器测试音可闻 → 图路与输出都正常，电平恒零只可能来自**设备本身无信号**（Chrome 抓错了输入设备，如无信号的虚拟设备/已断开的蓝牙）。这正是 Zoom/腾讯会议把"选择麦克风"放在测试页的原因。
+- **处置**：
+  - 测试面板加**输入设备选择器**（enumerateDevices 枚举 + 当前设备名进诊断行），切换走 `sfuClient.switchMic()`：新 getUserMedia → 对发送端 `replaceTrack`（通话不断线）→ 停旧轨 → 电平引擎重挂新流；静音态随旧轨继承。
+  - 状态文案补路径指引："若一直无变化，在上方换个输入设备，或检查系统麦克风权限"。
+  - favicon 404 顺手修掉（index.html 内联 SVG data-URI，零资源文件）。
+
+## 46. 排查实录：又一次"测试脚本演戏"
+
+- **现象**：新验证脚本里诊断定格"引擎 未启动 · 轨道 无"、设备枚举为空——像引擎死了。
+- **二分过程**：diag-probe（不开抽屉）正常 → 开抽屉二分也正常 → 加 viewport 也正常 → 删 response 监听仍失败。
+- **真相（两层）**：
+  1. **产品真 bug**：`enumerateDevices()` 在 join 刚完成的窗口期被调用会**永久挂起**（无头假设备环境实测复现）——已加 3s 超时 + 至少展示当前轨道 label 的兜底，UI 不再无声无息空着。
+  2. **测试假动作**：诊断 DOM 每 500ms 才刷新一拍，脚本在引擎起跑后 ~100ms 就读取，读到的是初始值——断言抢跑，不是引擎死了。
+- **教训入库**：异步仪表类断言必须等"至少一个刷新周期"，且验证脚本一律进仓库（这轮 /tmp 被系统清理，/tmp 脚本全灭——重要的验证资产不该放 /tmp）。本脚本已入库为 `frontend/test/e2e/verify-devices.js`。
+
+## 47. 验证证据链
+
+- verify-devices：枚举 3 设备 ✓、诊断含设备名 ✓、切换后电平峰值 100% ✓、favicon 无 404 ✓（EXIT=0）。
+- 回归：verify-app EXIT=0、verify-reconnect EXIT=0；npm build ✓。
