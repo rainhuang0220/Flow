@@ -1,0 +1,33 @@
+ok 2 all services healthy after 24s
+ok 2 mysql, spring, sfu and web report healthy
+ok 3 a client without the root is refused (curl exit 60), so a phone must install flow-root.crt first
+ok 3 http://10.165.53.122:80/flow-root.crt serves the same bytes as ./flow ca
+ok 4 SPA, /api, /sfu/health, redirects, public config; /internal and /sfu/internal are not reachable through the edge, Spring reaches them inside
+ok 4 of the SFU only /sfu/ws and /sfu/health are routed; its demo page and its own API answer 404 at the edge
+ok 5 on every interface only 80/443 (tcp) and 50000/udp; MySQL, Spring and the SFU answer on loopback only, not on 10.165.53.122
+ok 5 schema is patched in flow_deploy (SchemaPatch accepted the deployment catalog)
+ok 6 ICE servers for the browser: [{"urls":["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}]
+ok 6 register, login, room create/end, admin promotion, Spring to SFU health all work through the edge; a garbage token is rejected
+ok 7 access log has /sfu/ws without the ticket, Authorization, Cookie or X-Flow-Internal values
+ok 7 error log has the failed upstream request without ticket, Referer, Authorization, Cookie or X-Flow-Internal values; the access log shows ticket=REDACTED
+ok 7 service logs do not print secret variables; no value of a secret, password or token in .env is in the evidence
+ok 8 healthy after 21s without a rebuild; volumes kept: flow-deploy_caddy-data flow-deploy_mysql-data 
+ok 8 user, password and role survive down/up; root certificate fingerprint unchanged
+ok 9 all four services recover from a process exit through the restart policy and the stack is usable
+ok 9 a manual stop stays stopped; ./flow up starts it again (10s)
+ok 10 backup dumps the schema and data; restore brings the database back to the dump and restarts the services
+ok 11 a first boot on empty volumes is healthy after 21s; ./flow up exits 1 and says that the root is another one
+ok 11 the backup holds the dump, the certificates and a copy of .env, for this user only; after down -v a new root is issued, ./flow restore of the archive brings the old root back and the phones keep trusting it; the dump brings the users back
+ok 12 ./flow up exits 1 at an address that is not this computer's, names it, and leaves the containers healthy
+ok 12 the edge works on 192.0.2.10:28443 with ports 28080 and 28443, and back; with the certificate volume kept the root does not change, so phones install nothing again
+ok 13 registration is refused (403) outside FLOW_REGISTER_CIDRS and allowed inside it; login and the other API paths are not affected
+ok 14 SFU recreated on 50001, on the range 50010-50020 (each port published as itself) and back on 50000; web, spring and mysql kept their containers
+ok 15 no turn: entry is handed out while TURN is not configured
+ok 15 COMPOSE_PROFILES=turn with FLOW_TURN_SECRET=short: ./flow up refuses before anything starts
+ok 15 with a strong secret the turn container is healthy, understands every option it was given and refuses link-local peers; Spring hands out the turn: urls with a derived credential (28 characters), and the secret is not in the Coturn log
+ok 15 the profile off again: the turn container is removed and the ICE servers are stun-only
+ok 16 ./flow upgrade --build: dump and record of the previous images, all services healthy after 26s
+ok 16 the previous images are kept under :prev-local-20261205-010616 (5), so they survive the rebuild
+ok 16 ./flow rollback: web runs the image the upgrade recorded again, all services healthy, the keep tags are gone
+ok 17 resource numbers in docker-stats.txt, mysql-variables.txt, volumes-size.txt and log-config.txt
+ok 18 no secret from .env and no password of this run is in the evidence

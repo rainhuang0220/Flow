@@ -2,17 +2,20 @@
 # Self-hosting acceptance for the compose project flow-deploy on this machine.
 # It boots the real stack through deploy/flow, drives the edge over HTTPS with
 # the internal CA, and checks isolation, persistence, restart recovery,
-# backup/restore, a configuration change, the optional TURN relay and an
-# upgrade. Every step prints what it did and writes everything to
-# docs/deployment-evidence/<stamp>/.
+# backup/restore of the database and of the certificate volume, a
+# configuration change, a site address change, the optional TURN relay, an
+# upgrade and its rollback. Every step prints what it did and writes
+# everything to docs/deployment-evidence/<stamp>/.
 #
 #   deploy/test/acceptance.sh             # leaves the stack running
 #   deploy/test/acceptance.sh --teardown  # ends with ./flow down (volumes kept)
 #
 # Needs: bash, docker, curl, jq, openssl, and deploy/.env from ./flow init.
-# It registers accounts in the deployment's database. One stays there after
-# the run, with a password nobody knows and without the ADMIN role it had.
-# A healthy run is not a WebRTC check; deploy/test/e2e-https.js makes a call.
+# Ports 28080 and 28443 must be free: one step moves the edge there.
+# It registers accounts in the deployment's database and restores it from a
+# dump twice. Accounts of a run stay behind, with passwords nobody knows and
+# without the ADMIN role. A healthy run is not a WebRTC check;
+# deploy/test/e2e-https.js makes a call.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -62,7 +65,18 @@ run_quiet() {
   [ "$status" = 0 ] || printf '%s\n' "$out" | tail -40 | sed 's/^/      | /' | tee -a "$LOG"
   return "$status"
 }
+# ./flow up with its output kept in UP_OUT and its exit in UP_STATUS: for
+# the two steps where exit 1 is what is expected.
+flow_up_captured() {
+  UP_OUT=$(./flow up 2>&1) && UP_STATUS=0 || UP_STATUS=$?
+  printf '%s\n' "$UP_OUT" | sed 's/^/      | /' | tee -a "$LOG" >/dev/null
+}
+flow_up_said() { printf '%s\n' "$UP_OUT" | grep -q -- "$1" || fail "./flow up does not say: $1"; }
 fingerprint() { printf '%s' "$1" | tr -d ' :' | sed 's/.*=//'; }
+root_fp() { fingerprint "$(openssl x509 -in flow-root.crt -noout -fingerprint -sha256)"; }
+# The certificate fingerprint in the output of ./flow ca (its file hash line
+# does not have the colons).
+ca_fp() { fingerprint "$(grep -m1 -o '  [0-9A-F:]\{40,\}' "$1" | tr -d ' ')"; }
 
 env_value() {
   awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' .env
@@ -81,10 +95,14 @@ MUX=$(env_value SFU_UDP_MUX_PORT); MUX=${MUX:-50000}
 HTTP_PORT=$(env_value FLOW_HTTP_PORT); HTTP_PORT=${HTTP_PORT:-80}
 HTTPS_PORT=$(env_value FLOW_HTTPS_PORT); HTTPS_PORT=${HTTPS_PORT:-443}
 COMPOSE="docker compose --env-file .env -f docker-compose.yml"
+PREFIX=$(env_value FLOW_IMAGE_PREFIX); PREFIX=${PREFIX:-flow}
+TAG=$(env_value FLOW_IMAGE_TAG); TAG=${TAG:-local}
 if [ -n "$(env_value SFU_UDP_PORT_MIN)" ] && [ -n "$(env_value SFU_UDP_PORT_MAX)" ]; then
   COMPOSE="$COMPOSE -f compose.udp-range.yml"
 fi
 [ -n "$SITE" ] || { echo "FLOW_SITE_ADDRESS is empty in deploy/.env" >&2; exit 1; }
+# The address without its port, for the HTTP port of the same host.
+HOST=${SITE%%:*}
 
 tls() { curl -sS --cacert flow-root.crt "$@"; }
 code() { curl -sS -o /dev/null -w '%{http_code}' --cacert flow-root.crt "$@"; }
@@ -144,12 +162,15 @@ say "      images: $(tr '\n' ' ' < "$EVIDENCE/images.txt")"
 step "LAN root certificate: export, fingerprint, chain, and trust is required"
 ./flow ca | tee "$EVIDENCE/ca.txt" | sed 's/^/      | /' | tee -a "$LOG"
 Fingerprint1=$(openssl x509 -in flow-root.crt -noout -fingerprint -sha256)
-expect_eq "$(grep -o '  [0-9A-F:]\{40,\}' "$EVIDENCE/ca.txt" | tr -d ' :')" "$(fingerprint "$Fingerprint1")" "ca fingerprint mismatch between openssl and ./flow ca"
-expect_eq "2" "$(echo | openssl s_client -connect "$SITE:$HTTPS_PORT" -CAfile flow-root.crt 2>/dev/null | grep -c 'Verify return code: 0 (ok)')" "the served chain does not verify against flow-root.crt"
+expect_eq "$(ca_fp "$EVIDENCE/ca.txt")" "$(fingerprint "$Fingerprint1")" "ca fingerprint mismatch between openssl and ./flow ca"
+# The chain has to verify and the certificate has to name the site address.
+is_ipv4() { [[ $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; }
+if is_ipv4 "$HOST"; then name_check=(-verify_ip "$HOST"); else name_check=(-verify_hostname "$HOST"); fi
+expect_eq "2" "$(echo | openssl s_client -connect "$HOST:$HTTPS_PORT" -servername "$HOST" "${name_check[@]}" -CAfile flow-root.crt 2>/dev/null | grep -c 'Verify return code: 0 (ok)')" "the served chain does not verify against flow-root.crt for $HOST"
 if curl -sS "https://$SITE/api/health" >/dev/null 2>&1; then fail "the edge answered without the root being trusted"; else untrusted_exit=$?; fi
 ok "a client without the root is refused (curl exit $untrusted_exit), so a phone must install flow-root.crt first"
-expect_eq "$(cat flow-root.crt)" "$(curl -sS "http://$SITE:$HTTP_PORT/flow-root.crt")" "http root download differs from the exported root"
-ok "http://$SITE:$HTTP_PORT/flow-root.crt serves the same bytes as ./flow ca"
+expect_eq "$(cat flow-root.crt)" "$(curl -sS "http://$HOST:$HTTP_PORT/flow-root.crt")" "http root download differs from the exported root"
+ok "http://$HOST:$HTTP_PORT/flow-root.crt serves the same bytes as ./flow ca"
 
 step "edge: SPA, API, SFU health, redirects, blocked internal API"
 expect_eq "200" "$(code "https://$SITE/api/health")" "GET /api/health"
@@ -161,8 +182,8 @@ asset=$(tls "https://$SITE/" | grep -o 'assets/index-[^"]*\.js' | head -1)
 expect_eq "200" "$(code "https://$SITE/$asset")" "hashed asset $asset"
 tls -I "https://$SITE/$asset" | grep -qi 'cache-control: public, max-age=31536000, immutable' || fail "hashed asset is not cached immutably"
 tls -I "https://$SITE/" | tee "$EVIDENCE/index-headers.txt" | grep -qi 'x-content-type-options: nosniff' || fail "security headers missing"
-expect_eq "301" "$(curl -s -o /dev/null -w '%{http_code}' "http://$SITE:$HTTP_PORT/")" "http to https redirect"
-expect_eq "https://$SITE/x?y=1" "$(curl -s -o /dev/null -w '%{redirect_url}' "http://$SITE:$HTTP_PORT/x?y=1")" "redirect keeps the path"
+expect_eq "301" "$(curl -s -o /dev/null -w '%{http_code}' "http://$HOST:$HTTP_PORT/")" "http to https redirect"
+expect_eq "https://$SITE/x?y=1" "$(curl -s -o /dev/null -w '%{redirect_url}' "http://$HOST:$HTTP_PORT/x?y=1")" "redirect keeps the path"
 expect_eq "https://$SITE/" "$(curl -s -o /dev/null -w '%{redirect_url}' -H 'Host: other.example' "http://127.0.0.1:$HTTP_PORT/")" "unknown Host redirects to the configured site"
 tls "https://$SITE/api/config/public" | tee "$EVIDENCE/config-public.json"
 expect_eq "https://$SITE" "$(jq -r '.data.publicBaseUrl' "$EVIDENCE/config-public.json")" "publicBaseUrl"
@@ -174,6 +195,13 @@ expect_eq "200" "$(code -H 'X-Flow-Internal: x' "https://$SITE/internal/rooms/00
 expect_eq "$(sfu_internal /internal/rooms/000000000)" '{"peers":0,"present":false}' "Spring reaches the SFU internal API over the compose network"
 expect_eq "$(sfu_status /internal/rooms/000000000 wrong-token)" "401" "the SFU refuses a wrong internal token"
 ok "SPA, /api, /sfu/health, redirects, public config; /internal and /sfu/internal are not reachable through the edge, Spring reaches them inside"
+# The SFU serves a demo page and a token protected API of its own. Browsers
+# use two paths; the rest is not routed.
+expect_eq "404" "$(code "https://$SITE/sfu/")" "/sfu/ (the SFU's demo page)"
+expect_eq "404" "$(code "https://$SITE/sfu/api/rooms")" "/sfu/api/rooms"
+expect_eq "404" "$(code -X POST "https://$SITE/sfu/api/room/create")" "/sfu/api/room/create"
+expect_eq "401" "$(code "https://$SITE/sfu/ws?ticket=no-such-ticket")" "/sfu/ws is still routed"
+ok "of the SFU only /sfu/ws and /sfu/health are routed; its demo page and its own API answer 404 at the edge"
 
 step "isolation: the edge and the UDP port are on every interface; MySQL, Spring and the SFU only on loopback"
 ports=$($COMPOSE ps --format '{{.Ports}}' | tr ',' '\n')
@@ -187,13 +215,12 @@ everywhere=$(printf '%s\n' "$ports" | grep -E '^ *(0\.0\.0\.0|\[::\]):' | sed -E
 expect_eq "$(printf '%s\n' "$HTTP_PORT" "$HTTPS_PORT" "$UDP_HOST" | sort -u | tr '\n' ' ')" "$everywhere" "host ports published on every interface"
 loopback=$(printf '%s\n' "$ports" | grep -E '^ *127\.0\.0\.1:' | sed -E 's/^ *127\.0\.0\.1:([0-9]+)->([0-9]+)\/tcp.*/\1->\2/' | sort | tr '\n' ' ')
 expect_eq "$(printf '%s\n' "$MYSQL_PORT->3306" "$SFU_PORT->7100" "$SPRING_PORT->8080" | sort | tr '\n' ' ')" "$loopback" "loopback-only publications"
-SITE_HOST=${SITE%%:*}
 expect_eq "200" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$SPRING_PORT/api/health")" "Spring on loopback $SPRING_PORT"
 expect_eq "ok" "$(curl -sS --max-time 3 "http://127.0.0.1:$SFU_PORT/health" | jq -r .status)" "SFU on loopback $SFU_PORT"
-for probe in "http://$SITE_HOST:$SPRING_PORT/api/health" "http://$SITE_HOST:$SFU_PORT/health" "http://$SITE_HOST:$MYSQL_PORT/"; do
+for probe in "http://$HOST:$SPRING_PORT/api/health" "http://$HOST:$SFU_PORT/health" "http://$HOST:$MYSQL_PORT/"; do
   if curl -sS --max-time 3 "$probe" >/dev/null 2>&1; then fail "reachable on the LAN address: $probe"; fi
 done
-ok "on every interface only $HTTP_PORT/$HTTPS_PORT (tcp) and $UDP_HOST/udp; MySQL, Spring and the SFU answer on loopback only, not on $SITE_HOST"
+ok "on every interface only $HTTP_PORT/$HTTPS_PORT (tcp) and $UDP_HOST/udp; MySQL, Spring and the SFU answer on loopback only, not on $HOST"
 expect_eq "$DB_NAME" "$(sql 'SELECT DATABASE()')" "database name in the MySQL container"
 expect_eq "$DB_NAME" "$(sql "SELECT TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_NAME='media_revoke' LIMIT 1")" "schema patched in $DB_NAME"
 ok "schema is patched in $DB_NAME (SchemaPatch accepted the deployment catalog)"
@@ -227,7 +254,7 @@ expect_eq "0" "$(sql "SELECT status FROM meeting_room WHERE room_id='$ROOM'")" "
 if tls -H 'Authorization: Bearer not-a-token' "https://$SITE/api/auth/me" | grep -q '"data":{'; then fail "garbage token was accepted"; fi
 ok "register, login, room create/end, admin promotion, Spring to SFU health all work through the edge; a garbage token is rejected"
 
-step "log hygiene: tickets and Authorization headers are not in the edge log"
+step "log hygiene: tickets, Authorization, Cookie and internal token headers are in neither edge log"
 curl -s -o /dev/null "https://$SITE/sfu/ws?ticket=TICKET-SHOULD-NOT-LOG" --cacert flow-root.crt -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' || true
 curl -s -o /dev/null -H 'Authorization: Bearer BEARER-SHOULD-NOT-LOG' --cacert flow-root.crt "https://$SITE/api/auth/me" || true
 curl -s -o /dev/null -H 'Cookie: token=COOKIE-SHOULD-NOT-LOG' --cacert flow-root.crt "https://$SITE/" || true
@@ -242,16 +269,33 @@ grep -q 'BEARER-SHOULD-NOT-LOG' "$EVIDENCE/web.log" && fail "Authorization heade
 grep -q 'COOKIE-SHOULD-NOT-LOG' "$EVIDENCE/web.log" && fail "Cookie header in access log"
 grep -q 'INTERNAL-SHOULD-NOT-LOG' "$EVIDENCE/web.log" && fail "X-Flow-Internal header in access log"
 ok "access log has /sfu/ws without the ticket, Authorization, Cookie or X-Flow-Internal values"
+# A request to an upstream that is down is logged by the error logger with the
+# whole request. The invite page carries the ticket in its address, so the
+# Referer of requests made from it repeats the ticket.
+$COMPOSE stop sfu >/dev/null
+expect_eq "502" "$(code -H 'X-Flow-Internal: INTERNAL-SHOULD-NOT-LOG' -H 'Authorization: Bearer BEARER-SHOULD-NOT-LOG' -H 'Cookie: token=COOKIE-SHOULD-NOT-LOG' -H "Referer: https://$SITE/join?ticket=REFERER-SHOULD-NOT-LOG" "https://$SITE/sfu/ws?ticket=TICKET-SHOULD-NOT-LOG")" "/sfu/ws while the SFU is stopped"
+expect_eq "502" "$(code "https://$SITE/sfu/health?ticket=TICKET-SHOULD-NOT-LOG")" "/sfu/health while the SFU is stopped"
+sleep 1
+run_quiet ./flow up || fail "./flow up with the SFU back"
+healthy sfu || fail "sfu is not healthy after ./flow up"
+$COMPOSE logs --no-log-prefix web > "$EVIDENCE/web.log"
+sed -i.bak -E 's/"remote_ip":"[^"]*"/"remote_ip":"REDACTED"/g; s/"remote_port":"[0-9]*"/"remote_port":"0"/g; s/"client_ip":"[^"]*"/"client_ip":"REDACTED"/g' "$EVIDENCE/web.log" && rm -f "$EVIDENCE/web.log.bak"
+grep -q '"logger":"http.log.error' "$EVIDENCE/web.log" || fail "no error log line for the request that hit a stopped upstream"
+for value in TICKET-SHOULD-NOT-LOG BEARER-SHOULD-NOT-LOG COOKIE-SHOULD-NOT-LOG INTERNAL-SHOULD-NOT-LOG REFERER-SHOULD-NOT-LOG; do
+  grep -q -- "$value" "$EVIDENCE/web.log" && fail "$value is in the edge log"
+done
+grep -q '"uri":"/sfu/ws?ticket=REDACTED"' "$EVIDENCE/web.log" || fail "the access log does not keep the key with the value removed"
+ok "error log has the failed upstream request without ticket, Referer, Authorization, Cookie or X-Flow-Internal values; the access log shows ticket=REDACTED"
 $COMPOSE logs --no-log-prefix spring sfu mysql > "$EVIDENCE/services.log"
 if grep -q -i -E 'JWT_SECRET|FLOW_ADMISSION_SECRET|FLOW_INTERNAL_TOKEN|DB_PASSWORD|MYSQL_ROOT_PASSWORD' "$EVIDENCE/services.log"; then fail "service logs mention a secret variable"; fi
 # Step 4 sends the real internal token through the edge on purpose. Its value,
 # like every other secret's, must not end up in a log that is kept as evidence.
-for key in JWT_SECRET FLOW_ADMISSION_SECRET FLOW_INTERNAL_TOKEN DB_PASSWORD; do
+for key in $(grep -E '^[A-Z_]*(SECRET|PASSWORD|TOKEN)[A-Z_]*=' .env | cut -d= -f1); do
   value=$(env_value "$key")
   [ -n "$value" ] || continue
   if grep -rqF -- "$value" "$EVIDENCE"; then fail "the value of $key is in the evidence"; fi
 done
-ok "service logs do not print secret variables; no value of JWT_SECRET, FLOW_ADMISSION_SECRET, FLOW_INTERNAL_TOKEN or DB_PASSWORD is in the evidence"
+ok "service logs do not print secret variables; no value of a secret, password or token in .env is in the evidence"
 
 step "persistence: down keeps volumes, up brings data and the same root"
 run_quiet ./flow down || fail "./flow down"
@@ -262,7 +306,7 @@ SECONDS=0
 run_quiet ./flow up || fail "./flow up after down"
 ok "healthy after ${SECONDS}s without a rebuild; volumes kept: $(tr '\n' ' ' < "$EVIDENCE/volumes.txt")"
 ./flow ca > "$EVIDENCE/ca-after-down.txt"
-expect_eq "$(fingerprint "$Fingerprint1")" "$(fingerprint "$(openssl x509 -in flow-root.crt -noout -fingerprint -sha256)")" "root certificate changed"
+expect_eq "$(fingerprint "$Fingerprint1")" "$(root_fp)" "root certificate changed"
 login "$USER_A" "$PASS"
 expect_eq "ADMIN" "$(api "https://$SITE/api/auth/me" | jq -r '.data.role')" "role kept"
 ok "user, password and role survive down/up; root certificate fingerprint unchanged"
@@ -315,6 +359,107 @@ expect_eq "0" "$(sql "SELECT COUNT(*) FROM user WHERE username='$USER_B'")" "use
 expect_eq "1" "$(sql "SELECT COUNT(*) FROM user WHERE username='$USER_A'")" "user A restored"
 login "$USER_A" "$PASS"
 ok "backup dumps the schema and data; restore brings the database back to the dump and restarts the services"
+
+step "the backup keeps the certificate volume too: losing every volume, then restoring both"
+mode() { stat -f%Lp "$1" 2>/dev/null || stat -c%a "$1"; }
+./flow backup | tee "$EVIDENCE/backup-full.txt" | sed 's/^/      | /' | tee -a "$LOG"
+FULL_STAMP=$(ls -t backups/flow-*.caddy-data.tar.gz | head -1 | sed -E 's/.*flow-(.*)\.caddy-data\.tar\.gz/\1/')
+DUMP2="backups/flow-$FULL_STAMP.sql.gz"
+CERTS="backups/flow-$FULL_STAMP.caddy-data.tar.gz"
+[ -f "$DUMP2" ] && [ -f "$CERTS" ] || fail "a backup of one stamp has a dump and a certificate archive"
+tar -tzf "$CERTS" > "$EVIDENCE/certs-archive.txt"
+grep -q 'caddy/pki/authorities/local/root.crt' "$EVIDENCE/certs-archive.txt" || fail "the certificate archive holds no root certificate"
+grep -q 'caddy/pki/authorities/local/root.key' "$EVIDENCE/certs-archive.txt" || fail "the certificate archive holds no CA key: it could not restore what the phones trust"
+expect_eq "700" "$(mode backups)" "mode of backups/"
+expect_eq "600" "$(mode "$CERTS")" "mode of the certificate archive"
+expect_eq "600" "$(mode "$DUMP2")" "mode of the dump"
+ENV_COPY="backups/flow-$FULL_STAMP.env"
+[ -f "$ENV_COPY" ] || fail "a backup of one stamp has no copy of .env: without it the dump is of no use on another machine"
+expect_eq "600" "$(mode "$ENV_COPY")" "mode of the copy of .env"
+cmp -s .env "$ENV_COPY" || fail "the copy of .env in the backup differs from .env"
+expect_eq "1" "$(sql "SELECT COUNT(*) FROM user WHERE username='$USER_A'")" "user A before the volumes go"
+# Every volume of this project goes, as on a lost disk. The project name was
+# checked before the first step: nothing of another project is touched.
+run_quiet $COMPOSE down -v || fail "docker compose down -v"
+expect_eq "0" "$(docker volume ls -q | grep -c "^${PROJECT}_")" "volumes of the project left"
+SECONDS=0
+# Another root after the loss of the volume: the site answers, not with a
+# certificate from flow-root.crt. ./flow up says so and exits 1.
+flow_up_captured
+expect_eq "1" "$UP_STATUS" "./flow up on empty volumes exits 1: the site serves another root than flow-root.crt"
+flow_up_said "^  edge: https://$SITE answers, but its certificate is not signed by flow-root.crt"
+healthy web || fail "web is not healthy after ./flow up on empty volumes"
+ok "a first boot on empty volumes is healthy after ${SECONDS}s; ./flow up exits 1 and says that the root is another one"
+./flow ca > "$EVIDENCE/ca-after-volumes-lost.txt"
+[ "$(fingerprint "$Fingerprint1")" != "$(root_fp)" ] || fail "the root did not change after the loss of its volume"
+say "      root with the volume lost: $(ca_fp "$EVIDENCE/ca-after-volumes-lost.txt")"
+if tls -H 'Content-Type: application/json' -d "{\"username\":\"$USER_A\",\"password\":\"$PASS\"}" "https://$SITE/api/auth/login" | jq -e '.data.token' >/dev/null 2>&1; then fail "the user is still there after down -v"; fi
+./flow restore "$CERTS" --yes | tee "$EVIDENCE/restore-certs.txt" | sed 's/^/      | /' | tee -a "$LOG"
+expect_eq "$(fingerprint "$Fingerprint1")" "$(root_fp)" "root certificate after the restore of the volume"
+expect_eq "200" "$(code "https://$SITE/api/health")" "the edge serves the restored certificate"
+./flow restore "$DUMP2" --yes | tee "$EVIDENCE/restore-db.txt" | sed 's/^/      | /' | tee -a "$LOG"
+login "$USER_A" "$PASS"
+expect_eq "ADMIN" "$(api "https://$SITE/api/auth/me" | jq -r '.data.role')" "role after both restores"
+ok "the backup holds the dump, the certificates and a copy of .env, for this user only; after down -v a new root is issued, ./flow restore of the archive brings the old root back and the phones keep trusting it; the dump brings the users back"
+
+step "site address change and a non-default HTTPS port: the root certificate stays"
+# The operator's .env is restored at the end of this step. 192.0.2.10 is a
+# documentation address: this computer reaches it through curl --resolve only.
+cp .env .env.acceptance.local
+ALT=192.0.2.10
+set_env FLOW_SITE_ADDRESS "$ALT:28443"
+set_env SFU_NAT_IPS "$ALT"
+set_env FLOW_HTTP_PORT 28080
+set_env FLOW_HTTPS_PORT 28443
+# The containers come up healthy, and no device can open the site at that
+# address: ./flow up says both and exits 1.
+flow_up_captured
+expect_eq "1" "$UP_STATUS" "./flow up exits 1 with the site on an address that is not this computer's"
+flow_up_said "^warning: FLOW_SITE_ADDRESS is $ALT:28443, and this computer has now: "
+flow_up_said "^  edge: https://$ALT:28443 did not answer"
+healthy web || fail "web is not healthy after ./flow up with the site on $ALT:28443"
+ok "./flow up exits 1 at an address that is not this computer's, names it, and leaves the containers healthy"
+alt() { curl -sS -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$ALT:28443:127.0.0.1" --cacert flow-root.crt "$@"; }
+expect_eq "200" "$(alt "https://$ALT:28443/api/health")" "the site on port 28443"
+expect_eq "200" "$(alt "https://$ALT:28443/")" "the SPA on port 28443"
+expect_eq "https://$ALT:28443/x?y=1" "$(curl -s -o /dev/null -w '%{redirect_url}' --resolve "$ALT:28080:127.0.0.1" "http://$ALT:28080/x?y=1")" "redirect to the non-default port"
+expect_eq "$(cat flow-root.crt)" "$(curl -sS --resolve "$ALT:28080:127.0.0.1" "http://$ALT:28080/flow-root.crt")" "root download on the non-default HTTP port"
+./flow ca > "$EVIDENCE/ca-other-address.txt"
+expect_eq "$(fingerprint "$Fingerprint1")" "$(root_fp)" "root certificate after the address change"
+restore_env
+run_quiet ./flow up || fail "./flow up with the operator's address back"
+./flow ca > "$EVIDENCE/ca-address-back.txt"
+expect_eq "$(fingerprint "$Fingerprint1")" "$(root_fp)" "root certificate after the address change back"
+login "$USER_A" "$PASS"
+ok "the edge works on $ALT:28443 with ports 28080 and 28443, and back; with the certificate volume kept the root does not change, so phones install nothing again"
+
+step "registration is open; a network list closes it at the edge"
+# The operator's .env is restored at the end of this step.
+cp .env .env.acceptance.local
+USER_C="acc$(date +%s | cut -c6-10)c"
+register_c() { curl -sS -o /dev/null -w '%{http_code}' --cacert flow-root.crt -H 'Content-Type: application/json' -d "{\"username\":\"$USER_C\",\"password\":\"$PASS\",\"displayName\":\"Acceptance C\"}" "https://$SITE/api/auth/register"; }
+set_env FLOW_REGISTER_CIDRS 203.0.113.0/24
+run_quiet ./flow up || fail "./flow up with FLOW_REGISTER_CIDRS"
+expect_eq "403" "$(register_c)" "registration from outside the listed networks"
+login "$USER_A" "$PASS"
+expect_eq "$USER_A" "$(api "https://$SITE/api/auth/me" | jq -r '.data.username')" "login and /api/auth/me are not restricted"
+expect_eq "200" "$(code "https://$SITE/api/health")" "/api/health is not restricted"
+# The address the edge gives this computer is read from the access log. It is
+# the operator's own address, or Docker Desktop's internal one, so it is not
+# written to the evidence.
+sleep 1
+line=$($COMPOSE logs --no-color --no-log-prefix --tail 200 web | grep '"uri":"/api/auth/register"' | tail -1)
+seen=$(printf '%s' "$line" | sed -n 's/.*"client_ip":"\([^"]*\)".*/\1/p')
+[ -n "$seen" ] || seen=$(printf '%s' "$line" | sed -n 's/.*"remote_ip":"\([^"]*\)".*/\1/p')
+[ -n "$seen" ] || fail "the access log names no client address for the refused registration"
+# One address is a network of the smallest size the address family has.
+bits=32; case $seen in *:*) bits=128 ;; esac
+set_env FLOW_REGISTER_CIDRS "$seen/$bits"
+run_quiet ./flow up || fail "./flow up with this computer's address listed"
+expect_eq "200" "$(register_c)" "registration from a listed address"
+restore_env
+run_quiet ./flow up || fail "./flow up with the operator's FLOW_REGISTER_CIDRS back"
+ok "registration is refused (403) outside FLOW_REGISTER_CIDRS and allowed inside it; login and the other API paths are not affected"
 
 step "configuration change: one other UDP port, then a range, then back to $UDP_HOST"
 # The operator's .env is restored at the end of this step.
@@ -369,7 +514,7 @@ if [ -z "$operator_secret" ]; then
   ok "no turn: entry is handed out while TURN is not configured"
 fi
 set_env COMPOSE_PROFILES turn
-set_env FLOW_TURN_URLS "turn:$SITE_HOST:3478?transport=udp,turn:$SITE_HOST:3478?transport=tcp"
+set_env FLOW_TURN_URLS "turn:$HOST:3478?transport=udp,turn:$HOST:3478?transport=tcp"
 set_env FLOW_TURN_SECRET short
 if ./flow up > "$EVIDENCE/turn-weak-secret.txt" 2>&1; then fail "./flow up accepted FLOW_TURN_SECRET=short"; fi
 grep -q 'FLOW_TURN_SECRET must be at least 32 characters' "$EVIDENCE/turn-weak-secret.txt" || fail "./flow up did not say why"
@@ -393,12 +538,12 @@ turn_user=$(jq -r '[.data.iceServers[] | select(has("username"))] | first | .use
 turn_credential=$(jq -r '[.data.iceServers[] | select(has("username"))] | first | .credential' "$EVIDENCE/ice-turn.json")
 sed -i.bak -E 's/("credential":")[^"]*/\1REDACTED/' "$EVIDENCE/ice-turn.json" && rm -f "$EVIDENCE/ice-turn.json.bak"
 expect_eq "true" "$(jq -r '.data.turnEnabled' "$EVIDENCE/ice-turn.json")" "turnEnabled"
-expect_eq "turn:$SITE_HOST:3478?transport=udp,turn:$SITE_HOST:3478?transport=tcp" "$(ice_turn "$EVIDENCE/ice-turn.json")" "turn urls"
+expect_eq "turn:$HOST:3478?transport=udp,turn:$HOST:3478?transport=tcp" "$(ice_turn "$EVIDENCE/ice-turn.json")" "turn urls"
 [[ $turn_user =~ ^[0-9]+:[0-9]+$ ]] || fail "the TURN username is not <expiry-unix>:<user-id>: $turn_user"
 [ "${turn_user%%:*}" -gt "$(date +%s)" ] || fail "the TURN username's expiry is in the past: $turn_user"
 [ -n "$turn_credential" ] && [ "$turn_credential" != "$TURN_SECRET" ] || fail "Spring hands out the TURN secret itself, or no credential"
 ok "with a strong secret the turn container is healthy, understands every option it was given and refuses link-local peers; Spring hands out the turn: urls with a derived credential (${#turn_credential} characters), and the secret is not in the Coturn log"
-say "      an allocation through $SITE_HOST is not checked here: node test/turn-check.js does that"
+say "      an allocation through $HOST is not checked here: node test/turn-check.js does that"
 
 restore_env
 run_quiet ./flow up || fail "./flow up with the operator's TURN settings back"
@@ -416,13 +561,36 @@ step "upgrade: ./flow upgrade --build dumps, rebuilds and rolls behind a health 
 SECONDS=0
 run_quiet ./flow upgrade --build || fail "./flow upgrade --build"
 record=$(ls -t backups/upgrade-*.txt | head -1)
-grep -q '^image prefix: flow, tag: local' "$record" || fail "upgrade record does not name the images: $record"
+grep -q "^image prefix: $PREFIX, tag: $TAG\$" "$record" || fail "upgrade record does not name the images: $record"
 grep -q '^git commit: ' "$record" || fail "upgrade record does not name the commit"
-grep -q '^flow/spring:local ' "$record" || fail "upgrade record does not list the previous spring image"
+grep -q "^$PREFIX/spring:$TAG " "$record" || fail "upgrade record does not list the previous spring image"
 [ -n "$(ls -t backups/flow-*.sql.gz | head -1)" ] || fail "no dump before the upgrade"
 for svc in mysql spring sfu web; do healthy "$svc" || fail "$svc is not healthy after the upgrade"; done
 expect_eq "$USER_A" "$(api "https://$SITE/api/auth/me" | jq -r '.data.username')" "API after the upgrade"
 ok "./flow upgrade --build: dump and record of the previous images, all services healthy after ${SECONDS}s"
+# The rebuild moved the tags to the new images. The old ones are kept under a
+# tag of their own: without one, a rollback would have nothing to put back.
+UPGRADE_STAMP=$(sed -n 's/^Flow upgrade record //p' "$record")
+kept=$(docker images --format '{{.Repository}}:{{.Tag}}' | { grep -c ":prev-$TAG-$UPGRADE_STAMP\$" || true; })
+[ "$kept" -ge 4 ] || fail "the upgrade kept $kept of the previous images under :prev-$TAG-$UPGRADE_STAMP"
+ok "the previous images are kept under :prev-$TAG-$UPGRADE_STAMP ($kept), so they survive the rebuild"
+
+# Another image under the same tag stands in for a version to leave: the same
+# build with one more label. The rollback has to put the recorded image back.
+run_quiet docker build --label flow.acceptance=rollback -f ../deploy/web/Dockerfile -t "$PREFIX/web:$TAG" .. || fail "building the image that stands in for a version to leave"
+run_quiet ./flow up || fail "./flow up with the other web image"
+recorded_web=$(awk -v k="$PREFIX/web:$TAG" '$1 == k { print $2 }' "$record")
+[ -n "$recorded_web" ] || fail "the upgrade record names no web image: $record"
+running_web() { docker inspect --format '{{.Image}}' "$($COMPOSE ps -q web)"; }
+case "$(running_web)" in "$recorded_web" | sha256:"$recorded_web"*) fail "the other image has the recorded id, so the rollback would prove nothing" ;; esac
+run_quiet ./flow rollback "$record" || fail "./flow rollback $record"
+case "$(running_web)" in "$recorded_web" | sha256:"$recorded_web"*) ;; *) fail "web does not run the recorded image after the rollback: $(running_web), record $recorded_web" ;; esac
+healthy web || fail "web is not healthy after the rollback"
+for svc in mysql spring sfu; do healthy "$svc" || fail "$svc is not healthy after the rollback"; done
+expect_eq "$USER_A" "$(api "https://$SITE/api/auth/me" | jq -r '.data.username')" "API after the rollback"
+kept=$(docker images --format '{{.Repository}}:{{.Tag}}' | { grep -c ":prev-$TAG-$UPGRADE_STAMP\$" || true; })
+expect_eq "0" "$kept" "the keep tags of the record are still there after the rollback"
+ok "./flow rollback: web runs the image the upgrade recorded again, all services healthy, the keep tags are gone"
 
 step "resource usage at rest"
 ps_ids=$($COMPOSE ps -q) || fail "docker compose ps lists nothing"
@@ -432,12 +600,23 @@ while IFS= read -r id; do [ -n "$id" ] && ids+=("$id"); done <<< "$ps_ids"
 [ "${#ids[@]}" -eq 4 ] || fail "expected four running containers, found ${#ids[@]}"
 docker stats --no-stream --format '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' "${ids[@]}" | tee "$EVIDENCE/docker-stats.txt"
 docker image ls --format '{{.Repository}}:{{.Tag}}\t{{.Size}}' | grep '^flow/' | tee -a "$EVIDENCE/docker-stats.txt"
-docker system df -v 2>/dev/null | grep -E '^flow-deploy_[a-z-]+[[:space:]]' > "$EVIDENCE/volumes-size.txt" || true
-ok "resource numbers in docker-stats.txt"
+docker system df -v 2>/dev/null | grep -E "^${PROJECT}_[a-z-]+[[:space:]]" > "$EVIDENCE/volumes-size.txt" || true
+sql "SHOW VARIABLES WHERE Variable_name IN ('performance_schema','innodb_buffer_pool_size','max_connections','binlog_expire_logs_seconds')" | tee "$EVIDENCE/mysql-variables.txt"
+# The log driver decides how far container logs can grow on a long run.
+for svc in mysql spring sfu web; do printf '%s %s\n' "$svc" "$(docker inspect --format '{{.HostConfig.LogConfig.Type}} {{.HostConfig.LogConfig.Config}}' "$($COMPOSE ps -q "$svc")")"; done | tee "$EVIDENCE/log-config.txt"
+ok "resource numbers in docker-stats.txt, mysql-variables.txt, volumes-size.txt and log-config.txt"
 
 step "result"
 # Before a teardown: the database has to be running for this.
 demote
+# The evidence is committed with the branch. After every step wrote its files,
+# no value of a secret in .env and no password of this run may be in them.
+for key in $(grep -E '^[A-Z_]*(SECRET|PASSWORD|TOKEN)[A-Z_]*=' .env | cut -d= -f1) ACCEPTANCE_PASSWORD; do
+  [ "$key" = ACCEPTANCE_PASSWORD ] && value=$PASS || value=$(env_value "$key")
+  [ -n "$value" ] || continue
+  grep -rqF -- "$value" "$EVIDENCE" && fail "the value of $key is in the evidence"
+done
+ok "no secret from .env and no password of this run is in the evidence"
 if [ "$TEARDOWN" = 1 ]; then
   ./flow down >/dev/null || fail "./flow down"
   ok "stack stopped (volumes kept)"

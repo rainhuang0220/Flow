@@ -1,0 +1,5 @@
+flow/web:local 98.7MB
+flow/turn:local 241MB
+flow/spring:local 453MB
+flow/sfu:local 29.3MB
+flow/mysql:local 1.08GB

@@ -1,0 +1,3 @@
+warning: FLOW_SITE_ADDRESS is 172.17.138.141, and this computer has now: 10.165.53.122 (en0). No device can open the site at 172.17.138.141 unless a router forwards the ports to this computer. After a network change put the new address in FLOW_SITE_ADDRESS and SFU_NAT_IPS, then ./flow up. ./flow lan lists the addresses
+check ok (LAN certificate, 172.17.138.141 https://172.17.138.141, UDP to 172.17.138.141, 1 warning(s))
+exit 0

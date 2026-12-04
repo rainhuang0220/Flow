@@ -1,0 +1,4 @@
+restored the certificate volume from backups/flow-20261204-235317.caddy-data.tar.gz
+SHA-256 fingerprint of the root certificate this deployment serves now:
+  00:66:F8:1E:64:56:7A:FB:25:4E:C8:BD:87:4C:09:6E:E5:BD:D7:92:40:D1:08:07:4A:02:91:B7:67:43:D2:1F
+phones that installed this root before need nothing; after another root they install flow-root.crt again (./flow ca).

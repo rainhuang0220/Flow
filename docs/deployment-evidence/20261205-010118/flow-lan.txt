@@ -1,0 +1,9 @@
+addresses of this computer:
+  10.165.53.122   en0 (Wi-Fi), a DHCP lease that ends 12/05/2026 02:05:09
+     ^ FLOW_SITE_ADDRESS, and SFU_NAT_IPS if it is 10.165.53.122
+the site address 10.165.53.122 is an address of this computer.
+macOS application firewall: Firewall is disabled. When it is on, Docker must be allowed to accept incoming connections.
+devices on this network open
+  http://10.165.53.122/flow-root.crt   the certificate for lan mode: compare its SHA-256 with ./flow ca, then install it
+  https://10.165.53.122   the site itself
+the site answers from this computer. That is not a test from another device: deploy/test/device-checklist.md is.

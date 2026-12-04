@@ -1,0 +1,46 @@
+warning: Docker Desktop: host networking is the Docker VM's network, not this computer's. Phones may not reach Coturn at 172.17.138.141. test/turn-check.js tells
+check ok (LAN certificate, 172.17.138.141 https://172.17.138.141, UDP to 172.17.138.141, 1 warning(s))
+ Container flow-deploy-turn-1 Creating 
+ Container flow-deploy-mysql-1 Running 
+ Container flow-deploy-sfu-1 Running 
+ Container flow-deploy-spring-1 Recreate 
+ Container flow-deploy-turn-1 Created 
+ Container flow-deploy-spring-1 Recreated 
+ Container flow-deploy-web-1 Running 
+ Container flow-deploy-turn-1 Starting 
+ Container flow-deploy-mysql-1 Waiting 
+ Container flow-deploy-turn-1 Started 
+ Container flow-deploy-mysql-1 Healthy 
+ Container flow-deploy-spring-1 Starting 
+ Container flow-deploy-spring-1 Started 
+ Container flow-deploy-spring-1 Waiting 
+ Container flow-deploy-sfu-1 Waiting 
+ Container flow-deploy-sfu-1 Healthy 
+ Container flow-deploy-spring-1 Healthy 
+ Container flow-deploy-web-1 Waiting 
+ Container flow-deploy-turn-1 Waiting 
+ Container flow-deploy-mysql-1 Waiting 
+ Container flow-deploy-spring-1 Waiting 
+ Container flow-deploy-sfu-1 Waiting 
+ Container flow-deploy-turn-1 Healthy 
+ Container flow-deploy-spring-1 Healthy 
+ Container flow-deploy-sfu-1 Healthy 
+ Container flow-deploy-mysql-1 Healthy 
+ Container flow-deploy-web-1 Healthy 
+project: flow-deploy
+  flow-deploy-mysql-1 running healthy
+  flow-deploy-sfu-1 running healthy
+  flow-deploy-spring-1 running healthy
+  flow-deploy-turn-1 running healthy
+  flow-deploy-web-1 running healthy
+flow-deploy-mysql-1: cpu 0.75%, memory 447.4MiB / 7.653GiB
+flow-deploy-sfu-1: cpu 1.49%, memory 3.082MiB / 7.653GiB
+flow-deploy-spring-1: cpu 0.98%, memory 268.8MiB / 7.653GiB
+flow-deploy-turn-1: cpu 0.05%, memory 15.23MiB / 7.653GiB
+flow-deploy-web-1: cpu 0.00%, memory 18.43MiB / 7.653GiB
+  edge: https://172.17.138.141 answers with a certificate from flow-root.crt
+Images: 57 total, 17 in use, 64.29GB on disk, 44.55GB (69%) reclaimable
+Containers: 23 total, 12 in use, 134.5MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 179 total, 17 in use, 13.01GB on disk, 11.15GB (85%) reclaimable
+Build Cache: 405 total, 0 in use, 38.83GB on disk, 10.92GB reclaimable
+  disk of /System/Volumes/Data: 273Gi free of 926Gi

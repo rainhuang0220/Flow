@@ -14,6 +14,23 @@
 	servers {
 		protocols h1 h2
 	}
+	# An error, such as an upstream that is restarting, is logged with the
+	# whole request. The filter on the access log does not cover it; this one
+	# keeps the admission ticket, the Referer that repeats it, and the internal
+	# token header out of it.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					replace ticket REDACTED
+				}
+				request>headers>Referer delete
+				request>headers>X-Flow-Internal delete
+			}
+		}
+	}
 }
 
 # Port 80 does two things only: hand out the root CA, and redirect to HTTPS.
@@ -33,7 +50,9 @@
 	}
 }
 
-{$FLOW_SITE_ADDRESS:flow.local} {
+# The site key is the host without its port: Caddy listens on the standard
+# ports of the container, and FLOW_HTTPS_PORT is the host port docker maps.
+{$FLOW_SITE_HOST:flow.local} {
 	tls internal
 	encode zstd gzip
 
@@ -44,19 +63,23 @@
 		-Server
 	}
 
+	# Empty unless FLOW_REGISTER_CIDRS is set in .env. The web container writes
+	# it: /api/auth/register is then refused outside those networks.
+	import /etc/flow/register.caddy
 	handle /api/* {
 		reverse_proxy {$FLOW_SPRING_UPSTREAM:127.0.0.1:8080}
 	}
 
-	# Spring calls the SFU's internal API over the compose network, never
-	# through the edge. /sfu/* would otherwise forward it with its token.
-	handle /sfu/internal/* {
-		respond 404
-	}
-
-	handle /sfu/* {
+	# The browser reaches the SFU on two paths only. Everything else it serves
+	# (its demo page, the token-protected /api and /internal) is not routed.
+	# Spring calls the SFU over the compose network.
+	@sfu_client path /sfu/ws /sfu/health
+	handle @sfu_client {
 		uri strip_prefix /sfu
 		reverse_proxy {$FLOW_SFU_UPSTREAM:127.0.0.1:7100}
+	}
+	handle /sfu/* {
+		respond 404
 	}
 
 	handle {
@@ -68,9 +91,11 @@
 	}
 
 	# Access log without credentials. The admission ticket is a query value
-	# of /sfu/ws: the line keeps the key, never the value. The Authorization,
-	# Cookie and X-Flow-Internal headers are not logged at all. A client that
-	# sends the internal token through the edge must not get it into a log.
+	# of /sfu/ws: the line keeps the key, never the value. The invite page has
+	# it in its address, so the Referer of requests made from that page repeats
+	# it. Referer, Authorization, Cookie and X-Flow-Internal are not logged at
+	# all: a client that sends the internal token through the edge must not get
+	# it into a log.
 	log {
 		output stdout
 		format filter {
@@ -79,6 +104,7 @@
 				request>uri query {
 					replace ticket REDACTED
 				}
+				request>headers>Referer delete
 				request>headers>Authorization delete
 				request>headers>Cookie delete
 				request>headers>X-Flow-Internal delete
@@ -86,4 +112,3 @@
 		}
 	}
 }
-

@@ -1,0 +1,34 @@
+# A container reaching the host's LAN address (2026-12-05; host addresses only)
+
+Why: a debugging curl from a container to the site, and anything that would
+make the containers talk to the host's address, depend on it. The computer
+was on two networks during the round.
+
+## Network A: 172.17.138.141/17 (until 2026-12-05 00:35:12)
+
+    docker compose exec -T <a service of the compose network> \
+      wget -qO- --timeout=5 http://172.17.138.141/flow-root.crt
+
+No answer in 5 s. The Docker VM's bridge is 172.17.0.0/16, which lies inside
+that network: the VM routes the address to its own bridge.
+
+## Network B: 10.165.53.122/24 (since 2026-12-05 00:35:12)
+
+    docker compose exec -T spring wget -O /tmp/flow-root-from-container.crt \
+      --timeout=5 http://10.165.53.122/flow-root.crt
+    2026-12-05 01:03:17 (449 MB/s) - '/tmp/flow-root-from-container.crt' saved [627/627]
+
+Exit 0, at once. 627 bytes is the size of flow-root.crt on the host
+(sha256 bce3daafed9d9b8e9ca81725e4c7b4e224e9ceca174cf7b1789c954e360bf656).
+The fetched bytes were not hashed: the acceptance rerun removed the
+container in its step 11, a minute later, with the file in it.
+
+The request went to port 80, which the edge publishes on every interface
+and which serves flow-root.crt without TLS.
+
+## Clocks
+
+    host clock      2026-12-04T17:03:31Z   (date -u on the host, 01:03:31 local)
+
+The wget line of the container says 01:03:17 for a request made a moment
+before: the clocks of the host and of the VM agree to the minute.

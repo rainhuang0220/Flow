@@ -1,0 +1,35 @@
+MySQL with FLOW_MYSQL_PERFORMANCE_SCHEMA=off, on the deployment this evidence is of. 2026-12-05 00:01:47
+The flag was given through the environment for one start of mysql: .env is not changed. The default was started again afterwards.
+--- default, before
+variable: performance_schema	ON
+flow-deploy-mysql-1	0.66%	443.8MiB / 7.653GiB
+flow-deploy-spring-1	0.16%	290.5MiB / 7.653GiB
+flow-deploy-sfu-1	0.00%	10.99MiB / 7.653GiB
+flow-deploy-web-1	0.02%	34.48MiB / 7.653GiB
+--- with the flag, mysql recreated (exit 0), 50 s after the start
+variable: performance_schema	OFF
+flow-deploy-mysql-1	0.76%	199.9MiB / 7.653GiB
+flow-deploy-spring-1	0.23%	291.3MiB / 7.653GiB
+flow-deploy-sfu-1	0.00%	11MiB / 7.653GiB
+flow-deploy-web-1	0.00%	24.83MiB / 7.653GiB
+--- the default again, ./flow up (exit 0), 40 s after the start
+variable: performance_schema	ON
+flow-deploy-mysql-1	0.70%	440.5MiB / 7.653GiB
+flow-deploy-spring-1	0.25%	291.7MiB / 7.653GiB
+flow-deploy-sfu-1	0.00%	11MiB / 7.653GiB
+flow-deploy-web-1	0.00%	24.84MiB / 7.653GiB
+project: flow-deploy
+  flow-deploy-mysql-1 running healthy
+  flow-deploy-sfu-1 running healthy
+  flow-deploy-spring-1 running healthy
+  flow-deploy-web-1 running healthy
+flow-deploy-mysql-1: cpu 0.56%, memory 440.5MiB / 7.653GiB
+flow-deploy-sfu-1: cpu 0.00%, memory 11MiB / 7.653GiB
+flow-deploy-spring-1: cpu 0.36%, memory 292MiB / 7.653GiB
+flow-deploy-web-1: cpu 0.00%, memory 24.84MiB / 7.653GiB
+  edge: https://172.17.138.141 answers with a certificate from flow-root.crt
+Images: 61 total, 19 in use, 64.3GB on disk, 44.46GB (69%) reclaimable
+Containers: 22 total, 11 in use, 134.5MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 179 total, 16 in use, 13.01GB on disk, 11.15GB (85%) reclaimable
+Build Cache: 405 total, 0 in use, 38.83GB on disk, 10.92GB reclaimable
+  disk of /System/Volumes/Data: 273Gi free of 926Gi

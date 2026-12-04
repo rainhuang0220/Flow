@@ -1,0 +1,3 @@
+sfu: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+its network in the last 5 seconds: received 33 B/s, sent 33 B/s
+in a call both numbers move. Zero received while a phone sends means its UDP does not reach port 50000 on 10.165.53.122: see the checklist in test/device-checklist.md.

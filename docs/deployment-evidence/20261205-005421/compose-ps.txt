@@ -1,0 +1,5 @@
+NAME                   IMAGE               COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+flow-deploy-mysql-1    flow/mysql:local    "docker-entrypoint.s…"   mysql     22 seconds ago   Up 18 seconds (healthy)   127.0.0.1:3307->3306/tcp
+flow-deploy-sfu-1      flow/sfu:local      "/flow-sfu"              sfu       22 seconds ago   Up 18 seconds (healthy)   0.0.0.0:50000->50000/udp, [::]:50000->50000/udp, 127.0.0.1:7300->7100/tcp
+flow-deploy-spring-1   flow/spring:local   "java -jar /app/app.…"   spring    21 seconds ago   Up 13 seconds (healthy)   127.0.0.1:8280->8080/tcp
+flow-deploy-web-1      flow/web:local      "sh -c 'export FLOW_…"   web       20 seconds ago   Up 7 seconds (healthy)    0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
