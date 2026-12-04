@@ -6,19 +6,46 @@ package test
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
+	"github.com/txhy/sfu/internal/admission"
 	"github.com/txhy/sfu/internal/config"
 	"github.com/txhy/sfu/internal/peer"
 	"github.com/txhy/sfu/internal/sfu"
 )
+
+const testAdmissionSecret = "test-admission-secret-do-not-use-0123456789"
+
+var ticketSeq atomic.Int64
+
+func startSFU(t *testing.T, cfg *config.Config) (*sfu.Server, *httptest.Server, *admission.Memory) {
+	t.Helper()
+	if cfg == nil {
+		cfg = config.DefaultConfig()
+	}
+	cfg.WebRTC.ICEServers = nil
+	cfg.Admission.Secret = testAdmissionSecret
+	cfg.Admission.InternalToken = "test-internal-token-do-not-use"
+	mem := admission.NewMemory()
+	server := sfu.NewServer(cfg)
+	server.SetVerifier(mem)
+	httpSrv := httptest.NewServer(server.Handler())
+	t.Cleanup(func() {
+		httpSrv.Close()
+		server.Close()
+	})
+	return server, httpSrv, mem
+}
 
 // testClient is an in-process WebRTC client speaking signaling protocol v1.
 type testClient struct {
@@ -58,7 +85,19 @@ type participantInfo struct {
 func newTestClient(t *testing.T, wsBase, room, name string) *testClient {
 	t.Helper()
 
-	wsURL := fmt.Sprintf("%s/ws?room=%s&name=%s", wsBase, room, name)
+	seq := ticketSeq.Add(1)
+	ticket, err := admission.Sign(testAdmissionSecret, admission.Claims{
+		Exp:  time.Now().Add(2 * time.Minute).Unix(),
+		JTI:  fmt.Sprintf("%032x", seq),
+		Name: name,
+		PID:  seq,
+		Room: room,
+		UID:  seq,
+	})
+	if err != nil {
+		t.Fatalf("[%s] sign ticket: %v", name, err)
+	}
+	wsURL := fmt.Sprintf("%s/ws?ticket=%s", wsBase, url.QueryEscape(ticket))
 	ws, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
 	if err != nil {
 		t.Fatalf("[%s] dial %s: %v", name, wsURL, err)
@@ -349,13 +388,7 @@ func waitForConnection(t *testing.T, c *testClient, timeout time.Duration) {
 
 func TestE2EAudioForward(t *testing.T) {
 	cfg := config.DefaultConfig()
-	cfg.WebRTC.ICEServers = nil // host candidates only: hermetic loopback test
-
-	server := sfu.NewServer(cfg)
-	httpSrv := httptest.NewServer(server.Handler())
-	defer httpSrv.Close()
-	defer server.Close()
-
+	_, httpSrv, _ := startSFU(t, cfg)
 	wsBase := "ws" + strings.TrimPrefix(httpSrv.URL, "http")
 	const roomID = "e2e-room"
 
@@ -476,14 +509,7 @@ func TestE2EAudioForward(t *testing.T) {
 // InitialNegotiated; the track still reaches the late joiner through
 // SubscribePeer once its initial offer is answered.
 func TestLateJoinerNoGlare(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.WebRTC.ICEServers = nil
-
-	server := sfu.NewServer(cfg)
-	httpSrv := httptest.NewServer(server.Handler())
-	defer httpSrv.Close()
-	defer server.Close()
-
+	_, httpSrv, _ := startSFU(t, config.DefaultConfig())
 	wsBase := "ws" + strings.TrimPrefix(httpSrv.URL, "http")
 	const roomID = "glare-room"
 
@@ -527,26 +553,41 @@ func TestLateJoinerNoGlare(t *testing.T) {
 }
 
 func TestSignalingBasics(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.WebRTC.ICEServers = nil
-
-	server := sfu.NewServer(cfg)
-	httpSrv := httptest.NewServer(server.Handler())
-	defer httpSrv.Close()
-	defer server.Close()
-
+	_, httpSrv, mem := startSFU(t, config.DefaultConfig())
 	wsBase := "ws" + strings.TrimPrefix(httpSrv.URL, "http")
 
-	// Missing params -> 400.
-	for _, url := range []string{wsBase + "/ws", wsBase + "/ws?room=x", wsBase + "/ws?name=y"} {
-		_, resp, err := websocket.DefaultDialer.Dial(url, nil)
+	// Missing or room/name-only URLs are not an admission. Anonymous create is gone.
+	for _, raw := range []string{wsBase + "/ws", wsBase + "/ws?room=x", wsBase + "/ws?name=y"} {
+		_, resp, err := websocket.DefaultDialer.Dial(raw, nil)
 		if err == nil {
-			t.Fatalf("dial %s succeeded, want 400", url)
+			t.Fatalf("dial %s succeeded, want 401", raw)
 		}
-		if resp == nil || resp.StatusCode != 400 {
-			t.Fatalf("dial %s status = %v, want 400", url, resp)
+		if resp == nil || resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("dial %s status = %v, want 401", raw, resp)
 		}
 	}
+
+	evil, err := admission.Sign(testAdmissionSecret, admission.Claims{
+		Exp:  time.Now().Add(time.Minute).Unix(),
+		JTI:  fmt.Sprintf("%032x", ticketSeq.Add(1)),
+		Name: "eve",
+		PID:  4,
+		Room: "sig-room",
+		UID:  4,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := http.Header{}
+	header.Set("Origin", "https://evil.example")
+	_, resp, err := websocket.DefaultDialer.Dial(wsBase+"/ws?ticket="+url.QueryEscape(evil), header)
+	if err == nil {
+		t.Fatal("cross-origin dial succeeded")
+	}
+	if resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("cross-origin status = %v, want 403", resp)
+	}
+	_ = mem
 
 	// Broadcast forwarding: A's broadcast reaches B with from=A, not C.
 	a := newTestClient(t, wsBase, "sig-room", "alice")
@@ -567,7 +608,8 @@ func TestSignalingBasics(t *testing.T) {
 		t.Fatal("A missed peer-joined for B")
 	}
 
-	a.send("broadcast", map[string]string{"text": "hello"})
+	a.send("broadcast", map[string]string{"type": "chat", "text": "hello"})
+	a.send("broadcast", map[string]string{"type": "meeting-ended"})
 
 	select {
 	case msg := <-b.broadcastCh:
@@ -580,6 +622,13 @@ func TestSignalingBasics(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("B did not receive A's broadcast")
+	}
+
+	// meeting-ended is a control-plane message. A member must not relay it.
+	select {
+	case msg := <-b.broadcastCh:
+		t.Fatalf("forbidden broadcast relayed: %s", msg.Data)
+	case <-time.After(300 * time.Millisecond):
 	}
 
 	// A must not receive its own broadcast.
@@ -598,5 +647,135 @@ func TestSignalingBasics(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("A missed peer-left for B")
+	}
+}
+
+func TestCloseRoomClosesMedia(t *testing.T) {
+	_, httpSrv, _ := startSFU(t, config.DefaultConfig())
+	wsBase := "ws" + strings.TrimPrefix(httpSrv.URL, "http")
+	const roomID = "close-media"
+	a := newTestClient(t, wsBase, roomID, "alice")
+	defer a.close()
+	a.awaitJoined(5 * time.Second)
+	a.startPublishing()
+	a.offer()
+	waitForConnection(t, a, 10*time.Second)
+
+	closed := make(chan webrtc.PeerConnectionState, 1)
+	watch := func(state webrtc.PeerConnectionState) {
+		switch state {
+		case webrtc.PeerConnectionStateClosed, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateDisconnected:
+			select {
+			case closed <- state:
+			default:
+			}
+		}
+	}
+	a.pc.OnConnectionStateChange(watch)
+	watch(a.pc.ConnectionState())
+
+	req, err := http.NewRequest(http.MethodPost, httpSrv.URL+"/internal/rooms/"+roomID+"/close", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Flow-Internal", "test-internal-token-do-not-use")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("close status = %d", res.StatusCode)
+	}
+
+	select {
+	case state := <-closed:
+		t.Logf("media connection after close: %s", state)
+	case <-time.After(5 * time.Second):
+		t.Fatalf("media connection stayed %s", a.pc.ConnectionState())
+	}
+
+	probe, err := http.NewRequest(http.MethodGet, httpSrv.URL+"/internal/rooms/"+roomID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe.Header.Set("X-Flow-Internal", "test-internal-token-do-not-use")
+	got, err := http.DefaultClient.Do(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Body.Close()
+	if got.StatusCode != http.StatusNotFound {
+		t.Fatalf("room probe = %d, want 404", got.StatusCode)
+	}
+}
+
+func TestEndedRoomRejectsFreshTicket(t *testing.T) {
+	_, httpSrv, mem := startSFU(t, config.DefaultConfig())
+	mem.End("ended-room")
+	ticket, err := admission.Sign(testAdmissionSecret, admission.Claims{
+		Exp:  time.Now().Add(time.Minute).Unix(),
+		JTI:  fmt.Sprintf("%032x", ticketSeq.Add(1)),
+		Name: "ada",
+		PID:  9,
+		Room: "ended-room",
+		UID:  9,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wsBase := "ws" + strings.TrimPrefix(httpSrv.URL, "http")
+	_, resp, err := websocket.DefaultDialer.Dial(wsBase+"/ws?ticket="+url.QueryEscape(ticket), nil)
+	if err == nil {
+		t.Fatal("ended room accepted a fresh signature")
+	}
+	if resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("status = %v, want 403", resp)
+	}
+}
+
+func TestRoomAPIRequiresInternalToken(t *testing.T) {
+	_, httpSrv, _ := startSFU(t, config.DefaultConfig())
+	res, err := http.Get(httpSrv.URL + "/api/rooms")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("GET /api/rooms = %d, want 401", res.StatusCode)
+	}
+	req, err := http.NewRequest(http.MethodPost, httpSrv.URL+"/api/room/create", strings.NewReader(`{"name":"nope"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	created, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created.Body.Close()
+	if created.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("POST /api/room/create = %d, want 401", created.StatusCode)
+	}
+	health, err := http.Get(httpSrv.URL + "/health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	health.Body.Close()
+	if health.StatusCode != http.StatusOK {
+		t.Fatalf("GET /health = %d, want 200", health.StatusCode)
+	}
+	authed, err := http.NewRequest(http.MethodGet, httpSrv.URL+"/api/rooms", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authed.Header.Set("X-Flow-Internal", "test-internal-token-do-not-use")
+	okRes, err := http.DefaultClient.Do(authed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	okRes.Body.Close()
+	if okRes.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/rooms with token = %d, want 200", okRes.StatusCode)
 	}
 }

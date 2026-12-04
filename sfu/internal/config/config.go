@@ -6,10 +6,23 @@ import (
 )
 
 type Config struct {
-	Server   ServerConfig
-	Redis    RedisConfig
-	WebRTC   WebRTCConfig
-	Room     RoomConfig
+	Server    ServerConfig
+	Redis     RedisConfig
+	WebRTC    WebRTCConfig
+	Room      RoomConfig
+	Admission AdmissionConfig
+}
+
+// AdmissionConfig is the SFU side of the Spring-issued join ticket.
+// A signature alone never admits a peer; Verifier (HTTP or in-memory) must agree.
+type AdmissionConfig struct {
+	Secret         string
+	ControlURL     string
+	InternalToken  string
+	UseMemory      bool
+	AllowAnyOrigin bool
+	AllowedOrigins string
+	Bind           string
 }
 
 type ServerConfig struct {
@@ -26,12 +39,12 @@ type RedisConfig struct {
 }
 
 type WebRTCConfig struct {
-	ICEServers           []ICEServer
-	MaxBitrate           uint32
-	MaxParticipants      int
-	SimulcastLayers      int
-	TWCCEnabled          bool
-	REMBEnabled          bool
+	ICEServers      []ICEServer
+	MaxBitrate      uint32
+	MaxParticipants int
+	SimulcastLayers int
+	TWCCEnabled     bool
+	REMBEnabled     bool
 }
 
 type ICEServer struct {
@@ -80,7 +93,16 @@ func DefaultConfig() *Config {
 			MaxRooms:         10000,
 			IdleTimeoutSec:   300,
 			RecordEnabled:    false,
-			TranscriptionURL: "http://localhost:5000",
+			TranscriptionURL: "",
+		},
+		Admission: AdmissionConfig{
+			Secret:         getEnv("SFU_ADMISSION_SECRET", ""),
+			ControlURL:     getEnv("SFU_CONTROL_URL", ""),
+			InternalToken:  getEnv("SFU_INTERNAL_TOKEN", ""),
+			UseMemory:      getEnv("SFU_ADMISSION_LOCAL", "") == "1",
+			AllowAnyOrigin: getEnv("SFU_ALLOW_ANY_ORIGIN", "") == "1",
+			AllowedOrigins: getEnv("SFU_ALLOWED_ORIGINS", ""),
+			Bind:           getEnv("SFU_BIND", "127.0.0.1"),
 		},
 	}
 }

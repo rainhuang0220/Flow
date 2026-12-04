@@ -52,14 +52,17 @@ S→C  {"type":"layer-changed","data":{"publisher":<peerID>,"layer":<rid>}}   # 
 
 要求：Go 1.24+（本机验证工具链 go1.25.7）。国内网络建议 `GOPROXY=https://goproxy.cn,direct`。
 
+SFU 不再接受 `?room=&name=`。浏览器客户端是仓库里的 Vue 应用。进程要有 `SFU_ADMISSION_SECRET`、`SFU_INTERNAL_TOKEN`，以及 `SFU_CONTROL_URL`（指向 Spring）或显式的 `SFU_ADMISSION_LOCAL=1`（只给本机测试，签名未过期也进不了已结束的房间）。默认绑 `127.0.0.1:7100`。完整启动见仓库根目录 `./scripts/dev.sh`。
+
 ```bash
 cd sfu
-GOPROXY=https://goproxy.cn,direct go run ./cmd/server    # 默认端口 7100
+SFU_ADMISSION_LOCAL=1 \
+SFU_ADMISSION_SECRET=... \
+SFU_INTERNAL_TOKEN=... \
+GOPROXY=https://goproxy.cn,direct go run ./cmd/server
 ```
 
-**端口说明**：默认 7100。macOS 的 7000 被 ControlCenter（AirPlay 接收器）占用，故不用作默认值。
-
-打开浏览器访问 `http://localhost:7100/`：输入房间号 + 昵称（可勾选摄像头），**开两个标签页进同一房间即可双向通话**。
+**端口说明**：默认 7100。macOS 的 7000 被 ControlCenter（AirPlay 接收器）占用，故不用作默认值。本地内存模式不会向 Spring 核对房间，不要把它当成正式入会。
 
 ## 测试
 

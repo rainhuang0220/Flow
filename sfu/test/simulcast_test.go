@@ -5,7 +5,6 @@
 package test
 
 import (
-	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,7 +13,6 @@ import (
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
 	"github.com/txhy/sfu/internal/config"
-	"github.com/txhy/sfu/internal/sfu"
 )
 
 // layerMarker is the payload marker byte written into every RTP packet of
@@ -248,11 +246,7 @@ func TestSimulcastLayerForward(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.WebRTC.ICEServers = nil // host candidates only: hermetic loopback test
 
-	server := sfu.NewServer(cfg)
-	httpSrv := httptest.NewServer(server.Handler())
-	defer httpSrv.Close()
-	defer server.Close()
-
+	srv, httpSrv, _ := startSFU(t, cfg)
 	wsBase := "ws" + strings.TrimPrefix(httpSrv.URL, "http")
 	const roomID = "simulcast-room"
 
@@ -267,7 +261,7 @@ func TestSimulcastLayerForward(t *testing.T) {
 
 	// Wait until the SFU has registered all three layers: each layer fires
 	// OnTrack separately once its first packet arrives after DTLS.
-	rm, err := server.GetRoomManager().GetRoom(roomID)
+	rm, err := srv.GetRoomManager().GetRoom(roomID)
 	if err != nil {
 		t.Fatalf("GetRoom(%s): %v", roomID, err)
 	}

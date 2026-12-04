@@ -34,6 +34,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
+	"github.com/txhy/sfu/internal/admission"
 	"github.com/txhy/sfu/internal/config"
 	"github.com/txhy/sfu/internal/peer"
 	"github.com/txhy/sfu/internal/sfu"
@@ -152,8 +153,19 @@ type client struct {
 }
 
 // newClient dials, joins, starts publishing and sends the initial offer.
-func newClient(wsBase, room, name string, idx int, measuring *atomic.Bool) (*client, error) {
-	wsURL := fmt.Sprintf("%s/ws?room=%s&name=%s", wsBase, url.QueryEscape(room), url.QueryEscape(name))
+func newClient(wsBase, room, name, secret string, idx int, measuring *atomic.Bool) (*client, error) {
+	ticket, err := admission.Sign(secret, admission.Claims{
+		Exp:  time.Now().Add(10 * time.Minute).Unix(),
+		JTI:  fmt.Sprintf("%032x", idx+1),
+		Name: name,
+		PID:  int64(idx + 1),
+		Room: room,
+		UID:  int64(idx + 1),
+	})
+	if err != nil {
+		return nil, err
+	}
+	wsURL := fmt.Sprintf("%s/ws?ticket=%s", wsBase, url.QueryEscape(ticket))
 	dialer := &websocket.Dialer{HandshakeTimeout: 10 * time.Second}
 	ws, _, err := dialer.Dial(wsURL, nil)
 	if err != nil {
@@ -459,14 +471,23 @@ func main() {
 	var httpSrv *httptest.Server
 
 	gorBaseline := runtime.NumGoroutine()
+	secret := os.Getenv("SFU_ADMISSION_SECRET")
 	if inProcess {
 		cfg := config.DefaultConfig()
 		cfg.WebRTC.ICEServers = nil // host candidates only: hermetic loopback
 		cfg.Redis.Host = ""         // no Redis dependency for the load test
+		secret = "loadtest-admission-secret-not-for-production"
+		cfg.Admission.Secret = secret
+		cfg.Admission.UseMemory = true
+		cfg.Admission.InternalToken = "loadtest-internal-token"
 		server = sfu.NewServer(cfg)
 		httpSrv = httptest.NewServer(server.Handler())
 		wsBase = "ws" + strings.TrimPrefix(httpSrv.URL, "http")
 	} else {
+		if secret == "" {
+			fmt.Fprintln(os.Stderr, "external load test requires SFU_ADMISSION_SECRET")
+			os.Exit(2)
+		}
 		if strings.HasPrefix(*port, "ws://") || strings.HasPrefix(*port, "wss://") {
 			wsBase = *port
 		} else {
@@ -488,7 +509,7 @@ func main() {
 	failed := 0
 	for i := 0; i < *n; i++ {
 		name := fmt.Sprintf("lt-%03d", i)
-		c, err := newClient(wsBase, *room, name, i, measuring)
+		c, err := newClient(wsBase, *room, name, secret, i, measuring)
 		if err != nil {
 			fmt.Printf("[setup] %s failed: %v\n", name, err)
 			failed++

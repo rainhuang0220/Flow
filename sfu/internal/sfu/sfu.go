@@ -6,15 +6,23 @@
 package sfu
 
 import (
+	"bytes"
+	"context"
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/pion/webrtc/v4"
+	"github.com/txhy/sfu/internal/admission"
 	"github.com/txhy/sfu/internal/config"
 	"github.com/txhy/sfu/internal/peer"
 	"github.com/txhy/sfu/internal/room"
@@ -26,37 +34,98 @@ var demoPage []byte
 
 // Server is the SFU signaling + HTTP server.
 type Server struct {
-	config *config.Config
-	rooms  *room.Manager
+	config        *config.Config
+	rooms         *room.Manager
+	secret        string
+	internalToken string
+	allowAny      bool
+	origins       map[string]struct{}
+	verifier      admission.Verifier
 
 	mu    sync.RWMutex
 	peers map[string]*peer.Peer
+	conns map[string]*websocket.Conn
+
+	// admitMu guards ended, revoked, and byPID together with peer registration.
+	// Closing a room and admitting a socket take this lock so a ticket that
+	// was verified before the room ended cannot create the room afterwards.
+	admitMu sync.Mutex
+	ended   map[string]struct{}
+	revoked map[string]int64
+	byPID   map[string]*livePeer
+
+	// beforeAdmit is a test hook. It runs after verify and before admitMu.
+	beforeAdmit func()
 
 	upgrader websocket.Upgrader
 }
 
-// NewServer creates a Server with its own room manager.
-func NewServer(cfg *config.Config) *Server {
-	return &Server{
-		config: cfg,
-		rooms:  room.NewManager(cfg),
-		peers:  make(map[string]*peer.Peer),
-		upgrader: websocket.Upgrader{
-			CheckOrigin:     func(r *http.Request) bool { return true },
-			ReadBufferSize:  1024,
-			WriteBufferSize: 1024,
-		},
-	}
+type livePeer struct {
+	id   string
+	conn *websocket.Conn
+	peer *peer.Peer
+	room string
+	pid  int64
+	gen  int64
 }
 
-// Handler returns the HTTP routes: /ws, /health, /api/rooms,
-// /api/room/create and the demo page at /.
+var errAdmitRejected = errors.New("admission rejected")
+
+// NewServer creates a Server with its own room manager.
+// WebSocket joins require a Spring ticket plus a verifier. An empty verifier
+// fails closed so a process cannot silently fall back to anonymous rooms.
+func NewServer(cfg *config.Config) *Server {
+	s := &Server{
+		config:        cfg,
+		rooms:         room.NewManager(cfg),
+		secret:        cfg.Admission.Secret,
+		internalToken: cfg.Admission.InternalToken,
+		allowAny:      cfg.Admission.AllowAnyOrigin,
+		origins:       parseOrigins(cfg.Admission.AllowedOrigins),
+		peers:         make(map[string]*peer.Peer),
+		conns:         make(map[string]*websocket.Conn),
+		ended:         map[string]struct{}{},
+		revoked:       map[string]int64{},
+		byPID:         map[string]*livePeer{},
+	}
+	if cfg.Admission.ControlURL != "" {
+		s.verifier = &admission.HTTPVerifier{
+			BaseURL:       strings.TrimRight(cfg.Admission.ControlURL, "/"),
+			InternalToken: cfg.Admission.InternalToken,
+		}
+	} else if cfg.Admission.UseMemory {
+		s.verifier = admission.NewMemory()
+	}
+	s.upgrader = websocket.Upgrader{
+		CheckOrigin:     s.checkOrigin,
+		ReadBufferSize:  1024,
+		WriteBufferSize: 1024,
+	}
+	return s
+}
+
+// SetVerifier replaces the admission verifier. Tests use this to install an
+// in-memory room-status check without standing up Spring.
+func (s *Server) SetVerifier(v admission.Verifier) {
+	s.verifier = v
+}
+
+// SetBeforeAdmit installs a test hook that runs after ticket verification and
+// before the admit lock. Production leaves it nil.
+func (s *Server) SetBeforeAdmit(fn func()) {
+	s.beforeAdmit = fn
+}
+
+// Handler returns the HTTP routes. /health stays public and aggregate.
+// Room listing, room creation, and close are internal. /ws requires a ticket.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", s.handleWebSocket)
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/api/rooms", s.handleRooms)
 	mux.HandleFunc("/api/room/create", s.handleCreateRoom)
+	mux.HandleFunc("/internal/rooms/", s.handleInternalRoom)
+	mux.HandleFunc("/internal/peers/drop", s.handleDropPeer)
 	mux.HandleFunc("/", s.handleIndex)
 	return mux
 }
@@ -68,32 +137,36 @@ func (s *Server) GetRoomManager() *room.Manager {
 
 // GetPeerCount returns the number of connected peers.
 func (s *Server) GetPeerCount() int {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.admitMu.Lock()
+	defer s.admitMu.Unlock()
 	return len(s.peers)
 }
 
-func (s *Server) addPeer(p *peer.Peer) {
+func (s *Server) addPeer(p *peer.Peer, conn *websocket.Conn) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.peers[p.ID] = p
+	s.conns[p.ID] = conn
 }
 
 func (s *Server) removePeer(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.peers, id)
+	delete(s.conns, id)
 }
 
 // Close tears down every peer and the room manager.
 func (s *Server) Close() {
-	s.mu.Lock()
+	s.admitMu.Lock()
 	peers := make([]*peer.Peer, 0, len(s.peers))
 	for _, p := range s.peers {
 		peers = append(peers, p)
 	}
 	s.peers = make(map[string]*peer.Peer)
-	s.mu.Unlock()
+	s.conns = make(map[string]*websocket.Conn)
+	s.byPID = make(map[string]*livePeer)
+	s.admitMu.Unlock()
 
 	for _, p := range peers {
 		p.Close()
@@ -105,16 +178,34 @@ func (s *Server) Close() {
 // --- WebSocket signaling ---
 
 func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
-	roomID := r.URL.Query().Get("room")
-	name := r.URL.Query().Get("name")
-	if roomID == "" || name == "" {
-		http.Error(w, `{"error":"room and name query parameters are required"}`, http.StatusBadRequest)
+	ticket := r.URL.Query().Get("ticket")
+	if ticket == "" {
+		http.Error(w, `{"error":"ticket is required"}`, http.StatusUnauthorized)
 		return
 	}
+	claims, err := admission.Parse(s.secret, ticket)
+	if err != nil {
+		http.Error(w, `{"error":"invalid ticket"}`, http.StatusUnauthorized)
+		return
+	}
+	if s.verifier == nil {
+		http.Error(w, `{"error":"admission is not configured"}`, http.StatusServiceUnavailable)
+		return
+	}
+	decision, err := s.verifier.Verify(r.Context(), ticket, claims)
+	if err != nil {
+		// Signature expiry is not sufficient: the verifier saw room state or replay.
+		http.Error(w, `{"error":"admission denied"}`, http.StatusForbidden)
+		return
+	}
+	roomID := claims.Room
+	name := claims.Name
+	gen := decision.Gen
 
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		logger.Error("WebSocket upgrade failed: %v", err)
+		s.notifyDisconnected(claims, gen)
 		return
 	}
 
@@ -123,24 +214,25 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logger.Error("Failed to create peer: %v", err)
 		conn.Close()
+		s.notifyDisconnected(claims, gen)
 		return
 	}
 
-	rm, err := s.rooms.GetOrCreateRoom(roomID, roomID)
+	if s.beforeAdmit != nil {
+		s.beforeAdmit()
+	}
+	rm, replaced, err := s.admit(roomID, claims.PID, gen, p, conn)
+	for _, old := range replaced {
+		_ = old.Close()
+	}
 	if err != nil {
-		logger.Error("Failed to get/create room %s: %v", roomID, err)
+		logger.Error("Failed to admit %s to room %s: %v", peerID, roomID, err)
 		p.Close()
 		conn.Close()
+		s.notifyDisconnected(claims, gen)
 		return
 	}
-
-	if err := rm.AddParticipant(p); err != nil {
-		logger.Error("Failed to add %s to room %s: %v", peerID, roomID, err)
-		p.Close()
-		conn.Close()
-		return
-	}
-	s.addPeer(p)
+	s.notifyConnected(claims, gen)
 
 	p.OnICECandidate = func(c *webrtc.ICECandidateInit) {
 		_ = p.SendJSON("ice-candidate", map[string]any{"candidate": c})
@@ -169,10 +261,64 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 	// Cleanup path (shared by disconnect and explicit leave).
 	rm.RemoveParticipant(p.ID)
-	s.removePeer(p.ID)
+	s.detach(p.ID, roomID, claims.PID, gen)
 	p.Close()
 	conn.Close()
 	rm.Router.BroadcastExcept("", "peer-left", map[string]string{"id": p.ID})
+	s.notifyDisconnected(claims, gen)
+}
+
+func pidKey(room string, pid int64) string {
+	return room + ":" + strconv.FormatInt(pid, 10)
+}
+
+// admit registers the socket only if the room is not ended and this generation
+// is still current. The check and the room create share admitMu.
+func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websocket.Conn) (*room.Room, []*websocket.Conn, error) {
+	s.admitMu.Lock()
+	defer s.admitMu.Unlock()
+	if _, dead := s.ended[roomID]; dead {
+		return nil, nil, errAdmitRejected
+	}
+	key := pidKey(roomID, pid)
+	if cut, ok := s.revoked[key]; ok && gen <= cut {
+		return nil, nil, errAdmitRejected
+	}
+	var replaced []*websocket.Conn
+	if old, ok := s.byPID[key]; ok {
+		if old.gen > gen {
+			return nil, nil, errAdmitRejected
+		}
+		delete(s.byPID, key)
+		delete(s.peers, old.id)
+		delete(s.conns, old.id)
+		if prev, err := s.rooms.GetRoom(roomID); err == nil {
+			prev.RemoveParticipant(old.id)
+		}
+		replaced = append(replaced, old.conn)
+	}
+	rm, err := s.rooms.GetOrCreateRoom(roomID, roomID)
+	if err != nil {
+		return nil, replaced, err
+	}
+	if err := rm.AddParticipant(p); err != nil {
+		return nil, replaced, err
+	}
+	s.peers[p.ID] = p
+	s.conns[p.ID] = conn
+	s.byPID[key] = &livePeer{id: p.ID, conn: conn, peer: p, room: roomID, pid: pid, gen: gen}
+	return rm, replaced, nil
+}
+
+func (s *Server) detach(id, roomID string, pid, gen int64) {
+	s.admitMu.Lock()
+	defer s.admitMu.Unlock()
+	delete(s.peers, id)
+	delete(s.conns, id)
+	key := pidKey(roomID, pid)
+	if cur, ok := s.byPID[key]; ok && cur.id == id && cur.gen == gen {
+		delete(s.byPID, key)
+	}
 }
 
 func participantList(rm *room.Room) []map[string]string {
@@ -283,6 +429,10 @@ func (s *Server) handleICECandidate(p *peer.Peer, data json.RawMessage) {
 }
 
 func (s *Server) handleBroadcast(p *peer.Peer, rm *room.Room, data json.RawMessage) {
+	if !allowedBroadcast(data) {
+		p.SendError("broadcast type is not allowed")
+		return
+	}
 	out, err := json.Marshal(peer.Message{Type: "broadcast", From: p.ID, Data: data})
 	if err != nil {
 		return
@@ -292,6 +442,23 @@ func (s *Server) handleBroadcast(p *peer.Peer, rm *room.Room, data json.RawMessa
 			continue
 		}
 		_ = other.SendRaw(out)
+	}
+}
+
+// allowedBroadcast is the member control surface. Ending a meeting is not one
+// of these types; the control plane closes the room itself.
+func allowedBroadcast(data json.RawMessage) bool {
+	var body struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &body); err != nil {
+		return false
+	}
+	switch body.Type {
+	case "mute", "unmute", "screen-share-start", "screen-share-stop", "chat":
+		return true
+	default:
+		return strings.HasPrefix(body.Type, "anno-")
 	}
 }
 
@@ -349,6 +516,9 @@ func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.allowInternal(w, r) {
+		return
+	}
 
 	rooms := s.rooms.ListRooms()
 	roomList := make([]map[string]interface{}, 0, len(rooms))
@@ -372,6 +542,9 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.allowInternal(w, r) {
+		return
+	}
 
 	var data struct {
 		Name string `json:"name"`
@@ -392,4 +565,215 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		"room_id": rm.ID,
 		"name":    rm.Name,
 	})
+}
+
+func (s *Server) handleInternalRoom(w http.ResponseWriter, r *http.Request) {
+	if !s.allowInternal(w, r) {
+		return
+	}
+	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/internal/rooms/"), "/")
+	if strings.HasSuffix(path, "/close") && r.Method == http.MethodPost {
+		s.closeRoomHTTP(w, strings.Trim(strings.TrimSuffix(path, "/close"), "/"))
+		return
+	}
+	if r.Method == http.MethodGet && path != "" && !strings.Contains(path, "/") {
+		s.describeRoom(w, path)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+func (s *Server) describeRoom(w http.ResponseWriter, roomID string) {
+	w.Header().Set("Content-Type", "application/json")
+	rm, err := s.rooms.GetRoom(roomID)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(map[string]any{"peers": 0, "present": false})
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id":      rm.ID,
+		"peers":   rm.GetParticipantCount(),
+		"present": true,
+	})
+}
+
+func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {
+	s.admitMu.Lock()
+	s.ended[roomID] = struct{}{}
+	if mem, ok := s.verifier.(*admission.Memory); ok {
+		mem.End(roomID)
+	}
+	var conns []*websocket.Conn
+	var peers []*peer.Peer
+	for key, live := range s.byPID {
+		if live.room != roomID {
+			continue
+		}
+		conns = append(conns, live.conn)
+		if live.peer != nil {
+			peers = append(peers, live.peer)
+		}
+		delete(s.byPID, key)
+		delete(s.peers, live.id)
+		delete(s.conns, live.id)
+	}
+	s.admitMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	rm, err := s.rooms.GetRoom(roomID)
+	present := err == nil
+	if present {
+		rm.Router.BroadcastExcept("", "broadcast", map[string]any{"type": "meeting-ended"})
+		time.Sleep(120 * time.Millisecond)
+	}
+	for _, p := range peers {
+		p.Close()
+	}
+	for _, c := range conns {
+		_ = c.Close()
+	}
+	_ = s.rooms.CloseRoom(roomID)
+	_ = json.NewEncoder(w).Encode(map[string]any{"closed": true, "present": present, "peers": 0})
+}
+
+func (s *Server) handleDropPeer(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !s.allowInternal(w, r) {
+		return
+	}
+	var body struct {
+		Room string `json:"room"`
+		PID  int64  `json:"pid"`
+		Gen  int64  `json:"gen"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Room == "" || body.PID <= 0 || body.Gen <= 0 {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	conns, peers, ids := s.revokeParticipant(body.Room, body.PID, body.Gen)
+	if rm, err := s.rooms.GetRoom(body.Room); err == nil {
+		for _, id := range ids {
+			rm.RemoveParticipant(id)
+		}
+	}
+	for _, p := range peers {
+		p.Close()
+	}
+	for _, c := range conns {
+		_ = c.Close()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"dropped": len(ids)})
+}
+
+func (s *Server) revokeParticipant(roomID string, pid, gen int64) ([]*websocket.Conn, []*peer.Peer, []string) {
+	s.admitMu.Lock()
+	defer s.admitMu.Unlock()
+	key := pidKey(roomID, pid)
+	if cur, ok := s.revoked[key]; !ok || gen > cur {
+		s.revoked[key] = gen
+	}
+	live, ok := s.byPID[key]
+	if !ok || live.gen > gen {
+		return nil, nil, nil
+	}
+	delete(s.byPID, key)
+	delete(s.peers, live.id)
+	delete(s.conns, live.id)
+	var peers []*peer.Peer
+	if live.peer != nil {
+		peers = []*peer.Peer{live.peer}
+	}
+	return []*websocket.Conn{live.conn}, peers, []string{live.id}
+}
+
+func (s *Server) notifyConnected(c admission.Claims, gen int64) {
+	s.postControl("/internal/sfu/peers/connected", c, gen)
+}
+
+func (s *Server) notifyDisconnected(c admission.Claims, gen int64) {
+	s.postControl("/internal/sfu/peers/disconnected", c, gen)
+}
+
+func (s *Server) postControl(path string, c admission.Claims, gen int64) {
+	httpV, ok := s.verifier.(*admission.HTTPVerifier)
+	if !ok || httpV.BaseURL == "" || httpV.InternalToken == "" || gen <= 0 {
+		return
+	}
+	go func() {
+		body, _ := json.Marshal(map[string]any{"pid": c.PID, "room": c.Room, "gen": gen})
+		for attempt := 0; attempt < 3; attempt++ {
+			ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, httpV.BaseURL+path, bytes.NewReader(body))
+			if err != nil {
+				cancel()
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Flow-Internal", httpV.InternalToken)
+			client := httpV.Client
+			if client == nil {
+				client = &http.Client{Timeout: 800 * time.Millisecond}
+			}
+			res, err := client.Do(req)
+			if err == nil {
+				res.Body.Close()
+				if res.StatusCode >= 200 && res.StatusCode < 300 {
+					cancel()
+					return
+				}
+			}
+			cancel()
+			time.Sleep(time.Duration(attempt+1) * 100 * time.Millisecond)
+		}
+		logger.Warn("control notify %s failed for room %s", path, c.Room)
+	}()
+}
+
+func (s *Server) allowInternal(w http.ResponseWriter, r *http.Request) bool {
+	if s.internalToken == "" {
+		http.Error(w, "internal token is not configured", http.StatusServiceUnavailable)
+		return false
+	}
+	got := r.Header.Get("X-Flow-Internal")
+	if subtle.ConstantTimeCompare([]byte(got), []byte(s.internalToken)) != 1 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return false
+	}
+	return true
+}
+
+func (s *Server) checkOrigin(r *http.Request) bool {
+	if s.allowAny {
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+		return true
+	}
+	_, ok := s.origins[origin]
+	return ok
+}
+
+func parseOrigins(raw string) map[string]struct{} {
+	out := map[string]struct{}{}
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out[part] = struct{}{}
+		}
+	}
+	return out
 }
