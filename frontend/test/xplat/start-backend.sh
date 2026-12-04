@@ -34,9 +34,19 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 export SERVER_PORT="${SERVER_PORT:-8180}"
 export SFU_BASE_URL="${SFU_BASE_URL:-http://127.0.0.1:7200}"
-# dev(:3100) 与生产预览(:4173，PWA 门禁用) 都是本会话的测试源，需显式入 CORS 白名单。
-# 预览代理会把浏览器 Origin(:4173) 透传给 Spring，POST join 带 Origin → 不在白名单即 403。
-export FLOW_CORS_ORIGINS="${FLOW_CORS_ORIGINS:-http://localhost:3100,http://127.0.0.1:3100,http://localhost:4173,http://127.0.0.1:4173}"
+# dev(:3100) 与生产预览(:4173，PWA 门禁用) 都是本会话的测试源。
+# .env.local often already sets FLOW_CORS_ORIGINS for the principal Vite :3000.
+# A plain ${VAR:-default} then drops :3100 and :4173, and POST /api/meeting/join
+# from those pages is 403 Invalid CORS request. GET can still succeed because a
+# same-origin GET may omit Origin. Always keep the isolated origins on the list.
+cors="${FLOW_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+for origin in http://localhost:3100 http://127.0.0.1:3100 http://localhost:4173 http://127.0.0.1:4173; do
+  case ",$cors," in
+    *",$origin,"*) ;;
+    *) cors="$cors,$origin" ;;
+  esac
+done
+export FLOW_CORS_ORIGINS="$cors"
 # 强制隔离库，避免误连主工程的 flow_capstone（application.yml 默认值）
 export SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL:-jdbc:mysql://127.0.0.1:${DB_PORT:-3306}/flow_cross_platform?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}"
 # 显式声明本进程允许 SchemaPatch 操作的库（9ba8da7 起白名单来自 flow.schema.catalogs / FLOW_SCHEMA_CATALOGS）。
