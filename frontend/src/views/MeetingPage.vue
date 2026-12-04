@@ -226,22 +226,22 @@
         <div v-if="transcriptions.length === 0" class="t-empty">暂无转录内容</div>
       </div>
 
-      <!-- 设备测试：麦克风能不能用、扬声器能不能听，开会前自助确诊 -->
+      <!-- 设备测试（抽出到 DeviceTestPanel）：麦克风能不能用、扬声器能不能听，开会前自助确诊 -->
       <div v-show="drawerTab === 'test'" class="drawer-list">
-        <div class="test-sec">
-          <div class="test-title">麦克风</div>
-          <select class="dev-select" v-model="selectedMicId" @change="switchMic">
-            <option v-for="d in micDevices" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
-          </select>
-          <div class="meter big"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
-          <p class="test-status" :class="{ ok: micOk }">{{ micStatusText }}</p>
-          <p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}<template v-if="diagDevice"> · {{ diagDevice }}</template></p>
-        </div>
-        <div class="test-sec">
-          <div class="test-title">扬声器</div>
-          <p class="test-hint">播放三声递增测试音，确认你能听到声音</p>
-          <button class="test-btn" @click="playTestTone">播放测试音</button>
-        </div>
+        <DeviceTestPanel
+          :sfu="sfuClient"
+          :active="drawerOpen && drawerTab === 'test'"
+          :mic-level="micLevel"
+          :mic-peak="micPeak"
+          :diag-ctx="diagCtx"
+          :diag-track="diagTrack"
+          :diag-device="diagDevice"
+          :is-muted="isMuted"
+          :mic-denied="micDenied"
+          :get-audio-ctx="ensureLevelCtx"
+          @mic-switched="onMicSwitched"
+          @retry-mic="retryMic"
+        />
       </div>
     </aside>
 
@@ -298,7 +298,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
@@ -306,6 +306,8 @@ import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
+import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
+import { useAudioLevels } from '@/composables/useAudioLevels'
 import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
@@ -357,11 +359,6 @@ function toggleDrawer(tab) {
     openDrawer(tab)
   }
 }
-
-// 打开测试面板即枚举输入设备（设备可能热插拔，每次打开都刷新）
-watch([drawerOpen, drawerTab], ([open, tab]) => {
-  if (open && tab === 'test') loadMicDevices()
-})
 
 // ---- P2：远端屏幕共享跟踪（replaceVideoTrack 模型下，共享内容走共享者本人磁贴）----
 const sharingPeerId = ref(null)
@@ -439,7 +436,6 @@ onUnmounted(() => {
   window.removeEventListener('pagehide', onPageHide)
   window.removeEventListener('pointerdown', resumeLevelCtx)
   window.removeEventListener('keydown', resumeLevelCtx)
-  stopLevelEngine()
   cleanup()
 })
 
@@ -718,191 +714,17 @@ function copyInvite() {
   )
 }
 
-const micLevel = ref(0)
-const remoteLevels = ref({})
-// 测试面板的诊断读数（电平问题的现场证据，别再靠猜）
-const micPeak = ref(0)
-const diagCtx = ref('未启动')
-const diagTrack = ref('无')
-const diagDevice = ref('')
-const micDevices = ref([])
-const selectedMicId = ref('')
-let levelCtx = null
-let levelTimer = null
-let localSource = null
-let localAnalyser = null
-let diagCounter = 0
-const remoteNodes = {} // peerId -> { source, analyser }
+// ---- 电平引擎（抽出到 useAudioLevels，行为不变：共享 AudioContext + 50ms setInterval RMS）----
+const {
+  micLevel, micPeak, remoteLevels, diagCtx, diagTrack, diagDevice,
+  ensureLevelCtx, resumeLevelCtx, attachLocalMeter, attachRemoteMeter,
+  detachRemoteMeter, resetPeak
+} = useAudioLevels({ getLocalTrack: () => sfuClient?.localStream?.getAudioTracks?.()[0] })
 
-// 电平引擎：本地麦克风 + 全部远端流共享一个 AudioContext，单 setInterval 循环采样 RMS
-// （不用 rAF：后台标签页 rAF 停摆，电平会假死）。
-// 用途有三：空房引导卡的麦克风测试音柱、自己磁贴的说话电平柱、远端磁贴的说话电平柱。
-function ensureLevelCtx() {
-  if (!levelCtx) levelCtx = new (window.AudioContext || window.webkitAudioContext)()
-  if (levelCtx.state === 'suspended') levelCtx.resume().catch(() => {})
-  return levelCtx
-}
-
-// 真实浏览器里 AudioContext 可能因 autoplay 策略停在 suspended（无头测试带特权旗标
-// 不会触发，真人会）：任何一次真实点击/按键都尝试唤醒；采样循环里再每秒兜底重试一次。
-function resumeLevelCtx() {
-  if (levelCtx && levelCtx.state === 'suspended') levelCtx.resume().catch(() => {})
-}
-
-function rmsOf(analyser, buf) {
-  analyser.getByteTimeDomainData(buf)
-  let sum = 0
-  for (let i = 0; i < buf.length; i++) {
-    const v = (buf[i] - 128) / 128
-    sum += v * v
-  }
-  // 增益 6.0：测试蜂鸣是纯音（RMS 高），真人语音 RMS 只有 0.02-0.1，
-  // 3.2 增益下 12px 电平柱只动 2-3px，肉眼几乎不可见——按真实语音标定
-  return Math.min(1, Math.sqrt(sum / buf.length) * 6.0)
-}
-
-function startLevelLoop() {
-  if (levelTimer) return
-  const buf = new Uint8Array(256) // fftSize=256，时域数据长度同为 256
-  let resumeTriedAt = 0
-  // 用 setInterval 而非 rAF：后台标签页 rAF 直接停摆（电平柱假死、诊断不刷新），
-  // 定时器在后台只降到 1Hz 但仍在走——会中切去别的窗口是常态
-  levelTimer = setInterval(() => {
-    if (levelCtx && levelCtx.state === 'suspended') {
-      const now = performance.now()
-      if (now - resumeTriedAt > 1000) {
-        resumeTriedAt = now
-        resumeLevelCtx()
-      }
-    }
-    if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
-    micPeak.value = Math.max(micLevel.value, micPeak.value * 0.9) // 峰值缓降，状态文案不抖动
-    if (++diagCounter % 10 === 0) updateDiag()
-    for (const [pid, n] of Object.entries(remoteNodes)) {
-      remoteLevels.value[pid] = rmsOf(n.analyser, buf)
-    }
-  }, 50) // 20fps 足够顺滑；后台被钳到 1Hz 也仍有更新
-}
-
-function updateDiag() {
-  diagCtx.value = levelCtx ? levelCtx.state : '未启动'
-  const track = sfuClient?.localStream?.getAudioTracks?.()[0]
-  diagTrack.value = track
-    ? `${track.readyState}${track.muted ? '·muted' : ''}${track.enabled ? '' : '·disabled'}`
-    : '无'
-  diagDevice.value = track?.label || ''
-}
-
-// 打开测试面板时枚举输入设备（此时麦克风权限已授予，label 拿得到）。
-// enumerateDevices 在某些环境会挂起（无头假设备实测：刚 join 完即调用永不 resolve），
-// 所以 3s 超时兜底 + 至少展示当前轨道（track.label 不依赖枚举）
-async function loadMicDevices() {
-  let devs = []
-  try {
-    devs = await Promise.race([
-      navigator.mediaDevices.enumerateDevices(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('enumerateDevices 超时')), 3000))
-    ])
-  } catch (e) {
-    console.error('enumerateDevices failed:', e)
-  }
-  micDevices.value = devs
-    .filter(d => d.kind === 'audioinput')
-    .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `输入设备 ${i + 1}` }))
-  if (!micDevices.value.length) {
-    const track = sfuClient?.localStream?.getAudioTracks?.()[0]
-    if (track) {
-      micDevices.value = [{ deviceId: track.getSettings?.().deviceId || '', label: track.label || '当前输入设备' }]
-    }
-  }
-  const current = sfuClient?.localStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId
-  selectedMicId.value = current || micDevices.value[0]?.deviceId || ''
-}
-
-// 切换输入设备：replaceTrack 不断线，电平引擎重挂新流
-async function switchMic() {
-  if (!selectedMicId.value || !sfuClient) return
-  try {
-    const stream = await sfuClient.switchMic(selectedMicId.value)
-    attachLocalMeter(stream)
-    micPeak.value = 0
-    toast.success('已切换麦克风')
-  } catch (e) {
-    toast.error('切换麦克风失败：' + (e.message || '设备不可用'))
-  }
-}
-
-// 设备测试状态文案
-const micOk = computed(() => micPeak.value > 0.05 && !isMuted.value && !micDenied.value)
-const micStatusText = computed(() => {
-  if (micDenied.value) return '麦克风未授权或被占用——点上方错误条的重试'
-  if (isMuted.value) return '已静音：取消静音后说话即可看到电平'
-  if (micPeak.value > 0.05) return '正常：正在接收你的声音'
-  return '检测不到声音——说句话试试；若一直无变化，在上方换个输入设备，或检查系统麦克风权限'
-})
-
-// 扬声器测试：三声递增蜂鸣（点击即手势，AudioContext 必被允许运行）
-function playTestTone() {
-  const ctx = ensureLevelCtx()
-  resumeLevelCtx()
-  const t0 = ctx.currentTime + 0.05
-  for (let i = 0; i < 3; i++) {
-    const osc = ctx.createOscillator()
-    const g = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.value = 440 + i * 220
-    g.gain.setValueAtTime(0.0001, t0 + i * 0.35)
-    g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.35 + 0.03)
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.35 + 0.25)
-    osc.connect(g).connect(ctx.destination)
-    osc.start(t0 + i * 0.35)
-    osc.stop(t0 + i * 0.35 + 0.3)
-  }
-}
-
-function attachLocalMeter(stream) {
-  if (!stream || !stream.getAudioTracks().length) return
-  const ctx = ensureLevelCtx()
-  if (localSource) localSource.disconnect()
-  localSource = ctx.createMediaStreamSource(stream)
-  localAnalyser = ctx.createAnalyser()
-  localAnalyser.fftSize = 256
-  localSource.connect(localAnalyser)
-  startLevelLoop()
-}
-
-function attachRemoteMeter(peerId, stream) {
-  detachRemoteMeter(peerId)
-  if (!stream || !stream.getAudioTracks().length) return
-  const ctx = ensureLevelCtx()
-  const source = ctx.createMediaStreamSource(stream)
-  const analyser = ctx.createAnalyser()
-  analyser.fftSize = 256
-  source.connect(analyser)
-  remoteNodes[peerId] = { source, analyser }
-  startLevelLoop()
-}
-
-function detachRemoteMeter(peerId) {
-  const n = remoteNodes[peerId]
-  if (n) {
-    n.source.disconnect()
-    delete remoteNodes[peerId]
-  }
-  delete remoteLevels.value[peerId]
-}
-
-function stopLevelEngine() {
-  if (levelTimer) clearInterval(levelTimer)
-  levelTimer = null
-  localSource = null
-  localAnalyser = null
-  for (const pid of Object.keys(remoteNodes)) detachRemoteMeter(pid)
-  if (levelCtx) levelCtx.close().catch(() => {})
-  levelCtx = null
-  micLevel.value = 0
-  micPeak.value = 0
-  remoteLevels.value = {}
+// 设备切换后由父组件重挂电平（枚举与 switchMic 在 DeviceTestPanel 内）
+function onMicSwitched(stream) {
+  attachLocalMeter(stream)
+  resetPeak()
 }
 
 // 麦克风权限被拒后的重试
@@ -1803,44 +1625,6 @@ function cleanup() {
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-
-/* ---- 设备测试面板 ---- */
-.test-sec { padding: 16px 18px; border-bottom: 1px solid var(--line-soft); }
-.test-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; letter-spacing: 0.04em; }
-.meter.big { height: 10px; border-radius: 5px; }
-.test-status { margin: 10px 0 6px; font-size: 12.5px; color: var(--amber); }
-.test-status.ok { color: var(--green); }
-.test-diag { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); margin: 0; word-break: break-all; }
-.dev-select {
-  width: 100%;
-  margin-bottom: 12px;
-  background: var(--ink-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  color: var(--text-1);
-  padding: 9px 11px;
-  font-size: 13px;
-  font-family: var(--font-body);
-  outline: none;
-  cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.dev-select:focus { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
-.test-hint { font-size: 12px; color: var(--text-3); margin: 0 0 10px; }
-.test-btn {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  padding: 10px 0;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: var(--font-body);
-  color: var(--text-2);
-  background: transparent;
-  cursor: pointer;
-  transition: color 0.2s, border-color 0.2s;
-}
-.test-btn:hover { color: var(--text-1); border-color: var(--text-3); }
 
 /* 设计文档 §6：<1200 抽屉改底部上拉；<768 坞按钮 42px、房号 chip 只留 Mono 值 */
 @media (max-width: 1199px) {
