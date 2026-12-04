@@ -17,7 +17,7 @@ iPhone 无实体设备，单列「兼容性证据」一节，**以 WebKit 引擎
 
 ```bash
 # 1) MySQL：确保已建库并执行 sql/init.sql（默认库 txhy_meeting；
-#    自动化测试用隔离库 flow_client_baseline，避免污染验收数据）
+#    自动化矩阵用隔离库 flow_cross_platform + 隔离端口 Spring 8180/SFU 7200/vite 3100，避免污染验收数据）
 # 2) 后端 :8080（JDK17 + Maven）
 cd backend && mvn spring-boot:run
 # 3) SFU :7100（Go）

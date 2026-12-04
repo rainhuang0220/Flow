@@ -31,13 +31,30 @@
 - **JDK17 必需**：本机默认 JDK 为 25，项目 `java.version=17`，parent 管理的 Lombok 在 JDK25 上
   **不生成 getter/构造器/builder** → 后端整片编译失败（`找不到符号 getId()/getLeaveTime()`、构造器无法应用）。
   `start-backend.sh` 已固定 Homebrew `openjdk@17`（`java_home -v 17` 在本机不可靠，会回退到 25）。JDK17 下编译通过。
-- **SchemaPatch 目录白名单阻塞（未解决，已提契约请求）**：principal 的 `SchemaPatch`（无条件 `ApplicationRunner`）
-  只允许 `flow_capstone`/`flow_capstone_test`，对 collab README 分配给本会话的 `flow_cross_platform` 抛
-  `refusing to patch schema`。隔离 Spring 编译/起 Tomcat/刷新上下文/连库均成功，**仅此处失败退出**。
-  `backend/**` 非本会话可改 → 加性一行白名单扩展请求见 `docs/collab/changes.md`（commit `95c3e64`），未自行改后端。
-  **该请求应用前，联合 Spring+SFU 客户端矩阵无法运行**；`flow_cross_platform` schema 已完整、harness/端口就绪。
+- **SchemaPatch 目录白名单（已解决，无需改后端）**：GLM 的 `9ba8da7` 把白名单配置化
+  （`flow.schema.catalogs` / 环境 `FLOW_SCHEMA_CATALOGS`，逗号分隔，默认仍是两个 capstone 库，
+  **未列出的库依旧拒绝**）。本会话据此在隔离环境显式声明 `FLOW_SCHEMA_CATALOGS=flow_cross_platform`
+  （**不是删除安全白名单，而是声明本进程允许操作的库**），`backend/**` 一行未改。
+  `flow_cross_platform` schema 已完整（admit_seq / conn_gen / media_revoke 均在），SchemaPatch 的每个 patch
+  在该库都是幂等 no-op，此前仅名字 guard 挡住启动。`9ba8da7` 已随集成检查点 `cb07c34` 并入本分支
+  （`git merge-base --is-ancestor 9ba8da7 HEAD` 成立）；隔离 Spring（JDK17，8180）正常启动并通过健康检查。
 - **端口隔离**：本会话 Spring 8180 / SFU 7200 / vite 3100 / preview 4173，库 `flow_cross_platform`。
   旧 `killPort`（SIGKILL 任意监听者）已删除，改为占用即退出报告；只回收自己 spawn 的子进程。
+- **CORS 预览源白名单（测试环境缺口，已修）**：PWA 门禁用 vite **生产预览 :4173**（非 dev :3100）。
+  vite 代理 `changeOrigin:true` 改写 Host 但**透传浏览器 Origin**，故预览页 POST `/api/meeting/join` 带
+  `Origin: http://localhost:4173`；若 `FLOW_CORS_ORIGINS` 只列 :3100 → Spring 返 **403 Invalid CORS request**
+  → MeetingPage catch → 退回首页（表现为「会中更新横幅门禁」失败）。**这不是客户端/后端代码缺陷，是测试环境白名单缺口**。
+  已在 `.env.local` 与 `start-backend.sh` 把 :4173（localhost/127.0.0.1）显式入 `FLOW_CORS_ORIGINS`。
+  实体生产/预览部署须把真实访问源加入 `FLOW_CORS_ORIGINS`（见 self-host 指南）。
+- **重连门禁的过期假设（测试侧，已修）**：`probe-reconnect.js` 旧版把 `_maxReconnectAttempts=0`，
+  使 `_reconnectAttempts` 停在 0——这是真实重试永远不会出现的状态，导致 `connect()` 跳过 `refreshTicket`
+  复用已消费票据；且等待的失败标题是旧文案「连接已断开」，而合并后 `onReconnectFailed` 设「信令重连没有成功」。
+  改为 `max=1/attempts=1` + 正确标题后 RECONNECT_PASS。**应用重连语义（principal 的 sfu-client）未改**。
+- **waitForFunction 签名（测试 harness，部分修，良性残留）**：Playwright `waitForFunction(fn, arg, options)`
+  的 options 是**第三参**。共享 `lib/page.js` 的 join helper 与本次新增 probe 已用正确签名（`fn, null, {timeout,polling}`）。
+  13 个历史 gate probe 仍把 `{timeout}` 误置第二参——**良性**：默认 30s 超时比各 probe 预期（5–25s）更宽松、
+  raf 轮询比 300ms 更快，故所有 PASS 结果不变，仅失败路径延迟受影响（cell watchdog 仍兜底）。
+  为避免无意义 churn 未逐一改历史文件，如实记录为已知 harness nit。
 
 ---
 

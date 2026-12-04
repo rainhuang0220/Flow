@@ -1,8 +1,9 @@
 # 交接笔记 · 客户端跨平台分支 → Grok（主工程负责人）
 
-> **本轮已迁移到 control-plane 基线。** 当前分支 `feat/cross-platform` ｜ 工作树
-> `Flow-worktrees/cross-platform` ｜ 基线 `8e0f43f`（principal 的控制面 checkpoint）。
-> 下面 §0 是本轮迁移记录；§1–§7 是上一轮 `feat/client-crossplatform`（基线 `860bf22`，
+> **当前 HEAD `b697c8f`。** 分支 `feat/cross-platform` ｜ 工作树 `Flow-worktrees/cross-platform`。
+> 第一轮迁移基线 `8e0f43f`（principal 的控制面 checkpoint，§0.1–§0.5）；第二轮把 self-host 集成检查点
+> `cb07c34` 并入并完成联合验证（§0.6）。
+> 下面 §0 是迁移与联合验证记录；§1–§7 是上一轮 `feat/client-crossplatform`（基线 `860bf22`，
 > 工作树 `client-xplatform`）的历史交接，保留作checkpoint，其端口/库名为旧值。
 > **全部本地 commit，未 push，未改 main，未直接集成进主工程分支。**
 
@@ -57,12 +58,41 @@
 - **已验证（无需联合后端）**：`npm run build` ✓（含 HistoryPage/AdminPage/mediaErrors chunk）；
   `node --test connection-diagnostics.test.js public-config.test.js` **6/6 ✓**；SFU `go build` ✓；
   `flow_cross_platform` schema 完整（admit_seq / conn_gen / media_revoke 均在）；隔离端口空闲。
-- **阻塞项（Task 3 联合矩阵）**：principal 的 `SchemaPatch`（无条件 `ApplicationRunner`）目录白名单
-  只认 `flow_capstone`/`flow_capstone_test`，对 `flow_cross_platform` 抛
-  `IllegalStateException: refusing to patch schema`。隔离 Spring 在 JDK17 下**编译通过、Tomcat 起、
-  上下文刷新、Hikari 连库成功**，仅在该 guard 处失败退出。`backend/**` 非本会话可改，已按契约把
-  **加性一行白名单扩展**请求写入 `docs/collab/changes.md`（commit `95c3e64`），未自行修改后端。
-  该请求被应用前，联合 Spring+SFU 门禁无法运行；harness/端口/schema 均已就绪，应用后即可跑。
+- **阻塞项已解除（详见 §0.6）**：GLM 的 `9ba8da7` 把 `SchemaPatch` 目录白名单配置化
+  （`flow.schema.catalogs` / `FLOW_SCHEMA_CATALOGS`，未列出的库仍拒绝）。本会话据此在隔离环境声明
+  `FLOW_SCHEMA_CATALOGS=flow_cross_platform`（**显式声明本进程可操作的库，非删除安全白名单**），
+  `backend/**` 一行未改。隔离 Spring（JDK17，8180）正常启动；联合矩阵与控制面契约已在第二轮全部跑通。
+
+### 0.6 第二轮：集成 self-host 检查点 + 联合验证（本次，HEAD `b697c8f`）
+
+- **新集成检查点**：principal 把 `feat/deployment-ci`（GLM 自托管栈）并入控制面，形成 `cb07c34`
+  （双亲 `9328ddc` + `7e6ca52`）。本会话用 `git merge --no-ff` 把 `cb07c34` 并入 `feat/cross-platform`
+  → 合并 commit `b697c8f`（双亲 `7871608` + `cb07c34`）。第一轮 11 个客户端 commit 经 `1c95e79`
+  的第二父原样保留（SHA/作者/粒度不变），未 squash。`9ba8da7` 已是 HEAD 祖先
+  （`git merge-base --is-ancestor 9ba8da7 HEAD` 成立），配置化 SchemaPatch 确在合并树中。
+- **本次测试环境/探针修复（均 `frontend/test/xplat`，未碰应用代码与冻结协议）**：
+  - `start-backend.sh`：`FLOW_SCHEMA_CATALOGS` 默认 `flow_cross_platform`；`FLOW_CORS_ORIGINS` 增列预览 :4173
+    （PWA 生产预览门禁的 POST join 带 `Origin:4173`，旧白名单只 :3100 → 403 → 退回首页，详见 known-limitations §1.5）。
+  - `probe-reconnect.js`：修正过期假设（`max=1/attempts=1` + 失败标题「信令重连没有成功」），RECONNECT_PASS。
+  - `lib/page.js`：join helper 的 `waitForFunction` 改用正确三参签名（honor 20s/300ms）。
+  - 新增 `probe-control-plane.js`（13 项控制面契约联合断言）与 `probe-history-admin-mobile.js`（历史/管理页移动体验）。
+- **联合验证结果（隔离栈 8180/7200/3100/4173，库 `flow_cross_platform`）**：
+  - **完整 20-cell 矩阵 20/20**（8 布局 + 2 双引擎媒体 + 10 Chromium 专项；含 corrected `lib/page.js` 重跑），
+    证据 `evidence/matrix.json`；旧基线 20/20 归档于 `evidence/pre-control-plane/`，不被本轮替代。
+  - **控制面契约 13/13**（`evidence/control-plane.json`）：admission ticket（`v1.` + pc connected）、
+    Spring ICE 拉取并应用、伪造票/已消费票拒绝、重连换票（**conn_gen 1→2 / reconnect_count 0→1**）、
+    REST leave 200、主持人顺延（host→guest）、REST end 200、房间 status=0、SFU probe 404 `{peers:0,present:false}`、
+    信令 socket 全关、已结束房间拒绝入会（退回首页）。
+  - **历史/管理页移动体验 5/5**（`evidence/history-admin-mobile.json`，390×844）：历史页列出已结束房间
+    （`.st.off` + `.row.dead` + 筛选 chips）、管理页 ADMIN 重登 200 显示 4 张健康卡（`dbName=flow_cross_platform`，非拒绝）、
+    两页 `scrollWidth=innerWidth=390` 无横向溢出；截图 `evidence/history-mobile.png` · `admin-mobile.png`（gitignore）。
+  - **Chromium + WebKit 双向音频**：media/chromium 与 media/webkit 均 `audibleA/B=true`（真 WebRTC/ICE/DTLS/SFU）。
+  - **PWA 生产构建**：gate/pwa 在 vite build + preview :4173 验证可安装 + 会中不弹更新横幅。
+- **重点核验项**（自动播放 / 音频连续性 / 共享画面 / 停止共享 / 触控批注 / 前后台切换 / 重连）均由上述矩阵专项覆盖并通过；
+  实体手感仍按 `acceptance.md` 由持设备者确认，**自动化通过 ≠ 实体通过**。
+- **集成建议**：本分支可评审合并（方式与时机由 principal 决定，本分支不 push）。合并时取 `frontend/` 客户端改动
+  与 `frontend/test/xplat` 隔离 harness；`backend/**` 无需任何客户端侧改动（SchemaPatch 已由 9ba8da7 配置化）。
+  自托管/预览部署须把真实访问源加入 `FLOW_CORS_ORIGINS`，并按进程声明 `FLOW_SCHEMA_CATALOGS`。
 
 ---
 
