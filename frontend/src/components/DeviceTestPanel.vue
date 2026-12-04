@@ -164,4 +164,9 @@ defineExpose({ refresh: loadMicDevices })
 }
 .test-btn:hover { color: var(--text-1); border-color: var(--text-3); }
 .test-btn.retry { margin-top: 10px; color: var(--signal); border-color: var(--signal); }
+
+/* 移动端：选择器字号 ≥16px，防 iOS 聚焦放大 */
+@media (max-width: 768px) {
+  .dev-select { font-size: 16px; }
+}
 </style>

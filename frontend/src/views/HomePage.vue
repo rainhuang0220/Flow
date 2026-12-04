@@ -467,7 +467,7 @@ function joinById(roomId) {
   border-radius: var(--radius-s);
   color: var(--text-1);
   padding: 14px 15px;
-  font-size: 15px;
+  font-size: 16px; /* ≥16px：防 iOS Safari 聚焦自动放大 */
   font-family: var(--font-body);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;

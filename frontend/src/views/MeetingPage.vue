@@ -285,7 +285,7 @@
           <el-icon :size="20"><Brush /></el-icon>
         </button>
         <button
-          class="dock-btn"
+          class="dock-btn transcription-dock"
           :class="{ on: drawerOpen && drawerTab === 'transcription' }"
           title="会议转录"
           :aria-pressed="drawerOpen && drawerTab === 'transcription'"
@@ -313,6 +313,7 @@ import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import { useAudioLevels } from '@/composables/useAudioLevels'
+import { useViewport } from '@/composables/useViewport'
 import { detectCapabilities } from '@/utils/capabilities'
 import { mediaErrorInfo, joinErrorInfo } from '@/utils/mediaErrors'
 import { formatRoomId } from '@/utils/roomId'
@@ -322,6 +323,8 @@ const router = useRouter()
 const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
 const caps = detectCapabilities()
+// 动态视口：把 visualViewport 实测高度/键盘侵占写入 --vvh/--vvtop/--kbd（CSS 消费）
+useViewport()
 
 const roomId = ref(route.params.roomId)
 const room = ref(null)
@@ -1063,7 +1066,9 @@ function cleanup() {
 <style scoped>
 .mp {
   width: 100%;
-  height: 100vh;
+  height: 100vh;            /* 旧浏览器回退 */
+  height: 100dvh;           /* 动态视口：iOS 工具栏收起/展开不遮挡 */
+  height: var(--vvh, 100dvh); /* visualViewport 实测（含软键盘收缩），由 useViewport 写入 */
   display: flex;
   flex-direction: column;
   background:
@@ -1075,8 +1080,8 @@ function cleanup() {
 
 /* ---- 顶栏 ---- */
 .topbar {
-  height: 58px;
-  padding: 0 20px;
+  height: calc(58px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 20px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1134,8 +1139,10 @@ function cleanup() {
 .stage {
   flex: 1;
   position: relative;
-  padding: 18px 20px 96px; /* 底部留出控制坞悬浮空间 */
+  /* 底部留出控制坞悬浮空间 + 安全区；左右避开刘海/圆角 */
+  padding: 18px calc(20px + env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
   overflow-y: auto;
+  overscroll-behavior: contain; /* 会中滚动不触发整页下拉刷新 */
   z-index: 1;
   transition: filter 0.25s, opacity 0.25s;
 }
@@ -1411,7 +1418,7 @@ function cleanup() {
 /* ---- 抽屉（参与者/转录共用） ---- */
 .drawer {
   position: fixed;
-  top: 58px; right: 0; bottom: 0;
+  top: calc(58px + env(safe-area-inset-top, 0px)); right: 0; bottom: 0;
   width: 300px;
   background: var(--ink-2);
   border-left: 1px solid var(--line);
@@ -1482,11 +1489,12 @@ function cleanup() {
 /* ---- 控制坞 ---- */
 .dock-wrap {
   position: fixed;
-  left: 0; right: 0; bottom: 22px;
+  left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   display: flex;
   justify-content: center;
   z-index: 30;
   pointer-events: none;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 .dock {
   pointer-events: auto;
@@ -1547,6 +1555,9 @@ function cleanup() {
     radial-gradient(1100px 520px at 78% -12%, rgba(37, 99, 235, 0.08), transparent 60%),
     var(--ink-1);
   padding: 20px;
+  /* 软键盘弹起时把密码卡上移，输入框不被键盘盖住（--kbd 由 useViewport 实测） */
+  padding-bottom: calc(20px + var(--kbd, 0px));
+  transition: padding-bottom 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gate-card {
   width: 360px;
@@ -1604,7 +1615,7 @@ function cleanup() {
   border-radius: var(--radius-s);
   color: var(--text-1);
   padding: 13px 15px;
-  font-size: 15px;
+  font-size: 16px; /* ≥16px：防 iOS Safari 聚焦自动放大 */
   font-family: var(--font-body);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -1667,24 +1678,59 @@ function cleanup() {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* 设计文档 §6：<1200 抽屉改底部上拉；<768 坞按钮 42px、房号 chip 只留 Mono 值 */
+/* ---- 响应式（设计文档 §6）：<1200 抽屉底部上拉；<768 真机移动布局 ---- */
 @media (max-width: 1199px) {
   .drawer {
     top: auto; left: 0; right: 0; bottom: 0;
     width: 100%;
-    height: min(46vh, 420px);
+    height: min(50dvh, 420px);
     border-left: none;
     border-top: 1px solid var(--line);
     border-radius: var(--radius-m) var(--radius-m) 0 0;
     transform: translateY(100%);
     transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .drawer.open { transform: translateY(0); }
 }
 
 @media (max-width: 768px) {
-  .dock { gap: 6px; padding: 8px 10px; }
-  .dock-btn { width: 42px; height: 42px; }
+  /* 顶栏：房名让位给会议号 chip，文本按钮收紧，避免 375px 横向溢出 */
+  .topbar { padding-left: 12px; padding-right: 12px; }
+  .room-name { display: none; }
   .room-chip .rc-label { display: none; }
+  .tb-left { gap: 8px; }
+  .tb-right { gap: 6px; }
+  .text-btn { padding: 6px 9px; font-size: 12px; }
+
+  /* 控制坞：贴底全宽，触控目标 ≥44px；转录入口收进抽屉 Tab（参与者→转录），避免坞溢出 */
+  .dock-wrap { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px; padding: 0; }
+  .dock { width: 100%; max-width: 100%; justify-content: center; gap: 6px; padding: 8px 10px; }
+  .dock-btn { width: 44px; height: 44px; }
+  .dock-btn.transcription-dock { display: none; }
+  .dock-sep { margin: 0 2px; height: 24px; }
+  .leave-btn { padding: 11px 14px; font-size: 13px; }
+
+  .stage { padding: 12px 12px calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .guide { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); padding: 18px 22px 14px; }
+  .grid { gap: 10px; }
+  .avatar { width: 60px; height: 60px; font-size: 24px; }
+}
+
+/* 极窄屏（≤380，如 320px 设备）：再收紧坞间距与离开/结束按钮，保证不溢出 */
+@media (max-width: 380px) {
+  .dock { gap: 4px; padding: 8px 8px; }
+  .leave-btn { padding: 11px 10px; font-size: 12px; }
+  .text-btn { padding: 6px 7px; font-size: 11.5px; }
+}
+
+/* 横屏手机（高度受限）：压缩顶栏/舞台留白/引导卡，磁贴优先可见 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar { height: calc(46px + env(safe-area-inset-top, 0px)); }
+  .stage { padding-top: 10px; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .dock-wrap { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .dock { padding: 6px 10px; }
+  .guide { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 14px 20px 12px; }
+  .drawer { height: min(72dvh, 320px); }
 }
 </style>
