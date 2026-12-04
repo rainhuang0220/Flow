@@ -27,6 +27,18 @@
 真实 OS 权限弹窗、真实扬声器/麦克风硬件路由、真实触控手感、真实锁屏/来电中断、真实网络切换（WiFi↔蜂窝）、
 真实发热降频——这些 **只能实体确认**，自动化不声称覆盖。
 
+### 1.5 新基线（control-plane）联合测试环境
+- **JDK17 必需**：本机默认 JDK 为 25，项目 `java.version=17`，parent 管理的 Lombok 在 JDK25 上
+  **不生成 getter/构造器/builder** → 后端整片编译失败（`找不到符号 getId()/getLeaveTime()`、构造器无法应用）。
+  `start-backend.sh` 已固定 Homebrew `openjdk@17`（`java_home -v 17` 在本机不可靠，会回退到 25）。JDK17 下编译通过。
+- **SchemaPatch 目录白名单阻塞（未解决，已提契约请求）**：principal 的 `SchemaPatch`（无条件 `ApplicationRunner`）
+  只允许 `flow_capstone`/`flow_capstone_test`，对 collab README 分配给本会话的 `flow_cross_platform` 抛
+  `refusing to patch schema`。隔离 Spring 编译/起 Tomcat/刷新上下文/连库均成功，**仅此处失败退出**。
+  `backend/**` 非本会话可改 → 加性一行白名单扩展请求见 `docs/collab/changes.md`（commit `95c3e64`），未自行改后端。
+  **该请求应用前，联合 Spring+SFU 客户端矩阵无法运行**；`flow_cross_platform` schema 已完整、harness/端口就绪。
+- **端口隔离**：本会话 Spring 8180 / SFU 7200 / vite 3100 / preview 4173，库 `flow_cross_platform`。
+  旧 `killPort`（SIGKILL 任意监听者）已删除，改为占用即退出报告；只回收自己 spawn 的子进程。
+
 ---
 
 ## 2. 平台固有限制（含降级应对）

@@ -1,7 +1,68 @@
 # 交接笔记 · 客户端跨平台分支 → Grok（主工程负责人）
 
-分支：`feat/client-crossplatform` ｜ 基线：`860bf22` ｜ 工作树：`Flow-worktrees/client-xplatform`
-**全部本地 commit，未 push，未改 main，未触碰主工作树（`feat/capstone-control-plane`）的未提交工作。**
+> **本轮已迁移到 control-plane 基线。** 当前分支 `feat/cross-platform` ｜ 工作树
+> `Flow-worktrees/cross-platform` ｜ 基线 `8e0f43f`（principal 的控制面 checkpoint）。
+> 下面 §0 是本轮迁移记录；§1–§7 是上一轮 `feat/client-crossplatform`（基线 `860bf22`，
+> 工作树 `client-xplatform`）的历史交接，保留作checkpoint，其端口/库名为旧值。
+> **全部本地 commit，未 push，未改 main，未直接集成进主工程分支。**
+
+---
+
+## 0. 本轮：迁移到 control-plane 基线（feat/cross-platform）
+
+### 0.1 迁移方式与 commit 保全
+
+- 用 `git merge --no-ff`（`merge.conflictStyle=zdiff3`）把 `feat/client-crossplatform`
+  的 **11 个逻辑 commit 整体并入** `feat/cross-platform`，合并 commit `1c95e79`
+  （双亲 `8e0f43f` + `74fee8e`）。**11 个 commit 的 SHA/作者/粒度全部经第二父保留**，
+  非一次性 squash。历史分支 `feat/client-crossplatform`（`74fee8e`）原样保留，未删未改。
+- 迁移后本轮新增 commit：`98f02e5`（测试环境隔离）、`95c3e64`（契约变更请求）。
+
+### 0.2 重叠文件与冲突处理决策（语义合并，非机械 ours/theirs）
+
+| 文件 | 决策 |
+| --- | --- |
+| `frontend/src/main.js` | 同时保留 principal 的 `initAuth()` 与我的 `initPwa()`（两条 import 与调用都在）。 |
+| `frontend/src/utils/sfu-client.js` | **整文件取 principal 版**（`--ours`）。该文件属禁改边界，拥有票据刷新 / conn_gen / reconnect 语义。我旧的 `retryNow()` 弃用；`manualReconnect` 改调公开 `reconnect()`（耗尽后一次新尝试并换票）。 |
+| `frontend/src/views/HomePage.vue` | 自动合并：principal 的历史/管理入口 + 已结束会议拒绝，叠加我的 `joinErrorInfo` 入会错误文案。 |
+| `frontend/src/views/MeetingPage.vue` | 共享文件，7 处 hunk 语义合并（我拥有布局/触控/安全区/键盘；principal 拥有 `connHint`/`failureTitle`/`failureDetail` 文案）。详见 §0.3。 |
+| `frontend/vite.config.js` | 共用代理改为 **环境变量可覆盖**（`VITE_API_PROXY`/`VITE_SFU_PROXY`），各会话指向自己的端口；默认值 8080/7100 不变。 |
+
+### 0.3 MeetingPage 关键合并点
+
+- **麦克风诊断统一到 principal 的 `connHint`/`classifyPermission`**：删除我并行引入的
+  `micError` ref 及其全部赋值（避免两套诊断对同一错误给出冲突文案）。`armMicEndedWatch`
+  改用 `problem('device_missing', …)`；`retryMic` 用 `e.diagnostic`。`mediaErrorInfo` 仅保留给屏幕共享。
+- **语音优先**：每个远端 peer 专用 **非静音 `<audio>`**（video 恒 muted）——principal 版缺此，保留我的。
+- **共享停止定格修复**：远端画面 `v-if="stream[0] === sharingPeerId && hasVideo(stream[1])"`，以共享态广播门控。
+- 同时保留 principal 的 `passiveHint` 横幅与我的 `blockedCount` 自动播放横幅。
+- 保留我的 bfcache `pagehide`(persisted→skip leave)/`pageshow`(persisted→resumeLevelCtx) 与
+  带 `Authorization` 的 fetch keepalive leave；保留 principal 的 `joinErrorText` 与票据接线
+  （`joinToken` / `refreshTicket` 经 `meetingStore.reissueTicket`）。
+- `mediaErrors.js` 的 `joinErrorInfo` 网络分支改为委托 principal 的 `classifyApiError`（消除重复诊断）；
+  该函数保留（HomePage 仍用）。
+
+### 0.4 测试环境隔离（commit `98f02e5`）
+
+- **删除 `killPort`**（旧版 SIGKILL 任意监听者，违反协作铁律）。`assertPortFree` 改为占用即抛错退出并报告 PID。
+- 本会话端口：Spring **8180** / SFU **7200** / vite **3100** / preview **4173**，库 **`flow_cross_platform`**。
+  `cleanup` 只回收自己 spawn 的子进程。MySQL(3306)、FireGuard(18080)、其他会话进程均未触碰。
+- `start-backend.sh`：启动隔离 Spring，**固定 JDK17**（本机默认 JDK25 会让 Lombok 不生成 getter/构造器 → 编译失败）。
+- `helpers.js`：**加性** `XPLAT_BACKEND_URL` 覆盖，默认仍 8080（principal 的 e2e 不受影响）；
+  `lib/stack.js` 加载时注入本会话后端地址，xplat probe 均先 require stack 再 require helpers。
+- `startPreview`（vite build + preview）让 PWA 门禁自包含、可复现，无需手动起预览。
+
+### 0.5 新基线验证状态
+
+- **已验证（无需联合后端）**：`npm run build` ✓（含 HistoryPage/AdminPage/mediaErrors chunk）；
+  `node --test connection-diagnostics.test.js public-config.test.js` **6/6 ✓**；SFU `go build` ✓；
+  `flow_cross_platform` schema 完整（admit_seq / conn_gen / media_revoke 均在）；隔离端口空闲。
+- **阻塞项（Task 3 联合矩阵）**：principal 的 `SchemaPatch`（无条件 `ApplicationRunner`）目录白名单
+  只认 `flow_capstone`/`flow_capstone_test`，对 `flow_cross_platform` 抛
+  `IllegalStateException: refusing to patch schema`。隔离 Spring 在 JDK17 下**编译通过、Tomcat 起、
+  上下文刷新、Hikari 连库成功**，仅在该 guard 处失败退出。`backend/**` 非本会话可改，已按契约把
+  **加性一行白名单扩展**请求写入 `docs/collab/changes.md`（commit `95c3e64`），未自行修改后端。
+  该请求被应用前，联合 Spring+SFU 门禁无法运行；harness/端口/schema 均已就绪，应用后即可跑。
 
 ---
 
