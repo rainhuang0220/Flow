@@ -5,6 +5,25 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { fileURLToPath, URL } from 'node:url'
 
+// 开发服务器与生产预览共用同一套代理，保证 preview 是可信的类生产环境（PWA 测试用）
+const proxy = {
+  '/api': {
+    target: 'http://localhost:8080',
+    changeOrigin: true
+  },
+  '/ws': {
+    target: 'ws://localhost:8080',
+    ws: true
+  },
+  // SFU（信令 WebSocket + HTTP API 同端口）：/sfu/ws → ws://localhost:7100/ws
+  '/sfu': {
+    target: 'http://localhost:7100',
+    ws: true,
+    changeOrigin: true,
+    rewrite: (p) => p.replace(/^\/sfu/, '')
+  }
+}
+
 export default defineConfig({
   plugins: [
     vue(),
@@ -25,22 +44,10 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true
-      },
-      '/ws': {
-        target: 'ws://localhost:8080',
-        ws: true
-      },
-      // SFU（信令 WebSocket + HTTP API 同端口）：/sfu/ws → ws://localhost:7100/ws
-      '/sfu': {
-        target: 'http://localhost:7100',
-        ws: true,
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/sfu/, '')
-      }
-    }
+    proxy
+  },
+  preview: {
+    port: 4173,
+    proxy
   }
 })

@@ -21,6 +21,7 @@ import './styles/global.css'
 
 import App from './App.vue'
 import router from './router'
+import { initPwa } from '@/utils/pwa'
 
 const app = createApp(App)
 
@@ -34,5 +35,7 @@ for (const [name, component] of Object.entries(epComponents)) {
 
 app.use(createPinia())
 app.use(router)
+
+initPwa()
 
 app.mount('#app')

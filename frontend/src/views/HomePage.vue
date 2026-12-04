@@ -58,6 +58,16 @@
           未检测到会议服务器（SFU）。请先启动：<code>cd sfu && go run ./cmd/server</code>
         </p>
 
+        <!-- PWA 安装（可选、轻量）：仍是浏览器内核，不是应用商店下载，与"无需下载"定位一致 -->
+        <div v-if="showInstall" class="pwa-install">
+          <button v-if="pwaState.canInstall" class="pwa-btn" @click="onInstall">安装到桌面</button>
+          <span class="pwa-note">
+            <template v-if="pwaState.canInstall">像应用一样打开，仍是浏览器内核</template>
+            <template v-else>点 Safari <b>分享</b> → <b>添加到主屏幕</b>，像应用一样打开</template>
+          </span>
+          <button class="pwa-x" aria-label="关闭安装提示" @click="dismissInstall">✕</button>
+        </div>
+
         <div v-if="recentRooms.length > 0" class="recent">
           <h2 class="recent-title">最近的会议</h2>
           <div
@@ -119,17 +129,27 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
 import { formatRoomId, normalizeRoomId } from '@/utils/roomId'
 import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
+import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
 
 const router = useRouter()
 const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
+
+// PWA 安装提示：未安装、未关闭、且平台支持（Chromium 可一键安装 / iOS 走指引）才出现
+const showInstall = computed(() =>
+  !pwaState.isStandalone && !pwaState.installDismissed && (pwaState.canInstall || pwaState.isIosSafari)
+)
+async function onInstall() {
+  const accepted = await promptInstall()
+  if (accepted) toast.success('已安装到桌面')
+}
 
 const showCreateDialog = ref(false)
 const showCreatePw = ref(false)
@@ -552,6 +572,42 @@ function joinById(roomId) {
   font-size: 11.5px;
   color: var(--text-1);
 }
+
+/* ---- PWA 安装提示（克制：浅色胶囊，可选、可关闭） ---- */
+.pwa-install {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+}
+.pwa-btn {
+  flex-shrink: 0;
+  border: none;
+  background: var(--signal-soft);
+  color: var(--signal);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+.pwa-btn:hover { background: rgba(37, 99, 235, 0.18); }
+.pwa-note { flex: 1; min-width: 0; font-size: 12px; color: var(--text-3); line-height: 1.4; }
+.pwa-note b { color: var(--text-2); font-weight: 600; }
+.pwa-x {
+  flex-shrink: 0;
+  border: none; background: transparent; color: var(--text-3);
+  cursor: pointer; font-size: 12px; padding: 4px 6px; border-radius: 50%;
+  transition: color 0.2s;
+}
+.pwa-x:hover { color: var(--text-1); }
 
 /* ---- 最近会议 ---- */
 .recent { margin-top: 26px; }
