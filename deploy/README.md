@@ -24,9 +24,13 @@ network and from this host's loopback. `/internal` is not routed;
 - `bash` 3.2 or newer, `openssl`, `curl`. For the test scripts also `jq`,
   Node 22.2 or newer and Google Chrome (`deploy/test/e2e-https.js` needs
   `frontend/test/e2e/node_modules`, see its header).
-- Ports 80 and 443 free on the host, plus one UDP port.
+- Ports 80 and 443 free on the host, plus one UDP port. Otherwise
+  `FLOW_HTTP_PORT` and `FLOW_HTTPS_PORT` (below).
 - A fixed address for the host: a DHCP reservation or a static LAN address.
-  When it changes, phones need the new root certificate.
+  `./flow lan` lists the addresses of this computer and marks the one in use.
+  When the address changes anyway: put the new one in `FLOW_SITE_ADDRESS` and
+  `SFU_NAT_IPS`, run `./flow up`. The root certificate stays (it is in the
+  `caddy-data` volume), so phones install nothing again.
 
 ## Quick start (LAN)
 
@@ -45,8 +49,8 @@ SFU_NAT_IPS=192.168.1.50          # the address browsers send UDP to
 ```sh
 ./flow check             # validates .env, Docker and port conflicts
 ./flow up --build        # builds the four images, starts, waits for health
-./flow status            # four times "running healthy" and the edge check
-./flow ca                # exports flow-root.crt and prints its fingerprint
+./flow status            # four times "running healthy", the edge check, the disk
+./flow ca                # exports flow-root.crt and prints its two hashes
 ```
 
 The first build takes a few minutes (Maven, npm, Go). Later starts take
@@ -63,27 +67,32 @@ Chrome and Safari only open a microphone and camera on a secure context.
 `https://` with the LAN certificate is not trusted until the root is installed
 on that device. Without it the page does not open at all.
 
-**Android (Chrome)**
+**Compare before installing.** The file is downloaded over plain HTTP, and a
+root certificate that gets installed trusts its issuer for every HTTPS site
+the device opens. `./flow ca` prints two values: the SHA-256 of the
+certificate and the SHA-256 of the file, which is what the download contains.
+Compare the second with the file on the device; install only when they are
+equal, and stop when they differ.
 
-1. Open `http://192.168.1.50/flow-root.crt` in Chrome. The file downloads.
-2. Settings > Security > Encryption & credentials > Install a certificate >
-   CA certificate > "Install anyway" > pick the downloaded file.
-3. Open `https://192.168.1.50`. The padlock shows the certificate from Flow's
-   local CA. Allow the microphone and camera when asked.
-   The path differs by vendor: search Settings for "CA certificate".
+| Device | Compare | Install |
+| --- | --- | --- |
+| Android (Chrome) | a hash app, or copy the file to the host over USB and run `./flow ca --verify FILE` there | Settings > Security > Encryption & credentials > Install a certificate > CA certificate > "Install anyway" > the downloaded file. The path differs by vendor: search Settings for "CA certificate" |
+| iPhone, iPad (Safari) | copy the file to the host over USB, `./flow ca --verify FILE` | Settings > Profile Downloaded > Install. Then Settings > General > About > Certificate Trust Settings > enable the Flow root under "Enable Full Trust for Root Certificates". Safari does not trust the profile until this is on |
+| Windows (Edge, Chrome) | `certutil -hashfile flow-root.crt SHA256` | double-click the file, Install Certificate, Current user, "Place all certificates in the following store", Trusted Root Certification Authorities |
+| macOS (Safari, Chrome) | `shasum -a 256 ~/Downloads/flow-root.crt` | `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain flow-root.crt`, or double-click it and set Trust to "Always Trust" in Keychain Access |
 
-**iPhone (Safari)**
+Firefox keeps its own certificate store on every platform: Settings >
+Privacy & Security > Certificates > View Certificates > Authorities > Import,
+and tick "Trust this CA to identify websites". On Android that menu is
+hidden by default: use Chrome there for the test.
 
-1. Open `http://192.168.1.50/flow-root.crt` in Safari. Allow the download.
-2. Settings > Profile Downloaded > Install. Enter the passcode.
-3. Settings > General > About > Certificate Trust Settings > enable
-   "flow.local" under "Enable Full Trust for Root Certificates".
-   Safari does not trust the profile until this is on.
-4. Open `https://192.168.1.50` and allow the microphone and camera.
+Then open `https://192.168.1.50`: the browser shows a lock, and asks for the
+microphone and camera when the page needs them.
 
-**macOS**: double-click `flow-root.crt`, add it to the System keychain, set it
-to "Always Trust". **Firefox** keeps its own store: set
-`security.enterprise_roots.enabled` to `true` in `about:config`.
+`deploy/test/device-checklist.md` has the full procedure for real devices:
+finding the address, the certificate steps, a call between a phone and a
+computer with what to record, what is different on Docker Desktop for Mac and
+Windows, and a table of symptoms.
 
 A device that cannot install the certificate (a locked phone, a guest) needs
 the public mode below.
@@ -107,7 +116,10 @@ changed are recreated. MySQL data and the certificate survive.
 | Key | Meaning |
 | --- | --- |
 | `FLOW_SITE_ADDRESS` | IPv4 or DNS name the browsers use, without scheme. Add `:8443` when 443 is taken, with `FLOW_HTTPS_PORT=8443` |
+| `FLOW_HTTP_PORT`, `FLOW_HTTPS_PORT` | host ports of the edge, default 80 and 443 |
 | `FLOW_EDGE_MODE` | `lan` (own CA, default) or `public` (Let's Encrypt) |
+| `FLOW_REGISTER_CIDRS` | empty: everyone who reaches the site can register (the default). Otherwise the networks the edge lets register; see "Who may register" |
+| `FLOW_MYSQL_PERFORMANCE_SCHEMA` | `on` (default) or `off`: about 270 MiB less memory for MySQL; see "Memory on a small host" |
 | `SFU_NAT_IPS` | IPv4 that receives the SFU's UDP port |
 | `SFU_UDP_MUX_PORT` | one UDP port for all media, default 50000 |
 | `SFU_UDP_PORT_MIN` / `MAX` | a range instead; leave `SFU_UDP_MUX_PORT` empty |
@@ -128,6 +140,104 @@ SFU_UDP_PORT_MAX=50100
 `./flow up` then includes `deploy/compose.udp-range.yml`, which publishes
 every port of the range as itself and disables the mux. The SFU advertises
 the port it listens on, so a host port must never differ from it.
+
+### A port other than 80 and 443
+
+```dotenv
+FLOW_SITE_ADDRESS=192.168.1.50:8443
+FLOW_HTTPS_PORT=8443
+FLOW_HTTP_PORT=8080
+```
+
+Caddy listens on the standard ports of its container and Docker maps the host
+ports to them. `FLOW_SITE_ADDRESS` carries the HTTPS port, because that is
+the address the browsers open. Port `FLOW_HTTP_PORT` then serves two things
+only: the root certificate download and a redirect to `https://` on
+`FLOW_HTTPS_PORT`. Verified on this machine with `28443`, on LAN mode.
+
+Public mode: Let's Encrypt reaches this host on port 80 and 443 of its public
+address, so other ports go with a port forward on the router or firewall,
+from the public 80 and 443 to `FLOW_HTTP_PORT` and `FLOW_HTTPS_PORT`. The
+edge then redirects to the address with its port. This path was validated
+(`caddy validate`) and run with an internal certificate in place of Let's
+Encrypt; it was not run against Let's Encrypt.
+
+### Who may register
+
+Registration is open: anyone who can open the site can create an account.
+There is no invitation or confirmation step. On a LAN that is often what is
+wanted. To close it to some networks:
+
+```dotenv
+FLOW_REGISTER_CIDRS=192.168.1.0/24,10.0.0.0/8
+```
+
+The edge answers `/api/auth/register` with 403 for every client outside those
+networks and does not forward the request; login, joining a meeting and the
+other paths are not affected. Addresses or CIDR blocks, comma separated,
+without spaces.
+
+Two limits of this switch:
+
+- It works where the edge sees the real client address, which is a Linux
+  host (not tested here, there being no Linux machine). On Docker Desktop
+  for Mac and Windows Docker's forward into the VM
+  replaces the address: every connection from the computer reached the edge
+  from one internal address in the test here, and no second device was
+  tried, so do not rely on the list there.
+- On a public host it says nothing useful: whoever may register comes from
+  anywhere. Closing registration there is a server setting that the
+  deployment cannot add; the request is in `docs/collab/changes.md`.
+
+### What is exposed
+
+| Path or port | From the network | Notes |
+| --- | --- | --- |
+| 80 tcp | everywhere | root certificate download (LAN), redirect to HTTPS |
+| 443 tcp | everywhere | the app, `/api/*`, `/sfu/ws`, `/sfu/health` |
+| the UDP port | everywhere | media to the SFU; no other service on it |
+| 3307, 8280, 7300 tcp | `127.0.0.1` of the host only | MySQL, Spring, the SFU for backups and debugging |
+| `/sfu/*` other than `/sfu/ws` and `/sfu/health` | 404 at the edge | the SFU's demo page and its own API are not routed |
+| `/sfu/internal/*`, `/internal/*` | not routed | reachable only from the compose network, with the internal token |
+| Coturn (profile `turn`) | the host's network | opt-in, see TURN |
+
+The same in public mode, where "everywhere" is the internet: the host
+firewall has to let through 80, 443 and the UDP port (plus TURN when used)
+and nothing else; MySQL, Spring and the SFU are published on loopback only,
+also there.
+
+Logs: the access log keeps the method, path, status, client address and user
+agent. The admission ticket of `/sfu/ws` is a query value and is replaced by
+`REDACTED`; Authorization, Cookie, Referer and `X-Flow-Internal` are dropped
+from the access log and from the error log. Service logs print none of the
+secrets of `.env`. Container logs rotate at 10 MiB times 5 files per service.
+
+Files: `.env` and `flow-root.crt` are written with mode 600 and are not in
+git; `./flow check` sets `.env` to 600 when a copy by hand has other
+permissions. `deploy/backups/` is 700 with files of 600: a dump holds every
+password hash, the certificate archive holds the CA's private key, and the
+copy of `.env` holds every secret. Keep backups where only the operator
+reads them, and treat a lost copy of the CA key or of `.env` as a reason to
+start over with new ones (remove the `caddy-data` volume and have the phones
+install the new root).
+
+### Memory on a small host
+
+The four services take about 0.7 GiB at rest on arm64, most of it MySQL
+(about 450 MiB) and Spring (about 270 MiB) under `docker stats`; the
+measurements are in `docs/deployment.md`. On a small host:
+
+```dotenv
+FLOW_MYSQL_PERFORMANCE_SCHEMA=off
+```
+
+saves about 250 MiB of MySQL's resident memory (444 MiB down to 200 MiB
+in the measurement on this deployment). It turns off MySQL's
+instrumentation: transactions, backups and restores are unaffected; the
+`sys` schema views and the statement history are empty. Nothing else was
+changed to save memory: the Spring options that were measured saved about
+35 MiB for a slower start, which is not worth it by default. No container has
+a memory limit, so the limit is the host's (on Docker Desktop, the VM's).
 
 ## TURN
 
@@ -172,39 +282,93 @@ refused with 401.
 
 | Command | Does |
 | --- | --- |
-| `./flow status`, `./flow ps` | container health and an HTTPS check of the edge |
-| `./flow logs [service] [-f]` | logs of one service or all |
+| `./flow check` | validates `.env`, Docker and port conflicts, and starts nothing. A wrong value is named with its key |
+| `./flow status` | container health, an HTTPS check of the edge, what Docker uses on this disk and what is free |
+| `./flow ps` | the containers with state, CPU and memory |
+| `./flow logs [service] [-f]` | the last 200 lines of one service or of all |
 | `./flow restart [service]` | restart one service or all |
 | `./flow stop`, `./flow up` | stop; start again (data kept) |
 | `./flow build` | build the images without starting anything |
-| `./flow down` | remove containers, keep volumes (data and certificate) |
-| `./flow backup` | `backups/flow-<stamp>.sql.gz` |
-| `./flow restore FILE` | replaces the database from a dump; asks first |
-| `./flow upgrade --build` | dump, rebuild from this checkout, roll with a health gate |
-| `./flow upgrade --pull` | same with `FLOW_IMAGE_PREFIX` / `FLOW_IMAGE_TAG` images |
+| `./flow down` | remove containers, keep volumes (data and certificates) |
+| `./flow lan` | the addresses of this computer against `.env`, the firewall state, and whether the site answers from here |
+| `./flow access [N]` | the last N requests that reached the edge, 20 by default; ticket values are removed |
+| `./flow traffic` | what the SFU reports, and the bytes per second it received and sent over five seconds |
+| `./flow ca`, `./flow ca --verify FILE` | export the LAN root with its two hashes; check a copy a device downloaded |
+| `./flow backup` | `backups/flow-<stamp>.sql.gz`, `backups/flow-<stamp>.caddy-data.tar.gz` and `backups/flow-<stamp>.env`: the database, the certificates and the configuration, readable by this user only |
+| `./flow restore FILE` | replaces the database from a dump, or the certificates from a certificate archive; asks first, and `--yes` answers the question where there is no terminal |
+| `./flow upgrade --build`, `./flow upgrade --pull` | dump, rebuild or pull the images, start behind a health gate |
+| `./flow rollback backups/upgrade-<stamp>.txt` | back to the images an upgrade replaced |
 
 A container whose process exits is restarted by Docker. A container that
 you stop or kill stays stopped until `./flow up` or `./flow restart`.
 
+### Restore, and another machine
+
+`./flow restore backups/flow-<stamp>.sql.gz` replaces the database from a
+dump; `./flow restore backups/flow-<stamp>.caddy-data.tar.gz` replaces the
+certificates. Both ask first. After the second one, phones need the root of
+that backup: the one they have when it is this deployment's own backup.
+
+On another machine, from the three files of one backup:
+
+1. Install Docker, check out the repository, `cd deploy`, and copy
+   `flow-<stamp>.env` to `deploy/.env` (`chmod 600 deploy/.env`).
+2. `./flow check && ./flow up --build`. The empty volumes start with a new
+   database and a new root.
+3. `./flow restore` the dump, then the certificate archive.
+
+The database, the root and the secrets are then those of the backup: phones
+that have that root installed need nothing, and logged-in users stay
+logged in.
+
+This was exercised on this machine as the same sequence after
+`docker compose down -v`, and not on a second machine.
+
+A port in use ends `./flow up`, `./flow upgrade` and `./flow rollback` before
+anything is started ("Nothing was started") and names who holds the port.
+Nothing is ever stopped for it. When Docker is not installed or not running,
+the command says so and starts nothing.
+
+Over a long run: each service's log is at most 10 MiB times 5 files, about
+50 MiB per service; `./flow backup` files stay in `deploy/backups/` until you
+delete or move them; the database grows with the meetings recorded. No
+container has a memory limit, so the host's memory (on Docker Desktop, the
+VM's) is the limit. `./flow status` prints what Docker uses on this disk and
+what is left.
+
 ### Upgrade and rollback
 
-1. `./flow upgrade --build` (or `--pull`) backs up the database first and
-   writes `deploy/backups/upgrade-<stamp>.txt` with the image tags and IDs
-   it replaces.
-2. If the new version is unhealthy, `./flow up` reports which service failed
-   and prints its last log lines.
-3. Roll back to the previous version: with published images set
-   `FLOW_IMAGE_TAG` to the earlier tag and run `./flow up`, no build; with a
-   local build check out the earlier commit and run `./flow up --build`. Then
-   log in again if `JWT_SECRET` changed in between.
-4. Only when the old code cannot read the new database, `./flow restore`
-   the dump made before the upgrade. Everything written since is lost.
+1. `./flow upgrade --build` (or `--pull`) checks the configuration and the
+   ports, backs up the database and the certificates, and writes
+   `deploy/backups/upgrade-<stamp>.txt` with the images it replaces.
+2. It rebuilds or pulls, and starts the new version behind a health gate.
+   When a service does not become healthy it prints that service's last log
+   lines and the record to roll back to.
+3. `./flow rollback backups/upgrade-<stamp>.txt` puts the recorded images back
+   and starts them behind the same health gate. With a local build it checks
+   afterwards that every container runs the recorded image.
 
-A rollback by tag was exercised here: all four containers came back on the
-image IDs recorded before the upgrade.
+What a rollback does not do:
 
-Schema changes are additive and run on start: Spring adds missing columns
-only to the database named in `FLOW_SCHEMA_CATALOGS`.
+- The database and the certificates stay as the new version left them.
+  `./flow restore backups/flow-<stamp>.sql.gz` brings back the dump made
+  before the upgrade; everything written since is lost. Do it only when the
+  old version cannot read the newer database. Schema changes are additive
+  and run on start: Spring adds missing columns only to the database named
+  in `DB_NAME`.
+- A local build is rolled back to the images the upgrade kept under a
+  second tag, `flow/<service>:prev-local-<stamp>`. They stay until the next
+  successful upgrade removes them. Without them the old images are gone:
+  a rebuild under the same tag deletes the previous image on Docker with the
+  containerd image store (Docker Desktop). A record whose kept images were
+  removed (`docker image prune`, another machine) cannot be rolled back:
+  check out the earlier commit and run `./flow up --build` instead.
+- Images from a registry are rolled back by tag. A release whose tag was
+  pushed again cannot be rolled back to its earlier images.
+- When `JWT_SECRET` changed in between, everybody logs in again.
+
+Rolling back was exercised here after an upgrade: web came back on the
+recorded image and the stack was healthy.
 
 ## Troubleshooting
 
@@ -214,15 +378,18 @@ certificate from `flow-root.crt`.
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Phone shows "Your connection is not private" | The root certificate is not installed on that device. `./flow ca`, then the steps above. The fingerprint on the screen must match `./flow ca` |
-| `https://` worked, now the same phone refuses | The site address changed or the `caddy-data` volume was removed: the root changed. Install `flow-root.crt` again |
-| Page opens, meeting stays "connecting" | UDP to the SFU is blocked. Check `SFU_NAT_IPS` and that the UDP port reaches this host. `node test/e2e-https.js` tells whether media flows from this computer; on a public host add TURN |
+| Phone shows "Your connection is not private" | The root certificate is not installed on that device, or the device got another one. `./flow ca` prints two hashes; compare them with the file on the device before installing |
+| `https://` worked, now the same phone refuses | The `caddy-data` volume was lost or replaced: `docker compose down -v`, or a restore from the certificate archive of another installation. The root is another one now; install `flow-root.crt` again. A change of the site address alone does not change the root |
+| Another device cannot open the site | `./flow lan` tells whether `FLOW_SITE_ADDRESS` is an address of this computer and whether the site answers from here. Then sections 1 and 6 of `deploy/test/device-checklist.md`: same network, no client isolation on the access point, no VPN on the phone |
+| Registration answers 403 | `FLOW_REGISTER_CIDRS` is set and the edge sees the device outside those networks. On Docker Desktop every device shows the same internal address: allow that one, or leave the key empty |
+| Page opens, meeting stays "connecting" | UDP to the SFU is blocked. With the phone in the room, `./flow traffic`: received bytes stay at zero when its UDP does not reach `SFU_UDP_MUX_PORT` on `SFU_NAT_IPS`. `node test/e2e-https.js` tells whether media flows from this computer; on a public host add TURN |
 | Meeting works on the LAN, not from a phone on cellular | That network needs a relay: see TURN above. With the profile on, `node test/turn-check.js` says whether Coturn answers at the address in `FLOW_TURN_URLS` |
-| `./flow up` ends with "some services did not become healthy" | It prints the last log lines of each failed service. Fix the cause and run `./flow up` again; after `./flow upgrade`, roll back by image tag as described above |
-| `./flow check` says a port is in use | 80, 443, the UDP port or a loopback port is taken. Change `FLOW_HTTP_PORT`, `FLOW_HTTPS_PORT`, `SFU_UDP_MUX_PORT`, `FLOW_MYSQL_HOST_PORT`, `FLOW_SPRING_HOST_PORT` or `FLOW_SFU_HOST_PORT` |
-| Edge is down | `./flow logs web`, `curl -sS http://127.0.0.1:8280/api/health` and `curl -sS http://127.0.0.1:7300/health` from this host tell whether Spring and the SFU are up behind it |
+| `./flow up` ends with "some services did not become healthy" | It prints the last log lines of each failed service. Fix the cause and run `./flow up` again; after `./flow upgrade`, `./flow rollback backups/upgrade-<stamp>.txt` |
+| `./flow up` says a port "is in use by" something | 80, 443, the UDP port or a loopback port is taken, and the message names what holds it. Nothing was started and nothing was stopped: stop the other program yourself, or change the port in `.env` (`FLOW_HTTP_PORT`, `FLOW_HTTPS_PORT`, `SFU_UDP_MUX_PORT`, `FLOW_MYSQL_HOST_PORT`, `FLOW_SPRING_HOST_PORT`, `FLOW_SFU_HOST_PORT`) |
+| "docker is not installed" or "docker is not reachable" | Start Docker Desktop, or `systemctl start docker` on Linux, and run the command again. Nothing was started |
+| `./flow check` names a key | The value does not fit that key, and the message says what it needs. Put a fitting value in `.env` and run `./flow up` |
+| Edge is down | `./flow logs web`, `./flow access`, `curl -sS http://127.0.0.1:8280/api/health` and `curl -sS http://127.0.0.1:7300/health` from this host tell whether Spring and the SFU are up behind it |
 | Spring unhealthy | Read `./flow logs spring`. Usually a changed secret, or a database that Spring refuses to patch |
-| Everything unhealthy after a change in `.env` | `./flow check` prints the failing key. Revert it and `./flow up` |
 
 The client connection codes are listed in `docs/product/acceptance-matrix.md`.
 
@@ -237,7 +404,8 @@ The client connection codes are listed in `docs/product/acceptance-matrix.md`.
 | `deploy/Caddyfile.lan`, `deploy/Caddyfile.public` | the edge |
 | `deploy/web`, `deploy/spring`, `deploy/sfu`, `deploy/mysql`, `deploy/turn` | Dockerfiles and the SFU health probe, the TURN entrypoint |
 | `deploy/turn/turnserver.conf.example` | Coturn outside Docker |
-| `deploy/test/acceptance.sh` | boots the stack and checks everything on this page except a real call; about four minutes, `--teardown` stops the stack at the end |
+| `deploy/test/acceptance.sh` | boots the stack and checks everything on this page except a real call; `--teardown` stops the stack at the end. It restarts the stack and changes `.env` for a while; the operator's file comes back at the end |
+| `deploy/test/device-checklist.md` | the procedure for real devices: the address, the certificate, a call, and what the symptoms mean |
 | `deploy/test/e2e-https.js` | two Chrome windows in a real call over HTTPS |
 | `deploy/test/turn-check.js` | a TURN allocation with a credential Spring minted, and whether the relay is reachable |
 | `.github/workflows/ci.yml`, `release.yml` | tests, an image build on amd64, release images for amd64 and arm64 |
@@ -251,22 +419,44 @@ Verified on one machine (macOS arm64, Docker Desktop 29.3, Compose 5.1). The
 commands, numbers and evidence files are in `docs/deployment.md`:
 
 - `deploy/test/acceptance.sh`: boot through `./flow up --build`, the LAN
-  certificate and its download, the edge, port isolation, register, login and
-  admin, log hygiene, persistence over `down`/`up`, restart recovery, backup
-  and restore, a UDP port change and a UDP range, TURN with a weak and a
-  strong secret, `./flow upgrade --build`, resource usage.
+  certificate with its fingerprints and a chain that names the site, trust
+  being required, the edge, port isolation, register, login and admin, log
+  hygiene in the access log and in the error log, persistence over
+  `down`/`up`, restart recovery, backup and restore of the database and of
+  the certificate volume, a full restore after every volume was removed, a
+  site address change with another HTTPS port, registration restricted by
+  network, a UDP port change and a UDP range, TURN with a weak and a strong
+  secret, `./flow upgrade --build` and `./flow rollback`, resource usage.
 - `deploy/test/e2e-https.js`: a call between two Chrome windows over HTTPS
   with media flowing to the published UDP port, with one port and with a
   range.
-- A rollback by image tag, and the TURN credential handshake inside Docker.
-- A build from a clean export of the branch: no untracked file is needed, and
-  the images have the layers of the running stack.
+- On Docker Desktop for Mac, UDP reaches the SFU's published port from this
+  computer.
+- All five images build for amd64 and arm64: the SFU from the usual
+  registries; the other four from mirror registries with only the base image
+  lines changed, because `auth.docker.io` did not answer from this network.
+- The configuration errors of `./flow check`: a wrong value, a weak TURN
+  secret, a port in use, Docker not running.
+- MySQL's memory with and without the performance schema, on this
+  deployment: 444 MiB and 200 MiB.
 
-Not verified: a public certificate on a real host, a call between two
-physical networks, the TURN relay at an address phones can reach, the
-certificate steps on a physical Android or iPhone, images for amd64, and the
-GitHub workflows on GitHub. The configuration for those is in this directory;
-the boundary is stated in `docs/deployment.md`.
+Not verified:
+
+- A public certificate on a real host, and Let's Encrypt.
+- A call between two physical devices. Both browsers of the call test were
+  on this computer; that another device reaches this computer's address is
+  not verified. `deploy/test/device-checklist.md` is for that.
+- The client address the edge logs when another device connects: every
+  request from this computer showed one address, that of Docker Desktop's
+  forward.
+- The TURN relay at an address phones can reach.
+- The certificate steps on a physical Android or Windows device; anything
+  on an iPhone.
+- Images running on amd64, and the GitHub workflows on GitHub.
+
+The configuration for those is in this directory; the boundary is stated in
+`docs/deployment.md`.
 
 A healthy HTTP check is not a WebRTC check. `./flow status` says the edge
-answers; `deploy/test/e2e-https.js` is what proves media flows.
+answers; `deploy/test/e2e-https.js` is what proves media flows, from this
+computer.
