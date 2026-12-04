@@ -1,0 +1,51 @@
+Branch: feat/capstone-control-plane
+Parent before this commit: 8e0f43f
+Date: 2026-12-04
+
+Cause
+The failing run (docs/capstone/evidence/simulcast/current-layer-3.log) pumped
+ridID=3. The answer in that log puts repaired-rtp-stream-id on extmap 3 and
+rtp-stream-id on extmap 2. The passing run pumped ridID=2. pion writes
+a=extmap from a Go map, so the repair line can come first. The pump matched
+the substring "rtp-stream-id", stamped the repair id into every layer, and
+pion classified the SSRC as RTX (receiveForRtx) without firing OnTrack.
+ICE and DTLS had already reached connected. LayerCount stayed 0.
+
+Red check, before the parser change:
+  cd sfu && GOTOOLCHAIN=local go test ./test -run TestExtmapIDMatchesRIDNotRepairStream -count=1 -timeout 30s -v
+  rtp-stream-id id = 3, want 2
+  exit 1
+
+Repeat after the exact-URI match:
+  cd sfu && GOTOOLCHAIN=local go test ./test -run 'TestExtmapIDMatchesRIDNotRepairStream|TestSimulcastLayerForward' -count=20 -timeout 240s -v
+  TestSimulcastLayerForward 20/20, each ridID=2, durations 0.09s to 0.12s
+  package ok in 2.813s, exit 0
+
+Full module, same tree, count=1:
+  cd sfu && GOTOOLCHAIN=local go test ./... -count=1 -timeout 420s
+  internal/admission 1.384s
+  internal/config 0.830s
+  internal/ice 1.892s
+  test 5.784s
+  exit 0
+
+Audio mesh baseline on this tree (in-process, no public port). Not an
+algorithm change. Delivery is against packets sent inside the window.
+
+  go run ./cmd/loadtest -n 8 -dur 10
+  joined 8/8 in 222ms, mesh 56/56, delivery 100.00% (28000/28000)
+  jitter RMS vs 20ms: mean 0.391ms max 0.464ms
+  goroutines baseline 1, steady 612, final 2
+  result PASS
+
+  go run ./cmd/loadtest -n 20 -dur 10
+  joined 20/20 in 559ms, mesh 380/380, delivery 100.01% (190019/190000)
+  jitter RMS vs 20ms: mean 1.431ms max 1.846ms
+  goroutines baseline 1, steady 2004, final 2
+  result PASS
+
+The extra 19 packets at n=20 are in-flight packets counted after the window
+opened. Per-publisher delivery of the counted send window is 100% except
+one publisher at 9519/9500.
+
+No signaling or deployment contract change.
