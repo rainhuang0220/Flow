@@ -697,7 +697,9 @@ cmd_upgrade() {
   [ "$build" = 1 ] && [ "$pull" = 1 ] && fail "--build and --pull are alternatives"
   tag=$(env_value FLOW_IMAGE_TAG); tag=${tag:-local}
   prefix=$(env_value FLOW_IMAGE_PREFIX); prefix=${prefix:-flow}
-  [ "$pull" != 1 ] || [ "$prefix" != flow ] || fail "FLOW_IMAGE_PREFIX is flow, the local build prefix. Set it to ghcr.io/<owner>/flow and FLOW_IMAGE_TAG to pull release images."
+  if [ "$pull" = 1 ] && local_prefix "$prefix"; then
+    fail "FLOW_IMAGE_PREFIX is a local name ($prefix). Set it to ghcr.io/<owner>/flow and FLOW_IMAGE_TAG to pull release images."
+  fi
   STRICT_PORTS=1
   check
   retire_turn
@@ -713,7 +715,7 @@ cmd_upgrade() {
     docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | { grep "^$prefix/[^:]*:$tag " || true; }
   } > "backups/upgrade-$stamp.txt"
   note "the previous images are recorded in backups/upgrade-$stamp.txt"
-  if [ "$build" = 1 ] || { [ "$prefix" = flow ] && [ "$pull" != 1 ]; }; then
+  if [ "$build" = 1 ] || { local_prefix "$prefix" && [ "$pull" != 1 ]; }; then
     keep_previous "$prefix" "$tag" "$stamp" || fail "nothing was built"
   fi
   if compose ps --status running -q mysql | grep -q .; then
@@ -722,7 +724,7 @@ cmd_upgrade() {
     note "mysql is not running, no backup was made"
   fi
   # Local images (the default prefix) are rebuilt; registry images are pulled.
-  if [ "$build" = 1 ] || { [ "$prefix" = flow ] && [ "$pull" != 1 ]; }; then
+  if [ "$build" = 1 ] || { local_prefix "$prefix" && [ "$pull" != 1 ]; }; then
     compose build
   else
     compose pull
@@ -732,6 +734,14 @@ cmd_upgrade() {
   status
   note "not healthy, or a problem with this version: ./flow rollback backups/upgrade-$stamp.txt"
   note "  that puts the previous images back; data stays. ./flow restore backups/flow-$stamp.sql.gz only when the old version cannot read the newer database"
+}
+
+# A name with no registry host: flow, flow-accept. ghcr.io/owner/flow is not.
+local_prefix() {
+  case "$1" in
+    */* | *.*) return 1 ;;
+    *) return 0 ;;
+  esac
 }
 
 # The images of the record, each also under prefix/service:prev-TAG-STAMP. The
@@ -782,7 +792,7 @@ cmd_rollback() {
   [ -n "$prefix" ] && [ -n "$tag" ] || fail "$record does not name the images it replaced"
   STRICT_PORTS=1
   check
-  if [ "$prefix" = flow ]; then
+  if local_prefix "$prefix"; then
     # Every image of the record has to be there before anything is tagged.
     lines=$(grep "^$prefix/" "$record" || true)
     [ -n "$lines" ] || fail "$record lists no $prefix/ images"
@@ -812,7 +822,7 @@ cmd_rollback() {
   fi
   retire_turn
   compose up -d --remove-orphans --wait --wait-timeout 300 || roll_failed
-  if [ "$prefix" = flow ]; then
+  if local_prefix "$prefix"; then
     # The containers have to run exactly the images of the record.
     local svc cid running
     for i in "${!images[@]}"; do
