@@ -4,7 +4,7 @@
  * 默认：布局矩阵 {chromium, webkit} × {desktop 1280×900, mobile 390×844,
  *       tablet 820×1180, landscape 844×390} + 双引擎媒体门禁（真 WebRTC/SFU）。
  * --full：追加 Chromium 专项门禁（触控批注 / 诊断 / PWA / 离开 / 重连 /
- *       共享音频 / 自动播放拦截 / 设备切换）。
+ *       共享音频 / 共享停止定格 / 自动播放拦截 / 设备切换）。
  *
  * 栈只起一次，各 probe 复用 :7100/:3000（backend :8080 需已启动）。
  * 证据：evidence/matrix.json（逐格 pass/exit/token/耗时/输出尾）。exit 0 = 全过。
@@ -56,6 +56,7 @@ const FULL_CELLS = [
   ["leave", "probes/probe-leave.js", "LEAVE_PASS", "1280x900"],
   ["reconnect", "probes/probe-reconnect.js", "RECONNECT_PASS", "1280x900"],
   ["share-audio", "probes/probe-share-audio.js", "SHARE_AUDIO_PASS", "1280x900"],
+  ["share-stop", "probes/probe-share-stop.js", "SHARE_STOP_PASS", "1280x900"],
   ["autoplay-block", "probes/probe-autoplay-block.js", "AUTOPLAY_BLOCK_PASS", "1280x900"],
   ["device", "probes/probe-device.js", "DEVICE_PASS", "1280x900"],
 ].map(([name, script, token, size]) => ({ name: `gate/${name}`, engine: "chromium", size, kind: "gate", script, args: [], token }));

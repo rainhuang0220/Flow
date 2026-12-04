@@ -12,7 +12,7 @@
 | 尺寸 | desktop 1280×900、mobile 390×844、tablet 820×1180、landscape 844×390 |
 | 媒体 | 双端 PC connected、inbound 音频字节增长、outbound>0、**可听输出元件**（非仅 RTP 字节） |
 | 布局 | 无横向溢出、控制坞在视口内、触控目标 ≥44px、抽屉开合在视口内、诊断面板渲染 |
-| 专项 | 触控批注 / 底栏拖拽、连接诊断、PWA、离开（keepalive）、重连、共享音频、自动播放拦截、设备切换 |
+| 专项 | 触控批注 / 底栏拖拽、连接诊断、PWA、离开（keepalive）、重连、共享音频、共享停止定格、自动播放拦截、设备切换 |
 
 ## 前置
 
@@ -27,7 +27,7 @@
 
 ```bash
 npm test            # 跨浏览器×跨尺寸布局矩阵(8) + 双引擎媒体门禁(2)
-npm run test:full   # 追加 9 项 Chromium 专项门禁（共 19 格）
+npm run test:full   # 追加 10 项 Chromium 专项门禁（共 20 格）
 npm run media       # 仅 Chromium 媒体门禁
 npm run media:webkit# 仅 WebKit 媒体门禁
 npm run probe:touch # 单项专项（其余见 package.json scripts）

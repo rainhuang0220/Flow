@@ -106,7 +106,9 @@
           role="figure"
           :aria-label="`${getParticipantName(stream[0])}的共享画面`"
         >
-          <video v-if="hasVideo(stream[1])" :ref="videoRefFor(stream[0])" autoplay playsinline :muted="true"></video>
+          <!-- 画面只在对方正在共享时渲染：SFU 停止转发后远端视频轨仍保持 live（不 ended），
+               单看轨道存在会留下定格末帧的磁贴。共享态以 sharingPeerId 广播为准（无摄像头，远端视频即共享）。 -->
+          <video v-if="stream[0] === sharingPeerId && hasVideo(stream[1])" :ref="videoRefFor(stream[0])" autoplay playsinline :muted="true"></video>
           <div v-else class="fallback">
             <span class="avatar">{{ avatarChar(getParticipantName(stream[0])) }}</span>
           </div>

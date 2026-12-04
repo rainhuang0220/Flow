@@ -15,6 +15,7 @@
     "probe:reconnect": "node probes/probe-reconnect.js",
     "probe:leave": "node probes/probe-leave.js",
     "probe:share": "node probes/probe-share-audio.js",
+    "probe:share-stop": "node probes/probe-share-stop.js",
     "probe:autoplay": "node probes/probe-autoplay-block.js",
     "probe:device": "node probes/probe-device.js"
   },
