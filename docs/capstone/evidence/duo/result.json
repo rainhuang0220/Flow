@@ -1,0 +1,209 @@
+{
+  "origin": "http://127.0.0.1:60456",
+  "steps": [
+    {
+      "step": "logged-in",
+      "at": "2026-12-03T18:39:50.655Z",
+      "username": "hmx7wg2n3"
+    },
+    {
+      "step": "logged-in",
+      "at": "2026-12-03T18:39:51.905Z",
+      "username": "gmx7wg2n3"
+    },
+    {
+      "step": "host-joined",
+      "at": "2026-12-03T18:39:52.326Z",
+      "room": "626128038"
+    },
+    {
+      "step": "transcription-hidden",
+      "at": "2026-12-03T18:39:52.434Z"
+    },
+    {
+      "step": "wrong-password-rejected",
+      "at": "2026-12-03T18:39:53.406Z"
+    },
+    {
+      "step": "guest-joined",
+      "at": "2026-12-03T18:39:53.507Z"
+    },
+    {
+      "step": "count-two",
+      "at": "2026-12-03T18:39:53.653Z"
+    },
+    {
+      "step": "audio-rtp-grew",
+      "at": "2026-12-03T18:39:56.160Z",
+      "host": [
+        0,
+        5839
+      ],
+      "guest": [
+        0,
+        6247
+      ]
+    },
+    {
+      "step": "mute-unmute",
+      "at": "2026-12-03T18:39:56.193Z"
+    },
+    {
+      "step": "screen-video-received",
+      "at": "2026-12-03T18:39:56.404Z",
+      "bytes": 640
+    },
+    {
+      "step": "annotation-synced",
+      "at": "2026-12-03T18:39:57.099Z"
+    },
+    {
+      "step": "reconnect-banner",
+      "at": "2026-12-03T18:39:57.244Z"
+    },
+    {
+      "step": "reconnected",
+      "at": "2026-12-03T18:39:58.320Z",
+      "before": "1\t0",
+      "after": "2\t1"
+    },
+    {
+      "step": "host-migrated",
+      "at": "2026-12-03T18:39:59.287Z",
+      "host": "gmx7wg2n3"
+    },
+    {
+      "step": "meeting-ended",
+      "at": "2026-12-03T18:39:59.587Z",
+      "sockets": 0,
+      "status": "0",
+      "sfu": 404
+    },
+    {
+      "step": "room-number-rejected",
+      "at": "2026-12-03T18:40:00.211Z"
+    },
+    {
+      "step": "history-shows-ended",
+      "at": "2026-12-03T18:40:00.813Z"
+    },
+    {
+      "step": "admin-health",
+      "at": "2026-12-03T18:40:02.293Z"
+    }
+  ],
+  "stats": [
+    {
+      "phase": "audio",
+      "beforeHost": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 2320,
+            "packetsReceived": 0,
+            "packetsSent": 50,
+            "framesDecoded": 0
+          }
+        ]
+      },
+      "afterHost": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 5839,
+            "bytesSent": 0,
+            "packetsReceived": 109,
+            "packetsSent": 0,
+            "framesDecoded": 0
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 9234,
+            "packetsReceived": 0,
+            "packetsSent": 175,
+            "framesDecoded": 0
+          }
+        ]
+      },
+      "beforeGuest": null,
+      "afterGuest": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 6247,
+            "bytesSent": 0,
+            "packetsReceived": 110,
+            "packetsSent": 0,
+            "framesDecoded": 0
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 5871,
+            "packetsReceived": 0,
+            "packetsSent": 110,
+            "framesDecoded": 0
+          }
+        ]
+      }
+    },
+    {
+      "phase": "screen",
+      "guest": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 7155,
+            "bytesSent": 0,
+            "packetsReceived": 122,
+            "packetsSent": 0,
+            "framesDecoded": 0
+          },
+          {
+            "type": "inbound-rtp",
+            "kind": "video",
+            "bytesReceived": 640,
+            "bytesSent": 0,
+            "packetsReceived": 1,
+            "packetsSent": 0,
+            "framesDecoded": 1
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 6302,
+            "packetsReceived": 0,
+            "packetsSent": 122,
+            "framesDecoded": 0
+          }
+        ]
+      }
+    }
+  ],
+  "generation": {
+    "before": "1\t0",
+    "after": "2\t1"
+  },
+  "sfuProbe": {
+    "status": 404,
+    "body": "{\"peers\":0,\"present\":false}\n"
+  },
+  "ok": true
+}

@@ -814,3 +814,65 @@ localStorage 恢复的 userId 是字符串、hostId 是数字，`===` 恒假—�
 
 - verify-devices：枚举 3 设备 ✓、诊断含设备名 ✓、切换后电平峰值 100% ✓、favicon 无 404 ✓（EXIT=0）。
 - 回归：verify-app EXIT=0、verify-reconnect EXIT=0；npm build ✓。
+
+# 第十四轮：控制面（2026-12-03，未提交，未推送）
+
+## 48. 这次怎么定的
+
+分支 `feat/capstone-control-plane`，从 `860bf22` 拉出。不改 `main`，不推送。
+
+1. **权威分开**。Spring 管用户、房间、权限、出席、管理。Go SFU 管媒体和对等端。不能塞进同一个数据库事务，所以结束会议是先提交库，再关 SFU，并用 `sfuClosed` 说明第二步有没有成功。
+2. **票据不是入场券**。HMAC 只证明是 Spring 签的。SFU 还要问 Spring：房间是不是进行中、票据有没有用过、人是不是已经离开。已结束的房间，未过期签名也进不去。重连换新票，旧票作废。
+3. **对账是这一版的专项，不新做选层调度**。基线会在「MySQL 没人且超过 10 分钟」时直接结束房间，不问 SFU。现在 SFU 连不上就不结束；SFU 明确没人并且空闲才结束；SFU 有人而库里没人只记漂移。浏览器屏幕共享能不能稳定出 q/h/f，没有测量，所以不写带宽数字。既有的 RID 转发保留。
+4. **库隔离**。应用库 `flow_capstone`，测试库 `flow_capstone_test`。`sql/init.sql` 和 `txhy_meeting` 不动。测试删除行之前核对当前库名。历史明文密码不导入；若以后有人把旧行复制进来，登录成功会改成 BCrypt。
+5. **管理员不是主持人**。没有自动提权。管理员看健康和审计，不看私密内容和出席统计。
+6. **应该先问但当时没问的**。人数上限保持接口 2–50、缺省 50，而不是收成 20。现有创建请求会传 50，收紧会让现有页面建不了房。目标规模仍是 2–20，50 不是容量证明。
+7. **游客通路关掉**。会议页本来就要求本地有 token，后端以前仍接受游客。现在 join 必须登录。这是兼容性变化。
+8. **Simulcast 测试在这台机器上不稳定**。完整 `go test ./...` 有两次 `TestSimulcastLayerForward` 失败：连接已建立，应答含 simulcast，10 秒内层数是 0。这四个相关用例单独跑是退出码 0。不把它写成屏幕共享成绩。
+
+证据和命令记在 `docs/capstone/control-plane.md`。没做的：两浏览器真通话、TURN、500 人、Compose 实际启动、旧库迁移。浏览器 MCP 这次没有连上，历史页和管理页没有在浏览器里点过。
+
+# 第十五轮：可靠性收敛（2026-12-04，未提交，未推送）
+
+## 49. 控制面六项缺陷，已对照源码改完并测过
+
+这些问题在改之前的代码里都存在，不是只写在文档里。
+
+1. **探测不能把坏 JSON 当成空房。** `path("peers").asInt(0)` 会把缺字段、null、字符串、小数当成 0 人。现在只有两种响应算「SFU 明确知道这个房间」：404 且 `present:false`、`peers` 为整数 0；或 200 且 `id` 等于要查的房间号、`present:true`、`peers` 为非负整数。超时、401、500、空对象、错房间号、非法人数都是未知，对账不结案。`HttpSfuGatewayTest` 用本机 `HttpServer` 打真实 HTTP，3 个测试通过，其中超时用例约 2 秒。
+2. **过期空房快照不能结案新入会者。** 对账在探 SFU 之前记下 `admit_seq`。join、换票、校验票据都会在房间行锁里把这个序号加一。`endIfIdle` 重新锁行，序号变了，或者 `lastActivity` 不早于空闲截止时间，就不结束。`staleEmptySnapshotDoesNotEndANewJoiner` 把探测卡住，期间加入，再放行，房间仍是进行中。`activityRefreshInsideTheLockSkipsEnd` 在探测期间只刷新 `join_time`、不改序号，同样不结束。
+3. **已验证的票据不能把已结束的房间再建出来。** SFU 在 `admitMu` 里先看墓碑再 `GetOrCreateRoom`。关闭房间时先写墓碑再关连接。测试把关闭插在校验返回之后、拿锁之前，房间没有被创建。`TestVerifiedTicketDoesNotRecreateEndedRoom` 通过。
+4. **旧连接的断开不能盖掉新连接。** 校验票据只消费票据并增加 `conn_gen`，状态回到 `AUTHORIZED`，不标 `CONNECTED`。SFU 真正加入后才回调 `connected`。断开回调必须带同一代；旧代不能把新的 `CONNECTED` 改成 `DISCONNECTED`。同一参会者的第二条 WebSocket 会替换第一条，房间人数保持 1。`TestSecondSocketReplacesTheFirst`、`TestDropPeerKeepsANewerGeneration` 通过。Java 侧旧代断开后状态仍是 `CONNECTED`。
+5. **离开要撤媒体。** 成员离开会让 SFU 丢掉该 `pid` 不高于当前代的连接；最后一人或主持人结束则关整间房。关闭失败写入 `media_revoke`，进程内重试，最多 8 次。`failedRoomCloseIsRetried` 先让关闭失败，再重试成功。进程崩溃后未完成的行还在，下次调度会继续。这不是跨机器事务。
+6. **票据消费不等于连接建立。** WebSocket 升级或加入房间失败时不会标 `CONNECTED`。座位仍是 join 时的那一行，失败的连接不额外占一个 SFU peer。
+
+实测命令（退出码都是 0）：
+
+- `cd backend && mvn test`。`AdmissionAndLimitTest` 3，`HttpSfuGatewayTest` 3，`ControlPlaneTest` 23。库是 `flow_capstone_test`。这些 Java 测试里的 SFU 仍是假的，除了 `HttpSfuGatewayTest` 打的是真 HTTP。
+- `cd sfu && go test ./internal/admission/ ./test/ -run 'TestVector|TestMemory|TestBad|TestVerified|TestSecond|TestDrop|TestEndedRoom|TestRoomAPI|TestSignaling|TestE2E|TestLate'`。admission 0.424s，test 5.007s。这次故意没跑 `TestSimulcastLayerForward`。
+
+`frontend/test/e2e/verify-app.js`、`verify-reconnect.js`、`screenshot.js` 不再对占用端口的进程发 SIGKILL。端口已被占用就退出。这三份脚本本轮没有运行。
+
+还没做，不能写成已验收：隔离端口上的 Spring + SFU + Vue + 双浏览器；屏幕共享和批注；历史分页；管理员隔离的浏览器路径；Simulcast 与 `860bf22` 的对照通过率。物理麦克风没有测。
+
+# 第十六轮：验收，不再加功能（2026-12-04，未提交，未推送）
+
+## 50. 八项只修到能测，然后真的开了一次会
+
+1. **加入限流按已登录用户和会议号**，不再用来源地址。会议密码错误另有每分钟 5 次的桶，满了只锁这个用户。生产阈值 8 下，同一地址 12 个用户都能加入。`ProductionThresholdTest` 2 个通过。
+2. **离开改成读已提交**，并在锁住房间之后重读人数。等锁期间插入的人不会被旧快照擦掉；两个离开一起等锁，房间只结束一次。
+3. **404 不是散会。** 进程里没有房间要连续 3 次，并且默认 90 秒宽限已过，才可能结案。一次或两次不够。宽限里序号变了就撤销。活着的空房是 200 且 `peers` 为 0，要连续 2 次。
+4. **关媒体失败 8 次后写下 `failed_at` 和 `MEDIA_REVOKE_FAILED`**，管理健康里能看见条数，每 10 分钟再试。成功记 `MEDIA_REVOKE_RECOVERED`。
+5. **昵称按 Unicode 码点，最多 100**，Java 和 Go 一致。40 个「会」可以注册并入会。
+6. **异常日志先打码**，过期的限流窗口会删。不记密码、JWT、票据和内部令牌。
+7. **只换票、不改 `join_time`，`admit_seq` 仍能挡住结案。**
+8. **Go 的 HTTPVerifier 对真实 HTTP 对端**核对路径、内部头和 `{allow,gen}`。关闭房间会关 PeerConnection，`TestCloseRoomClosesMedia` 通过。
+
+Java：`cd backend && mvn test`，退出码 0，40 个测试（29 + 6 + 2 + 3）。跑的时候不能让 `.env.local` 里的 JWT 和准入密钥盖过测试配置。
+
+双浏览器：`node frontend/test/e2e/launch-duo.js`，退出码 0。假设备，真 WebRTC。双向音频字节增长、静音、屏幕共享远端收到视频、批注同步、断线后 `conn_gen` 1→2、主持人顺延、结束后插座关闭且 SFU 返回 404、历史页和管理页都打开了。证据在 `docs/capstone/evidence/duo/`。结束会议时如果先被服务端拆开插座，客户端不再补一次重连。
+
+Simulcast 对照在独立工作区，各 3 次 `TestSimulcastLayerForward`，再各 1 次 `go test ./...`。基线 3/3 且全量退出码 0。当前 2/3，失败那次是 ICE/DTLS 已经 `connected`、10 秒内层数仍为 0；全量那一次退出码 0，把这个用例也带上了。不能写成稳定通过。日志在 `docs/capstone/evidence/simulcast/`。
+
+`DB_PORT` 默认 3306，Spring、初始化脚本和 Compose 用同一个变量。Compose 没有启动。转写按钮默认不显示。
+
+没有提交，没有推送。建议的发布范围就是这条课程分支上的控制面和这次实测，不包括 TURN、局域网、HTTPS、转写和「Simulcast 已稳定」。

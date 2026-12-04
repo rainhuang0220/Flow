@@ -1,0 +1,33 @@
+=== RUN   TestSimulcastLayerForward
+[2026-12-04 02:40:48.126] [INFO] Room created: simulcast-room (simulcast-room), total rooms: 1
+[2026-12-04 02:40:48.126] [INFO] Room simulcast-room: participant pub (peer-2b21aa96) joined, total: 1
+[2026-12-04 02:40:48.133] [INFO] Peer peer-2b21aa96 (pub) state: connecting
+    simulcast_test.go:102: [pub] pump layer f starting: mid="0" midID=1 ridID=2
+    simulcast_test.go:102: [pub] pump layer h starting: mid="0" midID=1 ridID=2
+    simulcast_test.go:102: [pub] pump layer q starting: mid="0" midID=1 ridID=2
+    simulcast_test.go:266: publisher connected as peer-2b21aa96
+[2026-12-04 02:40:48.148] [INFO] Peer peer-2b21aa96 (pub) state: connected
+[2026-12-04 02:40:48.160] [INFO] Router simulcast-room: track peer-2b21aa96-2768034618 (video) published by peer-2b21aa96, 0 subscriber(s)
+[2026-12-04 02:40:48.160] [INFO] Router simulcast-room: track peer-2b21aa96-2768034618 gained layer "h" (ssrc=2755010652), 3 layer(s) total
+[2026-12-04 02:40:48.160] [INFO] Router simulcast-room: track peer-2b21aa96-2768034618 gained layer "f" (ssrc=2953650702), 2 layer(s) total
+    simulcast_test.go:287: SFU registered all 3 layers
+[2026-12-04 02:40:48.171] [INFO] Room simulcast-room: participant sub (peer-0846b8af) joined, total: 2
+[2026-12-04 02:40:48.175] [INFO] Peer peer-0846b8af (sub) state: connecting
+[2026-12-04 02:40:48.191] [INFO] Peer peer-0846b8af (sub) state: connected
+    simulcast_test.go:308: subscriber received track: stream=peer-2b21aa96 id=peer-2b21aa96-2768034618 ssrc=1830656711 kind=video rid=""
+    simulcast_test.go:316: default layer f confirmed (marker 0x03)
+    simulcast_test.go:321: layer-changed receipt received
+    simulcast_test.go:323: switched to layer q (marker 0x01)
+[2026-12-04 02:40:48.221] [INFO] Router simulcast-room: peer peer-0846b8af removed (1 peers left)
+[2026-12-04 02:40:48.221] [INFO] Room simulcast-room: participant sub (peer-0846b8af) left, total: 1
+[2026-12-04 02:40:48.221] [INFO] Router simulcast-room: peer peer-2b21aa96 removed (0 peers left)
+[2026-12-04 02:40:48.221] [INFO] Room simulcast-room: participant pub (peer-2b21aa96) left, total: 0
+[2026-12-04 02:40:48.221] [INFO] Peer peer-0846b8af (sub) closed
+[2026-12-04 02:40:48.221] [INFO] Peer peer-0846b8af (sub) state: closed
+[2026-12-04 02:40:48.221] [INFO] Router simulcast-room closed
+[2026-12-04 02:40:48.221] [INFO] Room simulcast-room closed
+[2026-12-04 02:40:48.221] [INFO] Room manager closed
+[2026-12-04 02:40:48.221] [INFO] SFU server closed
+--- PASS: TestSimulcastLayerForward (0.10s)
+PASS
+ok  	github.com/txhy/sfu/test	0.549s

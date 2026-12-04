@@ -1,0 +1,32 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T02:39:45.966+08:00  INFO 65891 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Starting TxhyMeetingApplication v1.0.0 using Java 17.0.18 with PID 65891 (/Users/rainhuang/Desktop/Flow/backend/target/meeting-server-1.0.0.jar started by rainhuang in /Users/rainhuang/Desktop/Flow)
+2026-12-04T02:39:45.968+08:00  INFO 65891 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T02:39:46.839+08:00  INFO 65891 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 60454 (http)
+2026-12-04T02:39:46.850+08:00  INFO 65891 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-04T02:39:46.850+08:00  INFO 65891 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-04T02:39:46.876+08:00  INFO 65891 --- [txhy-meeting-server] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-04T02:39:46.877+08:00  INFO 65891 --- [txhy-meeting-server] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 880 ms
+2026-12-04T02:39:47.565+08:00  INFO 65891 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 60454 (http) with context path '/'
+2026-12-04T02:39:47.580+08:00  INFO 65891 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-04T02:39:47.581+08:00  INFO 65891 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Started TxhyMeetingApplication in 1.921 seconds (process running for 2.238)
+2026-12-04T02:39:47.682+08:00  INFO 65891 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@b7bb389
+2026-12-04T02:39:47.684+08:00  INFO 65891 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-04T02:39:47.810+08:00  INFO 65891 --- [txhy-meeting-server] [.1-60454-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-04T02:39:47.810+08:00  INFO 65891 --- [txhy-meeting-server] [.1-60454-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-04T02:39:47.811+08:00  INFO 65891 --- [txhy-meeting-server] [.1-60454-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-04T02:39:53.396+08:00  WARN 65891 --- [txhy-meeting-server] [.1-60454-exec-6] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/join ApiException: 会议密码错误
+2026-12-04T02:40:02.786+08:00  INFO 65891 --- [txhy-meeting-server] [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-04T02:40:02.787+08:00  INFO 65891 --- [txhy-meeting-server] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-04T02:40:02.791+08:00  INFO 65891 --- [txhy-meeting-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-04T02:40:02.795+08:00  INFO 65891 --- [txhy-meeting-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[exit] code=143 signal=null

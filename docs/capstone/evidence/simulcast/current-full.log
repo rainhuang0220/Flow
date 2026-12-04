@@ -1,0 +1,11 @@
+?   	github.com/txhy/sfu/cmd/loadtest	[no test files]
+?   	github.com/txhy/sfu/cmd/server	[no test files]
+ok  	github.com/txhy/sfu/internal/admission	0.583s
+?   	github.com/txhy/sfu/internal/config	[no test files]
+?   	github.com/txhy/sfu/internal/peer	[no test files]
+?   	github.com/txhy/sfu/internal/room	[no test files]
+?   	github.com/txhy/sfu/internal/router	[no test files]
+?   	github.com/txhy/sfu/internal/sfu	[no test files]
+?   	github.com/txhy/sfu/pkg/logger	[no test files]
+?   	github.com/txhy/sfu/pkg/redis	[no test files]
+ok  	github.com/txhy/sfu/test	7.674s

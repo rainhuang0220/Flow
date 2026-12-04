@@ -1,0 +1,17 @@
+=== current-layer-1 02:40:29 ===
+current-layer-1 exit=0
+=== baseline-layer-1 02:40:31 ===
+baseline-layer-1 exit=0
+=== current-layer-2 02:40:32 ===
+current-layer-2 exit=0
+=== baseline-layer-2 02:40:34 ===
+baseline-layer-2 exit=0
+=== current-layer-3 02:40:35 ===
+current-layer-3 exit=1
+=== baseline-layer-3 02:40:47 ===
+baseline-layer-3 exit=0
+=== current-full 02:40:48 ===
+current-full exit=0
+=== baseline-full 02:40:56 ===
+baseline-full exit=0
+DONE

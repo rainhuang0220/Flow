@@ -1,0 +1,38 @@
+[2026-12-04 02:39:45.340] [INFO] Starting Flow SFU Server...
+[2026-12-04 02:39:45.340] [INFO] Bind: 127.0.0.1:60455
+[2026-12-04 02:39:45.340] [INFO] Max participants per room: 500
+[2026-12-04 02:39:45.340] [INFO] Admission control plane: http://127.0.0.1:60454
+[2026-12-04 02:39:45.340] [INFO] Flow SFU Server listening on 127.0.0.1:60455
+[2026-12-04 02:39:52.365] [INFO] Room created: 626128038 (626128038), total rooms: 1
+[2026-12-04 02:39:52.365] [INFO] Room 626128038: participant hmx7wg2n3 (peer-7da94142) joined, total: 1
+[2026-12-04 02:39:52.649] [INFO] Peer peer-7da94142 (hmx7wg2n3) state: connecting
+[2026-12-04 02:39:52.656] [INFO] Peer peer-7da94142 (hmx7wg2n3) state: connected
+[2026-12-04 02:39:52.673] [INFO] Router 626128038: track peer-7da94142-437325534 (audio) published by peer-7da94142, 0 subscriber(s)
+[2026-12-04 02:39:53.647] [INFO] Room 626128038: participant gmx7wg2n3 (peer-34ce1926) joined, total: 2
+[2026-12-04 02:39:53.943] [INFO] Peer peer-34ce1926 (gmx7wg2n3) state: connecting
+[2026-12-04 02:39:53.948] [INFO] Peer peer-34ce1926 (gmx7wg2n3) state: connected
+[2026-12-04 02:39:53.964] [INFO] Router 626128038: track peer-34ce1926-563001855 (audio) published by peer-34ce1926, 1 subscriber(s)
+[2026-12-04 02:39:56.327] [INFO] Router 626128038: track peer-7da94142-3155327140 (video) published by peer-7da94142, 1 subscriber(s)
+[2026-12-04 02:39:56.333] [INFO] Router 626128038: track peer-7da94142-3155327140 gained layer "q" (ssrc=429208682), 2 layer(s) total
+[2026-12-04 02:39:57.240] [WARN] Peer peer-34ce1926 WebSocket error: websocket: close 1005 (no status)
+[2026-12-04 02:39:57.240] [INFO] Router 626128038: peer peer-34ce1926 removed (1 peers left)
+[2026-12-04 02:39:57.240] [INFO] Room 626128038: participant gmx7wg2n3 (peer-34ce1926) left, total: 1
+[2026-12-04 02:39:57.240] [INFO] Peer peer-34ce1926 (gmx7wg2n3) state: closed
+[2026-12-04 02:39:57.240] [INFO] Peer peer-34ce1926 (gmx7wg2n3) closed
+[2026-12-04 02:39:58.276] [INFO] Room 626128038: participant gmx7wg2n3 (peer-78d6ede9) joined, total: 2
+[2026-12-04 02:39:58.281] [INFO] Peer peer-78d6ede9 (gmx7wg2n3) state: connecting
+[2026-12-04 02:39:58.285] [INFO] Peer peer-78d6ede9 (gmx7wg2n3) state: connected
+[2026-12-04 02:39:58.304] [INFO] Router 626128038: track peer-78d6ede9-2225685249 (audio) published by peer-78d6ede9, 1 subscriber(s)
+[2026-12-04 02:39:58.425] [INFO] Router 626128038: peer peer-7da94142 removed (1 peers left)
+[2026-12-04 02:39:58.426] [INFO] Room 626128038: participant hmx7wg2n3 (peer-7da94142) left, total: 1
+[2026-12-04 02:39:58.426] [INFO] Peer peer-7da94142 (hmx7wg2n3) closed
+[2026-12-04 02:39:58.426] [INFO] Peer peer-7da94142 (hmx7wg2n3) state: closed
+[2026-12-04 02:39:59.325] [INFO] Router 626128038: peer peer-78d6ede9 removed (0 peers left)
+[2026-12-04 02:39:59.325] [INFO] Room 626128038: participant gmx7wg2n3 (peer-78d6ede9) left, total: 0
+[2026-12-04 02:39:59.326] [INFO] Peer peer-78d6ede9 (gmx7wg2n3) state: closed
+[2026-12-04 02:39:59.326] [INFO] Peer peer-78d6ede9 (gmx7wg2n3) closed
+[2026-12-04 02:39:59.445] [INFO] Router 626128038 closed
+[2026-12-04 02:39:59.445] [INFO] Room 626128038 closed
+[2026-12-04 02:39:59.445] [INFO] Room 626128038 closed, total rooms: 0
+
+[exit] code=null signal=SIGTERM

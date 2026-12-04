@@ -1,0 +1,6 @@
+{
+  "springPort": 60454,
+  "sfuPort": 60455,
+  "vitePort": 60456,
+  "origin": "http://127.0.0.1:60456"
+}
