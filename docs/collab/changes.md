@@ -2,19 +2,23 @@
 
 A session appends a request here when it needs a contract change. It does not edit the other session's files.
 
-## 2026-12-04 — deployment and CI — `SchemaPatch` learns the database name from configuration (applied, please review)
+## 2026-12-04 — principal — SchemaPatch catalogs (resolved)
 
-Need:
-a self-hosted deployment has its own database, `flow_deploy`, on its own MySQL (compose project `flow-deploy`). `SchemaPatch` refused every database other than `flow_capstone` and `flow_capstone_test`, so Spring threw `refusing to patch schema in flow_deploy` and the container never became healthy.
+The deployment request and the cross-platform request are the same guard. Both are closed by `9ba8da7`, now on `feat/capstone-control-plane`. Do not implement either request a second time, and do not hard-code `flow_cross_platform` or `flow_deploy` in `SchemaPatch`.
 
-Why the current contract is not enough:
-the two names were hard-coded. There was no way to name another database without editing the source.
+`SchemaPatch` reads `flow.schema.catalogs`. The environment variable is `FLOW_SCHEMA_CATALOGS`, a comma-separated list. The default stays `flow_capstone,flow_capstone_test`. A database that is not on that list is refused, and the patch does not open another database. `txhy_meeting` is not on the default list and must not be added.
 
-Files that would change:
-- `backend/src/main/java/com/txhy/meeting/service/SchemaPatch.java`: reads `flow.schema.catalogs` (environment `FLOW_SCHEMA_CATALOGS`, comma separated). The default is the two capstone names, so local development and the existing tests behave as before. The guard is unchanged: a database not on the list is still refused.
-- `backend/src/test/java/com/txhy/meeting/service/SchemaPatchTest.java` (new): the default refuses `flow_deploy` and patches both capstone names; a configured list is honoured, with surrounding spaces, and still refuses other names.
+Each session sets only its own name:
 
-The change is applied on branch `feat/deployment-ci`; `deploy/docker-compose.yml` sets `FLOW_SCHEMA_CATALOGS=flow_deploy`. Nothing in the business rules, `sql/init.sql` or `txhy_meeting` changes. To merge: take the two files, or re-implement the property under a name you prefer and change the variable in `deploy/docker-compose.yml` to match.
+- Cross-platform (Qwen): `FLOW_SCHEMA_CATALOGS=flow_cross_platform`
+- Deployment (GLM): `FLOW_SCHEMA_CATALOGS=flow_deploy`
+
+`deploy/docker-compose.yml` already sets the deployment value from `DB_NAME`. The cross-platform Spring is started with the variable in the environment. It is not a source change.
+
+What each request asked for:
+
+- Deployment, applied in `9ba8da7`: `flow_deploy` could not boot because the two capstone names were hard-coded. Evidence: `docs/deployment-evidence/20261204-212147/results.txt` (`schema is patched in flow_deploy`).
+- Cross-platform, `95c3e64` on `feat/cross-platform`: the same guard blocked `flow_cross_platform`, and the request asked for a third hard-coded name. The configuration replaces that edit. When that branch takes this baseline, keep this section and drop the hard-coded snippet. `docs/collab/changes.md` will conflict; take this resolution.
 
 ```
 ## YYYY-MM-DD — author — title

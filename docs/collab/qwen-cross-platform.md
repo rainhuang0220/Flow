@@ -53,3 +53,33 @@ Use the ports in the collaboration README. Do not stop the processes on 8080, 71
 - The diagnostic codes still appear when a connection fails.
 - `node --test src/utils/connection-diagnostics.test.js src/utils/public-config.test.js` still passes.
 - The branch builds with `npm run build`.
+
+## Baseline after the deployment integration
+
+The principal branch has integrated `feat/deployment-ci` (`7e6ca52`) and still has the simulcast extmap fix (`9328ddc`). The integration merge is `cb07c34ec3b5c239f20b8e61734bca6e73d5fe76`. `main` is still `860bf22`. Do not merge `feat/cross-platform` into the principal branch yet. Finish on your own branch, then hand back one commit for the principal session to integrate.
+
+The code you need is merge `cb07c34ec3b5c239f20b8e61734bca6e73d5fe76`. The baseline to merge is the commit that added this section, subject `docs(collab): close SchemaPatch catalog requests`. It contains that merge. Later media commits on the principal branch are not part of your baseline. From `~/Desktop/Flow-worktrees/cross-platform`:
+
+```
+git merge cb07c34ec3b5c239f20b8e61734bca6e73d5fe76
+```
+
+Do not merge `feat/client-crossplatform` (`74fee8e`). After the baseline commit exists, its SHA is the checkpoint. Merging `cb07c34` alone brings SchemaPatch and not this note; merge the baseline commit so the note and the code arrive together.
+
+`docs/collab/changes.md` will conflict with `95c3e64`. Keep the resolved "SchemaPatch catalogs" section from the principal branch. Delete the hard-coded three-name snippet. Do not edit `SchemaPatch.java` yourself.
+
+`9ba8da7` already reads `flow.schema.catalogs` / `FLOW_SCHEMA_CATALOGS`. The default remains `flow_capstone,flow_capstone_test`. Add one line to `frontend/test/xplat/start-backend.sh` before `mvn spring-boot:run`:
+
+```
+export FLOW_SCHEMA_CATALOGS=flow_cross_platform
+```
+
+Leave `SPRING_DATASOURCE_URL` on `flow_cross_platform`, `SERVER_PORT` on 8180, and the SFU on 7200. Do not point this session at `flow_capstone`, `flow_capstone_test`, or `txhy_meeting`. Do not add `flow_cross_platform` to the Java default. GLM's deployment uses `FLOW_SCHEMA_CATALOGS=flow_deploy` in `deploy/docker-compose.yml`; that line is already there.
+
+The principal session will not edit `frontend/src/**` while you are on this baseline. Your acceptance checkpoint, on the updated branch, is:
+
+- the 20-cell browser matrix
+- the control-plane integration probes
+- mobile history and the admin page
+
+Record the commit those runs used. The principal session integrates that commit only after those three exist. Simulcast and load measurements stay on the principal branch.

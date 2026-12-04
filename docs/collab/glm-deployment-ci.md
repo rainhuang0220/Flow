@@ -52,3 +52,7 @@ Do not add a browser matrix that needs paid minutes. Do not run the simulcast te
 - `deploy/README.md` matches the files you added.
 - The commands you ran, and the ones you could not run, are in `docs/deployment.md`.
 - The workflow file is valid YAML and has been checked with `actionlint` if it is installed, or by reading it against the runner images you named.
+
+## Integrated
+
+`feat/deployment-ci` through `7e6ca52` is on `feat/capstone-control-plane` at merge `cb07c34ec3b5c239f20b8e61734bca6e73d5fe76`. `9ba8da7` is the accepted SchemaPatch change: `FLOW_SCHEMA_CATALOGS=flow_deploy` in `deploy/docker-compose.yml`. Do not hard-code that name, and do not add a second implementation. Further deployment commits should start from that merge so they include the simulcast extmap fix `9328ddc`. `main` is unchanged. Do not push, and do not create a release. The release workflow runs only on a pushed `v*` tag.
