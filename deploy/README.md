@@ -166,20 +166,39 @@ Encrypt; it was not run against Let's Encrypt.
 
 ### Who may register
 
-Registration is open: anyone who can open the site can create an account.
-There is no invitation or confirmation step. On a LAN that is often what is
-wanted. To close it to some networks:
+`FLOW_REGISTRATION` is the server's rule. `open` (the default) lets anyone
+who can reach the server create an account. `closed` answers
+`POST /api/auth/register` with 403 and the message `注册已关闭`. Login and
+joining a meeting stay open. There is no invitation system.
+
+A closed server with an empty user table refuses to start, so the deployment
+cannot come up with nobody able to log in. Set both of these before that
+first boot. They create one ADMIN account, once. They do nothing once any
+user exists: no second account, and no password reset.
+
+```dotenv
+FLOW_REGISTRATION=closed
+FLOW_BOOTSTRAP_USERNAME=ada
+FLOW_BOOTSTRAP_PASSWORD=a-long-password
+```
+
+`./flow admin NAME` can still grant ADMIN to an account that already exists.
+
+`FLOW_REGISTER_CIDRS` is an extra gate at the edge, not a second copy of the
+server rule:
 
 ```dotenv
 FLOW_REGISTER_CIDRS=192.168.1.0/24,10.0.0.0/8
 ```
 
-The edge answers `/api/auth/register` with 403 for every client outside those
-networks and does not forward the request; login, joining a meeting and the
-other paths are not affected. Addresses or CIDR blocks, comma separated,
-without spaces.
+While registration is open, the edge answers `/api/auth/register` with 403
+for every client outside those networks and does not forward the request.
+Login and the other paths are not affected. Addresses or CIDR blocks, comma
+separated, without spaces. While registration is closed, the server refuses
+every registration even if the client is inside the list. `./flow check`
+says so.
 
-Two limits of this switch:
+Two limits of the edge list:
 
 - It works where the edge sees the real client address, which is a Linux
   host (not tested here, there being no Linux machine). On Docker Desktop
@@ -187,9 +206,8 @@ Two limits of this switch:
   replaces the address: every connection from the computer reached the edge
   from one internal address in the test here, and no second device was
   tried, so do not rely on the list there.
-- On a public host it says nothing useful: whoever may register comes from
-  anywhere. Closing registration there is a server setting that the
-  deployment cannot add; the request is in `docs/collab/changes.md`.
+- On a public host the list says nothing useful, because every visitor comes
+  from somewhere. Use `FLOW_REGISTRATION=closed` there.
 
 ### What is exposed
 

@@ -12,6 +12,9 @@ public interface UserMapper {
     @Select("SELECT * FROM user WHERE id = #{id}")
     UserEntity findById(@Param("id") Long id);
 
+    @Select("SELECT COUNT(*) FROM `user`")
+    int count();
+
     @Insert("INSERT INTO user(username, password, display_name, email, status) " +
             "VALUES(#{username}, #{password}, #{displayName}, #{email}, 1)")
     @Options(useGeneratedKeys = true, keyProperty = "id")

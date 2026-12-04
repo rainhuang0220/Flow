@@ -17,7 +17,7 @@ envs=$(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.[^/]+$' | grep -v -E '\.(
 turn=$(git ls-files -z | xargs -0 grep -In -e '^ *static-auth-secret=' 2>/dev/null | grep -v '=REPLACE' || true)
 [ -z "$turn" ] || found "a real TURN secret is committed:" "$turn"
 
-passwords=$(git ls-files -z | xargs -0 grep -In -E '^ *(MYSQL_ROOT_PASSWORD|JWT_SECRET|FLOW_ADMISSION_SECRET|FLOW_INTERNAL_TOKEN|DB_PASSWORD)=[^$ ]{8,}' 2>/dev/null | grep -v -i -E 'example|ci-only|do-not-use|test-' || true)
+passwords=$(git ls-files -z | xargs -0 grep -In -E '^ *(MYSQL_ROOT_PASSWORD|JWT_SECRET|FLOW_ADMISSION_SECRET|FLOW_INTERNAL_TOKEN|DB_PASSWORD|FLOW_BOOTSTRAP_PASSWORD|FLOW_TURN_SECRET)=[^$ ]{8,}' 2>/dev/null | grep -v -i -E 'example|ci-only|do-not-use|test-' || true)
 [ -z "$passwords" ] || found "a secret looks hard-coded:" "$passwords"
 
 [ "$status" = 0 ] && echo "secret scan ok: no private keys, no committed .env, no hard-coded secrets"

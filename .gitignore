@@ -26,10 +26,13 @@ build/
 node_modules
 Frontend/node_modules
 
-# Environment
+# Environment. Examples stay. Acceptance has its own file and must not be committed.
 .env
 .env.local
 .env.*.local
+deploy/.env.acceptance
+deploy/.env.acceptance.saved
+deploy/.env.acceptance.local
 
 # Logs
 *.log

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Flow self-hosting helper. Every command is docker compose plus a few file
 # operations, and prints what it runs. Nothing here kills a process, prunes
-# Docker, or touches anything outside the compose project flow-deploy.
+# Docker, or touches a compose project other than the one named by
+# FLOW_PROJECT_NAME (flow-deploy when that line is absent). down does not
+# delete volumes.
 #
 #   ./flow init            write .env with generated secrets
 #   ./flow check           validate .env, Docker, and port conflicts
@@ -22,7 +24,9 @@ set -euo pipefail
 SELF=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
 cd "$(dirname "$0")"
 
-ENV_FILE=.env
+# FLOW_ENV_FILE is how an acceptance run keeps its own file. The operator's
+# deploy/.env, and the compose project it names, stay untouched.
+ENV_FILE=${FLOW_ENV_FILE:-.env}
 WARNINGS=0
 FAILURES=0
 # 1 in the commands that start containers: a port held by anything outside
@@ -279,6 +283,38 @@ check() {
     public) ;;
     *) bad "FLOW_EDGE_MODE is lan or public, got $mode" ;;
   esac
+
+  # The server decides who may register. The edge list is an extra network
+  # gate and cannot reopen a closed server. Bootstrap is the one-time first
+  # admin for an empty database; it is ignored once any user exists.
+  local registration boot_user boot_pass
+  registration=$(printf '%s' "$(env_value FLOW_REGISTRATION)" | tr '[:upper:]' '[:lower:]')
+  registration=${registration:-open}
+  case $registration in
+    open | closed) ;;
+    *) bad "FLOW_REGISTRATION is open or closed, got '$(env_value FLOW_REGISTRATION)'" ;;
+  esac
+  boot_user=$(env_value FLOW_BOOTSTRAP_USERNAME)
+  boot_pass=$(env_value FLOW_BOOTSTRAP_PASSWORD)
+  if { [ -n "$boot_user" ] && [ -z "$boot_pass" ]; } || { [ -z "$boot_user" ] && [ -n "$boot_pass" ]; }; then
+    bad "FLOW_BOOTSTRAP_USERNAME and FLOW_BOOTSTRAP_PASSWORD are set together or not at all"
+  fi
+  if [ -n "$boot_user" ]; then
+    [ "${#boot_user}" -ge 2 ] && [ "${#boot_user}" -le 20 ] || bad "FLOW_BOOTSTRAP_USERNAME must be 2-20 characters, has ${#boot_user}"
+  fi
+  if [ -n "$boot_pass" ]; then
+    [ "${#boot_pass}" -ge 6 ] && [ "${#boot_pass}" -le 72 ] || bad "FLOW_BOOTSTRAP_PASSWORD must be 6-72 characters, has ${#boot_pass}"
+  fi
+  if [ "$registration" = closed ]; then
+    if [ -n "$register" ]; then
+      warn "FLOW_REGISTRATION=closed, so the server refuses every registration. FLOW_REGISTER_CIDRS does not reopen it."
+    fi
+    if [ -z "$boot_user" ]; then
+      warn "FLOW_REGISTRATION=closed and no bootstrap account is set. An empty database cannot create the first admin: the process refuses to start until both bootstrap variables are set, or registration is open."
+    fi
+  elif [ "$mode" = public ] && [ -z "$register" ]; then
+    warn "FLOW_REGISTRATION=open on a public host with no FLOW_REGISTER_CIDRS: anyone who can open the site can create an account"
+  fi
   # After a network change the address in .env is the one of the network
   # before: no device can open the site at it. Said by every command that
   # starts something.
@@ -530,7 +566,7 @@ cmd_backup() {
   fi
   # The configuration belongs to them: without its secrets a restored
   # database and a restored certificate are of no use on another machine.
-  cp .env "backups/flow-$stamp.env" && chmod 600 "backups/flow-$stamp.env" || fail "the dump and the certificates are there, .env could not be copied"
+  cp "$ENV_FILE" "backups/flow-$stamp.env" && chmod 600 "backups/flow-$stamp.env" || fail "the dump and the certificates are there, $ENV_FILE could not be copied"
   note "wrote backups/flow-$stamp.env, the configuration of this deployment"
   note "the three are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment."
   note "restore: ./flow restore backups/flow-$stamp.sql.gz, then ./flow restore backups/flow-$stamp.caddy-data.tar.gz"

@@ -86,26 +86,29 @@
           </button>
         </form>
 
-        <p class="switch-line">
+        <p v-if="registrationOpen" class="switch-line">
           {{ isRegister ? '已有账号？' : '没有账号？' }}
           <button type="button" class="switch-link" @click="toggleMode">{{ isRegister ? '去登录' : '注册一个' }}</button>
         </p>
+        <p v-else class="switch-line">注册已关闭。已有账号可以登录并加入会议。</p>
       </div>
     </main>
   </div>
 </template>
 
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
 import { useAuthStore } from '@/stores/auth'
+import { loadPublicConfig } from '@/utils/public-config'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
 const isRegister = ref(false)
+const registrationOpen = ref(true)
 const loading = ref(false)
 const showPassword = ref(false)
 const showConfirm = ref(false)
@@ -147,6 +150,12 @@ function validateAll() {
   if (isRegister.value) validateField('confirmPassword')
   return !errors.value.username && !errors.value.password && !errors.value.confirmPassword
 }
+
+onMounted(async () => {
+  const cfg = await loadPublicConfig()
+  registrationOpen.value = cfg.registration !== 'closed'
+  if (!registrationOpen.value) isRegister.value = false
+})
 
 function toggleMode() {
   isRegister.value = !isRegister.value

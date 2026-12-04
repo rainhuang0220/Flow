@@ -3,7 +3,9 @@ package com.txhy.meeting.config;
 import com.txhy.meeting.model.dto.IceConfigView;
 import com.txhy.meeting.model.dto.IceServerView;
 import com.txhy.meeting.model.dto.PublicClientConfig;
+import com.txhy.meeting.security.RegistrationPolicy;
 import com.txhy.meeting.security.TurnCredentials;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -25,13 +27,21 @@ public class ClientNetworkSettings {
     private final List<String> turnUrls;
     private final String turnSecret;
     private final int ttlSeconds;
+    private final String registration;
 
+    public ClientNetworkSettings(String publicBaseUrl, String stunUrls, String turnUrls,
+                                 String turnSecret, int ttlSeconds) {
+        this(publicBaseUrl, stunUrls, turnUrls, turnSecret, ttlSeconds, "open");
+    }
+
+    @Autowired
     public ClientNetworkSettings(
             @Value("${flow.public-base-url:}") String publicBaseUrl,
             @Value("${flow.stun-urls:stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}") String stunUrls,
             @Value("${flow.turn-urls:}") String turnUrls,
             @Value("${flow.turn-secret:}") String turnSecret,
-            @Value("${flow.turn-ttl-seconds:7200}") int ttlSeconds) {
+            @Value("${flow.turn-ttl-seconds:7200}") int ttlSeconds,
+            @Value("${flow.registration:open}") String registration) {
         this.publicBaseUrl = origin(publicBaseUrl);
         this.stunUrls = urls(stunUrls, "FLOW_STUN_URLS", "stun:", "stuns:");
         this.turnUrls = urls(turnUrls, "FLOW_TURN_URLS", "turn:", "turns:");
@@ -51,10 +61,11 @@ public class ClientNetworkSettings {
         if (ttlSeconds < 60 || ttlSeconds > 86400) {
             throw new IllegalStateException("FLOW_TURN_TTL_SECONDS must be between 60 and 86400");
         }
+        this.registration = new RegistrationPolicy(registration).wire();
     }
 
     public PublicClientConfig publicConfig() {
-        return new PublicClientConfig(publicBaseUrl, true);
+        return new PublicClientConfig(publicBaseUrl, true, registration);
     }
 
     public IceConfigView iceFor(long userId) {

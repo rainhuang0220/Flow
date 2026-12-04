@@ -3,6 +3,7 @@ package com.txhy.meeting.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,7 @@ import java.util.stream.Collectors;
  * It does not open another database.
  */
 @Component
+@Order(0)
 public class SchemaPatch implements ApplicationRunner {
     public static final String DEFAULT_CATALOGS = "flow_capstone,flow_capstone_test";
 

@@ -10,6 +10,7 @@ import com.txhy.meeting.security.ApiException;
 import com.txhy.meeting.security.DisplayNames;
 import com.txhy.meeting.security.Passwords;
 import com.txhy.meeting.security.RateLimiter;
+import com.txhy.meeting.security.RegistrationPolicy;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -19,14 +20,17 @@ public class AuthService {
     private final Passwords passwords;
     private final RateLimiter rateLimiter;
     private final AuditService auditService;
+    private final RegistrationPolicy registrationPolicy;
 
     public AuthService(UserMapper userMapper, JwtConfig jwtConfig, Passwords passwords,
-                       RateLimiter rateLimiter, AuditService auditService) {
+                       RateLimiter rateLimiter, AuditService auditService,
+                       RegistrationPolicy registrationPolicy) {
         this.userMapper = userMapper;
         this.jwtConfig = jwtConfig;
         this.passwords = passwords;
         this.rateLimiter = rateLimiter;
         this.auditService = auditService;
+        this.registrationPolicy = registrationPolicy;
     }
 
     public LoginResponse login(LoginRequest request, String ip) {
@@ -57,6 +61,10 @@ public class AuthService {
     }
 
     public UserProfile register(String username, String password, String displayName) {
+        if (!registrationPolicy.open()) {
+            auditService.record(null, "REGISTER_DENIED", null, "closed");
+            throw new ApiException(403, "注册已关闭");
+        }
         if (username == null || username.trim().length() < 2 || username.trim().length() > 20) {
             throw new ApiException(400, "用户名长度需为 2-20 个字符");
         }

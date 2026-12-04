@@ -35,6 +35,13 @@ sfu:
 flow:
   admission-secret: ${FLOW_ADMISSION_SECRET}
   internal-token: ${FLOW_INTERNAL_TOKEN}
+  # open: anyone who can reach the server may register. closed: register returns
+  # 403; login and joining stay open. An empty database in closed mode needs
+  # the bootstrap pair or the process refuses to start.
+  registration: ${FLOW_REGISTRATION:open}
+  bootstrap:
+    username: ${FLOW_BOOTSTRAP_USERNAME:}
+    password: ${FLOW_BOOTSTRAP_PASSWORD:}
   cors:
     origins: ${FLOW_CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   # Browser-facing origin used in invite links. Empty means the page's own origin.
