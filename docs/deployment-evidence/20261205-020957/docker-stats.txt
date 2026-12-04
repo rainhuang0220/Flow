@@ -1,0 +1,9 @@
+flow-accept-mysql-1	0.79%	440.3MiB / 7.653GiB
+flow-accept-sfu-1	0.00%	5.004MiB / 7.653GiB
+flow-accept-spring-1	0.36%	255.2MiB / 7.653GiB
+flow-accept-web-1	0.00%	18.18MiB / 7.653GiB
+flow-accept/spring:accept	453MB
+flow-accept/web:accept	98.9MB
+flow-accept/turn:accept	241MB
+flow-accept/sfu:accept	29.3MB
+flow-accept/mysql:accept	1.08GB

@@ -2,158 +2,186 @@
   "steps": [
     {
       "step": "served-leaf-verified-against-root",
-      "at": "2026-12-04T17:07:55.846Z",
-      "spki": "myJ7hJzQJ/Cl..."
+      "at": "2026-12-04T18:17:56.860Z",
+      "spki": "x+irGSftnFhE..."
     },
     {
       "step": "secure-context",
-      "at": "2026-12-04T17:07:58.638Z",
+      "at": "2026-12-04T18:17:59.959Z",
       "secure": true,
       "media": true,
       "protocol": "https:"
     },
     {
       "step": "logged-in",
-      "at": "2026-12-04T17:07:59.035Z",
-      "username": "hmx98ls1z"
+      "at": "2026-12-04T18:18:00.652Z",
+      "username": "hmx9b3tku"
     },
     {
       "step": "secure-context",
-      "at": "2026-12-04T17:07:59.629Z",
+      "at": "2026-12-04T18:18:01.292Z",
       "secure": true,
       "media": true,
       "protocol": "https:"
     },
     {
       "step": "logged-in",
-      "at": "2026-12-04T17:07:59.898Z",
-      "username": "gmx98ls1z"
+      "at": "2026-12-04T18:18:01.756Z",
+      "username": "gmx9b3tku"
     },
     {
       "step": "host-joined",
-      "at": "2026-12-04T17:08:00.249Z",
-      "room": "270664601",
+      "at": "2026-12-04T18:18:02.386Z",
+      "room": "506639821",
       "sockets": [
-        "wss://10.165.53.122/sfu/ws?ticket=<redacted>"
+        "wss://10.165.53.122:19443/sfu/ws?ticket=<redacted>"
       ]
     },
     {
       "step": "sfu-room-from-inside",
-      "at": "2026-12-04T17:08:00.532Z",
-      "body": "{\"id\":\"270664601\",\"peers\":1,\"present\":true}"
+      "at": "2026-12-04T18:18:02.943Z",
+      "body": "{\"id\":\"506639821\",\"peers\":1,\"present\":true}"
     },
     {
       "step": "wrong-password-rejected",
-      "at": "2026-12-04T17:08:01.270Z"
+      "at": "2026-12-04T18:18:03.864Z"
     },
     {
       "step": "guest-joined",
-      "at": "2026-12-04T17:08:01.364Z"
+      "at": "2026-12-04T18:18:03.981Z"
     },
     {
       "step": "count-two",
-      "at": "2026-12-04T17:08:01.481Z"
+      "at": "2026-12-04T18:18:04.166Z"
     },
     {
       "step": "audio-rtp-grew",
-      "at": "2026-12-04T17:08:03.987Z",
+      "at": "2026-12-04T18:18:06.679Z",
       "host": [
         0,
-        4866
+        5904
       ],
       "guest": [
         0,
-        5184
+        6989
       ]
     },
     {
       "step": "ice-pairs",
-      "at": "2026-12-04T17:08:03.987Z",
+      "at": "2026-12-04T18:18:06.680Z",
       "pairs": [
         {
           "state": "succeeded",
-          "remote": "udp 10.165.53.122:50000 (host)",
-          "local": "udp x.x.x.x:44977",
-          "roundTripMs": 0
-        },
-        {
-          "state": "succeeded",
-          "remote": "udp ?:52096 (prflx)",
-          "local": "udp 10.165.53.122:59722",
+          "remote": "udp 10.165.53.122:50100 (host)",
+          "local": "udp x.x.x.x:61519",
           "roundTripMs": 0.001
         },
         {
           "state": "succeeded",
-          "remote": "udp 10.165.53.122:50000 (host)",
-          "local": "udp x.x.x.x:27566",
+          "remote": "udp ?:52250 (prflx)",
+          "local": "udp 10.165.53.122:62685",
+          "roundTripMs": 0.002
+        },
+        {
+          "state": "succeeded",
+          "remote": "udp 10.165.53.122:50100 (host)",
+          "local": "udp x.x.x.x:56372",
           "roundTripMs": 0.001
         },
         {
           "state": "succeeded",
-          "remote": "udp ?:56318 (prflx)",
-          "local": "udp 10.165.53.122:64451",
+          "remote": "udp ?:53760 (prflx)",
+          "local": "udp 10.165.53.122:50702",
           "roundTripMs": 0.001
         }
       ]
     },
     {
       "step": "mute-unmute",
-      "at": "2026-12-04T17:08:04.020Z"
+      "at": "2026-12-04T18:18:06.727Z"
     },
     {
       "step": "screen-video-received",
-      "at": "2026-12-04T17:08:04.246Z",
+      "at": "2026-12-04T18:18:06.957Z",
       "bytes": 724
     },
     {
       "step": "annotation-synced",
-      "at": "2026-12-04T17:08:04.878Z"
+      "at": "2026-12-04T18:18:07.673Z"
     },
     {
       "step": "reconnect-banner",
-      "at": "2026-12-04T17:08:05.094Z"
+      "at": "2026-12-04T18:18:08.073Z"
     },
     {
       "step": "reconnected",
-      "at": "2026-12-04T17:08:06.242Z",
+      "at": "2026-12-04T18:18:09.392Z",
       "before": "1\t0",
       "after": "2\t1"
     },
     {
       "step": "host-migrated",
-      "at": "2026-12-04T17:08:07.289Z",
-      "host": "gmx98ls1z"
+      "at": "2026-12-04T18:18:10.615Z",
+      "host": "gmx9b3tku"
     },
     {
       "step": "meeting-ended",
-      "at": "2026-12-04T17:08:07.517Z",
+      "at": "2026-12-04T18:18:11.169Z",
       "sockets": 0,
       "status": "0",
       "sfu": "{\"peers\":0,\"present\":false}\n"
     },
     {
       "step": "room-number-rejected",
-      "at": "2026-12-04T17:08:08.080Z"
+      "at": "2026-12-04T18:18:11.782Z"
     },
     {
       "step": "history-shows-ended",
-      "at": "2026-12-04T17:08:08.638Z"
+      "at": "2026-12-04T18:18:12.367Z"
     },
     {
       "step": "admin-health",
-      "at": "2026-12-04T17:08:10.066Z",
-      "database": "flow_deploy"
+      "at": "2026-12-04T18:18:14.046Z",
+      "database": "flow_accept"
     },
     {
       "step": "admin-role-removed",
-      "at": "2026-12-04T17:08:10.257Z",
-      "username": "gmx98ls1z"
+      "at": "2026-12-04T18:18:14.411Z",
+      "username": "gmx9b3tku"
     }
   ],
   "stats": [
     {
       "phase": "audio",
-      "beforeHost": null,
+      "beforeHost": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 3560,
+            "packetsReceived": 0,
+            "packetsSent": 73,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "state": "succeeded",
+            "remote": "udp 10.165.53.122:50100 (host)",
+            "local": "udp x.x.x.x:61519",
+            "roundTripMs": 0.001
+          },
+          {
+            "state": "succeeded",
+            "remote": "udp ?:52250 (prflx)",
+            "local": "udp 10.165.53.122:62685",
+            "roundTripMs": 0.001
+          }
+        ]
+      },
       "afterHost": {
         "state": "connected",
         "ice": "connected",
@@ -161,9 +189,9 @@
           {
             "type": "inbound-rtp",
             "kind": "audio",
-            "bytesReceived": 4866,
+            "bytesReceived": 5904,
             "bytesSent": 0,
-            "packetsReceived": 100,
+            "packetsReceived": 114,
             "packetsSent": 0,
             "framesDecoded": 0
           },
@@ -171,24 +199,24 @@
             "type": "outbound-rtp",
             "kind": "audio",
             "bytesReceived": 0,
-            "bytesSent": 5216,
+            "bytesSent": 11014,
             "packetsReceived": 0,
-            "packetsSent": 101,
+            "packetsSent": 198,
             "framesDecoded": 0
           }
         ],
         "pairs": [
           {
             "state": "succeeded",
-            "remote": "udp 10.165.53.122:50000 (host)",
-            "local": "udp x.x.x.x:44977",
-            "roundTripMs": 0
+            "remote": "udp 10.165.53.122:50100 (host)",
+            "local": "udp x.x.x.x:61519",
+            "roundTripMs": 0.001
           },
           {
             "state": "succeeded",
-            "remote": "udp ?:52096 (prflx)",
-            "local": "udp 10.165.53.122:59722",
-            "roundTripMs": 0.001
+            "remote": "udp ?:52250 (prflx)",
+            "local": "udp 10.165.53.122:62685",
+            "roundTripMs": 0.002
           }
         ]
       },
@@ -200,9 +228,9 @@
           {
             "type": "inbound-rtp",
             "kind": "audio",
-            "bytesReceived": 5184,
+            "bytesReceived": 6989,
             "bytesSent": 0,
-            "packetsReceived": 100,
+            "packetsReceived": 114,
             "packetsSent": 0,
             "framesDecoded": 0
           },
@@ -210,23 +238,23 @@
             "type": "outbound-rtp",
             "kind": "audio",
             "bytesReceived": 0,
-            "bytesSent": 4898,
+            "bytesSent": 5936,
             "packetsReceived": 0,
-            "packetsSent": 101,
+            "packetsSent": 115,
             "framesDecoded": 0
           }
         ],
         "pairs": [
           {
             "state": "succeeded",
-            "remote": "udp 10.165.53.122:50000 (host)",
-            "local": "udp x.x.x.x:27566",
+            "remote": "udp 10.165.53.122:50100 (host)",
+            "local": "udp x.x.x.x:56372",
             "roundTripMs": 0.001
           },
           {
             "state": "succeeded",
-            "remote": "udp ?:56318 (prflx)",
-            "local": "udp 10.165.53.122:64451",
+            "remote": "udp ?:53760 (prflx)",
+            "local": "udp 10.165.53.122:50702",
             "roundTripMs": 0.001
           }
         ]
@@ -241,9 +269,9 @@
           {
             "type": "inbound-rtp",
             "kind": "audio",
-            "bytesReceived": 5952,
+            "bytesReceived": 7785,
             "bytesSent": 0,
-            "packetsReceived": 113,
+            "packetsReceived": 128,
             "packetsSent": 0,
             "framesDecoded": 0
           },
@@ -260,23 +288,23 @@
             "type": "outbound-rtp",
             "kind": "audio",
             "bytesReceived": 0,
-            "bytesSent": 5458,
+            "bytesSent": 6836,
             "packetsReceived": 0,
-            "packetsSent": 114,
+            "packetsSent": 129,
             "framesDecoded": 0
           }
         ],
         "pairs": [
           {
             "state": "succeeded",
-            "remote": "udp 10.165.53.122:50000 (host)",
-            "local": "udp x.x.x.x:27566",
+            "remote": "udp 10.165.53.122:50100 (host)",
+            "local": "udp x.x.x.x:56372",
             "roundTripMs": 0.001
           },
           {
             "state": "succeeded",
-            "remote": "udp ?:56318 (prflx)",
-            "local": "udp 10.165.53.122:64451",
+            "remote": "udp ?:53760 (prflx)",
+            "local": "udp 10.165.53.122:50702",
             "roundTripMs": 0.001
           }
         ]
@@ -291,6 +319,6 @@
     "body": "{\"peers\":0,\"present\":false}\n"
   },
   "ok": true,
-  "site": "10.165.53.122",
-  "origin": "https://10.165.53.122"
+  "site": "10.165.53.122:19443",
+  "origin": "https://10.165.53.122:19443"
 }

@@ -1,0 +1,1 @@
+{"code":200,"message":"success","data":{"iceServers":[{"urls":["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]},{"urls":["turn:10.165.53.122:3478?transport=udp","turn:10.165.53.122:3478?transport=tcp"],"username":"1796415368:5","credential":"REDACTED"}],"turnEnabled":true,"ttlSeconds":7200}}

@@ -1,0 +1,13 @@
+wrote flow-root.crt. SHA-256 fingerprint of the certificate:
+  CD:3B:67:C0:93:C9:1B:79:A7:EC:D1:E0:0D:E6:23:E4:95:4F:9B:B2:B3:2C:06:79:D2:32:50:17:80:54:A2:40
+SHA-256 of the file flow-root.crt, which is what the download below contains:
+  60ed4fd19c4cb3b0ad1af852a37cc2b75f2a5c0d95fe91f07b468c43caad99c0
+phones and other computers on this network download it from
+  http://10.165.53.122:19080/flow-root.crt
+That goes over plain HTTP. Whoever controls the network in between could hand out a different root. Read one of the two values above from this screen, and compare it with the file on the device before installing it:
+  Windows   certutil -hashfile flow-root.crt SHA256
+  macOS     shasum -a 256 flow-root.crt
+  Linux     sha256sum flow-root.crt
+A phone without a hash tool: transfer the file over USB from this computer, or check it there and run ./flow ca --verify FILE here. If the values differ, do not install.
+Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate
+iPhone: open the download, Settings > Profile Downloaded > Install, then Settings > General > About > Certificate Trust Settings > enable

@@ -29,7 +29,7 @@
 
 ## 还没验证的能力
 
-500 人、多台 SFU、录制、转写、付费 API，都不是现在的产品。Simulcast 能协商层，但不能写成稳定。课程里的旧数字在 `docs/capstone/control-plane.md`，那是当时那次运行，不是这一版的累计通过。集成候选的命令和证据在 `docs/product/rc1.md`（跑完才写）。后续媒体测量在 `docs/product/media-engineering.md`。
+500 人、多台 SFU、录制、转写、付费 API，都不是现在的产品。Simulcast 能协商层，但不能写成稳定。课程里的旧数字在 `docs/capstone/control-plane.md`，那是当时那次运行，不是这一版的累计通过。集成候选的命令和证据在 `docs/product/rc1.md`。后续媒体测量在 `docs/product/media-engineering.md`。
 
 ## 许可
 

@@ -1,0 +1,296 @@
+check ok (LAN certificate, 10.165.53.122 https://10.165.53.122:19443, UDP to 10.165.53.122, 0 warning(s))
+ Image flow-accept/spring:accept Building 
+ Image flow-accept/sfu:accept Building 
+ Image flow-accept/web:accept Building 
+ Image flow-accept/mysql:accept Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.86kB done
+#1 DONE 0.0s
+
+#2 [spring internal] load build definition from Dockerfile
+#2 transferring dockerfile: 953B done
+#2 DONE 0.0s
+
+#3 [sfu internal] load build definition from Dockerfile
+#3 transferring dockerfile: 865B 0.0s done
+#3 DONE 0.0s
+
+#4 [mysql internal] load build definition from Dockerfile
+#4 transferring dockerfile: 1.16kB done
+#4 DONE 0.0s
+
+#5 [web internal] load build definition from Dockerfile
+#5 transferring dockerfile: 773B done
+#5 DONE 0.0s
+
+#6 [spring internal] load metadata for docker.io/library/maven:3.9-eclipse-temurin-17
+#6 DONE 0.0s
+
+#7 [sfu internal] load metadata for docker.io/library/golang:1.25-alpine
+#7 DONE 0.1s
+
+#8 [spring internal] load metadata for docker.io/library/eclipse-temurin:17-jre-jammy
+#8 DONE 0.1s
+
+#9 [sfu internal] load metadata for gcr.io/distroless/static-debian12:nonroot
+#9 DONE 0.1s
+
+#10 [web internal] load metadata for docker.io/library/caddy:2-alpine
+#10 DONE 0.1s
+
+#11 [sfu internal] load .dockerignore
+#11 transferring context: 396B done
+#11 DONE 0.0s
+
+#12 [mysql internal] load metadata for docker.io/library/mysql:8.4
+#12 DONE 0.1s
+
+#13 [web internal] load metadata for docker.io/library/node:24-alpine
+#13 DONE 0.1s
+
+#14 [web internal] load build context
+#14 DONE 0.0s
+
+#15 [spring internal] load build context
+#15 DONE 0.0s
+
+#16 [mysql internal] load build context
+#16 DONE 0.0s
+
+#17 [web stage-1 1/4] FROM docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+#17 resolve docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 0.0s done
+#17 DONE 0.0s
+
+#18 [web build 1/6] FROM docker.io/library/node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+#18 resolve docker.io/library/node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c 0.0s done
+#18 DONE 0.0s
+
+#19 [sfu stage-1 1/3] FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#19 resolve gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab 0.0s done
+#19 DONE 0.0s
+
+#20 [spring build 1/6] FROM docker.io/library/maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
+#20 resolve docker.io/library/maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584 0.0s done
+#20 DONE 0.0s
+
+#21 [spring stage-1 1/4] FROM docker.io/library/eclipse-temurin:17-jre-jammy@sha256:fd8fcfc0a08450cb9989b780d5c2d4e62d10d94bb7a0624e41d5431dc09fbaf9
+#21 resolve docker.io/library/eclipse-temurin:17-jre-jammy@sha256:fd8fcfc0a08450cb9989b780d5c2d4e62d10d94bb7a0624e41d5431dc09fbaf9 0.0s done
+#21 DONE 0.0s
+
+#22 [sfu build 1/9] FROM docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+#22 resolve docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 0.0s done
+#22 DONE 0.0s
+
+#23 [mysql 1/3] FROM docker.io/library/mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+#23 resolve docker.io/library/mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5 0.0s done
+#23 DONE 0.0s
+
+#24 [sfu internal] load build context
+#24 ...
+
+#16 [mysql internal] load build context
+#16 transferring context: 66B done
+#16 DONE 0.0s
+
+#14 [web internal] load build context
+#14 transferring context: 8.44kB 0.0s done
+#14 DONE 0.0s
+
+#24 [sfu internal] load build context
+#24 ...
+
+#15 [spring internal] load build context
+#15 transferring context: 241.31kB 0.1s done
+#15 DONE 0.1s
+
+#25 [mysql 2/3] COPY sql/flow_capstone.sql /schema/flow_capstone.sql
+#25 CACHED
+
+#26 [mysql 3/3] RUN {       echo "-- Flow schema, derived from sql/flow_capstone.sql when the image was built.";       echo "-- The database is created by MYSQL_DATABASE and selected by the entrypoint.";       sed -e '/^CREATE DATABASE/,/;/d' -e '/^USE /d' /schema/flow_capstone.sql;     } > /docker-entrypoint-initdb.d/01-flow-schema.sql  && grep -q '^CREATE TABLE IF NOT EXISTS `user`' /docker-entrypoint-initdb.d/01-flow-schema.sql  && grep -q '^CREATE TABLE IF NOT EXISTS `media_revoke`' /docker-entrypoint-initdb.d/01-flow-schema.sql  && ! grep -q -e 'CREATE DATABASE' -e '^USE ' /docker-entrypoint-initdb.d/01-flow-schema.sql
+#26 CACHED
+
+#24 [sfu internal] load build context
+#24 ...
+
+#27 [spring build 6/6] RUN mvn -q -B -DskipTests package
+#27 CACHED
+
+#28 [spring build 2/6] WORKDIR /src
+#28 CACHED
+
+#29 [spring build 5/6] COPY backend/src ./src
+#29 CACHED
+
+#30 [spring build 4/6] RUN mvn -q -B dependency:go-offline
+#30 CACHED
+
+#31 [spring build 3/6] COPY backend/pom.xml ./
+#31 CACHED
+
+#32 [spring stage-1 3/4] RUN groupadd --system flow && useradd --system --gid flow --uid 10001 --home-dir /app --shell /usr/sbin/nologin flow
+#32 CACHED
+
+#33 [spring stage-1 2/4] WORKDIR /app
+#33 CACHED
+
+#34 [web build 3/6] COPY frontend/package.json frontend/package-lock.json ./
+#34 CACHED
+
+#35 [web stage-1 2/4] RUN apk add --no-cache openssl
+#35 CACHED
+
+#36 [web stage-1 3/4] COPY deploy/Caddyfile.lan deploy/Caddyfile.public /etc/flow/
+#36 CACHED
+
+#37 [web build 2/6] WORKDIR /src
+#37 CACHED
+
+#38 [web build 4/6] RUN npm ci
+#38 CACHED
+
+#39 [web build 6/6] RUN npm run build
+#39 CACHED
+
+#40 [web build 5/6] COPY frontend/ ./
+#40 CACHED
+
+#41 [spring stage-1 4/4] COPY --from=build /src/target/meeting-server-1.0.0.jar /app/app.jar
+#41 CACHED
+
+#24 [sfu internal] load build context
+#24 transferring context: 15.58MB 0.3s done
+#24 DONE 0.3s
+
+#42 [web stage-1 4/4] COPY --from=build /src/dist /var/lib/flow/frontend
+#42 CACHED
+
+#43 [sfu stage-1 2/3] COPY --from=build /out/flow-sfu /flow-sfu
+#43 CACHED
+
+#44 [sfu build 9/9] RUN CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOTOOLCHAIN=local     go build -trimpath -ldflags "-s -w" -o /out/healthcheck .
+#44 CACHED
+
+#45 [sfu build 5/9] COPY sfu/ ./
+#45 CACHED
+
+#46 [sfu build 3/9] COPY sfu/go.mod sfu/go.sum ./
+#46 CACHED
+
+#47 [sfu build 7/9] WORKDIR /src/healthcheck
+#47 CACHED
+
+#48 [sfu build 8/9] COPY deploy/sfu/healthcheck/ ./
+#48 CACHED
+
+#49 [sfu build 6/9] RUN CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOTOOLCHAIN=local     go build -trimpath -ldflags "-s -w" -o /out/flow-sfu ./cmd/server
+#49 CACHED
+
+#50 [sfu build 2/9] WORKDIR /src/sfu
+#50 CACHED
+
+#51 [sfu build 4/9] RUN go mod download
+#51 CACHED
+
+#52 [sfu stage-1 3/3] COPY --from=build /out/healthcheck /healthcheck
+#52 CACHED
+
+#53 [web] exporting to image
+#53 exporting layers done
+#53 exporting manifest sha256:c9d628ffd33ff69fd30aef57d04f0e380a498a9bf6f04d3e7c27dcb45202397b done
+#53 exporting config sha256:fea417e6b25677f71f9667f1e00a8f9d0170f17c307fbebe0325589ef658510a done
+#53 exporting attestation manifest sha256:5ea7b9eab6823a2073e620915731a9e29c689814d05e18c6d95ec51727ffd10f 0.0s done
+#53 exporting manifest list sha256:71c079fc203148021038e1e50d2b6d8cbd9cbbda2974feb5365fc9cb43ae0410 done
+#53 naming to docker.io/flow-accept/web:accept done
+#53 unpacking to docker.io/flow-accept/web:accept 0.0s done
+#53 DONE 0.1s
+
+#54 [mysql] exporting to image
+#54 exporting layers 0.0s done
+#54 exporting manifest sha256:c6d98b23ff81e8578425cf896cbf57eda04a10415380a35f3660541acf9cedd6 done
+#54 exporting config sha256:8af2d31530a5b473f4e91fee32e8d87994a220bfb91eb63768046a83076cb7ef done
+#54 exporting attestation manifest sha256:f3d9bbe9f41ad853c30ea2435da73bc3c3507a7ce65aa2eb90e0ab8f97d354cc 0.0s done
+#54 exporting manifest list sha256:1b0d2893a9e71e7b7d75388b68c1d7fa5c5f7cd31f701e86f3ed212ace1fe35a 0.0s done
+#54 naming to docker.io/flow-accept/mysql:accept done
+#54 unpacking to docker.io/flow-accept/mysql:accept 0.0s done
+#54 DONE 0.2s
+
+#55 [spring] exporting to image
+#55 exporting layers done
+#55 exporting manifest sha256:12557856e7c01972b748a92693f12edccabecf67a5b4a9f4a33134f581d96ef9 done
+#55 exporting config sha256:11656b14b0d3153c208eb85b34ea17af3a0fa3ad0c00c3f5e31d2c059f464c5a done
+#55 exporting attestation manifest sha256:83c54f280210095c3e3c2dbf94eb1e9a4fa7a5289a2d36af23d8abae85c72afc 0.0s done
+#55 exporting manifest list sha256:33ea973809b0463348853d43a8c89e263bd48eab69b03e33c1bd638a2b61adca 0.0s done
+#55 naming to docker.io/flow-accept/spring:accept done
+#55 unpacking to docker.io/flow-accept/spring:accept 0.0s done
+#55 DONE 0.1s
+
+#56 [sfu] exporting to image
+#56 exporting layers 0.0s done
+#56 exporting manifest sha256:593fec4ca62ef11515c4cd6b9635c1ef2eab546d3460dade66aef2c2c20e5e25 done
+#56 exporting config sha256:c8e24fac06a903bf63f90e296db65155084b2ec70d3364e16937e98be34f8576 done
+#56 exporting attestation manifest sha256:3aea0182e1702ca30f3865ab0767c6cb11ea07843d1b9cb147b529d23215294d 0.0s done
+#56 exporting manifest list sha256:f7c1026489119e0918a7b987b92d7802b705be069697ca7c69338d3affedb9e4 done
+#56 naming to docker.io/flow-accept/sfu:accept done
+#56 unpacking to docker.io/flow-accept/sfu:accept 0.0s done
+#56 DONE 0.2s
+
+#57 [mysql] resolving provenance for metadata file
+#57 DONE 0.0s
+
+#58 [web] resolving provenance for metadata file
+#58 DONE 0.0s
+
+#59 [spring] resolving provenance for metadata file
+#59 DONE 0.0s
+
+#60 [sfu] resolving provenance for metadata file
+#60 DONE 0.0s
+ Image flow-accept/web:accept Built 
+ Image flow-accept/mysql:accept Built 
+ Image flow-accept/sfu:accept Built 
+ Image flow-accept/spring:accept Built 
+ Container flow-accept-sfu-1 Recreate 
+ Container flow-accept-mysql-1 Recreate 
+ Container flow-accept-sfu-1 Recreated 
+ Container flow-accept-mysql-1 Recreated 
+ Container flow-accept-spring-1 Recreate 
+ Container flow-accept-spring-1 Recreated 
+ Container flow-accept-web-1 Recreate 
+ Container flow-accept-web-1 Recreated 
+ Container flow-accept-mysql-1 Starting 
+ Container flow-accept-sfu-1 Starting 
+ Container flow-accept-mysql-1 Started 
+ Container flow-accept-mysql-1 Waiting 
+ Container flow-accept-sfu-1 Started 
+ Container flow-accept-mysql-1 Healthy 
+ Container flow-accept-spring-1 Starting 
+ Container flow-accept-spring-1 Started 
+ Container flow-accept-spring-1 Waiting 
+ Container flow-accept-sfu-1 Waiting 
+ Container flow-accept-sfu-1 Healthy 
+ Container flow-accept-spring-1 Healthy 
+ Container flow-accept-web-1 Starting 
+ Container flow-accept-web-1 Started 
+ Container flow-accept-mysql-1 Waiting 
+ Container flow-accept-spring-1 Waiting 
+ Container flow-accept-sfu-1 Waiting 
+ Container flow-accept-web-1 Waiting 
+ Container flow-accept-sfu-1 Healthy 
+ Container flow-accept-mysql-1 Healthy 
+ Container flow-accept-spring-1 Healthy 
+ Container flow-accept-web-1 Healthy 
+project: flow-accept
+  flow-accept-mysql-1 running healthy
+  flow-accept-sfu-1 running healthy
+  flow-accept-spring-1 running healthy
+  flow-accept-web-1 running healthy
+flow-accept-mysql-1: cpu 0.47%, memory 440.4MiB / 7.653GiB
+flow-accept-sfu-1: cpu 0.00%, memory 5.012MiB / 7.653GiB
+flow-accept-spring-1: cpu 0.36%, memory 222.9MiB / 7.653GiB
+flow-accept-web-1: cpu 0.00%, memory 16.69MiB / 7.653GiB
+  edge: https://10.165.53.122:19443 answers with a certificate from flow-root.crt
+Images: 74 total, 30 in use, 64.92GB on disk, 45GB (69%) reclaimable
+Containers: 26 total, 15 in use, 134.8MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 184 total, 19 in use, 13.23GB on disk, 11.15GB (84%) reclaimable
+Build Cache: 431 total, 0 in use, 39.41GB on disk, 11.05GB reclaimable
+  disk of /System/Volumes/Data: 273Gi free of 926Gi
