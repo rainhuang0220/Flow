@@ -1,0 +1,473 @@
+#!/usr/bin/env bash
+# Flow self-hosting helper. Every command is docker compose plus a few file
+# operations, and prints what it runs. Nothing here kills a process, prunes
+# Docker, or touches anything outside the compose project flow-deploy.
+#
+#   ./flow init            write .env with generated secrets
+#   ./flow check           validate .env, Docker, and port conflicts
+#   ./flow up --build      build if asked, start, wait for the health checks
+#   ./flow build           build the images without starting anything
+#   ./flow status | ps | logs [service] [-f] | restart [service] | stop | down
+#   ./flow ca              export the LAN root certificate and its fingerprint
+#   ./flow backup | restore FILE
+#   ./flow admin NAME      make an existing user ADMIN
+#   ./flow upgrade         dump, rebuild or pull, roll with a health gate
+#
+# Works with bash 3.2 (macOS) and bash 5.
+
+set -euo pipefail
+SELF=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
+cd "$(dirname "$0")"
+
+ENV_FILE=.env
+WARNINGS=0
+FAILURES=0
+
+fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
+warn() { printf 'warning: %s\n' "$*" >&2; WARNINGS=$((WARNINGS + 1)); }
+bad() { printf 'error: %s\n' "$*" >&2; FAILURES=$((FAILURES + 1)); }
+note() { printf '%s\n' "$*"; }
+
+usage() {
+  sed -n '2,16p' "$SELF" | sed 's/^# \{0,1\}//'
+}
+
+# Value of KEY in .env, without executing the file. Prints nothing if unset.
+# The last line wins, which is what docker compose does with a repeated key.
+env_value() {
+  local key=$1
+  [ -f "$ENV_FILE" ] || return 0
+  awk -v k="$key" -v q="'" '
+    index($0, k "=") == 1 {
+      v = substr($0, length(k) + 2)
+      gsub(/^[" q "]|[" q "]$/, "", v)
+    }
+    END { print v }
+  ' "$ENV_FILE" || true
+  return 0
+}
+
+# Rewrite KEY=VALUE in .env, keeping the file mode.
+set_env() {
+  local key=$1 value=$2 tmp
+  tmp=$(mktemp) || fail "mktemp failed"
+  awk -v k="$key" -v v="$value" '
+    index($0, k "=") == 1 { print k "=" v; done = 1; next }
+    { print }
+    END { if (!done) print k "=" v }
+  ' "$ENV_FILE" > "$tmp"
+  cat "$tmp" > "$ENV_FILE"
+  rm -f "$tmp"
+}
+
+require_env() { [ -f "$ENV_FILE" ] || fail "no $ENV_FILE here. Run ./flow init first."; }
+
+is_ipv4() { [[ $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; }
+
+is_port() { [[ $1 =~ ^[0-9]{1,5}$ ]] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
+
+range_mode() { [ -n "$(env_value SFU_UDP_PORT_MIN)" ] && [ -n "$(env_value SFU_UDP_PORT_MAX)" ]; }
+
+turn_mode() { case ",$(env_value COMPOSE_PROFILES)," in *,turn,*) return 0 ;; esac; return 1; }
+
+site_host() { local s=$1; s=${s%%:*}; printf '%s\n' "$s"; }
+
+lan_ip() {
+  local ip=""
+  if command -v ipconfig >/dev/null 2>&1; then
+    ip=$(ipconfig getifaddr en0 2>/dev/null || true)
+    [ -n "$ip" ] || ip=$(ipconfig getifaddr en1 2>/dev/null || true)
+  elif command -v hostname >/dev/null 2>&1; then
+    ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  fi
+  printf '%s\n' "$ip"
+}
+
+compose() {
+  local files=(-f docker-compose.yml)
+  local profiles=()
+  if range_mode; then files+=(-f compose.udp-range.yml); fi
+  if turn_mode; then profiles+=(--profile turn); fi
+  docker compose --env-file "$ENV_FILE" "${files[@]}" ${profiles[@]+"${profiles[@]}"} "$@"
+}
+
+sql() {
+  local password name
+  password=$(env_value DB_PASSWORD)
+  name=$(env_value DB_NAME); name=${name:-flow_deploy}
+  MYSQL_PWD="$password" compose exec -T -e MYSQL_PWD mysql mysql -uroot -N -B "$name" -e "$1"
+}
+
+# Report a port that another program holds. Never stop anything. +c 0 keeps the
+# full command name, so Docker's own port publishers (com.docker.backend) can
+# be told apart from an unrelated server.
+warn_if_used() {
+  local port=$1 proto=$2 label=$3 users
+  command -v lsof >/dev/null 2>&1 || return 0
+  if [ "$proto" = tcp ]; then
+    users=$(lsof -nP +c 0 -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $1, $2}' || true)
+  else
+    users=$(lsof -nP +c 0 -iUDP:"$port" 2>/dev/null | awk 'NR>1 {print $1, $2}' || true)
+  fi
+  users=$(printf '%s\n' "$users" | { grep -v -i docker || true; } | sort -u | head -3)
+  [ -z "$users" ] || warn "port $port/$proto ($label) is in use by: $(printf '%s' "$users" | tr '\n' ';'). Stop it yourself, or change the port in .env. Nothing was stopped."
+}
+
+check() {
+  require_env
+  local key value mode
+  for key in FLOW_SITE_ADDRESS DB_PASSWORD JWT_SECRET FLOW_ADMISSION_SECRET FLOW_INTERNAL_TOKEN SFU_NAT_IPS; do
+    [ -n "$(env_value "$key")" ] || bad "$key is empty in $ENV_FILE"
+  done
+  for key in JWT_SECRET FLOW_ADMISSION_SECRET FLOW_INTERNAL_TOKEN DB_PASSWORD FLOW_TURN_SECRET; do
+    value=$(env_value "$key")
+    [ -n "$value" ] || continue
+    case $(printf '%s' "$value" | tr '[:upper:]' '[:lower:]') in
+      *replace*|*change-me*|*changeme*|*example*|*secret-here*) bad "$key still looks like a placeholder" ;;
+    esac
+    case $key in
+      JWT_SECRET | FLOW_ADMISSION_SECRET) [ "${#value}" -ge 32 ] || bad "$key must be at least 32 characters, has ${#value}" ;;
+      FLOW_INTERNAL_TOKEN) [ "${#value}" -ge 16 ] || bad "$key must be at least 16 characters, has ${#value}" ;;
+      FLOW_TURN_SECRET)
+        [ "${#value}" -ge 32 ] || bad "FLOW_TURN_SECRET must be at least 32 characters, has ${#value}"
+        [[ $value =~ ^[A-Za-z0-9_-]+$ ]] || bad "FLOW_TURN_SECRET may only contain letters, digits, _ and - (it is written into a Coturn config file)"
+        ;;
+      DB_PASSWORD) [ "${#value}" -ge 16 ] || bad "DB_PASSWORD must be at least 16 characters, has ${#value}" ;;
+    esac
+  done
+
+  local http https mysql spring_port sfu_port
+  http=$(env_value FLOW_HTTP_PORT); http=${http:-80}
+  https=$(env_value FLOW_HTTPS_PORT); https=${https:-443}
+  mysql=$(env_value FLOW_MYSQL_HOST_PORT); mysql=${mysql:-3307}
+  spring_port=$(env_value FLOW_SPRING_HOST_PORT); spring_port=${spring_port:-8280}
+  sfu_port=$(env_value FLOW_SFU_HOST_PORT); sfu_port=${sfu_port:-7300}
+
+  local site mode nat
+  site=$(env_value FLOW_SITE_ADDRESS)
+  mode=$(env_value FLOW_EDGE_MODE)
+  nat=$(env_value SFU_NAT_IPS)
+  case $site in
+    *://* | */* | *[[:space:]]*)
+      bad "FLOW_SITE_ADDRESS is an address, not a URL: $site (for example 192.168.1.50 or meet.example.com:8443)"
+      ;;
+    *)
+      if [ -n "$site" ]; then
+        [[ $(site_host "$site") =~ ^[A-Za-z0-9.-]+$ ]] || bad "FLOW_SITE_ADDRESS has characters a browser cannot use: $site"
+        case $site in
+          *:*)
+            is_port "${site##*:}" || bad "FLOW_SITE_ADDRESS port is not a port: $site"
+            [ "${site##*:}" = "$https" ] || warn "FLOW_SITE_ADDRESS uses port ${site##*:}, FLOW_HTTPS_PORT is $https. They must match."
+            ;;
+        esac
+      fi
+      ;;
+  esac
+  case $mode in
+    lan | "") ;;
+    public) ;;
+    *) bad "FLOW_EDGE_MODE is lan or public, got $mode" ;;
+  esac
+  if [ "$mode" = public ]; then
+    is_ipv4 "$(site_host "$site")" && warn "public mode with a bare IP: Let's Encrypt usually issues to a DNS name"
+    case $(site_host "$site") in *.local) warn "a .local name is mDNS; a public certificate needs a public DNS name" ;; esac
+  fi
+  is_ipv4 "$nat" || bad "SFU_NAT_IPS must be one IPv4 address, got $nat"
+  if [ "$mode" != public ] && [ "$(site_host "$site")" != "$nat" ]; then
+    warn "SFU_NAT_IPS ($nat) differs from FLOW_SITE_ADDRESS ($site). Correct if the browsers reach the SFU through another address."
+  fi
+
+  local min max mux
+  min=$(env_value SFU_UDP_PORT_MIN)
+  max=$(env_value SFU_UDP_PORT_MAX)
+  mux=$(env_value SFU_UDP_MUX_PORT)
+  if [ -n "$min" ] || [ -n "$max" ]; then
+    is_port "$min" && is_port "$max" || bad "SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX must both be ports"
+    if is_port "$min" && is_port "$max" && [ "$min" -ge "$max" ]; then bad "SFU_UDP_PORT_MIN ($min) must be below SFU_UDP_PORT_MAX ($max)"; fi
+  else
+    is_port "${mux:-50000}" || bad "SFU_UDP_MUX_PORT is not a port: $mux"
+  fi
+
+  local turn_urls turn_secret turn_port turn_min turn_max tz
+  turn_urls=$(env_value FLOW_TURN_URLS)
+  turn_secret=$(env_value FLOW_TURN_SECRET)
+  if { [ -n "$turn_urls" ] && [ -z "$turn_secret" ]; } || { [ -z "$turn_urls" ] && [ -n "$turn_secret" ]; }; then
+    bad "FLOW_TURN_URLS and FLOW_TURN_SECRET are set together or not at all"
+  fi
+  if [ -n "$turn_urls" ]; then
+    turn_mode || bad "FLOW_TURN_URLS is set but COMPOSE_PROFILES does not include turn, so no TURN server would run"
+    case $turn_urls in turn:*) ;; *) bad "FLOW_TURN_URLS entries start with turn: or turns:, got $turn_urls" ;; esac
+  fi
+  turn_port=$(env_value FLOW_TURN_PORT); turn_port=${turn_port:-3478}
+  turn_min=$(env_value FLOW_TURN_MIN_PORT); turn_min=${turn_min:-49152}
+  turn_max=$(env_value FLOW_TURN_MAX_PORT); turn_max=${turn_max:-49200}
+  for p in "$turn_port" "$turn_min" "$turn_max"; do is_port "$p" || bad "TURN ports must be ports: $turn_port $turn_min $turn_max"; done
+  if turn_mode; then
+    echo "$turn_urls" | grep -q ":$(site_host "$site")[:?]" || warn "FLOW_TURN_URLS does not name FLOW_SITE_ADDRESS; browsers must reach the TURN server at the same address"
+  fi
+  tz=$(env_value FLOW_TZ); tz=${tz:-Asia/Shanghai}
+  [ -e "/usr/share/zoneinfo/$tz" ] || bad "FLOW_TZ is not a known zone: $tz"
+
+  for p in "$http" "$https" "$mysql" "$spring_port" "$sfu_port"; do is_port "$p" || bad "host port is not a port: $p"; done
+  [ "$http" != "$https" ] || bad "FLOW_HTTP_PORT and FLOW_HTTPS_PORT are both $http"
+  [ "$spring_port" != "$sfu_port" ] || bad "FLOW_SPRING_HOST_PORT and FLOW_SFU_HOST_PORT are both $spring_port"
+
+  if [ "$FAILURES" -gt 0 ]; then
+    fail "$FAILURES problem(s) in $ENV_FILE (see above). Nothing was started."
+  fi
+  docker info >/dev/null 2>&1 || fail "docker is not running or this user cannot use it"
+  docker compose version >/dev/null 2>&1 || fail "docker compose v2 is not installed"
+  compose config -q || fail "docker compose rejected the configuration"
+  warn_if_used "$http" tcp FLOW_HTTP_PORT
+  warn_if_used "$https" tcp FLOW_HTTPS_PORT
+  warn_if_used "$mysql" tcp FLOW_MYSQL_HOST_PORT
+  warn_if_used "$spring_port" tcp FLOW_SPRING_HOST_PORT
+  warn_if_used "$sfu_port" tcp FLOW_SFU_HOST_PORT
+  if [ -n "$min" ] && [ -n "$max" ]; then
+    warn_if_used "$min" udp "SFU UDP range start $min"
+  else
+    warn_if_used "${mux:-50000}" udp SFU_UDP_MUX_PORT
+  fi
+  if turn_mode; then
+    warn_if_used "$turn_port" tcp FLOW_TURN_PORT
+    # Coturn runs in the engine's host network. Docker Desktop's is the VM's.
+    if docker info --format '{{.OperatingSystem}}' 2>/dev/null | grep -q 'Docker Desktop'; then
+      warn "Docker Desktop: host networking is the Docker VM's network, not this computer's. Phones may not reach Coturn at $(site_host "$site"). test/turn-check.js tells"
+    fi
+  fi
+  note "check ok ($([ "$mode" = public ] && echo public certificate || echo LAN certificate), $(site_host "$site") https://$site, $(is_ipv4 "$nat" && echo "UDP to $nat"), $WARNINGS warning(s))"
+}
+
+cmd_init() {
+  command -v openssl >/dev/null 2>&1 || fail "openssl is not installed"
+  [ -f "$ENV_FILE" ] && fail "$ENV_FILE already exists. Edit it by hand; nothing was changed."
+  cp .env.example "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  local ip jwt admission internal db
+  ip=$(lan_ip)
+  jwt=$(openssl rand -hex 32)
+  admission=$(openssl rand -hex 32)
+  internal=$(openssl rand -hex 24)
+  db=$(openssl rand -hex 24)
+  set_env JWT_SECRET "$jwt"
+  set_env FLOW_ADMISSION_SECRET "$admission"
+  set_env FLOW_INTERNAL_TOKEN "$internal"
+  set_env DB_PASSWORD "$db"
+  if [ -n "$ip" ]; then
+    set_env FLOW_SITE_ADDRESS "$ip"
+    set_env SFU_NAT_IPS "$ip"
+  fi
+  note "wrote $ENV_FILE (mode 600) with generated secrets."
+  if [ -n "$ip" ]; then
+    note "FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address $ip. Change both if phones should use another address."
+  else
+    note "Set FLOW_SITE_ADDRESS and SFU_NAT_IPS to the IPv4 address phones reach this computer on."
+  fi
+  note "next: ./flow check && ./flow up --build"
+}
+
+# Compose does not see a container of a service whose profile is off as an
+# orphan: without this it keeps running after the profile is turned off.
+retire_turn() {
+  turn_mode && return 0
+  [ -n "$(compose --profile turn ps -a -q turn 2>/dev/null)" ] || return 0
+  note "the turn profile is off in $ENV_FILE: removing the TURN container"
+  compose --profile turn rm -sf turn
+}
+
+cmd_up() {
+  local build_flag="" pull_flag=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --build) build_flag=--build ;;
+      --pull) pull_flag=--pull ;;
+      *) fail "unknown option $1" ;;
+    esac
+    shift
+  done
+  check
+  retire_turn
+  compose up -d --remove-orphans --wait --wait-timeout 300 $build_flag $pull_flag || roll_failed
+  status
+}
+
+cmd_build() {
+  require_env
+  compose build
+}
+
+roll_failed() {
+  local svc
+  note "some services did not become healthy:" >&2
+  for svc in $(compose ps -a --format json 2>/dev/null | jq -r 'select(.Health != "" and .Health != "healthy") | .Service'); do
+    note "--- $svc (last 40 log lines) ---" >&2
+    compose logs --tail=40 "$svc" >&2 || true
+  done
+  exit 1
+}
+
+status() {
+  local cid line site ids project
+  project=$(env_value FLOW_PROJECT_NAME)
+  note "project: ${project:-flow-deploy}"
+  for cid in $(compose ps -a -q); do
+    line=$(docker inspect --format '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}no health check{{end}}' "$cid")
+    note "  ${line#/}"
+  done
+  ids=$(compose ps -q)
+  [ -z "$ids" ] || docker stats --no-stream --format '  {{.Name}}: cpu {{.CPUPerc}}, memory {{.MemUsage}}' $ids 2>/dev/null || true
+  site=$(env_value FLOW_SITE_ADDRESS)
+  if [ -n "$site" ] && [ -f flow-root.crt ]; then
+    if curl -fsS --max-time 5 --cacert flow-root.crt "https://$site/api/health" >/dev/null 2>&1; then
+      note "  edge: https://$site answers with a certificate from flow-root.crt"
+    else
+      note "  edge: https://$site did not answer with a certificate from flow-root.crt"
+    fi
+  fi
+}
+
+cmd_logs() {
+  require_env
+  compose logs --tail=200 "$@"
+}
+
+cmd_backup() {
+  require_env
+  local name stamp
+  name=$(env_value DB_NAME); name=${name:-flow_deploy}
+  mkdir -p backups
+  stamp=$(date +%Y%m%d-%H%M%S)
+  sql_db_dump "$name" > "backups/flow-$stamp.sql.gz" || fail "dump failed"
+  gzip -t "backups/flow-$stamp.sql.gz" || fail "backup file is not a valid gzip file"
+  [ "$(stat -f%z "backups/flow-$stamp.sql.gz" 2>/dev/null || stat -c%s "backups/flow-$stamp.sql.gz")" -gt 1000 ] || fail "backup is suspiciously small"
+  note "wrote backups/flow-$stamp.sql.gz ($(du -h "backups/flow-$stamp.sql.gz" | cut -f1)), database $name"
+  note "the LAN root certificate is not in the dump: ./flow ca exports it separately"
+}
+
+sql_db_dump() {
+  local name=$1 password
+  password=$(env_value DB_PASSWORD)
+  MYSQL_PWD="$password" compose exec -T -e MYSQL_PWD mysql mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces "$name" | gzip
+}
+
+cmd_restore() {
+  require_env
+  local file="" yes=0 name password answer
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --yes) yes=1 ;;
+      *) file=$1 ;;
+    esac
+    shift
+  done
+  [ -n "$file" ] && [ -f "$file" ] || fail "usage: ./flow restore backups/flow-<stamp>.sql.gz [--yes]"
+  name=$(env_value DB_NAME); name=${name:-flow_deploy}
+  if [ "$yes" != 1 ]; then
+    printf 'This replaces tables in database %s from %s. Continue? [y/N] ' "$name" "$file"
+    read -r answer </dev/tty
+    case $answer in y | Y | yes) ;; *) fail "cancelled" ;; esac
+  fi
+  compose stop spring sfu web
+  password=$(env_value DB_PASSWORD)
+  gzip -dc "$file" | MYSQL_PWD="$password" compose exec -T -e MYSQL_PWD mysql mysql -uroot "$name" || fail "restore failed; the database may be partial. ./flow up to start again"
+  compose up -d --wait --wait-timeout 300 spring sfu web
+  note "restored $file into $name"
+}
+
+cmd_admin() {
+  require_env
+  local user=$1 name count updated
+  [[ $user =~ ^[A-Za-z0-9_]{3,32}$ ]] || fail "username is 3-32 letters, digits or underscore"
+  name=$(env_value DB_NAME); name=${name:-flow_deploy}
+  count=$(sql "SELECT COUNT(*) FROM user WHERE username='$user'")
+  [ "$count" = 1 ] || fail "no user $user in $name. Log in once first, then run this again."
+  updated=$(sql "UPDATE user SET role='ADMIN' WHERE username='$user'; SELECT ROW_COUNT();")
+  [ "$updated" = 1 ] || fail "update did not change $user (rows: $updated)"
+  note "$user is ADMIN. The role is in the login token: log in again, then open https://$(env_value FLOW_SITE_ADDRESS)/admin."
+}
+
+cmd_upgrade() {
+  require_env
+  local stamp tag prefix build=0 pull=0
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --build) build=1 ;;
+      --pull) pull=1 ;;
+      *) fail "unknown option $1" ;;
+    esac
+    shift
+  done
+  [ "$build" = 1 ] && [ "$pull" = 1 ] && fail "--build and --pull are alternatives"
+  tag=$(env_value FLOW_IMAGE_TAG); tag=${tag:-local}
+  prefix=$(env_value FLOW_IMAGE_PREFIX); prefix=${prefix:-flow}
+  [ "$pull" != 1 ] || [ "$prefix" != flow ] || fail "FLOW_IMAGE_PREFIX is flow, the local build prefix. Set it to ghcr.io/<owner>/flow and FLOW_IMAGE_TAG to pull release images."
+  check
+  retire_turn
+  mkdir -p backups
+  stamp=$(date +%Y%m%d-%H%M%S)
+  {
+    note "Flow upgrade record $stamp"
+    note "image prefix: $prefix, tag: $tag"
+    git rev-parse --short HEAD 2>/dev/null | sed 's/^/git commit: /' || true
+    docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | { grep "^$prefix/" || true; }
+  } > "backups/upgrade-$stamp.txt"
+  note "previous versions are recorded in backups/upgrade-$stamp.txt"
+  if compose ps --status running -q mysql | grep -q .; then
+    cmd_backup
+  else
+    note "mysql is not running, no backup was made"
+  fi
+  # Local images (the default prefix) are rebuilt; registry images are pulled.
+  if [ "$build" = 1 ] || { [ "$prefix" = flow ] && [ "$pull" != 1 ]; }; then
+    compose build
+  else
+    compose pull
+  fi
+  compose up -d --remove-orphans --wait --wait-timeout 300 || roll_failed
+  status
+  note "roll back: source checkout, git checkout <earlier commit> and ./flow up --build;"
+  note "  prebuilt images, set FLOW_IMAGE_TAG=<earlier tag> in .env and ./flow up;"
+  note "  data, ./flow restore backups/flow-$stamp.sql.gz"
+}
+
+cmd_down() { require_env; compose down; }
+cmd_stop() { require_env; compose stop; }
+cmd_restart() { require_env; compose restart "$@"; }
+cmd_ps() { require_env; compose ps; }
+
+cmd_ca() {
+  require_env
+  local cid site fingerprint
+  cid=$(compose ps --status running -q web)
+  [ -n "$cid" ] || fail "web is not running. ./flow up first."
+  docker cp "$cid:/data/caddy/pki/authorities/local/root.crt" ./flow-root.crt
+  fingerprint=$(openssl x509 -in flow-root.crt -noout -fingerprint -sha256 | cut -d= -f2)
+  note "wrote flow-root.crt. SHA-256 fingerprint:"
+  note "  $fingerprint"
+  site=$(env_value FLOW_SITE_ADDRESS)
+  local http
+  http=$(env_value FLOW_HTTP_PORT); http=${http:-80}
+  note "phones on the LAN download it from http://$(site_host "$site")$([ "$http" = 80 ] || printf ':%s' "$http")/flow-root.crt"
+  note "Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate"
+  note "iPhone: open the download, Settings > Profile Downloaded > Install, then Settings > General > About > Certificate Trust Settings > enable"
+}
+
+main() {
+  [ $# -ge 1 ] || { usage; exit 2; }
+  local cmd=$1
+  shift
+  case $cmd in
+    help | -h | --help) usage ;;
+    check) check "$@" ;;
+    status) status "$@" ;;
+    init | build | ca | backup | upgrade | down | stop | ps) "cmd_$cmd" "$@" ;;
+    up) cmd_up "$@" ;;
+    logs) cmd_logs "$@" ;;
+    restore) cmd_restore "$@" ;;
+    admin) cmd_admin "$@" ;;
+    restart) cmd_restart "$@" ;;
+    *) usage; fail "unknown command $cmd" ;;
+  esac
+}
+
+main "$@"

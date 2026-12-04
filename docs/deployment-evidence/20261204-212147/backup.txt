@@ -1,0 +1,2 @@
+wrote backups/flow-20261204-212333.sql.gz (4.0K), database flow_deploy
+the LAN root certificate is not in the dump: ./flow ca exports it separately

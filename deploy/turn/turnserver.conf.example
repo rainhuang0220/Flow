@@ -1,17 +1,34 @@
-# Optional Coturn. Flow mints time-limited usernames as "<expiry>:<user-id>".
-# The password is base64(HMAC-SHA1(static-auth-secret, username)).
-# Use the same secret as FLOW_TURN_SECRET. Do not commit a real secret.
-# Do not enable an anonymous open relay.
+# Optional Coturn, for guests behind a strict NAT. Flow's compose profile
+# `turn` (deploy/turn/entrypoint.sh) writes the same settings from the
+# environment; this file is for a Coturn that runs outside Docker.
+#
+# Flow mints time-limited usernames as "<expiry-unix>:<user-id>". The password
+# is base64(HMAC-SHA1(static-auth-secret, username)), which use-auth-secret
+# verifies. Use the same value as FLOW_TURN_SECRET: at least 32 characters,
+# never committed, never shown to a browser. No anonymous relay.
 
 listening-port=3478
+# Browsers do not use NAT behaviour discovery. Off, Coturn listens on one
+# port; on, it also opens listening-port plus one.
+no-rfc5780
 fingerprint
 use-auth-secret
 static-auth-secret=REPLACE_WITH_FLOW_TURN_SECRET
-realm=flow.local
-total-quota=100
+realm=flow
+total-quota=120
 user-quota=12
+# The relay range. Open these UDP ports on the host firewall.
+min-port=49152
+max-port=49200
 no-multicast-peers
-no-loopback-peers
+# Coturn 4.6 refuses peers on loopback addresses unless allow-loopback-peers
+# is set: keep that off. The link-local range covers cloud metadata addresses.
+denied-peer-ip=169.254.0.0-169.254.255.255
 no-cli
-# Behind 1:1 NAT, set the address clients can reach:
+# Browsers reach TURN over UDP and TCP without TLS for a LAN. For a public
+# host prefer turns: with real certificates, which this file does not set up.
+no-tls
+no-dtls
+# Behind 1:1 NAT (a cloud VM with a private address), the public address
+# clients send to, then the private one:
 # external-ip=PUBLIC_V4/PRIVATE_V4

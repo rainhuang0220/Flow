@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/pion/rtp"
+	"github.com/pion/sdp/v3"
 	"github.com/pion/webrtc/v4"
 	"github.com/txhy/sfu/internal/config"
 )
@@ -85,8 +86,8 @@ func (c *testClient) simulcastLayerPump(track *webrtc.TrackLocalStaticRTP, rid s
 			mid = midFromSDP(local.SDP)
 		}
 		if remote := c.pc.RemoteDescription(); remote != nil {
-			midID = extmapIDFromSDP(remote.SDP, "sdes:mid")
-			ridID = extmapIDFromSDP(remote.SDP, "rtp-stream-id")
+			midID = extmapIDFromSDP(remote.SDP, sdp.SDESMidURI)
+			ridID = extmapIDFromSDP(remote.SDP, sdp.SDESRTPStreamIDURI)
 		}
 		if mid == "" || midID == 0 || ridID == 0 {
 			if time.Now().After(deadline) {
@@ -155,21 +156,55 @@ func midFromSDP(sdp string) string {
 	return ""
 }
 
-// extmapIDFromSDP returns the extmap ID negotiated for the extension whose
-// URI contains uriSub, looking at the first video m-line. Tolerates the
-// optional "/direction" suffix on the ID token.
-func extmapIDFromSDP(sdp, uriSub string) int {
+func TestExtmapIDMatchesRIDNotRepairStream(t *testing.T) {
+	// Answer order from the failing TestSimulcastLayerForward run.
+	// pion emits a=extmap from a map, so repaired-rtp-stream-id can precede
+	// rtp-stream-id. The pump must still bind the RID id (2), not the repair id (3).
+	answer := strings.Join([]string{
+		"v=0",
+		"m=video 9 UDP/TLS/RTP/SAVPF 96",
+		"a=extmap:3 urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id",
+		"a=extmap:4 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+		"a=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid",
+		"a=extmap:2/recvonly urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id",
+		"",
+	}, "\r\n")
+
+	if got := extmapIDFromSDP(answer, sdp.SDESRTPStreamIDURI); got != 2 {
+		t.Fatalf("rtp-stream-id id = %d, want 2 (repair id 3 must not win)", got)
+	}
+	if got := extmapIDFromSDP(answer, sdp.SDESRepairRTPStreamIDURI); got != 3 {
+		t.Fatalf("repaired-rtp-stream-id id = %d, want 3", got)
+	}
+	if got := extmapIDFromSDP(answer, sdp.SDESMidURI); got != 1 {
+		t.Fatalf("mid id = %d, want 1", got)
+	}
+	if got := extmapIDFromSDP(answer, "rtp-stream-id"); got != 0 {
+		t.Fatalf("substring rtp-stream-id id = %d, want 0", got)
+	}
+}
+
+// extmapIDFromSDP returns the extmap ID of uri on the first video m-line.
+// The URI must match the whole token. "rtp-stream-id" is a suffix of
+// "repaired-rtp-stream-id", and pion writes a=extmap lines in map order, so
+// a substring match sometimes selects the repair id. The SFU then classifies
+// the layer as RTX and OnTrack never fires. The optional "/direction" suffix
+// on the ID is ignored.
+func extmapIDFromSDP(sdpText, uri string) int {
 	inVideo := false
-	for _, line := range strings.Split(sdp, "\r\n") {
+	for _, line := range strings.Split(sdpText, "\r\n") {
 		if strings.HasPrefix(line, "m=") {
 			inVideo = strings.HasPrefix(line, "m=video")
 			continue
 		}
-		if !inVideo || !strings.HasPrefix(line, "a=extmap:") || !strings.Contains(line, uriSub) {
+		if !inVideo || !strings.HasPrefix(line, "a=extmap:") {
 			continue
 		}
-		tok := strings.Fields(strings.TrimPrefix(line, "a=extmap:"))[0]
-		tok = strings.SplitN(tok, "/", 2)[0]
+		fields := strings.Fields(strings.TrimPrefix(line, "a=extmap:"))
+		if len(fields) < 2 || fields[1] != uri {
+			continue
+		}
+		tok := strings.SplitN(fields[0], "/", 2)[0]
 		if id, err := strconv.Atoi(tok); err == nil {
 			return id
 		}
