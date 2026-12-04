@@ -28,6 +28,8 @@ cd "$(dirname "$0")/.."
 # on the LAN address: the proxy answers, not MySQL. This run talks to the
 # machine directly.
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy no_proxy NO_PROXY
+# Sort order of addresses must not depend on the operator's locale.
+export LC_ALL=C
 
 case "${1:-}" in
   "") TEARDOWN=0 ;;
