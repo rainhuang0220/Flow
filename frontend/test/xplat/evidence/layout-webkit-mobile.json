@@ -1,0 +1,71 @@
+{
+  "label": "webkit-mobile",
+  "engine": "webkit",
+  "viewport": "390x844",
+  "mobile": true,
+  "touch": true,
+  "room": "380284399",
+  "joined": {
+    "onair": true,
+    "roomChip": "380 284 399",
+    "conn": "connected"
+  },
+  "overflow": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "offenders": []
+  },
+  "dock": {
+    "visible": true,
+    "bottom": 834,
+    "right": 382,
+    "withinViewport": true,
+    "btns": [
+      {
+        "w": 44,
+        "h": 44,
+        "label": "麦克风",
+        "visible": true
+      },
+      {
+        "w": 44,
+        "h": 44,
+        "label": "屏幕共享",
+        "visible": true
+      },
+      {
+        "w": 0,
+        "h": 0,
+        "label": "会议转录",
+        "visible": false
+      }
+    ]
+  },
+  "drawer": {
+    "open": true,
+    "left": 0,
+    "right": 390,
+    "top": 424,
+    "bottom": 844,
+    "width": 390,
+    "withinViewport": true,
+    "bottomSheet": true,
+    "diag": true
+  },
+  "stage": {
+    "tiles": 1
+  },
+  "drawerClosed": true,
+  "pageerrors": [],
+  "checks": {
+    "joined": true,
+    "noOverflow": true,
+    "dockVisible": true,
+    "dockTouch": true,
+    "drawerOpen": true,
+    "stage": true,
+    "drawerClosed": true,
+    "noErrors": true
+  },
+  "pass": true
+}

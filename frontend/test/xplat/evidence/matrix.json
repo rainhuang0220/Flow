@@ -1,0 +1,305 @@
+{
+  "kind": "xplat-matrix",
+  "full": true,
+  "at": "2026-12-04T10:11:28.836Z",
+  "total": 19,
+  "passed": 19,
+  "failed": 0,
+  "results": [
+    {
+      "name": "layout/chromium-desktop",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=chromium",
+        "--w=1280",
+        "--h=900",
+        "--label=chromium-desktop"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7589,
+      "tail": "[xplat] 10:08:35 reusing (chromium-desktop) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=300 scrollW=1280/1280 | LAYOUT_PASS"
+    },
+    {
+      "name": "layout/chromium-mobile",
+      "engine": "chromium",
+      "size": "390x844",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=chromium",
+        "--w=390",
+        "--h=844",
+        "--label=chromium-mobile",
+        "--mobile"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7711,
+      "tail": "[xplat] 10:08:42 reusing (chromium-mobile) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=390 scrollW=390/390 | LAYOUT_PASS"
+    },
+    {
+      "name": "layout/chromium-tablet",
+      "engine": "chromium",
+      "size": "820x1180",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=chromium",
+        "--w=820",
+        "--h=1180",
+        "--label=chromium-tablet",
+        "--touch"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7685,
+      "tail": "[xplat] 10:08:50 reusing (chromium-tablet) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=820 scrollW=820/820 | LAYOUT_PASS"
+    },
+    {
+      "name": "layout/chromium-landscape",
+      "engine": "chromium",
+      "size": "844x390",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=chromium",
+        "--w=844",
+        "--h=390",
+        "--label=chromium-landscape",
+        "--mobile"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7576,
+      "tail": "[xplat] 10:08:58 reusing (chromium-landscape) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=844 scrollW=844/844 | LAYOUT_PASS"
+    },
+    {
+      "name": "layout/webkit-desktop",
+      "engine": "webkit",
+      "size": "1280x900",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=webkit",
+        "--w=1280",
+        "--h=900",
+        "--label=webkit-desktop"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7308,
+      "tail": "[xplat] 10:09:05 reusing (webkit-desktop) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=300 scrollW=1280/1280 | LAYOUT_PASS"
+    },
+    {
+      "name": "layout/webkit-mobile",
+      "engine": "webkit",
+      "size": "390x844",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=webkit",
+        "--w=390",
+        "--h=844",
+        "--label=webkit-mobile",
+        "--mobile"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7369,
+      "tail": "[xplat] 10:09:13 reusing (webkit-mobile) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=390 scrollW=390/390 | LAYOUT_PASS"
+    },
+    {
+      "name": "layout/webkit-tablet",
+      "engine": "webkit",
+      "size": "820x1180",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=webkit",
+        "--w=820",
+        "--h=1180",
+        "--label=webkit-tablet",
+        "--touch"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7383,
+      "tail": "[xplat] 10:09:20 reusing (webkit-tablet) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=820 scrollW=820/820 | LAYOUT_PASS"
+    },
+    {
+      "name": "layout/webkit-landscape",
+      "engine": "webkit",
+      "size": "844x390",
+      "kind": "layout",
+      "script": "probes/probe-layout.js",
+      "args": [
+        "--engine=webkit",
+        "--w=844",
+        "--h=390",
+        "--label=webkit-landscape",
+        "--mobile"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 7285,
+      "tail": "[xplat] 10:09:27 reusing (webkit-landscape) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=844 scrollW=844/844 | LAYOUT_PASS"
+    },
+    {
+      "name": "media/chromium",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "media",
+      "script": "verify-media.js",
+      "args": [
+        "--reuse"
+      ],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 5974,
+      "tail": "[xplat] 10:09:35 room=279708367 host=xm-host-qno7 | [xplat] 10:09:36 A connected | [xplat] 10:09:37 B connected | [xplat] 10:09:40 PASS A audioIn 0->12276, B 162->12312, audible A=true B=true"
+    },
+    {
+      "name": "media/webkit",
+      "engine": "webkit",
+      "size": "1280x900",
+      "kind": "media",
+      "script": "probes/probe-webkit-media.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 5475,
+      "tail": "[xplat] 10:09:41 room=215586210 | [xplat] 10:09:42 A connected | [xplat] 10:09:43 B connected | [xplat] 10:09:46 PASS A audioIn 0->12179 out=15594, B 81->12312 out=12354, audible A=true B=true"
+    },
+    {
+      "name": "gate/touch",
+      "engine": "chromium",
+      "size": "390x844",
+      "kind": "gate",
+      "script": "probes/probe-touch.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 10248,
+      "tail": "  ], |   \"pageerrors\": [] | } | TOUCH_PASS"
+    },
+    {
+      "name": "gate/diag-panel",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "gate",
+      "script": "probes/probe-diag-panel.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 12028,
+      "tail": "  \"clipboard\": \"Flow 连接诊断 · 2026-12-04T10:10:02.962Z\\n房间 763050250\\n状态 已连接\\n通路 局域网直连 · UDP\\n往返时延 0 ms\\n丢包 0.0%\\n抖动 2 ms\\n音频下行 32 kbps · OPUS\\n质量 良好\", |   \"toastText\": true | } | DIAG_PANEL_PASS"
+    },
+    {
+      "name": "gate/diag-mobile",
+      "engine": "chromium",
+      "size": "390x844",
+      "kind": "gate",
+      "script": "probes/probe-diag-mobile.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 11563,
+      "tail": "    \"innerH\": 844 |   } | } | DIAG_MOBILE_PASS"
+    },
+    {
+      "name": "gate/pwa",
+      "engine": "chromium",
+      "size": "mixed",
+      "kind": "gate",
+      "script": "probes/probe-pwa.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 17448,
+      "tail": "  \"ios-install-hint\": true, |   \"no-page-errors\": true | } | PWA_PASS"
+    },
+    {
+      "name": "gate/leave",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "gate",
+      "script": "probes/probe-leave.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 9770,
+      "tail": "  \"bodyPid\": 143, |   \"authOk\": true | } | LEAVE_PASS"
+    },
+    {
+      "name": "gate/reconnect",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "gate",
+      "script": "probes/probe-reconnect.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 9851,
+      "tail": "  }, |   \"bSees\": 1 | } | RECONNECT_PASS"
+    },
+    {
+      "name": "gate/share-audio",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "gate",
+      "script": "probes/probe-share-audio.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 12305,
+      "tail": "    ] |   } | } | SHARE_AUDIO_PASS"
+    },
+    {
+      "name": "gate/autoplay-block",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "gate",
+      "script": "probes/probe-autoplay-block.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 10366,
+      "tail": "    \"banner\": null |   } | } | AUTOPLAY_BLOCK_PASS"
+    },
+    {
+      "name": "gate/device",
+      "engine": "chromium",
+      "size": "1280x900",
+      "kind": "gate",
+      "script": "probes/probe-device.js",
+      "args": [],
+      "token": true,
+      "pass": true,
+      "exitCode": 0,
+      "ms": 9044,
+      "tail": "    \"pc\": \"connected\" |   } | } | DEVICE_PASS"
+    }
+  ]
+}

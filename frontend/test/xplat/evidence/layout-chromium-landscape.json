@@ -1,0 +1,71 @@
+{
+  "label": "chromium-landscape",
+  "engine": "chromium",
+  "viewport": "844x390",
+  "mobile": true,
+  "touch": true,
+  "room": "478457541",
+  "joined": {
+    "onair": true,
+    "roomChip": "478 457 541",
+    "conn": "connected"
+  },
+  "overflow": {
+    "scrollWidth": 844,
+    "innerWidth": 844,
+    "offenders": []
+  },
+  "dock": {
+    "visible": true,
+    "bottom": 382,
+    "right": 844,
+    "withinViewport": true,
+    "btns": [
+      {
+        "w": 46,
+        "h": 46,
+        "label": "麦克风",
+        "visible": true
+      },
+      {
+        "w": 46,
+        "h": 46,
+        "label": "屏幕共享",
+        "visible": true
+      },
+      {
+        "w": 46,
+        "h": 46,
+        "label": "会议转录",
+        "visible": true
+      }
+    ]
+  },
+  "drawer": {
+    "open": true,
+    "left": 0,
+    "right": 844,
+    "top": 109,
+    "bottom": 390,
+    "width": 844,
+    "withinViewport": true,
+    "bottomSheet": true,
+    "diag": true
+  },
+  "stage": {
+    "tiles": 1
+  },
+  "drawerClosed": true,
+  "pageerrors": [],
+  "checks": {
+    "joined": true,
+    "noOverflow": true,
+    "dockVisible": true,
+    "dockTouch": true,
+    "drawerOpen": true,
+    "stage": true,
+    "drawerClosed": true,
+    "noErrors": true
+  },
+  "pass": true
+}
