@@ -27,16 +27,16 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: process.env.VITE_API_PROXY || 'http://127.0.0.1:8080',
         changeOrigin: true
       },
       '/ws': {
-        target: 'ws://localhost:8080',
+        target: (process.env.VITE_API_PROXY || 'http://127.0.0.1:8080').replace(/^http/, 'ws'),
         ws: true
       },
-      // SFU（信令 WebSocket + HTTP API 同端口）：/sfu/ws → ws://localhost:7100/ws
+      // SFU（信令 WebSocket + HTTP API 同端口）：/sfu/ws → ws://127.0.0.1:7100/ws
       '/sfu': {
-        target: 'http://localhost:7100',
+        target: process.env.VITE_SFU_PROXY || 'http://127.0.0.1:7100',
         ws: true,
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/sfu/, '')

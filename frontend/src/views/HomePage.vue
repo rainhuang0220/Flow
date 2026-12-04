@@ -6,6 +6,8 @@
       <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
       <div v-if="authStore.isLoggedIn" class="user-box">
         <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
+        <router-link to="/history" class="login-link">我的会议</router-link>
+        <router-link v-if="authStore.role === 'ADMIN'" to="/admin" class="login-link">管理</router-link>
         <button class="login-link as-btn" @click="logout">退出</button>
       </div>
       <router-link v-else to="/login" class="login-link">登录<span class="login-hint">（开会需要账号）</span></router-link>
@@ -59,7 +61,7 @@
         </p>
 
         <div v-if="recentRooms.length > 0" class="recent">
-          <h2 class="recent-title">最近的会议</h2>
+          <h2 class="recent-title">我的会议</h2>
           <div
             v-for="r in recentRooms"
             :key="r.roomId"
@@ -154,7 +156,8 @@ onMounted(async () => {
   window.addEventListener('keydown', onGlobalKeydown)
   if (authStore.isLoggedIn) {
     try {
-      recentRooms.value = await meetingStore.getRecentRooms()
+      const page = await meetingStore.getMyMeetings(1, 8)
+      recentRooms.value = page.items || []
     } catch (e) {
       console.error('Failed to load recent rooms:', e)
     }

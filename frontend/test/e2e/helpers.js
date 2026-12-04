@@ -11,7 +11,7 @@ async function ensureBackend() {
     const r = await fetch(BACKEND + "/api/health", { signal: AbortSignal.timeout(3000) });
     if (r.ok) return;
   } catch (_) {}
-  console.error("[e2e] backend 未就绪：请先启动（cd backend && mvn spring-boot:run，MySQL 需已执行 sql/init.sql）");
+  console.error("[e2e] backend 未就绪：请先启动 Spring（数据库是 flow_capstone，不是 sql/init.sql 里的 txhy_meeting）");
   process.exit(3);
 }
 
@@ -30,7 +30,7 @@ async function api(method, p, body, token) {
 }
 
 async function makeUser(tag) {
-  const username = (tag + "-" + Math.random().toString(36).slice(2, 6)).slice(0, 24);
+  const username = (tag + "-" + Math.random().toString(36).slice(2, 6)).slice(0, 20);
   await api("POST", "/api/auth/register", {
     username,
     password: "e2e-pass-1234",
@@ -52,6 +52,7 @@ async function seedAuth(page, user) {
     localStorage.setItem("userId", String(u.userId));
     localStorage.setItem("username", u.username);
     localStorage.setItem("displayName", u.displayName);
+    if (u.role) localStorage.setItem("role", u.role);
   }, user);
 }
 

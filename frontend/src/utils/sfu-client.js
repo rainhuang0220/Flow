@@ -8,6 +8,8 @@ export class SFUClient {
   constructor(options = {}) {
     this.roomId = options.roomId
     this.name = options.name || 'Anonymous'
+    this.ticket = options.ticket || ''
+    this.refreshTicket = options.refreshTicket || null
     // 默认同源相对路径 /sfu/ws（dev 经 vite 代理到 SFU，prod 由反向代理承接）
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     this.sfuUrl = options.sfuUrl || `${proto}://${location.host}/sfu/ws`
@@ -46,11 +48,26 @@ export class SFUClient {
   }
 
   async connect() {
+    if (this._intentionalClose) {
+      throw new Error('连接已关闭')
+    }
+    if (this._reconnectAttempts > 0) {
+      if (!this.refreshTicket) {
+        throw new Error('无法刷新入会凭证')
+      }
+      this.ticket = await this.refreshTicket()
+    }
+    if (this._intentionalClose) {
+      throw new Error('连接已关闭')
+    }
+    if (!this.ticket) {
+      throw new Error('缺少入会凭证')
+    }
     return new Promise((resolve, reject) => {
       let settled = false
 
       try {
-        const url = `${this.sfuUrl}?room=${this.roomId}&name=${encodeURIComponent(this.name)}`
+        const url = `${this.sfuUrl}?ticket=${encodeURIComponent(this.ticket)}`
         this.ws = new WebSocket(url)
 
         this.ws.onopen = () => {
@@ -471,6 +488,7 @@ export class SFUClient {
 
   // 意外断线 → 指数退避重连（重进房 = 新 peer，信令与媒体面随之重建）
   scheduleReconnect() {
+    if (this._intentionalClose) return
     if (this._reconnectAttempts >= this._maxReconnectAttempts) {
       this.onReconnectFailed()
       return
@@ -478,10 +496,12 @@ export class SFUClient {
     const delay = Math.min(1000 * 2 ** this._reconnectAttempts, 8000)
     this._reconnectAttempts++
     this.onReconnecting(this._reconnectAttempts, delay)
-    setTimeout(() => this.reconnect(), delay)
+    clearTimeout(this._reconnectTimer)
+    this._reconnectTimer = setTimeout(() => this.reconnect(), delay)
   }
 
   async reconnect() {
+    if (this._intentionalClose) return
     // 拆除旧 PC；本地流轨道未停，可直接重新发布
     if (this.pc) {
       this.pc.close()
@@ -495,6 +515,11 @@ export class SFUClient {
       // connect 会在 joined 时触发页面 onJoined，由它完成 initLocalStream + publish，
       // 这里不要再 publish，否则双 offer 撞车
       await this.connect()
+      if (this._intentionalClose) {
+        this.pc?.close()
+        this.ws?.close()
+        return
+      }
       this._reconnectAttempts = 0
       this.onReconnected()
     } catch (e) {
@@ -503,8 +528,14 @@ export class SFUClient {
     }
   }
 
-  disconnect() {
+  suppressReconnect() {
     this._intentionalClose = true
+    clearTimeout(this._reconnectTimer)
+    this._reconnectTimer = null
+  }
+
+  disconnect() {
+    this.suppressReconnect()
     this.send({ type: 'leave' })
 
     if (this.pc) {

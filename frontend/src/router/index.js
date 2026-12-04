@@ -16,6 +16,16 @@ const routes = [
     name: 'Meeting',
     component: () => import('@/views/MeetingPage.vue'),
     props: true
+  },
+  {
+    path: '/history',
+    name: 'History',
+    component: () => import('@/views/HistoryPage.vue')
+  },
+  {
+    path: '/admin',
+    name: 'Admin',
+    component: () => import('@/views/AdminPage.vue')
   }
 ]
 
@@ -26,7 +36,8 @@ const router = createRouter({
 
 // 登录前置（设计文档 §1 决策）：会议页必须登录，未登录带 redirect 去登录页
 router.beforeEach((to) => {
-  if (to.name === 'Meeting' && !localStorage.getItem('token')) {
+  const needsLogin = to.name === 'Meeting' || to.name === 'History' || to.name === 'Admin'
+  if (needsLogin && !localStorage.getItem('token')) {
     return { name: 'Login', query: { redirect: to.fullPath } }
   }
 })

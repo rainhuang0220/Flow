@@ -25,11 +25,14 @@ const exec = (cmd, args, opts) => new Promise((resolve, reject) => {
   p.on("close", (c) => (c === 0 ? resolve(out) : reject(new Error(out || `exit ${c}`))));
   p.on("error", reject);
 });
-async function killPort(port) {
+async function assertPortFree(port) {
   try {
     const out = await exec("lsof", ["-tnP", `-iTCP:${port}`, "-sTCP:LISTEN"]);
-    for (const pid of out.trim().split("\n").filter(Boolean)) { try { process.kill(Number(pid), "SIGKILL"); } catch (_) {} }
-  } catch (_) {}
+    const pids = out.trim().split("\n").filter(Boolean);
+    if (pids.length) throw new Error(`:${port} is already used by pid ${pids.join(",")}. This test does not kill processes it did not start.`);
+  } catch (err) {
+    if (String(err && err.message || err).includes("already used")) throw err;
+  }
 }
 async function waitHttp(url, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
@@ -84,7 +87,7 @@ function inkPoints(page) {
 
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
-  await killPort(7100); await killPort(3000);
+  await assertPortFree(7100); await assertPortFree(3000);
 
   await exec("go", ["build", "-o", SFU_BIN, "./cmd/server"], {
     cwd: SFU_DIR, env: { ...process.env, GOPROXY: "https://goproxy.cn,direct" },

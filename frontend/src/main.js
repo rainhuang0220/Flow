@@ -21,6 +21,7 @@ import './styles/global.css'
 
 import App from './App.vue'
 import router from './router'
+import { useAuthStore } from './stores/auth'
 
 const app = createApp(App)
 
@@ -32,7 +33,9 @@ for (const [name, component] of Object.entries(epComponents)) {
   app.component(name, component)
 }
 
-app.use(createPinia())
+const pinia = createPinia()
+app.use(pinia)
 app.use(router)
+useAuthStore().initAuth()
 
 app.mount('#app')

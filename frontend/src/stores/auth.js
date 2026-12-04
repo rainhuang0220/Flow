@@ -7,11 +7,23 @@ const api = axios.create({
   timeout: 10000
 })
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const message = error?.response?.data?.message
+    if (typeof message === 'string' && message) {
+      error.message = message
+    }
+    return Promise.reject(error)
+  }
+)
+
 export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token') || null)
   const userId = ref(localStorage.getItem('userId') || null)
   const username = ref(localStorage.getItem('username') || null)
   const displayName = ref(localStorage.getItem('displayName') || null)
+  const role = ref(localStorage.getItem('role') || 'USER')
 
   const isLoggedIn = computed(() => !!token.value)
 
@@ -24,11 +36,13 @@ export const useAuthStore = defineStore('auth', () => {
       userId.value = data.userId
       username.value = data.username
       displayName.value = data.displayName
+      role.value = data.role || 'USER'
 
       localStorage.setItem('token', data.token)
       localStorage.setItem('userId', data.userId)
       localStorage.setItem('username', data.username)
       localStorage.setItem('displayName', data.displayName)
+      localStorage.setItem('role', role.value)
 
       api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`
       return true
@@ -49,6 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
     userId.value = null
     username.value = null
     displayName.value = null
+    role.value = 'USER'
     localStorage.clear()
     delete api.defaults.headers.common['Authorization']
   }
@@ -64,6 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
     userId,
     username,
     displayName,
+    role,
     isLoggedIn,
     login,
     register,

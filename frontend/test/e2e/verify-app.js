@@ -41,14 +41,16 @@ const exec = (cmd, args, opts) => new Promise((resolve, reject) => {
   p.on("error", reject);
 });
 
-async function killPort(port) {
+async function assertPortFree(port) {
   try {
     const out = await exec("lsof", ["-tnP", `-iTCP:${port}`, "-sTCP:LISTEN"]);
-    for (const pid of out.trim().split("\n").filter(Boolean)) {
-      log(`killing stale listener on :${port} (pid ${pid})`);
-      try { process.kill(Number(pid), "SIGKILL"); } catch (_) {}
+    const pids = out.trim().split("\n").filter(Boolean);
+    if (pids.length) {
+      fail(`:${port} is already used by pid ${pids.join(",")}. This test does not kill processes it did not start.`);
     }
-  } catch (_) {}
+  } catch (err) {
+    if (err && String(err.message || err).includes("already used")) throw err;
+  }
 }
 
 async function waitHttp(url, timeoutMs, what) {
@@ -112,8 +114,8 @@ async function sampleInbound(page) {
 }
 
 async function main() {
-  await killPort(SFU_PORT);
-  await killPort(WEB_PORT);
+  await assertPortFree(SFU_PORT);
+  await assertPortFree(WEB_PORT);
 
   log("building SFU");
   await exec("go", ["build", "-o", SFU_BIN, "./cmd/server"], {

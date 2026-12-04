@@ -46,6 +46,7 @@
       </div>
       <div class="tb-right">
         <button
+          v-if="transcriptionUi"
           class="text-btn"
           :class="{ recording: isRecording }"
           @click="toggleRecording"
@@ -187,6 +188,7 @@
             @click="drawerTab = 'participants'"
           >参与者 {{ participants.length + 1 }}</button>
           <button
+            v-if="transcriptionUi"
             class="dtab"
             :class="{ active: drawerTab === 'transcription' }"
             @click="drawerTab = 'transcription'"
@@ -280,6 +282,7 @@
           <el-icon :size="20"><Brush /></el-icon>
         </button>
         <button
+          v-if="transcriptionUi"
           class="dock-btn"
           :class="{ on: drawerOpen && drawerTab === 'transcription' }"
           title="会议转录"
@@ -316,6 +319,9 @@ const authStore = useAuthStore()
 const roomId = ref(route.params.roomId)
 const room = ref(null)
 const displayName = ref('')
+// Experimental speech-to-text. The source stays, but it is not a supported feature:
+// no model is bundled, and transcripts are not a product guarantee.
+const transcriptionUi = false
 const joinToken = ref('')
 const participantId = ref(null)
 const isHost = ref(false)
@@ -447,10 +453,16 @@ onUnmounted(() => {
 // 两条路幂等——后端 leaveMeeting 重复执行无副作用）
 function onPageHide() {
   if (!participantId.value) return
-  navigator.sendBeacon(
-    '/api/meeting/leave',
-    new Blob([JSON.stringify({ participantId: participantId.value })], { type: 'application/json' })
-  )
+  const token = localStorage.getItem('token')
+  fetch('/api/meeting/leave', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    body: JSON.stringify({ participantId: participantId.value }),
+    keepalive: true
+  }).catch(() => {})
 }
 
 async function initMeeting() {
@@ -505,8 +517,7 @@ async function joinAndConnect(password) {
   // 初始化 SFU Client
   await initSFUClient()
 
-  // 获取历史转录
-  if (room.value?.isRecording) {
+  if (transcriptionUi && room.value?.isRecording) {
     await loadTranscriptions()
   }
 }
@@ -515,6 +526,12 @@ async function initSFUClient() {
   sfuClient = new SFUClient({
     roomId: roomId.value,
     name: displayName.value,
+    ticket: joinToken.value,
+    refreshTicket: async () => {
+      const view = await meetingStore.reissueTicket(roomId.value)
+      joinToken.value = view.joinToken
+      return view.joinToken
+    },
     // sfuUrl 缺省走同源 /sfu/ws（vite 代理到 SFU）
 
     onJoined: async (data) => {
@@ -538,8 +555,7 @@ async function initSFUClient() {
         // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
         attachLocalMeter(sfuClient.localStream)
 
-        // 开始音频录制用于转录
-        if (room.value?.isRecording) {
+        if (transcriptionUi && room.value?.isRecording) {
           startAudioRecording(sfuClient.localStream)
         }
       } catch (e) {
@@ -616,7 +632,8 @@ async function initSFUClient() {
           annoEnabled.value = false // 共享结束，批注随之退出
         }
       } else if (data.type === 'meeting-ended') {
-        // 主持人结束了会议：全体被请出（SFU 房随所有人离开而空）
+        // 主持人结束了会议：先停掉重连，再拆连接。否则服务端关插座会触发重连。
+        sfuClient?.suppressReconnect()
         toast.info('主持人已结束会议')
         cleanup()
         router.push('/')
@@ -1176,7 +1193,7 @@ async function endMeeting() {
   }
 
   try {
-    sfuClient?.broadcast('meeting-ended', {}) // 先广播请出所有人，再结束后端房间
+    sfuClient?.suppressReconnect()
     await meetingStore.endMeeting(roomId.value)
     toast.success('会议已结束')
   } catch (e) {

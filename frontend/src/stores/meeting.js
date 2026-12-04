@@ -33,12 +33,24 @@ export const useMeetingStore = defineStore('meeting', () => {
     throw new Error(response.data.message)
   }
 
-  async function getRecentRooms() {
-    const response = await api.get('/meeting/recent')
+  async function getMyMeetings(page = 1, size = 10, status = null, sort = 'desc') {
+    const params = { page, size, sort }
+    if (status !== null && status !== undefined && status !== '') {
+      params.status = status
+    }
+    const response = await api.get('/meeting/mine', { params })
     if (response.data.code === 200) {
       return response.data.data
     }
-    return []
+    throw new Error(response.data.message)
+  }
+
+  async function reissueTicket(roomId) {
+    const response = await api.post('/meeting/ticket', { roomId })
+    if (response.data.code === 200) {
+      return response.data.data
+    }
+    throw new Error(response.data.message)
   }
 
   async function joinRoom(roomId, guestName = null, password = null) {
@@ -135,7 +147,8 @@ export const useMeetingStore = defineStore('meeting', () => {
     isRecording,
     createRoom,
     getRoom,
-    getRecentRooms,
+    getMyMeetings,
+    reissueTicket,
     joinRoom,
     leaveMeeting,
     endMeeting,
