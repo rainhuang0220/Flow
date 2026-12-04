@@ -22,8 +22,9 @@ dist/
 build/
 
 # Dependencies
-node_modules/
-Frontend/node_modules/
+# No trailing slash: node_modules is a symlink in some checkouts.
+node_modules
+Frontend/node_modules
 
 # Environment
 .env
@@ -35,6 +36,8 @@ Frontend/node_modules/
 logs/
 # Capstone verification records are product evidence, not runtime logs.
 !docs/capstone/evidence/**/*.log
+# Same for the self-hosting acceptance evidence.
+!docs/deployment-evidence/**/*.log
 
 # Database
 *.db
@@ -63,9 +66,14 @@ frontend/src/components.d.ts
 target/
 result.json
 !docs/capstone/evidence/**/result.json
+!docs/deployment-evidence/**/result.json
 # shots/ 为设计文档 §9 要求的截图基线，须入库防退化，不可忽略
 
 # Python venv (flask-service)
 .venv/
 # e2e build artifacts
 frontend/test/e2e/.sfu-bin
+
+# Self-hosting: dumps and exported certificates made by deploy/flow
+deploy/backups/
+deploy/*.crt
