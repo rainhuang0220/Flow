@@ -1,0 +1,56 @@
+package com.txhy.meeting.service;
+
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/**
+ * Adds columns introduced after the first capstone schema.
+ * Runs only against the datasource this process was given, which is
+ * flow_capstone or flow_capstone_test. It does not open another database.
+ */
+@Component
+public class SchemaPatch implements ApplicationRunner {
+    private final JdbcTemplate jdbc;
+
+    public SchemaPatch(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        String catalog = jdbc.queryForObject("SELECT DATABASE()", String.class);
+        if (!"flow_capstone".equals(catalog) && !"flow_capstone_test".equals(catalog)) {
+            throw new IllegalStateException("refusing to patch schema in " + catalog);
+        }
+        addColumn("meeting_room", "admit_seq",
+                "ALTER TABLE meeting_room ADD COLUMN admit_seq BIGINT NOT NULL DEFAULT 0");
+        addColumn("meeting_participant", "conn_gen",
+                "ALTER TABLE meeting_participant ADD COLUMN conn_gen BIGINT NOT NULL DEFAULT 0");
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS media_revoke (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    room_code VARCHAR(32) NOT NULL,
+                    participant_id BIGINT DEFAULT NULL,
+                    conn_gen BIGINT DEFAULT NULL,
+                    attempts INT NOT NULL DEFAULT 0,
+                    done_at DATETIME DEFAULT NULL,
+                    failed_at DATETIME DEFAULT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        addColumn("media_revoke", "failed_at",
+                "ALTER TABLE media_revoke ADD COLUMN failed_at DATETIME DEFAULT NULL");
+    }
+
+    private void addColumn(String table, String column, String ddl) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+                """, Integer.class, table, column);
+        if (count == null || count == 0) {
+            jdbc.execute(ddl);
+        }
+    }
+}

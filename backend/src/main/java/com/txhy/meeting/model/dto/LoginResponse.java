@@ -10,4 +10,5 @@ public class LoginResponse {
     private Long userId;
     private String username;
     private String displayName;
+    private String role;
 }

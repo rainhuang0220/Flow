@@ -1,5 +1,6 @@
 package com.txhy.meeting.model.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import java.time.LocalDateTime;
 
@@ -9,10 +10,12 @@ public class MeetingRoomEntity {
     private String roomId;
     private String roomName;
     private Long hostId;
+    @JsonIgnore
     private String password;
     private Integer maxParticipants;
     private Integer isRecording;
     private Integer status;
+    private Long admitSeq;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private LocalDateTime createTime;

@@ -4,63 +4,100 @@ import com.txhy.meeting.config.JwtConfig;
 import com.txhy.meeting.mapper.UserMapper;
 import com.txhy.meeting.model.dto.LoginRequest;
 import com.txhy.meeting.model.dto.LoginResponse;
+import com.txhy.meeting.model.dto.UserProfile;
 import com.txhy.meeting.model.entity.UserEntity;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.txhy.meeting.security.ApiException;
+import com.txhy.meeting.security.DisplayNames;
+import com.txhy.meeting.security.Passwords;
+import com.txhy.meeting.security.RateLimiter;
 import org.springframework.stereotype.Service;
-
-import java.util.UUID;
 
 @Service
 public class AuthService {
+    private final UserMapper userMapper;
+    private final JwtConfig jwtConfig;
+    private final Passwords passwords;
+    private final RateLimiter rateLimiter;
+    private final AuditService auditService;
 
-    @Autowired
-    private UserMapper userMapper;
+    public AuthService(UserMapper userMapper, JwtConfig jwtConfig, Passwords passwords,
+                       RateLimiter rateLimiter, AuditService auditService) {
+        this.userMapper = userMapper;
+        this.jwtConfig = jwtConfig;
+        this.passwords = passwords;
+        this.rateLimiter = rateLimiter;
+        this.auditService = auditService;
+    }
 
-    @Autowired
-    private JwtConfig jwtConfig;
-
-    public LoginResponse login(LoginRequest request) {
-        UserEntity user = userMapper.findByUsername(request.getUsername());
+    public LoginResponse login(LoginRequest request, String ip) {
+        String username = request.getUsername().trim();
+        if (!rateLimiter.allow("login:" + ip + ":" + username)) {
+            throw new ApiException(429, "尝试过多，请稍后再试");
+        }
+        UserEntity user = userMapper.findByUsername(username);
         if (user == null) {
-            throw new RuntimeException("用户不存在");
+            auditService.record(null, "LOGIN_FAIL", null, "unknown_user");
+            throw new ApiException(401, "用户名或密码错误");
         }
-
-        if (!user.getPassword().equals(request.getPassword())) {
-            throw new RuntimeException("密码错误");
+        boolean legacy = !passwords.bcrypt(user.getPassword());
+        if (!passwords.matches(request.getPassword(), user.getPassword())) {
+            auditService.record(user.getId(), "LOGIN_FAIL", null, "bad_password");
+            throw new ApiException(401, "用户名或密码错误");
         }
-
-        if (user.getStatus() != 1) {
-            throw new RuntimeException("账号已被禁用");
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            throw new ApiException(403, "账号已被禁用");
         }
-
-        String token = jwtConfig.generateToken(user.getId(), user.getUsername(), user.getDisplayName());
-        return new LoginResponse(token, user.getId(), user.getUsername(), user.getDisplayName());
+        if (legacy) {
+            userMapper.updatePassword(user.getId(), passwords.hash(request.getPassword()));
+        }
+        String role = "ADMIN".equals(user.getRole()) ? "ADMIN" : "USER";
+        String token = jwtConfig.generateToken(user.getId(), user.getUsername(), user.getDisplayName(), role);
+        auditService.record(user.getId(), "LOGIN_OK", null, null);
+        return new LoginResponse(token, user.getId(), user.getUsername(), user.getDisplayName(), role);
     }
 
-    public UserEntity register(String username, String password, String displayName) {
-        // 服务端兜底校验（前端同样有校验，但 API 可被直连，规则以后端为准）
+    public UserProfile register(String username, String password, String displayName) {
         if (username == null || username.trim().length() < 2 || username.trim().length() > 20) {
-            throw new RuntimeException("用户名长度需为 2-20 个字符");
+            throw new ApiException(400, "用户名长度需为 2-20 个字符");
         }
-        if (password == null || password.length() < 6) {
-            throw new RuntimeException("密码至少 6 位");
+        if (password == null || password.length() < 6 || password.length() > 72) {
+            throw new ApiException(400, "密码长度需为 6-72 个字符");
         }
-
-        UserEntity existUser = userMapper.findByUsername(username.trim());
-        if (existUser != null) {
-            throw new RuntimeException("用户名已存在");
+        String name = username.trim();
+        if (userMapper.findByUsername(name) != null) {
+            throw new ApiException(400, "用户名已存在");
         }
-
+        String shown = displayName == null || displayName.isBlank() ? name : displayName.trim();
+        if (!DisplayNames.fits(shown)) {
+            throw new ApiException(400, "昵称最长 100 个字符");
+        }
         UserEntity user = new UserEntity();
-        user.setUsername(username.trim());
-        user.setPassword(password);
-        user.setDisplayName(displayName);
+        user.setUsername(name);
+        user.setPassword(passwords.hash(password));
+        user.setDisplayName(shown);
         user.setStatus(1);
+        user.setRole("USER");
         userMapper.insert(user);
-        return user;
+        UserProfile profile = new UserProfile();
+        profile.setId(user.getId());
+        profile.setUsername(user.getUsername());
+        profile.setDisplayName(user.getDisplayName());
+        profile.setRole("USER");
+        profile.setStatus(1);
+        return profile;
     }
 
-    public UserEntity getUserById(Long userId) {
-        return userMapper.findById(userId);
+    public UserProfile profile(Long userId) {
+        UserEntity user = userMapper.findById(userId);
+        if (user == null) {
+            throw new ApiException(401, "未登录");
+        }
+        UserProfile profile = new UserProfile();
+        profile.setId(user.getId());
+        profile.setUsername(user.getUsername());
+        profile.setDisplayName(user.getDisplayName());
+        profile.setRole("ADMIN".equals(user.getRole()) ? "ADMIN" : "USER");
+        profile.setStatus(user.getStatus());
+        return profile;
     }
 }

@@ -1,178 +1,427 @@
 package com.txhy.meeting.service;
 
+import com.txhy.meeting.mapper.AdmissionTicketMapper;
 import com.txhy.meeting.mapper.MeetingRoomMapper;
 import com.txhy.meeting.mapper.ParticipantMapper;
+import com.txhy.meeting.mapper.UserMapper;
 import com.txhy.meeting.model.dto.CreateRoomRequest;
+import com.txhy.meeting.model.dto.EndView;
+import com.txhy.meeting.model.dto.JoinView;
+import com.txhy.meeting.model.dto.RoomView;
+import com.txhy.meeting.model.entity.AdmissionTicket;
 import com.txhy.meeting.model.entity.MeetingRoomEntity;
 import com.txhy.meeting.model.entity.ParticipantEntity;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.txhy.meeting.model.entity.UserEntity;
+import com.txhy.meeting.security.AdmissionTokens;
+import com.txhy.meeting.security.ApiException;
+import com.txhy.meeting.security.Passwords;
+import com.txhy.meeting.security.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.time.ZoneId;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 public class MeetingService {
+    private static final int TICKET_TTL_SECONDS = 90;
 
-    @Value("${sfu.base-url:http://localhost:7100}")
-    private String sfuBaseUrl;
+    private final MeetingRoomMapper meetingRoomMapper;
+    private final ParticipantMapper participantMapper;
+    private final AdmissionTicketMapper ticketMapper;
+    private final UserMapper userMapper;
+    private final Passwords passwords;
+    private final RateLimiter rateLimiter;
+    private final RateLimiter passwordLimiter;
+    private final AuditService auditService;
+    private final SfuGateway sfuGateway;
+    private final MediaRevoker mediaRevoker;
+    private final TransactionTemplate tx;
+    private final TransactionTemplate readCommitted;
+    private final String admissionSecret;
+    /** Test seam. Null in production. Runs after the ownership read and before the room lock. */
+    private volatile Runnable beforeLeaveLock;
 
-    @Autowired
-    private MeetingRoomMapper meetingRoomMapper;
+    public void setBeforeLeaveLock(Runnable beforeLeaveLock) {
+        this.beforeLeaveLock = beforeLeaveLock;
+    }
 
-    @Autowired
-    private ParticipantMapper participantMapper;
+    public MeetingService(MeetingRoomMapper meetingRoomMapper, ParticipantMapper participantMapper,
+                          AdmissionTicketMapper ticketMapper, UserMapper userMapper, Passwords passwords,
+                          RateLimiter rateLimiter, AuditService auditService, SfuGateway sfuGateway,
+                          MediaRevoker mediaRevoker, PlatformTransactionManager transactionManager,
+                          @Value("${flow.admission-secret}") String admissionSecret,
+                          @Value("${flow.rate-limit.password-per-minute:5}") int passwordLimit) {
+        this.meetingRoomMapper = meetingRoomMapper;
+        this.participantMapper = participantMapper;
+        this.ticketMapper = ticketMapper;
+        this.userMapper = userMapper;
+        this.passwords = passwords;
+        this.rateLimiter = rateLimiter;
+        this.passwordLimiter = new RateLimiter(passwordLimit, Duration.ofMinutes(1));
+        this.auditService = auditService;
+        this.sfuGateway = sfuGateway;
+        this.mediaRevoker = mediaRevoker;
+        this.tx = new TransactionTemplate(transactionManager);
+        this.readCommitted = new TransactionTemplate(transactionManager);
+        this.readCommitted.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.admissionSecret = admissionSecret;
+    }
 
-    public MeetingRoomEntity createRoom(CreateRoomRequest request, Long hostId) {
+    public RoomView createRoom(CreateRoomRequest request, long hostId) {
         MeetingRoomEntity room = new MeetingRoomEntity();
-        room.setRoomId(generateRoomId());
-        room.setRoomName(request.getRoomName());
+        room.setRoomName(request.getRoomName().trim());
         room.setHostId(hostId);
-        room.setPassword(request.getPassword());
+        String rawPassword = request.getPassword();
+        room.setPassword(rawPassword == null || rawPassword.isBlank() ? null : passwords.hash(rawPassword));
         room.setMaxParticipants(request.getMaxParticipants() != null ? request.getMaxParticipants() : 50);
         room.setIsRecording(0);
         room.setStatus(1);
-        meetingRoomMapper.insert(room);
+        for (int attempt = 0; attempt < 8; attempt++) {
+            room.setRoomId(String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000)));
+            try {
+                meetingRoomMapper.insert(room);
+                auditService.record(hostId, "ROOM_CREATE", room.getRoomId(), null);
+                return RoomView.from(meetingRoomMapper.findByRoomId(room.getRoomId()));
+            } catch (DuplicateKeyException ignored) {
+                // room_id collision; try another
+            }
+        }
+        throw new ApiException(500, "暂时无法分配会议号");
+    }
+
+    public RoomView getRoom(String roomCode) {
+        MeetingRoomEntity room = meetingRoomMapper.findByRoomId(roomCode);
+        if (room == null) {
+            throw new ApiException(404, "会议室不存在");
+        }
+        return RoomView.from(room);
+    }
+
+    public JoinView join(String roomCode, String password, long userId, String ip) {
+        if (roomCode == null || roomCode.isBlank()) {
+            throw new ApiException(400, "参数不合法");
+        }
+        // Authenticated user, not the source address. People behind one proxy
+        // must not share a bucket. ip is unused on purpose.
+        if (!rateLimiter.allow("join:" + userId + ":" + roomCode)) {
+            throw new ApiException(429, "尝试过多，请稍后再试");
+        }
+        return tx.execute(status -> joinLocked(roomCode, password, userId));
+    }
+
+    public JoinView reissue(String roomCode, long userId) {
+        return tx.execute(status -> {
+            MeetingRoomEntity room = lockActive(roomCode);
+            ParticipantEntity participant = participantMapper.findActiveByRoomAndUser(room.getId(), userId);
+            if (participant == null) {
+                throw new ApiException(403, "请重新加入会议");
+            }
+            UserEntity user = userMapper.findById(userId);
+            return issue(room, participant, user.getDisplayName(), userId);
+        });
+    }
+
+    public EndView end(String roomCode, long userId) {
+        String code = tx.execute(status -> {
+            MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
+            if (room == null) {
+                throw new ApiException(404, "会议室不存在");
+            }
+            if (!room.getHostId().equals(userId)) {
+                throw new ApiException(403, "只有主持人可以结束会议");
+            }
+            finishRoom(room, userId, "ROOM_END", "host");
+            return room.getRoomId();
+        });
+        boolean closed = sfuGateway.closeRoom(code);
+        if (!closed) {
+            mediaRevoker.revokeRoom(code);
+        }
+        return new EndView(closed);
+    }
+
+    /**
+     * Ends the room only when the admission sequence is still the one observed
+     * before the SFU snapshot, and nobody has touched the room since the idle cutoff.
+     */
+    public boolean endIfIdle(long roomDbId, String roomCode, long observedSeq, LocalDateTime cutoff) {
+        Boolean ended = readCommitted.execute(status -> {
+            MeetingRoomEntity room = meetingRoomMapper.lockById(roomDbId);
+            if (room == null || room.getStatus() == null || room.getStatus() != 1) {
+                return false;
+            }
+            if (room.getAdmitSeq() == null || room.getAdmitSeq() != observedSeq) {
+                return false;
+            }
+            LocalDateTime activity = participantMapper.lastActivityFresh(room.getId());
+            if (activity != null && !activity.isBefore(cutoff)) {
+                return false;
+            }
+            finishRoom(room, null, "RECONCILE_END", "idle_and_sfu_empty");
+            return true;
+        });
+        if (Boolean.TRUE.equals(ended)) {
+            boolean closed = sfuGateway.closeRoom(roomCode);
+            if (!closed) {
+                mediaRevoker.revokeRoom(roomCode);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public void leave(long participantId, long userId) {
+        // READ COMMITTED, and every decision read happens after the room lock.
+        // A plain read before the lock would pin a REPEATABLE READ snapshot that
+        // cannot see a join or leave committed while this transaction waited.
+        LeaveEffect effect = readCommitted.execute(status -> {
+            ParticipantEntity existing = participantMapper.findById(participantId);
+            if (existing == null || existing.getUserId() == null || !existing.getUserId().equals(userId)) {
+                throw new ApiException(403, "不能替他人离开");
+            }
+            Runnable gate = beforeLeaveLock;
+            if (gate != null) {
+                gate.run();
+            }
+            MeetingRoomEntity room = meetingRoomMapper.lockById(existing.getRoomId());
+            if (room == null || room.getStatus() == null || room.getStatus() != 1) {
+                return null;
+            }
+            ParticipantEntity current = participantMapper.findByIdFresh(participantId);
+            if (current == null || current.getLeaveTime() != null || current.getUserId() == null
+                    || !current.getUserId().equals(userId)) {
+                return null;
+            }
+            if (participantMapper.bumpConnGen(participantId) != 1) {
+                return null;
+            }
+            long gen = participantMapper.connGen(participantId);
+            int updated = participantMapper.leaveIfActive(participantId, userId);
+            if (updated == 0) {
+                return null;
+            }
+            if (participantMapper.countActiveFresh(room.getId()) == 0) {
+                finishRoom(room, userId, "ROOM_END", "last_leave");
+                return new LeaveEffect(room.getRoomId(), participantId, gen, true);
+            }
+            if (room.getHostId().equals(userId)) {
+                ParticipantEntity successor = participantMapper.findOldestActiveFresh(room.getId());
+                if (successor != null && successor.getUserId() != null) {
+                    meetingRoomMapper.updateHost(room.getId(), successor.getUserId());
+                    auditService.record(userId, "HOST_MIGRATE", room.getRoomId(), "to=" + successor.getUserId());
+                }
+            }
+            auditService.record(userId, "ROOM_LEAVE", room.getRoomId(), "gen=" + gen);
+            return new LeaveEffect(room.getRoomId(), participantId, gen, false);
+        });
+        if (effect == null) {
+            return;
+        }
+        if (effect.roomEnded) {
+            if (!sfuGateway.closeRoom(effect.roomCode)) {
+                mediaRevoker.revokeRoom(effect.roomCode);
+            }
+            return;
+        }
+        if (!sfuGateway.dropParticipant(effect.roomCode, effect.participantId, effect.generation)) {
+            mediaRevoker.revokeParticipant(effect.roomCode, effect.participantId, effect.generation);
+        }
+    }
+
+    public void markDisconnected(String roomCode, long participantId, long generation) {
+        if (generation <= 0) {
+            return;
+        }
+        tx.executeWithoutResult(status -> {
+            MeetingRoomEntity room = meetingRoomMapper.findByRoomId(roomCode);
+            ParticipantEntity participant = participantMapper.findById(participantId);
+            if (room == null || participant == null || !room.getId().equals(participant.getRoomId())) {
+                return;
+            }
+            participantMapper.markDisconnected(participantId, generation);
+        });
+    }
+
+    public void confirmConnected(String roomCode, long participantId, long generation) {
+        if (generation <= 0) {
+            return;
+        }
+        tx.executeWithoutResult(status -> {
+            MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
+            if (room == null || room.getStatus() == null || room.getStatus() != 1) {
+                return;
+            }
+            ParticipantEntity participant = participantMapper.findById(participantId);
+            if (participant == null || !room.getId().equals(participant.getRoomId()) || participant.getLeaveTime() != null) {
+                return;
+            }
+            participantMapper.markConnected(participantId, generation);
+        });
+    }
+
+    public Admission verifyTicket(String ticket) {
+        AdmissionTokens.Claims claims = AdmissionTokens.parse(admissionSecret, ticket);
+        return tx.execute(status -> {
+            MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(claims.room);
+            if (room == null || room.getStatus() == null || room.getStatus() != 1) {
+                auditService.record(claims.uid, "ADMISSION_DENY", claims.room, "room_inactive");
+                throw new ApiException(403, "会议已结束或不存在");
+            }
+            AdmissionTicket row = ticketMapper.lock(claims.jti);
+            if (row == null || row.getRevokedAt() != null || row.getConsumedAt() != null
+                    || !room.getId().equals(row.getRoomDbId())
+                    || !Long.valueOf(claims.uid).equals(row.getUserId())
+                    || !Long.valueOf(claims.pid).equals(row.getParticipantId())
+                    || row.getExpiresAt() == null || !row.getExpiresAt().isAfter(LocalDateTime.now())) {
+                auditService.record(claims.uid, "ADMISSION_DENY", claims.room, "ticket_rejected");
+                throw new ApiException(403, "入会凭证无效");
+            }
+            ParticipantEntity participant = participantMapper.findById(claims.pid);
+            if (participant == null || participant.getLeaveTime() != null) {
+                throw new ApiException(403, "已离开会议");
+            }
+            if (ticketMapper.consume(claims.jti) != 1) {
+                throw new ApiException(403, "入会凭证无效");
+            }
+            meetingRoomMapper.bumpAdmitSeq(room.getId());
+            if (participantMapper.bumpConnGen(participant.getId()) != 1) {
+                throw new ApiException(403, "已离开会议");
+            }
+            long gen = participantMapper.connGen(participant.getId());
+            return new Admission(gen, participant.getId(), room.getRoomId());
+        });
+    }
+
+    public record Admission(long gen, long pid, String room) {
+    }
+
+    private record LeaveEffect(String roomCode, long participantId, long generation, boolean roomEnded) {
+    }
+
+    public void assertCanRead(long roomDbId, long userId) {
+        MeetingRoomEntity room = meetingRoomMapper.findById(roomDbId);
+        if (room == null) {
+            throw new ApiException(404, "会议室不存在");
+        }
+        if (room.getHostId().equals(userId)) {
+            return;
+        }
+        if (participantMapper.countByRoomAndUser(roomDbId, userId) > 0) {
+            return;
+        }
+        throw new ApiException(403, "没有权限");
+    }
+
+    private JoinView joinLocked(String roomCode, String password, long userId) {
+        MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
+        if (room == null) {
+            throw new ApiException(404, "会议室不存在");
+        }
+        if (room.getStatus() == null || room.getStatus() != 1) {
+            throw new ApiException(403, "会议已结束");
+        }
+        boolean host = room.getHostId().equals(userId);
+        if (!host && room.getPassword() != null && !room.getPassword().isBlank()) {
+            String pwKey = "pw:" + userId + ":" + room.getRoomId();
+            if (passwordLimiter.isBlocked(pwKey)) {
+                auditService.record(userId, "ADMISSION_DENY", room.getRoomId(), "password_locked");
+                throw new ApiException(429, "尝试过多，请稍后再试");
+            }
+            if (password == null || password.isBlank() || !passwords.matches(password, room.getPassword())) {
+                boolean allowed = passwordLimiter.allow(pwKey);
+                auditService.record(userId, "ADMISSION_DENY", room.getRoomId(), allowed ? "bad_room_password" : "password_locked");
+                if (!allowed) {
+                    throw new ApiException(429, "尝试过多，请稍后再试");
+                }
+                if (password == null || password.isBlank()) {
+                    throw new ApiException(403, "这是私密会议，请输入密码");
+                }
+                throw new ApiException(403, "会议密码错误");
+            }
+            if (!passwords.bcrypt(room.getPassword())) {
+                meetingRoomMapper.updatePassword(room.getId(), passwords.hash(password));
+            }
+        }
+        UserEntity user = userMapper.findById(userId);
+        if (user == null) {
+            throw new ApiException(401, "请先登录");
+        }
+        ParticipantEntity participant = participantMapper.findActiveByRoomAndUser(room.getId(), userId);
+        boolean created = false;
+        if (participant == null) {
+            if (participantMapper.countActiveByRoomId(room.getId()) >= room.getMaxParticipants()) {
+                throw new ApiException(400, "会议室人数已满");
+            }
+            participant = new ParticipantEntity();
+            participant.setRoomId(room.getId());
+            participant.setUserId(userId);
+            participant.setGuestName(user.getDisplayName());
+            participant.setJoinToken(newJti());
+            participantMapper.insert(participant);
+            created = true;
+        }
+        JoinView view = issue(room, participant, user.getDisplayName(), userId);
+        auditService.record(userId, "ROOM_JOIN", room.getRoomId(), created ? "new" : "rejoin");
+        return view;
+    }
+
+    private JoinView issue(MeetingRoomEntity room, ParticipantEntity participant, String displayName, long userId) {
+        meetingRoomMapper.bumpAdmitSeq(room.getId());
+        ticketMapper.revokeOpen(participant.getId());
+        String jti = newJti();
+        LocalDateTime expires = LocalDateTime.now().plusSeconds(TICKET_TTL_SECONDS);
+        AdmissionTicket ticket = new AdmissionTicket();
+        ticket.setJti(jti);
+        ticket.setRoomDbId(room.getId());
+        ticket.setUserId(userId);
+        ticket.setParticipantId(participant.getId());
+        ticket.setExpiresAt(expires);
+        ticketMapper.insert(ticket);
+        AdmissionTokens.Claims claims = new AdmissionTokens.Claims();
+        claims.exp = expires.atZone(ZoneId.systemDefault()).toEpochSecond();
+        claims.jti = jti;
+        claims.name = displayName == null || displayName.isBlank() ? "参会者" : displayName;
+        claims.pid = participant.getId();
+        claims.room = room.getRoomId();
+        claims.uid = userId;
+        String signed = AdmissionTokens.sign(admissionSecret, claims);
+        JoinView view = new JoinView();
+        view.setJoinToken(signed);
+        view.setTicket(signed);
+        view.setParticipantId(participant.getId());
+        view.setDisplayName(claims.name);
+        MeetingRoomEntity fresh = meetingRoomMapper.findById(room.getId());
+        view.setRoom(RoomView.from(fresh));
+        return view;
+    }
+
+    private void finishRoom(MeetingRoomEntity room, Long actorId, String action, String detail) {
+        meetingRoomMapper.endIfActive(room.getId());
+        participantMapper.leaveAllByRoomId(room.getId());
+        ticketMapper.revokeRoom(room.getId());
+        auditService.record(actorId, action, room.getRoomId(), detail);
+    }
+
+    private MeetingRoomEntity lockActive(String roomCode) {
+        MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
+        if (room == null) {
+            throw new ApiException(404, "会议室不存在");
+        }
+        if (room.getStatus() == null || room.getStatus() != 1) {
+            throw new ApiException(403, "会议已结束");
+        }
         return room;
     }
 
-    public MeetingRoomEntity getRoomByRoomId(String roomId) {
-        return meetingRoomMapper.findByRoomId(roomId);
-    }
-
-    public MeetingRoomEntity getRoomById(Long id) {
-        return meetingRoomMapper.findById(id);
-    }
-
-    public List<MeetingRoomEntity> getRecentRooms() {
-        List<MeetingRoomEntity> rooms = meetingRoomMapper.findRecent();
-        // 懒对账，两道闸（创建超 10 分钟的房才参与，防"刚创建还没人进"被误杀）：
-        // 1) 零在线参会者 → 直接结案；
-        // 2) 有悬挂参会者（崩溃/强杀没走 leave）→ 问 SFU 这房是否真活着，死了就收尸结案。
-        // SFU 不可达时宁可不对账，绝不错杀活会。
-        LocalDateTime grace = LocalDateTime.now().minusMinutes(10);
-        Set<String> liveRoomIds = null; // 懒加载：只有遇到悬挂房间才问 SFU
-        for (MeetingRoomEntity room : rooms) {
-            if (room.getStatus() != 1
-                    || room.getStartTime() == null
-                    || !room.getStartTime().isBefore(grace)) {
-                continue;
-            }
-            if (participantMapper.countActiveByRoomId(room.getId()) == 0) {
-                meetingRoomMapper.endMeeting(room.getId());
-                room.setStatus(0);
-                continue;
-            }
-            if (liveRoomIds == null) {
-                liveRoomIds = fetchLiveRoomIds();
-            }
-            if (liveRoomIds != null && !liveRoomIds.contains(room.getRoomId())) {
-                participantMapper.leaveAllByRoomId(room.getId());
-                meetingRoomMapper.endMeeting(room.getId());
-                room.setStatus(0);
-            }
-        }
-        return rooms;
-    }
-
-    /** 拉 SFU 当前活着的房间 ID 集合；SFU 不可达返回 null（放弃本轮对账） */
-    private Set<String> fetchLiveRoomIds() {
-        try {
-            HttpClient client = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofMillis(800))
-                    .build();
-            HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create(sfuBaseUrl + "/api/rooms"))
-                    .timeout(Duration.ofMillis(800))
-                    .build();
-            String body = client.send(req, HttpResponse.BodyHandlers.ofString()).body();
-            Set<String> ids = new HashSet<>();
-            Matcher m = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(body);
-            while (m.find()) {
-                ids.add(m.group(1));
-            }
-            return ids;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    public void endMeeting(Long roomId) {
-        meetingRoomMapper.endMeeting(roomId);
-    }
-
-    public void updateRecordingStatus(Long roomId, boolean isRecording) {
-        meetingRoomMapper.updateRecordingStatus(roomId, isRecording ? 1 : 0);
-    }
-
-    public String generateJoinToken(Long roomId, Long userId, String guestName) {
-        String token = UUID.randomUUID().toString().replace("-", "");
-        ParticipantEntity participant = new ParticipantEntity();
-        participant.setRoomId(roomId);
-        participant.setUserId(userId);
-        participant.setGuestName(guestName);
-        participant.setJoinToken(token);
-        participant.setIsMuted(0);
-        participant.setIsScreenSharing(0);
-        participantMapper.insert(participant);
-        return token;
-    }
-
-    public ParticipantEntity getParticipantByToken(String token) {
-        return participantMapper.findByJoinToken(token);
-    }
-
-    public List<ParticipantEntity> getActiveParticipants(Long roomId) {
-        return participantMapper.findActiveByRoomId(roomId);
-    }
-
-    public int getActiveParticipantCount(Long roomId) {
-        return participantMapper.countActiveByRoomId(roomId);
-    }
-
-    public void leaveMeeting(Long participantId) {
-        participantMapper.leaveMeeting(participantId);
-        ParticipantEntity participant = participantMapper.findById(participantId);
-        if (participant == null) {
-            return;
-        }
-        Long roomDbId = participant.getRoomId();
-        // 最后一人离开即散会：房间空了自动结束，防"幽灵会议"（状态永远进行中）
-        if (participantMapper.countActiveByRoomId(roomDbId) == 0) {
-            meetingRoomMapper.endMeeting(roomDbId);
-            return;
-        }
-        // 主持人顺延：主持人只是离开（未点"结束会议"）→ 最早加入的在会者接任
-        MeetingRoomEntity room = meetingRoomMapper.findById(roomDbId);
-        if (room != null
-                && room.getStatus() == 1
-                && participant.getUserId() != null
-                && room.getHostId().equals(participant.getUserId())) {
-            ParticipantEntity successor = participantMapper.findOldestActiveByRoomId(roomDbId);
-            if (successor != null) {
-                meetingRoomMapper.updateHost(roomDbId, successor.getUserId());
-            }
-        }
-    }
-
-    private String generateRoomId() {
-        // 9 位数字房号（UI 三段分组显示：123 456 789）；撞号重摇
-        String id;
-        do {
-            id = String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000));
-        } while (meetingRoomMapper.findByRoomId(id) != null);
-        return id;
+    private static String newJti() {
+        return UUID.randomUUID().toString().replace("-", "");
     }
 }

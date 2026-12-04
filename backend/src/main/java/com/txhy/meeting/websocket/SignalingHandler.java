@@ -1,9 +1,11 @@
 package com.txhy.meeting.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.txhy.meeting.model.entity.MeetingRoomEntity;
+import com.txhy.meeting.model.dto.RoomView;
+import com.txhy.meeting.security.ApiException;
 import com.txhy.meeting.service.MeetingService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
+@ConditionalOnProperty(name = "flow.legacy-signaling.enabled", havingValue = "true")
 public class SignalingHandler extends TextWebSocketHandler {
 
     @Autowired
@@ -63,8 +66,14 @@ public class SignalingHandler extends TextWebSocketHandler {
         String token = (String) data.get("token");
         String displayName = (String) data.get("displayName");
 
-        MeetingRoomEntity room = meetingService.getRoomByRoomId(roomId);
-        if (room == null || room.getStatus() != 1) {
+        RoomView room;
+        try {
+            room = meetingService.getRoom(roomId);
+        } catch (ApiException ex) {
+            sendError(session, ex.getMessage());
+            return;
+        }
+        if (room.getStatus() == null || room.getStatus() != 1) {
             sendError(session, "会议室不存在或已结束");
             return;
         }

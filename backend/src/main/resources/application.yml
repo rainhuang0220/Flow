@@ -1,38 +1,62 @@
 server:
+  address: 127.0.0.1
   port: 8080
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
 
 spring:
   application:
     name: txhy-meeting-server
-
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   datasource:
-    url: jdbc:mysql://localhost:3306/txhy_meeting?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: root
-    password: ${DB_PASSWORD:root}
+    url: jdbc:mysql://127.0.0.1:${DB_PORT:3306}/flow_capstone?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
-  redis:
-    host: localhost
-    port: 6379
-    password: ${REDIS_PASSWORD:}
-    database: 0
-
 mybatis:
-  mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.txhy.meeting.model
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 jwt:
-  secret: ${JWT_SECRET:txhy-meeting-secret-key-change-in-production}
-  expiration: 86400000  # 24 hours in milliseconds
+  secret: ${JWT_SECRET}
+  expiration: 28800000
 
-# SFU HTTP API（幽灵会议对账用：读会议列表时向它核实房间是否真活着）
 sfu:
-  base-url: ${SFU_BASE_URL:http://localhost:7100}
+  base-url: ${SFU_BASE_URL:http://127.0.0.1:7100}
+
+flow:
+  admission-secret: ${FLOW_ADMISSION_SECRET}
+  internal-token: ${FLOW_INTERNAL_TOKEN}
+  cors:
+    origins: ${FLOW_CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+  rate-limit:
+    per-minute: 8
+    password-per-minute: 5
+  reconcile:
+    enabled: true
+    idle-minutes: 10
+    delay-ms: 30000
+    absent-strikes: 3
+    empty-strikes: 2
+    grace-seconds: 90
+  revoke:
+    enabled: true
+    delay-ms: 5000
+    compensate-ms: 600000
+    compensate-after-seconds: 600
+  legacy-stomp:
+    enabled: false
+  legacy-signaling:
+    enabled: false
 
 logging:
   level:
-    com.txhy.meeting: DEBUG
-    org.springframework.web.socket: DEBUG
+    com.txhy.meeting: INFO

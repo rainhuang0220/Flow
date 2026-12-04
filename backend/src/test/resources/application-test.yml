@@ -1,0 +1,51 @@
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/flow_capstone_test?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+jwt:
+  secret: test-jwt-secret-do-not-use-0123456789abcdef
+  expiration: 3600000
+
+flow:
+  admission-secret: test-admission-secret-do-not-use-0123456789
+  internal-token: test-internal-token-do-not-use
+  cors:
+    origins: http://localhost:3000,http://127.0.0.1:3000
+  rate-limit:
+    per-minute: 1000
+  reconcile:
+    enabled: false
+    idle-minutes: 10
+    absent-strikes: 3
+    empty-strikes: 2
+    grace-seconds: 0
+  revoke:
+    enabled: false
+    compensate-after-seconds: 600
+  legacy-stomp:
+    enabled: false
+  legacy-signaling:
+    enabled: false
+
+sfu:
+  base-url: http://127.0.0.1:7100
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+logging:
+  level:
+    com.txhy.meeting: INFO
+    org.springframework.security: WARN

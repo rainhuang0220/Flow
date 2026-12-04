@@ -26,11 +26,12 @@ public class JwtConfig {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String generateToken(Long userId, String username, String displayName) {
+    public String generateToken(Long userId, String username, String displayName, String role) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("username", username);
         claims.put("displayName", displayName);
+        claims.put("role", role == null ? "USER" : role);
 
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expiration);

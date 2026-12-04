@@ -19,4 +19,10 @@ public interface UserMapper {
 
     @Update("UPDATE user SET display_name = #{displayName}, avatar_url = #{avatarUrl}, update_time = NOW() WHERE id = #{id}")
     int updateById(UserEntity user);
+
+    @Update("UPDATE user SET password = #{password}, update_time = NOW() WHERE id = #{id}")
+    int updatePassword(@Param("id") Long id, @Param("password") String password);
+
+    @Update("UPDATE user SET role = #{role} WHERE id = #{id}")
+    int updateRole(@Param("id") Long id, @Param("role") String role);
 }
