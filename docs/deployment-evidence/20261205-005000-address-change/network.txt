@@ -1,0 +1,10 @@
+# The network of this computer, 2026-12-05 (host addresses, no client address)
+## before: lease that ended 12/07/2026 17:19:01 (docs/deployment-evidence/20261204-235100/flow-lan.txt)
+en0 Wi-Fi: 172.17.138.141/17, default gateway 172.17.128.1
+
+## after: 2026-12-05 00:56:21
+en0: 10.165.53.122 0xffffff00
+default gateway: 10.165.53.218 on en0
+LeaseExpirationTime : 12/05/2026 01:35:11
+LeaseStartTime : 12/05/2026 00:35:12
+other IPv4 addresses: lo0: 127.0.0.1 en0: 10.165.53.122 

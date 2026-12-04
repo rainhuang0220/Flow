@@ -1,0 +1,6 @@
+subject=
+issuer=CN=Caddy Local Authority - ECC Intermediate
+notBefore=Dec  4 16:53:47 2026 GMT
+notAfter=Dec  5 04:53:47 2026 GMT
+X509v3 Subject Alternative Name: critical
+    IP Address:10.165.53.122

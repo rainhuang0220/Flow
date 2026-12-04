@@ -1,0 +1,32 @@
+last requests at the edge: time, client as the edge sees it, method, path (ticket values removed), status, user agent
+12-04 23:58:33  REDACTED:0  GET    /sfu/health                              200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:33  REDACTED:0  GET    /api/meeting/mine?page=1&size=8&sort=des 200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:33  REDACTED:0  POST   /api/meeting/leave                       200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:33  REDACTED:0  GET    /api/meeting/room/385573349              200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  GET    /sfu/ws?ticket=REDACTED                  101  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  GET    /sfu/health                              200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  POST   /api/meeting/leave                       200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  GET    /api/meeting/mine?page=1&size=8&sort=des 200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  POST   /api/meeting/end/385573349               200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  GET    /meeting/385573349                       200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  GET    /api/meeting/room/385573349              200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  GET    /sfu/health                              200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:34  REDACTED:0  GET    /api/meeting/mine?page=1&size=8&sort=des 200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:35  REDACTED:0  GET    /history                                 200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:35  REDACTED:0  GET    /assets/HistoryPage-YfqZCj0o.js          200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:35  REDACTED:0  GET    /assets/HistoryPage-DOBTVw8p.css         200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:35  REDACTED:0  GET    /api/meeting/mine?page=1&size=10&sort=de 200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  POST   /api/auth/login                          200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  GET    /sfu/health                              200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  GET    /api/meeting/mine?page=1&size=8&sort=des 200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  GET    /admin                                   200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  GET    /assets/AdminPage-BkIgCL0q.js            200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  GET    /assets/AdminPage-BlR_3EZr.css           200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  GET    /api/admin/health                        200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:58:36  REDACTED:0  GET    /api/admin/audit?page=1&size=20          200  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
+12-04 23:59:49  REDACTED:0  GET    /api/health                              200  curl/8.7.1
+12-05 00:03:01  REDACTED:0  GET    /api/health                              200  curl/8.7.1
+12-05 00:03:46  REDACTED:0  GET    /api/health                              200  curl/8.7.1
+12-05 00:04:05  REDACTED:0  GET    /api/health                              200  curl/8.7.1
+12-05 00:04:08  REDACTED:0  GET    /api/health                              200  curl/8.7.1
+on Docker Desktop for Mac and Windows every request from the computer shows one address, that of Docker's forward. What a phone shows there was not measured: the first real device checks it (test/device-checklist.md).

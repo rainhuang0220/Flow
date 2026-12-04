@@ -1,0 +1,9 @@
+addresses of this computer:
+  10.165.53.122   en0
+error: 172.17.138.141 is not an address of this computer, so no other device can open it here. Set FLOW_SITE_ADDRESS (and SFU_NAT_IPS) to an address from the list above, then ./flow up
+macOS application firewall: Firewall is disabled. When it is on, Docker must be allowed to accept incoming connections.
+devices on this network open
+  http://172.17.138.141/flow-root.crt   the certificate for lan mode: compare its SHA-256 with ./flow ca, then install it
+  https://172.17.138.141   the site itself
+no answer check from this computer: the site address is not one of its addresses.
+exit 1

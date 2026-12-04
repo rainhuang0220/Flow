@@ -1,0 +1,6 @@
+wrote backups/flow-20261204-235302.sql.gz (8.0K), database flow_deploy
+wrote backups/flow-20261204-235302.caddy-data.tar.gz (4.0K), certificates: the CA root and key, or the public certificate
+wrote backups/flow-20261204-235302.env, the configuration of this deployment
+the three are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+restore: ./flow restore backups/flow-20261204-235302.sql.gz, then ./flow restore backups/flow-20261204-235302.caddy-data.tar.gz
+on another machine: copy backups/flow-20261204-235302.env to deploy/.env (chmod 600) before

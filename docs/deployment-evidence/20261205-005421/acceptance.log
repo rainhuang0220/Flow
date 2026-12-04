@@ -1,0 +1,118 @@
+Flow self-hosting acceptance 20261205-005421
+site https://10.165.53.122  evidence ../docs/deployment-evidence/20261205-005421
+docker: 29.3.0 / 5.1.0
+git: 5c9fc97
+
+[01] flow check
+      | check ok (LAN certificate, 10.165.53.122 https://10.165.53.122, UDP to 10.165.53.122, 0 warning(s))
+
+[02] boot: ./flow up --build (first boot creates the database and the CA)
+  ok: all services healthy after 24s
+  ok: mysql, spring, sfu and web report healthy
+      images: flow/web:local 98.7MB flow/turn:local 241MB flow/spring:local 453MB flow/sfu:local 29.3MB flow/mysql:local 1.08GB 
+
+[03] LAN root certificate: export, fingerprint, chain, and trust is required
+      | wrote flow-root.crt. SHA-256 fingerprint of the certificate:
+      |   00:66:F8:1E:64:56:7A:FB:25:4E:C8:BD:87:4C:09:6E:E5:BD:D7:92:40:D1:08:07:4A:02:91:B7:67:43:D2:1F
+      | SHA-256 of the file flow-root.crt, which is what the download below contains:
+      |   bce3daafed9d9b8e9ca81725e4c7b4e224e9ceca174cf7b1789c954e360bf656
+      | phones and other computers on this network download it from
+      |   http://10.165.53.122/flow-root.crt
+      | That goes over plain HTTP. Whoever controls the network in between could hand out a different root. Read one of the two values above from this screen, and compare it with the file on the device before installing it:
+      |   Windows   certutil -hashfile flow-root.crt SHA256
+      |   macOS     shasum -a 256 flow-root.crt
+      |   Linux     sha256sum flow-root.crt
+      | A phone without a hash tool: transfer the file over USB from this computer, or check it there and run ./flow ca --verify FILE here. If the values differ, do not install.
+      | Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate
+      | iPhone: open the download, Settings > Profile Downloaded > Install, then Settings > General > About > Certificate Trust Settings > enable
+  ok: a client without the root is refused (curl exit 60), so a phone must install flow-root.crt first
+  ok: http://10.165.53.122:80/flow-root.crt serves the same bytes as ./flow ca
+
+[04] edge: SPA, API, SFU health, redirects, blocked internal API
+  ok: SPA, /api, /sfu/health, redirects, public config; /internal and /sfu/internal are not reachable through the edge, Spring reaches them inside
+  ok: of the SFU only /sfu/ws and /sfu/health are routed; its demo page and its own API answer 404 at the edge
+
+[05] isolation: the edge and the UDP port are on every interface; MySQL, Spring and the SFU only on loopback
+  ok: on every interface only 80/443 (tcp) and 50000/udp; MySQL, Spring and the SFU answer on loopback only, not on 10.165.53.122
+  ok: schema is patched in flow_deploy (SchemaPatch accepted the deployment catalog)
+
+[06] control plane: register, login, room, ICE config, admin, SFU health through Spring
+  ok: ICE servers for the browser: [{"urls":["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}]
+      | acc03288a is ADMIN. The role is in the login token: log in again, then open https://10.165.53.122/admin.
+  ok: register, login, room create/end, admin promotion, Spring to SFU health all work through the edge; a garbage token is rejected
+
+[07] log hygiene: tickets, Authorization, Cookie and internal token headers are in neither edge log
+  ok: access log has /sfu/ws without the ticket, Authorization, Cookie or X-Flow-Internal values
+  ok: error log has the failed upstream request without ticket, Referer, Authorization, Cookie or X-Flow-Internal values; the access log shows ticket=REDACTED
+  ok: service logs do not print secret variables; no value of a secret, password or token in .env is in the evidence
+
+[08] persistence: down keeps volumes, up brings data and the same root
+  ok: healthy after 21s without a rebuild; volumes kept: flow-deploy_caddy-data flow-deploy_mysql-data 
+  ok: user, password and role survive down/up; root certificate fingerprint unchanged
+
+[09] restart recovery: each service's process exits, the restart policy brings it back
+      sfu healthy again after 6s
+      spring healthy again after 7s
+      mysql healthy again after 9s
+      web healthy again after 7s
+  ok: all four services recover from a process exit through the restart policy and the stack is usable
+  ok: a manual stop stays stopped; ./flow up starts it again (10s)
+
+[10] backup and restore
+      | wrote backups/flow-20261205-005613.sql.gz (8.0K), database flow_deploy
+      | wrote backups/flow-20261205-005613.caddy-data.tar.gz (4.0K), certificates: the CA root and key, or the public certificate
+      | wrote backups/flow-20261205-005613.env, the configuration of this deployment
+      | the three are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+      | restore: ./flow restore backups/flow-20261205-005613.sql.gz, then ./flow restore backups/flow-20261205-005613.caddy-data.tar.gz
+      | on another machine: copy backups/flow-20261205-005613.env to deploy/.env (chmod 600) before
+  ok: backup dumps the schema and data; restore brings the database back to the dump and restarts the services
+
+[11] the backup keeps the certificate volume too: losing every volume, then restoring both
+      | wrote backups/flow-20261205-005627.sql.gz (8.0K), database flow_deploy
+      | wrote backups/flow-20261205-005627.caddy-data.tar.gz (4.0K), certificates: the CA root and key, or the public certificate
+      | wrote backups/flow-20261205-005627.env, the configuration of this deployment
+      | the three are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+      | restore: ./flow restore backups/flow-20261205-005627.sql.gz, then ./flow restore backups/flow-20261205-005627.caddy-data.tar.gz
+      | on another machine: copy backups/flow-20261205-005627.env to deploy/.env (chmod 600) before
+      |  Container flow-deploy-web-1 Creating 
+      |  Container flow-deploy-web-1 Created 
+      |  Container flow-deploy-mysql-1 Starting 
+      |  Container flow-deploy-sfu-1 Starting 
+      |  Container flow-deploy-sfu-1 Started 
+      |  Container flow-deploy-mysql-1 Started 
+      |  Container flow-deploy-mysql-1 Waiting 
+      |  Container flow-deploy-mysql-1 Healthy 
+      |  Container flow-deploy-spring-1 Starting 
+      |  Container flow-deploy-spring-1 Started 
+      |  Container flow-deploy-sfu-1 Waiting 
+      |  Container flow-deploy-spring-1 Waiting 
+      |  Container flow-deploy-sfu-1 Healthy 
+      |  Container flow-deploy-spring-1 Healthy 
+      |  Container flow-deploy-web-1 Starting 
+      |  Container flow-deploy-web-1 Started 
+      |  Container flow-deploy-sfu-1 Waiting 
+      |  Container flow-deploy-web-1 Waiting 
+      |  Container flow-deploy-mysql-1 Waiting 
+      |  Container flow-deploy-spring-1 Waiting 
+      |  Container flow-deploy-mysql-1 Healthy 
+      |  Container flow-deploy-sfu-1 Healthy 
+      |  Container flow-deploy-spring-1 Healthy 
+      |  Container flow-deploy-web-1 Healthy 
+      | project: flow-deploy
+      |   flow-deploy-mysql-1 running healthy
+      |   flow-deploy-sfu-1 running healthy
+      |   flow-deploy-spring-1 running healthy
+      |   flow-deploy-web-1 running healthy
+      | flow-deploy-mysql-1: cpu 0.28%, memory 442.1MiB / 7.653GiB
+      | flow-deploy-sfu-1: cpu 0.00%, memory 6.926MiB / 7.653GiB
+      | flow-deploy-spring-1: cpu 0.10%, memory 261.7MiB / 7.653GiB
+      | flow-deploy-web-1: cpu 0.00%, memory 17.21MiB / 7.653GiB
+      |   edge: https://10.165.53.122 did not answer with a certificate from flow-root.crt
+      | Images: 61 total, 19 in use, 64.29GB on disk, 44.46GB (69%) reclaimable
+      | Containers: 22 total, 11 in use, 134.5MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 179 total, 16 in use, 13.01GB on disk, 11.15GB (85%) reclaimable
+      | Build Cache: 405 total, 0 in use, 38.83GB on disk, 10.92GB reclaimable
+      |   disk of /System/Volumes/Data: 273Gi free of 926Gi
+      |   the site does not answer from this computer, so status exits 1. Containers healthy and this line: the address changed, or the network is in the way. ./flow lan tells whether 10.165.53.122 is still an address of this computer; ./flow logs web says what the edge did
+  FAIL: ./flow up on empty volumes
+  the ADMIN role of acc03288a is removed; the account stays with a password nobody knows

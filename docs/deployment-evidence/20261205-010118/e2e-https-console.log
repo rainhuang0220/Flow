@@ -1,0 +1,24 @@
+[e2e-https] served-leaf-verified-against-root {"spki":"myJ7hJzQJ/Cl..."}
+[e2e-https] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-https] logged-in {"username":"hmx98ls1z"}
+[e2e-https] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-https] logged-in {"username":"gmx98ls1z"}
+[e2e-https] host-joined {"room":"270664601","sockets":["wss://10.165.53.122/sfu/ws?ticket=<redacted>"]}
+[e2e-https] sfu-room-from-inside {"body":"{\"id\":\"270664601\",\"peers\":1,\"present\":true}"}
+[e2e-https] wrong-password-rejected 
+[e2e-https] guest-joined 
+[e2e-https] count-two 
+[e2e-https] audio-rtp-grew {"host":[0,4866],"guest":[0,5184]}
+[e2e-https] ice-pairs {"pairs":[{"state":"succeeded","remote":"udp 10.165.53.122:50000 (host)","local":"udp x.x.x.x:44977","roundTripMs":0},{"state":"succeeded","remote":"udp ?:52096 (prflx)","local":"udp 10.165.53.122:59722","roundTripMs":0.001},{"state":"succeeded","remote":"udp 10.165.53.122:50000 (host)","local":"udp x.x.x.x:27566","roundTripMs":0.001},{"state":"succeeded","remote":"udp ?:56318 (prflx)","local":"udp 10.165.53.122:64451","roundTripMs":0.001}]}
+[e2e-https] mute-unmute 
+[e2e-https] screen-video-received {"bytes":724}
+[e2e-https] annotation-synced 
+[e2e-https] reconnect-banner 
+[e2e-https] reconnected {"before":"1\t0","after":"2\t1"}
+[e2e-https] host-migrated {"host":"gmx98ls1z"}
+[e2e-https] meeting-ended {"sockets":0,"status":"0","sfu":"{\"peers\":0,\"present\":false}\n"}
+[e2e-https] room-number-rejected 
+[e2e-https] history-shows-ended 
+[e2e-https] admin-health {"database":"flow_deploy"}
+[e2e-https] admin-role-removed {"username":"gmx98ls1z"}
+e2e exit 0

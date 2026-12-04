@@ -1,0 +1,16 @@
+project: flow-deploy
+  flow-deploy-mysql-1 running healthy
+  flow-deploy-sfu-1 running healthy
+  flow-deploy-spring-1 running healthy
+  flow-deploy-web-1 running healthy
+flow-deploy-mysql-1: cpu 0.62%, memory 445.7MiB / 7.653GiB
+flow-deploy-sfu-1: cpu 0.00%, memory 5.02MiB / 7.653GiB
+flow-deploy-spring-1: cpu 0.18%, memory 249.5MiB / 7.653GiB
+flow-deploy-web-1: cpu 0.00%, memory 15.76MiB / 7.653GiB
+  edge: https://10.165.53.122 answers with a certificate from flow-root.crt
+Images: 61 total, 19 in use, 64.3GB on disk, 44.46GB (69%) reclaimable
+Containers: 22 total, 11 in use, 134.5MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 179 total, 16 in use, 13.01GB on disk, 11.15GB (85%) reclaimable
+Build Cache: 405 total, 0 in use, 38.83GB on disk, 10.92GB reclaimable
+  disk of /System/Volumes/Data: 273Gi free of 926Gi
+exit 0

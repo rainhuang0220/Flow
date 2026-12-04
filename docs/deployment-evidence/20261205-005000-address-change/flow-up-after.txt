@@ -1,0 +1,44 @@
+check ok (LAN certificate, 10.165.53.122 https://10.165.53.122, UDP to 10.165.53.122, 0 warning(s))
+ Container flow-deploy-mysql-1 Running 
+ Container flow-deploy-sfu-1 Recreate 
+ Container flow-deploy-spring-1 Recreate 
+ Container flow-deploy-sfu-1 Recreated 
+ Container flow-deploy-spring-1 Recreated 
+ Container flow-deploy-web-1 Recreate 
+ Container flow-deploy-web-1 Recreated 
+ Container flow-deploy-sfu-1 Starting 
+ Container flow-deploy-mysql-1 Waiting 
+ Container flow-deploy-sfu-1 Started 
+ Container flow-deploy-mysql-1 Healthy 
+ Container flow-deploy-spring-1 Starting 
+ Container flow-deploy-spring-1 Started 
+ Container flow-deploy-spring-1 Waiting 
+ Container flow-deploy-sfu-1 Waiting 
+ Container flow-deploy-sfu-1 Healthy 
+ Container flow-deploy-spring-1 Healthy 
+ Container flow-deploy-web-1 Starting 
+ Container flow-deploy-web-1 Started 
+ Container flow-deploy-mysql-1 Waiting 
+ Container flow-deploy-spring-1 Waiting 
+ Container flow-deploy-sfu-1 Waiting 
+ Container flow-deploy-web-1 Waiting 
+ Container flow-deploy-sfu-1 Healthy 
+ Container flow-deploy-spring-1 Healthy 
+ Container flow-deploy-mysql-1 Healthy 
+ Container flow-deploy-web-1 Healthy 
+project: flow-deploy
+  flow-deploy-mysql-1 running healthy
+  flow-deploy-sfu-1 running healthy
+  flow-deploy-spring-1 running healthy
+  flow-deploy-web-1 running healthy
+flow-deploy-mysql-1: cpu 0.60%, memory 445.7MiB / 7.653GiB
+flow-deploy-sfu-1: cpu 0.00%, memory 5.012MiB / 7.653GiB
+flow-deploy-spring-1: cpu 0.56%, memory 249.3MiB / 7.653GiB
+flow-deploy-web-1: cpu 0.00%, memory 15.64MiB / 7.653GiB
+  edge: https://10.165.53.122 answers with a certificate from flow-root.crt
+Images: 61 total, 19 in use, 64.3GB on disk, 44.46GB (69%) reclaimable
+Containers: 22 total, 11 in use, 134.5MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 179 total, 16 in use, 13.01GB on disk, 11.15GB (85%) reclaimable
+Build Cache: 405 total, 0 in use, 38.83GB on disk, 10.92GB reclaimable
+  disk of /System/Volumes/Data: 273Gi free of 926Gi
+exit 0
