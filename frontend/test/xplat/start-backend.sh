@@ -15,6 +15,23 @@ fi
 : "${FLOW_ADMISSION_SECRET:?set FLOW_ADMISSION_SECRET in .env.local}"
 : "${FLOW_INTERNAL_TOKEN:?set FLOW_INTERNAL_TOKEN in .env.local}"
 
+# 项目目标 Java 17。Lombok 在过新 JDK（本机默认 25）上不生成 getter/构造器 → 编译失败。
+# 固定 JDK17：JAVA_HOME 已是 17 则沿用，否则用 Homebrew openjdk@17（本机 java_home -v 17 不可靠）。
+java_is_17() { [[ -n "${1:-}" && -x "$1/bin/java" ]] && "$1/bin/java" -version 2>&1 | grep -q 'version "17'; }
+if ! java_is_17 "${JAVA_HOME:-}"; then
+  for cand in \
+    /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
+    /opt/homebrew/opt/openjdk@17 \
+    /usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home; do
+    if java_is_17 "$cand"; then export JAVA_HOME="$cand"; break; fi
+  done
+fi
+if ! java_is_17 "${JAVA_HOME:-}"; then
+  echo "✗ 需要 JDK17（java.version=17；Lombok 不支持本机默认 JDK25）。请 brew install openjdk@17 或设 JAVA_HOME 指向 17。" >&2
+  exit 1
+fi
+export PATH="$JAVA_HOME/bin:$PATH"
+
 export SERVER_PORT="${SERVER_PORT:-8180}"
 export SFU_BASE_URL="${SFU_BASE_URL:-http://127.0.0.1:7200}"
 export FLOW_CORS_ORIGINS="${FLOW_CORS_ORIGINS:-http://localhost:3100,http://127.0.0.1:3100}"
@@ -26,6 +43,6 @@ if lsof -tnP -iTCP:"${SERVER_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "▶ Spring http://127.0.0.1:${SERVER_PORT}  (db flow_cross_platform)"
+echo "▶ Spring http://127.0.0.1:${SERVER_PORT}  (db flow_cross_platform, JAVA_HOME=${JAVA_HOME})"
 cd backend
 exec mvn -q spring-boot:run
