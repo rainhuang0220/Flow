@@ -1,0 +1,19 @@
+# Build context allowlist for the Dockerfiles under deploy/. Everything else
+# in the repository stays out of the context, including local env files,
+# node_modules symlinks, build outputs, and test evidence.
+*
+!backend
+!sfu
+!frontend
+!sql
+!deploy
+**/node_modules
+**/target
+**/dist
+**/.git
+**/.venv
+**/.env
+**/.env.*
+**/*.log
+deploy/backups
+deploy/*.crt
