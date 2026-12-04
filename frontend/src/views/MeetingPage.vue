@@ -75,6 +75,13 @@
       <button class="banner-btn" @click="retryMic">重试</button>
     </div>
 
+    <!-- 自动播放被挡：远端声音静默丢失的全局出口（Safari/iOS 无手势拒播）。
+         轻触/按键由 useMediaPlayback 全局监听并逐个重试，这里只负责告知。 -->
+    <div v-if="blockedCount > 0" class="banner banner-amber" role="status">
+      <span class="onair-dot amber"></span>
+      有 {{ blockedCount }} 路声音被浏览器拦截，轻触屏幕任意处即可恢复
+    </div>
+
     <!-- 视频区 -->
     <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
       <div class="grid" :class="gridClass">
@@ -99,10 +106,12 @@
           role="figure"
           :aria-label="`${getParticipantName(stream[0])}的共享画面`"
         >
-          <video v-if="hasVideo(stream[1])" :ref="el => setVideoRef(stream[0], el)" autoplay playsinline></video>
+          <video v-if="hasVideo(stream[1])" :ref="videoRefFor(stream[0])" autoplay playsinline :muted="true"></video>
           <div v-else class="fallback">
             <span class="avatar">{{ avatarChar(getParticipantName(stream[0])) }}</span>
           </div>
+          <!-- 音频输出：纯音频发布者也必须听得到对方（声音唯一通路，不依赖视频轨） -->
+          <audio :ref="audioRefFor(stream[0])" autoplay playsinline></audio>
           <!-- 远端共享磁贴：批注层 -->
           <AnnotationLayer
             v-if="stream[0] === sharingPeerId"
@@ -135,7 +144,7 @@
 
         <!-- 屏幕共享 -->
         <div v-if="currentScreenShare" class="tile screen">
-          <video ref="screenVideoRef" autoplay playsinline></video>
+          <video ref="screenVideoRef" autoplay playsinline :muted="true"></video>
           <AnnotationLayer
             ref="annoLocalRef"
             :active="annoEnabled"
@@ -322,6 +331,7 @@ import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import { useAudioLevels } from '@/composables/useAudioLevels'
 import { useViewport } from '@/composables/useViewport'
+import { useMediaPlayback } from '@/composables/useMediaPlayback'
 import { detectCapabilities } from '@/utils/capabilities'
 import { mediaErrorInfo, joinErrorInfo } from '@/utils/mediaErrors'
 import { formatRoomId } from '@/utils/roomId'
@@ -352,7 +362,30 @@ const pwInputRef = ref(null)
 
 const participants = ref([])
 const remoteStreams = ref({})
-const videoRefs = ref({})
+// 元素登记表必须是普通对象（非 ref）：函数 ref 在每次 patch 都会被 Vue 调用，
+// 若登记表是反应式的，patch 期间读写它会把组件重新置脏 → 无限渲染。
+const videoEls = {}
+const audioEls = {}
+
+// 远端媒体播放韧性：每个远端 peer 都有音频输出元素（纯音频也听得到），
+// 自动播放被挡/iOS 中断时登记 blocked，手势或回到前台逐个重试（见 useMediaPlayback）。
+const { blockedCount, attach: attachPlayback, detach: detachPlayback } = useMediaPlayback()
+
+// v-for 内的函数 ref 按 peer 缓存，保持身份稳定（电平引擎 20fps 重渲染，内联箭头每帧新身份）。
+// 但稳定身份并不够：Vue 对函数 ref 每次 patch 都会调用，故 setXxxRef 内必须做幂等守卫，
+// 同一元素重复登记时直接返回，绝不重挂 srcObject（否则 pause/play→blockedCount 回写→无限渲染）。
+const audioRefSetters = new Map()
+const videoRefSetters = new Map()
+function audioRefFor(userId) {
+  let fn = audioRefSetters.get(userId)
+  if (!fn) { fn = (el) => setAudioRef(userId, el); audioRefSetters.set(userId, fn) }
+  return fn
+}
+function videoRefFor(userId) {
+  let fn = videoRefSetters.get(userId)
+  if (!fn) { fn = (el) => setVideoRef(userId, el); videoRefSetters.set(userId, fn) }
+  return fn
+}
 
 const isMuted = ref(false)
 const isScreenSharing = ref(false)
@@ -642,6 +675,12 @@ async function initSFUClient() {
       participants.value = participants.value.filter(p => p.userId !== peerId)
       delete remoteStreams.value[peerId]
       detachRemoteMeter(peerId)
+      detachPlayback(`a-${peerId}`)
+      detachPlayback(`v-${peerId}`)
+      delete audioEls[peerId]
+      delete videoEls[peerId]
+      audioRefSetters.delete(peerId)
+      videoRefSetters.delete(peerId)
       if (sharingPeerId.value === peerId) sharingPeerId.value = null
       // 主持人顺延感知：离开的可能是主持人（后端会把 host 顺延给最早在会者），
       // 延迟 800ms 再拉房间信息，给对端 leave API 落库留出时间
@@ -658,10 +697,9 @@ async function initSFUClient() {
       remoteStreams.value[peerId] = stream
       attachRemoteMeter(peerId, stream) // 远端说话电平柱
       nextTick(() => {
-        const videoEl = videoRefs.value[peerId]
-        if (videoEl) {
-          videoEl.srcObject = stream
-        }
+        // 流更新（含 replaceTrack 后的共享切换）：重挂音频/视频输出并接管播放
+        if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: false })
+        if (videoEls[peerId]) attachPlayback(`v-${peerId}`, videoEls[peerId], stream, { muted: true })
       })
     },
 
@@ -729,13 +767,32 @@ function getParticipantName(userId) {
   return participant?.displayName || '未知'
 }
 
+// 视频元素只负责画面（静音），声音统一走每个 peer 的音频元素，
+// 避免纯音频↔共享切换时声音断档或双重播放。
 function setVideoRef(userId, el) {
   if (el) {
-    videoRefs.value[userId] = el
+    if (videoEls[userId] === el) return // 幂等：同一元素重复 patch 不重挂
+    videoEls[userId] = el
     const stream = remoteStreams.value[userId]
-    if (stream) {
-      el.srcObject = stream
-    }
+    if (stream) attachPlayback(`v-${userId}`, el, stream, { muted: true })
+  } else {
+    if (!videoEls[userId]) return
+    delete videoEls[userId]
+    detachPlayback(`v-${userId}`)
+  }
+}
+
+// 音频输出元素：每个远端 peer 常驻（含纯音频发布者），这是听到对方的唯一通路。
+function setAudioRef(userId, el) {
+  if (el) {
+    if (audioEls[userId] === el) return // 幂等：同一元素重复 patch 不重挂
+    audioEls[userId] = el
+    const stream = remoteStreams.value[userId]
+    if (stream) attachPlayback(`a-${userId}`, el, stream, { muted: false })
+  } else {
+    if (!audioEls[userId]) return
+    delete audioEls[userId]
+    detachPlayback(`a-${userId}`)
   }
 }
 
@@ -849,9 +906,9 @@ async function startScreenShare() {
     // 通知其他人开始屏幕共享
     sfuClient?.broadcast('screen-share-start', {})
 
-    // 本地显示屏幕共享
+    // 本地显示屏幕共享（静音防回授；本地声音不经扬声器回放）
     if (screenVideoRef.value) {
-      screenVideoRef.value.srcObject = screenStream.value
+      attachPlayback('local-screen', screenVideoRef.value, screenStream.value, { muted: true })
     }
     currentScreenShare.value = screenStream.value
     isScreenSharing.value = true
@@ -875,6 +932,8 @@ async function stopScreenShare() {
   if (screenStream.value) {
     screenStream.value.getTracks().forEach(track => track.stop())
   }
+  detachPlayback('local-screen')
+  if (screenVideoRef.value) screenVideoRef.value.srcObject = null
   screenStream.value = null
   currentScreenShare.value = null
   isScreenSharing.value = false
