@@ -65,9 +65,13 @@
       连接中断，正在第 {{ reconnectAttempt }} 次重连…
     </div>
 
-    <!-- 麦克风权限被拒 -->
-    <div v-if="micDenied" class="banner banner-signal">
-      无法使用麦克风：请在浏览器地址栏允许权限后重试
+    <!-- 麦克风故障：分类文案 + 下一步动作（设计文档 §2 罪状 5：不同故障不许同一句话）-->
+    <div v-if="micDenied" class="banner banner-signal" role="alert">
+      <div class="banner-body">
+        <strong class="banner-title">{{ micError?.title || '无法使用麦克风' }}</strong>
+        <span v-if="micError?.detail" class="banner-detail">{{ micError.detail }}</span>
+        <span v-if="micError?.action" class="banner-action">{{ micError.action }}</span>
+      </div>
       <button class="banner-btn" @click="retryMic">重试</button>
     </div>
 
@@ -260,9 +264,10 @@
         </button>
         <button
           class="dock-btn"
-          :class="{ warn: isScreenSharing }"
-          title="屏幕共享"
+          :class="{ warn: isScreenSharing, blocked: screenShareBlocked }"
+          :title="screenShareBlocked ? screenBlockText : '屏幕共享'"
           :aria-pressed="isScreenSharing"
+          :aria-disabled="screenShareBlocked"
           aria-label="屏幕共享"
           @click="toggleScreenShare"
         >
@@ -308,12 +313,15 @@ import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import { useAudioLevels } from '@/composables/useAudioLevels'
+import { detectCapabilities } from '@/utils/capabilities'
+import { mediaErrorInfo, joinErrorInfo } from '@/utils/mediaErrors'
 import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
 const router = useRouter()
 const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
+const caps = detectCapabilities()
 
 const roomId = ref(route.params.roomId)
 const room = ref(null)
@@ -384,6 +392,18 @@ function routeAnno(data) {
 const connState = ref('connecting') // connecting | connected | reconnecting | failed
 const reconnectAttempt = ref(0)
 const micDenied = ref(false)
+const micError = ref(null) // mediaErrorInfo：把 DOMException 翻译成可行动文案
+
+// 屏幕共享能力降级（设计文档铁律 2：状态可见，不静默藏按钮）
+const screenShareBlocked = computed(() => !!caps.screenShareBlock)
+const screenBlockText = computed(() => {
+  switch (caps.screenShareBlock) {
+    case 'mobile': return '手机浏览器不开放主动共享屏幕；你仍可观看他人共享并批注，发起共享请用桌面端'
+    case 'insecure': return '屏幕共享需要 HTTPS 安全连接，请改用 HTTPS 访问'
+    case 'unsupported': return '此浏览器不支持屏幕共享（getDisplayMedia 不可用）'
+    default: return ''
+  }
+})
 
 // 网格布局算法（设计文档 5.2 布局表）
 const tileCount = computed(
@@ -470,7 +490,7 @@ async function initMeeting() {
     }
     await joinAndConnect(null)
   } catch (e) {
-    toast.error(e.message || '加入会议失败')
+    toast.error(joinErrorInfo(e).title)
     router.push('/')
   }
 }
@@ -483,7 +503,7 @@ async function submitPw() {
     await joinAndConnect(pwInput.value)
     pwGate.value = false
   } catch (e) {
-    pwError.value = e.message || '加入会议失败'
+    pwError.value = joinErrorInfo(e).title
   } finally {
     pwJoining.value = false
   }
@@ -540,6 +560,7 @@ async function initSFUClient() {
         }
       } catch (e) {
         console.error('Failed to get local stream:', e)
+        micError.value = mediaErrorInfo(e, 'mic')
         micDenied.value = true
       }
 
@@ -727,15 +748,17 @@ function onMicSwitched(stream) {
   resetPeak()
 }
 
-// 麦克风权限被拒后的重试
+// 麦克风故障后的重试
 async function retryMic() {
   try {
     await sfuClient.initLocalStream(false, true)
     micDenied.value = false
+    micError.value = null
     await sfuClient.publish()
     attachLocalMeter(sfuClient.localStream)
   } catch (e) {
-    toast.warning('仍无法获取麦克风，请检查浏览器权限设置')
+    micError.value = mediaErrorInfo(e, 'mic')
+    toast.warning(micError.value.title)
   }
 }
 
@@ -765,9 +788,14 @@ function onKeydown(e) {
 async function toggleScreenShare() {
   if (isScreenSharing.value) {
     await stopScreenShare()
-  } else {
-    await startScreenShare()
+    return
   }
+  // 能力降级：不假设移动浏览器能主动共享（设计文档铁律 2，给出原因而非静默失败）
+  if (screenShareBlocked.value) {
+    toast.warning(screenBlockText.value)
+    return
+  }
+  await startScreenShare()
 }
 
 async function startScreenShare() {
@@ -789,8 +817,13 @@ async function startScreenShare() {
       stopScreenShare()
     }
   } catch (e) {
-    console.error('Screen share failed:', e)
-    toast.error('屏幕共享失败')
+    const info = mediaErrorInfo(e, 'screen')
+    if (info.canceled) {
+      toast.info(info.title) // 用户取消系统选择器不是故障
+    } else {
+      console.error('Screen share failed:', e)
+      toast.error(info.title)
+    }
   }
 }
 
@@ -1225,6 +1258,12 @@ function cleanup() {
   cursor: pointer;
 }
 .banner-btn:hover { background: rgba(255, 255, 255, 0.3); }
+.banner-signal { align-items: flex-start; }
+.banner-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.banner-title { font-size: 13px; font-weight: 600; }
+.banner-detail { font-size: 12px; opacity: 0.92; }
+.banner-action { font-size: 11.5px; opacity: 0.82; line-height: 1.45; }
+.banner-signal .banner-btn { margin-left: auto; flex-shrink: 0; align-self: center; }
 
 /* ---- 空房引导卡 ---- */
 .guide {
@@ -1475,6 +1514,8 @@ function cleanup() {
 .dock-btn.off { background: var(--signal); color: #fff; }
 .dock-btn.warn { background: var(--amber); color: #1a1405; }
 .dock-btn.on { background: var(--signal-soft); color: var(--signal); border: 1px solid var(--signal); }
+.dock-btn.blocked { opacity: 0.45; }
+.dock-btn.blocked:hover { transform: none; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 .leave-btn {
   border: 1px solid var(--signal);

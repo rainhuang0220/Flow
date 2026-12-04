@@ -123,6 +123,7 @@ import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
 import { formatRoomId, normalizeRoomId } from '@/utils/roomId'
+import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 
@@ -260,7 +261,7 @@ async function quickJoin() {
     }
     router.push(`/meeting/${id}`)
   } catch (e) {
-    toast.error(e.message || '加入会议失败')
+    toast.error(joinErrorInfo(e).title)
   } finally {
     joining.value = false
   }
@@ -294,7 +295,7 @@ async function createMeetingBackend() {
     showCreateDialog.value = false
     router.push(`/meeting/${room.roomId}`)
   } catch (e) {
-    toast.error(e.message || '创建会议失败')
+    toast.error(joinErrorInfo(e).title)
   } finally {
     creating.value = false
   }
