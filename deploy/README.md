@@ -30,7 +30,9 @@ network and from this host's loopback. `/internal` is not routed;
   `./flow lan` lists the addresses of this computer and marks the one in use.
   When the address changes anyway: put the new one in `FLOW_SITE_ADDRESS` and
   `SFU_NAT_IPS`, run `./flow up`. The root certificate stays (it is in the
-  `caddy-data` volume), so phones install nothing again.
+  `caddy-data` volume), so phones install nothing again. Until then
+  `./flow check` names the address this computer has now, and `./flow status`
+  exits 1.
 
 ## Quick start (LAN)
 
@@ -49,7 +51,7 @@ SFU_NAT_IPS=192.168.1.50          # the address browsers send UDP to
 ```sh
 ./flow check             # validates .env, Docker and port conflicts
 ./flow up --build        # builds the four images, starts, waits for health
-./flow status            # four times "running healthy", the edge check, the disk
+./flow status            # four times "running healthy", the edge check, the disk; exit 1 when the site does not answer or answers with another root
 ./flow ca                # exports flow-root.crt and prints its two hashes
 ```
 
@@ -282,8 +284,8 @@ refused with 401.
 
 | Command | Does |
 | --- | --- |
-| `./flow check` | validates `.env`, Docker and port conflicts, and starts nothing. A wrong value is named with its key |
-| `./flow status` | container health, an HTTPS check of the edge, what Docker uses on this disk and what is free |
+| `./flow check` | validates `.env`, Docker and port conflicts, and starts nothing. A wrong value is named with its key; a site address that is not an address of this computer is a warning, with the addresses this computer has |
+| `./flow status` | container health, an HTTPS check of the edge with `flow-root.crt`, what Docker uses on this disk and what is free; exits 1 when the site does not answer from this computer, or answers with a certificate that `flow-root.crt` does not cover, and says which |
 | `./flow ps` | the containers with state, CPU and memory |
 | `./flow logs [service] [-f]` | the last 200 lines of one service or of all |
 | `./flow restart [service]` | restart one service or all |
@@ -374,14 +376,18 @@ recorded image and the stack was healthy.
 
 Run `./flow status` first. It tells whether each container is healthy, how
 much CPU and memory each one uses, and whether the edge answers with a
-certificate from `flow-root.crt`.
+certificate from `flow-root.crt`. It exits 1 in two cases, with every
+container healthy or not, and the line says which: the site does not answer
+from this computer (usually the address of this computer changed, and
+`./flow lan` tells), or it answers with a certificate that `flow-root.crt`
+does not cover (the certificate volume was lost or replaced: the row below).
 
 | Symptom | Cause and fix |
 | --- | --- |
 | Phone shows "Your connection is not private" | The root certificate is not installed on that device, or the device got another one. `./flow ca` prints two hashes; compare them with the file on the device before installing |
 | `https://` worked, now the same phone refuses | The `caddy-data` volume was lost or replaced: `docker compose down -v`, or a restore from the certificate archive of another installation. The root is another one now; install `flow-root.crt` again. A change of the site address alone does not change the root |
-| Another device cannot open the site | `./flow lan` tells whether `FLOW_SITE_ADDRESS` is an address of this computer and whether the site answers from here. Then sections 1 and 6 of `deploy/test/device-checklist.md`: same network, no client isolation on the access point, no VPN on the phone |
-| Registration answers 403 | `FLOW_REGISTER_CIDRS` is set and the edge sees the device outside those networks. On Docker Desktop every device shows the same internal address: allow that one, or leave the key empty |
+| Another device cannot open the site | `./flow status` exits 1 and `./flow check` names the address this computer has now when the address in `.env` is another one: put the new address in `FLOW_SITE_ADDRESS` and `SFU_NAT_IPS`, run `./flow up`. `./flow lan` tells whether the site answers from here. Then sections 1 and 6 of `deploy/test/device-checklist.md`: same network, no client isolation on the access point, no VPN on the phone |
+| Registration answers 403 | `FLOW_REGISTER_CIDRS` is set and the edge sees the device outside those networks. On Docker Desktop every request from this computer showed one internal address in the test here, and a phone's was not measured: allow the address `./flow access` shows for that device, or leave the key empty |
 | Page opens, meeting stays "connecting" | UDP to the SFU is blocked. With the phone in the room, `./flow traffic`: received bytes stay at zero when its UDP does not reach `SFU_UDP_MUX_PORT` on `SFU_NAT_IPS`. `node test/e2e-https.js` tells whether media flows from this computer; on a public host add TURN |
 | Meeting works on the LAN, not from a phone on cellular | That network needs a relay: see TURN above. With the profile on, `node test/turn-check.js` says whether Coturn answers at the address in `FLOW_TURN_URLS` |
 | `./flow up` ends with "some services did not become healthy" | It prints the last log lines of each failed service. Fix the cause and run `./flow up` again; after `./flow upgrade`, `./flow rollback backups/upgrade-<stamp>.txt` |
@@ -439,6 +445,15 @@ commands, numbers and evidence files are in `docs/deployment.md`:
   secret, a port in use, Docker not running.
 - MySQL's memory with and without the performance schema, on this
   deployment: 444 MiB and 200 MiB.
+- An address change on a running deployment. This computer's address changed
+  in the night of 2026-12-05 while the stack ran: `./flow lan` named the old
+  address, the two values of `.env` were changed, `./flow up` brought the
+  site back with the same root certificate.
+- `./flow up` and `./flow status` when the address in `.env` is not this
+  computer's, and after the certificate volume was lost: exit 1, with a line
+  that says which of the two it is. `./flow check` warns in the first case
+  and names the addresses this computer has. Both are checked by the
+  acceptance (steps 11 and 12).
 
 Not verified:
 

@@ -65,6 +65,13 @@ run_quiet() {
   [ "$status" = 0 ] || printf '%s\n' "$out" | tail -40 | sed 's/^/      | /' | tee -a "$LOG"
   return "$status"
 }
+# ./flow up with its output kept in UP_OUT and its exit in UP_STATUS: for
+# the two steps where exit 1 is what is expected.
+flow_up_captured() {
+  UP_OUT=$(./flow up 2>&1) && UP_STATUS=0 || UP_STATUS=$?
+  printf '%s\n' "$UP_OUT" | sed 's/^/      | /' | tee -a "$LOG" >/dev/null
+}
+flow_up_said() { printf '%s\n' "$UP_OUT" | grep -q -- "$1" || fail "./flow up does not say: $1"; }
 fingerprint() { printf '%s' "$1" | tr -d ' :' | sed 's/.*=//'; }
 root_fp() { fingerprint "$(openssl x509 -in flow-root.crt -noout -fingerprint -sha256)"; }
 # The certificate fingerprint in the output of ./flow ca (its file hash line
@@ -376,8 +383,13 @@ expect_eq "1" "$(sql "SELECT COUNT(*) FROM user WHERE username='$USER_A'")" "use
 run_quiet $COMPOSE down -v || fail "docker compose down -v"
 expect_eq "0" "$(docker volume ls -q | grep -c "^${PROJECT}_")" "volumes of the project left"
 SECONDS=0
-run_quiet ./flow up || fail "./flow up on empty volumes"
-ok "a first boot on empty volumes is healthy after ${SECONDS}s"
+# Another root after the loss of the volume: the site answers, not with a
+# certificate from flow-root.crt. ./flow up says so and exits 1.
+flow_up_captured
+expect_eq "1" "$UP_STATUS" "./flow up on empty volumes exits 1: the site serves another root than flow-root.crt"
+flow_up_said "^  edge: https://$SITE answers, but its certificate is not signed by flow-root.crt"
+healthy web || fail "web is not healthy after ./flow up on empty volumes"
+ok "a first boot on empty volumes is healthy after ${SECONDS}s; ./flow up exits 1 and says that the root is another one"
 ./flow ca > "$EVIDENCE/ca-after-volumes-lost.txt"
 [ "$(fingerprint "$Fingerprint1")" != "$(root_fp)" ] || fail "the root did not change after the loss of its volume"
 say "      root with the volume lost: $(ca_fp "$EVIDENCE/ca-after-volumes-lost.txt")"
@@ -399,7 +411,14 @@ set_env FLOW_SITE_ADDRESS "$ALT:28443"
 set_env SFU_NAT_IPS "$ALT"
 set_env FLOW_HTTP_PORT 28080
 set_env FLOW_HTTPS_PORT 28443
-run_quiet ./flow up || fail "./flow up with the site on $ALT:28443"
+# The containers come up healthy, and no device can open the site at that
+# address: ./flow up says both and exits 1.
+flow_up_captured
+expect_eq "1" "$UP_STATUS" "./flow up exits 1 with the site on an address that is not this computer's"
+flow_up_said "^warning: FLOW_SITE_ADDRESS is $ALT:28443, and this computer has now: "
+flow_up_said "^  edge: https://$ALT:28443 did not answer"
+healthy web || fail "web is not healthy after ./flow up with the site on $ALT:28443"
+ok "./flow up exits 1 at an address that is not this computer's, names it, and leaves the containers healthy"
 alt() { curl -sS -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$ALT:28443:127.0.0.1" --cacert flow-root.crt "$@"; }
 expect_eq "200" "$(alt "https://$ALT:28443/api/health")" "the site on port 28443"
 expect_eq "200" "$(alt "https://$ALT:28443/")" "the SPA on port 28443"

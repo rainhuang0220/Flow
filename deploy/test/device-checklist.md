@@ -21,17 +21,17 @@ All commands are run from `deploy/` on the host.
 ```
 
 It prints every address of this computer and marks the one in
-`FLOW_SITE_ADDRESS`:
+`FLOW_SITE_ADDRESS` (the output of the moment this was written):
 
 ```
 addresses of this computer:
-  172.17.138.141   en0 (Wi-Fi), a DHCP lease that ends 12/07/2026 17:19:01
-     ^ FLOW_SITE_ADDRESS, and SFU_NAT_IPS if it is 172.17.138.141
-the site address 172.17.138.141 is an address of this computer.
+  10.165.53.122   en0 (Wi-Fi), a DHCP lease that ends 12/05/2026 01:35:11
+     ^ FLOW_SITE_ADDRESS, and SFU_NAT_IPS if it is 10.165.53.122
+the site address 10.165.53.122 is an address of this computer.
 macOS application firewall: Firewall is disabled. ...
 devices on this network open
-  http://172.17.138.141/flow-root.crt   the certificate ...
-  https://172.17.138.141   the site itself
+  http://10.165.53.122/flow-root.crt   the certificate ...
+  https://10.165.53.122   the site itself
 ```
 
 The address must be the one the devices reach, which is not the same as
@@ -39,9 +39,9 @@ The address must be the one the devices reach, which is not the same as
 
 | Address | Reachable from a phone? |
 | --- | --- |
-| The Wi-Fi or Ethernet address of the network the phones are on (above: `en0`, 172.17.138.141) | yes, unless the Wi-Fi isolates clients (below) |
+| The Wi-Fi or Ethernet address of the network the phones are on (above: `en0`, 10.165.53.122) | yes, unless the Wi-Fi isolates clients (below) |
 | `127.0.0.1`, `localhost` | never: that is the phone itself |
-| `172.17.0.1` and other addresses of a bridge (`bridge100`, `docker0`, `veth`) | no: that is Docker's network. What counts is the interface, not the range: `172.17.138.141` above is the Wi-Fi's, on `en0` |
+| `172.17.0.1` and other addresses of a bridge (`bridge100`, `docker0`, `veth`) | no: that is Docker's network. What counts is the interface, not the range: the address above is the Wi-Fi's because it is on `en0`, even though a Docker bridge inside the VM is `172.17.0.1` |
 | A VPN address (`utun`, `ppp`, `tun`, often `10.x.x.x` or `198.18.x.x`) | no, unless the phone is in the same VPN |
 | An address of another network interface (a second Wi-Fi, a USB tether) | only from that network |
 
@@ -56,13 +56,20 @@ Without `./flow lan`:
 When the address is wrong, `./flow lan` says so and exits 1:
 
 ```
-error: 192.168.1.50 is not an address of this computer, so no other device can open it here.
+error: 172.17.138.141 is not an address of this computer, so no other device can open it here.
 Set FLOW_SITE_ADDRESS (and SFU_NAT_IPS) to an address from the list above, then ./flow up
 ```
 
 Change `FLOW_SITE_ADDRESS` and `SFU_NAT_IPS` in `.env`, run `./flow up`. The
 root certificate stays with the `caddy-data` volume: phones that installed it
 install nothing again (the acceptance script checks this).
+
+The same is said by the two commands that are run anyway. `./flow check`
+warns and names the address this computer has now; `./flow status` exits 1
+after its line "the site does not answer from this computer", whether the
+stack is up or not. The computer of this round changed its address in the
+middle of the night: `./flow lan` said it at once, and the other two were
+taught to say it afterwards (section 7).
 
 The address above comes from DHCP and the lease ends. Before the test, make
 the address fixed, or expect to repeat the previous paragraph after the next
@@ -102,7 +109,7 @@ wrote flow-root.crt. SHA-256 fingerprint of the certificate:
 SHA-256 of the file flow-root.crt, which is what the download below contains:
   <64 hexadecimal characters>
 phones and other computers on this network download it from
-  http://172.17.138.141/flow-root.crt
+  http://10.165.53.122/flow-root.crt
 ...
 ```
 
@@ -139,6 +146,11 @@ different DNS) before going on.
 
 After the install, open `https://<site address>` again: the browser shows a
 lock and no warning. Only then can the page open a microphone or a camera.
+
+A device whose clock is wrong refuses the certificate. The certificate of
+the site is valid for twelve hours and renewed by the edge, so a phone
+with a date that is off by hours fails here: check the date and the time
+zone on the device.
 
 A device that has to lose the root later: Windows (`certmgr.msc`, Trusted
 Root Certification Authorities, delete), macOS (`Keychain Access`, delete),
@@ -242,18 +254,28 @@ The deployment runs in a Linux VM on those systems. For devices on the LAN:
   forward; the Wi-Fi and the path to the computer before that are not tested
   here.
 - **The address of a client at the edge is not the device's own.** Every
-  request from this computer is logged with one internal address (on this
-  machine `143.204.181.92`), also a request bound by hand to the Wi-Fi
-  address. That address is not one of this computer's: it belongs to the
-  forward. A request from another device was never seen. If a phone shows the same
-  address, `./flow access` cannot tell devices apart, and
-  `FLOW_REGISTER_CIDRS` cannot allow some networks and refuse others on
-  Docker Desktop. A rule of the application that counts by client address
-  counts one client for everybody there. Section 3 says where to look.
-- **The containers cannot reach the host's LAN address.** A request from
-  inside a container to `https://172.17.138.141` times out: the VM's
-  network overlaps with it here (`172.17.0.0/16` is a Docker bridge inside the
-  VM). Nothing in the stack needs that path; a debugging `curl` does.
+  request from this computer is logged with one address
+  (`143.204.181.92`, the same on both networks this computer was on during
+  the round), also a request bound by hand to the Wi-Fi address. That
+  address is not one of this computer's, and it is not the edge's doing: a
+  throwaway Caddy container outside the deployment, on a port published on
+  every interface, logged the same address for a plain request from this
+  computer (section 7). It is what the forward gives to connections from
+  this computer. With a port published on loopback only, the same request
+  is logged with the bridge gateway, `172.17.0.1`. A request from another
+  device was never seen. If a phone shows the same address, `./flow
+  access` cannot tell devices apart, and `FLOW_REGISTER_CIDRS` cannot allow
+  some networks and refuse others on Docker Desktop. A rule of the
+  application that counts by client address counts one client for everybody
+  there. Section 3 says where to look.
+- **Whether a container reaches the host's LAN address depends on the
+  network.** On `172.17.138.141/17` a request from inside a container to
+  that address timed out: the VM's bridge is `172.17.0.0/16`, which lies
+  inside that network. On `10.165.53.122/24` the same request, from the
+  Spring container to `http://10.165.53.122/flow-root.crt`, answered at
+  once with the root (section 7). Nothing in the stack needs that path; a
+  debugging `curl` from a container does. A host whose own network lies
+  inside `172.17.0.0/16` is the case where that path is closed.
 - **The TURN profile is not reachable at the host's address**, as
   `./flow check` warns. Coturn in the VM's network listens on the VM's
   addresses. A relay that phones can reach needs a Linux host or Coturn on
@@ -303,7 +325,7 @@ Start with what the phone shows.
 | The phone shows "connecting" and does not get in, or is in the room without others seeing it | `./flow traffic` during the attempt | `peers` does not count the phone and `received` is `0 B/s`: its UDP does not reach the port. Check the port in `.env` (`SFU_UDP_MUX_PORT` or the range) against `docker compose ps` (published on every interface), a VPN on the phone, and a router that blocks UDP between clients. With `peers` counting it and rates moving, the media path is there: product side, save `chrome://webrtc-internals` |
 | In the meeting, the other side is black or silent | `./flow traffic`; `./flow logs sfu --tail 50` | Received moves, sent does not: the SFU gets media and sends none; a log of the SFU says why. Both move: look at the receiving device (volume, mute, permissions) |
 | The call drops after a minute, then returns | `./flow ps`, `./flow access` | A container restarting (`ps` shows it); or the phone switched from Wi-Fi to mobile data, which is a new network: record it |
-| Everything worked yesterday, today nothing | `./flow lan` | The DHCP lease ended and the address changed: put the new address in `.env`, `./flow up`. Phones need nothing again (same root), but the invitation links of yesterday name the old address |
+| Everything worked yesterday, today nothing | `./flow status` (exits 1), then `./flow lan` | The DHCP lease ended and the address changed: put the new address in `FLOW_SITE_ADDRESS` and `SFU_NAT_IPS`, then `./flow up`. Phones need nothing again (same root), but the invitation links of yesterday name the old address. This happened on the computer of this round (section 7) |
 
 Two commands that look at the two halves of the path:
 
@@ -315,24 +337,37 @@ Two commands that look at the two halves of the path:
 ## 7. What was run for this file, and what was not
 
 Run on this computer (Mac, macOS 26.5, Docker Desktop 29.3.0), against the
-compose project `flow-deploy`:
+compose project `flow-deploy`. The computer was on two networks while this
+was written, and changed from one to the other while the stack ran. Both are
+listed, because that change is the case section 6 starts with.
+
+| | Network A | Network B |
+| --- | --- | --- |
+| `en0`, Wi-Fi | `172.17.138.141/17`, gateway `172.17.128.1` | `10.165.53.122/24`, gateway `10.165.53.218` |
+| DHCP lease | until 2026-12-07 17:19:01 | from 2026-12-05 00:35:12 to 01:35:11, then renewed with the same address to 02:05:09 |
+| Site address in `.env` | `172.17.138.141`, until 2026-12-05 00:53 | `10.165.53.122`, since |
 
 | Check | Result |
 | --- | --- |
-| Is `172.17.138.141` the address of a physical interface of this computer? | Yes: `en0`, Wi-Fi, `172.17.138.141/17` with the default gateway `172.17.128.1`. It is not a Docker address (the VM's networks are `172.17.0.0/16` for its bridge and `172.22.0.0/16` for the compose network) and not a loopback address |
-| Is the lease fixed? | No. `./flow lan` prints a DHCP lease that ends 12/07/2026 17:19 |
+| Is the site address the address of a physical interface of this computer? | Yes on both networks: `en0`, Wi-Fi, as `./flow lan` lists. Neither is a Docker address (the VM's networks are `172.17.0.0/16` for its bridge and `172.22.0.0/16` for the compose network), neither a loopback address |
+| What happened when the address changed | At 00:35:12 on 2026-12-05 the computer went from network A to B with the stack running. At 00:49 `./flow lan` said that `172.17.138.141` is not an address of this computer, and the site did not answer. `FLOW_SITE_ADDRESS` and `SFU_NAT_IPS` were changed at 00:53, `./flow up` recreated three containers at 00:54, and the site answered at the new address with the same root certificate. At that moment `./flow check` printed no warning and `./flow status` said the edge did not answer but exited 0. Both were changed afterwards; the acceptance checks them now (its steps 11 and 12) |
+| Is the lease fixed? | No: one hour on network B. The address of this computer changed the same night this checklist was written |
 | Do the services listen on every interface? | Yes: `docker compose ps` publishes `0.0.0.0:80`, `0.0.0.0:443`, `0.0.0.0:50000/udp`; MySQL, Spring and the SFU on `127.0.0.1` only. `lsof` shows Docker's process on UDP 50000 |
 | Does the host firewall let it through? | The macOS application firewall is disabled. No other firewall was examined |
-| Does UDP reach the SFU through the published port? | From this computer only: 300 datagrams of 1000 bytes in 6 s to `172.17.138.141:50000`, and `./flow traffic` read 37 KiB/s received against 0 B/s at rest |
-| Does a container reach the host's LAN address? | No: `wget` from a container on the compose network to `http://172.17.138.141/flow-root.crt` timed out |
-| The address a client has at the edge | Every request from this computer is logged with the one address `143.204.181.92`, also a request bound by hand to the Wi-Fi address (`curl --interface`). That address is not one of this computer's (`ifconfig` lists `127.0.0.1` and `172.17.138.141`), so it belongs to the forward. **A request from another device was never seen** |
+| Does UDP reach the SFU through the published port? | From this computer only. Network A: 300 datagrams of 1000 bytes in 6 s to `172.17.138.141:50000`, and `./flow traffic` read 37 KiB/s received against 0 B/s at rest. Network B: the call test of two Chrome windows nominated `udp 10.165.53.122:50000` on both sides, and each side received 100 packets of audio |
+| Does a container reach the host's LAN address? | Network A: no, `wget` from a container on the compose network to `http://172.17.138.141/flow-root.crt` timed out. Network B: yes, from the Spring container to `http://10.165.53.122/flow-root.crt`, the 627 bytes of the root at once |
+| The address a client has at the edge | Every request from this computer is logged with the one address `143.204.181.92`, on both networks, also a request bound by hand to the Wi-Fi address (`curl --interface`), and also to a throwaway Caddy container outside the deployment. With a port published on loopback only, the same request is logged as `172.17.0.1`. That address is not one of this computer's, so it belongs to the forward. **A request from another device was never seen** |
+
+The outputs are in `docs/deployment-evidence/20261204-235100/` (network A),
+`20261205-005000-address-change/` (the change and the probes) and
+`20261205-010118/` (network B).
 
 Not run, by anyone, in this round:
 
 - A request from any other physical device to this computer. **Whether another
-  device on this network reaches `172.17.138.141` is not verified.** The
-  network here is a large /17 with many clients, where isolation between
-  clients is possible; section 6 tells it apart in one step.
+  device on this network reaches `10.165.53.122` is not verified.** Section 6
+  tells a wrong address, an isolating access point and a VPN apart in one
+  step.
 - The certificate steps on Android, Windows, macOS as a device, and iOS.
   They are the vendors' documented paths.
 - A call between two physical devices, and anything in section 5.
