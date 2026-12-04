@@ -76,6 +76,22 @@ All from `deploy/`, against the compose project `flow-deploy`.
 | `./flow build`, `./flow` without arguments, `./flow nonsense` | the four images from cache in 1 s; the usage, exit 2; the usage and `error: unknown command nonsense`, exit 1. The usage also prints when the script is called as `./deploy/flow` from the repository root |
 | rollback by image tag, UDP range, TURN | below |
 
+## A clean checkout
+
+The tests above ran from the working tree. To see whether the committed files
+are enough, `git archive HEAD` of `5890f6c` (281 files, no `node_modules`) was
+unpacked into a scratch directory and built there with the turn profile on,
+the site's `.env`, a separate project name and image tag: exit 0 in 1 to 2 s,
+five images, 29 steps from the build cache. Nothing else ran except resolving
+the base images and their metadata. Every layer of the five images is identical
+to the one of the running `flow/*:local` image; only the Compose project label
+differs. So the build needs nothing that is not committed, and the stack under
+test ran on what this commit produces.
+
+The image IDs differ from the running ones even so: each build writes a new
+attestation. An image tag is the thing to roll back to; an ID is meaningful
+only until the next build of the same content.
+
 ## Acceptance
 
 `bash deploy/test/acceptance.sh --teardown`: 15 steps, 24 checks (23 without

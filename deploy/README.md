@@ -259,6 +259,8 @@ commands, numbers and evidence files are in `docs/deployment.md`:
   with media flowing to the published UDP port, with one port and with a
   range.
 - A rollback by image tag, and the TURN credential handshake inside Docker.
+- A build from a clean export of the branch: no untracked file is needed, and
+  the images have the layers of the running stack.
 
 Not verified: a public certificate on a real host, a call between two
 physical networks, the TURN relay at an address phones can reach, the
