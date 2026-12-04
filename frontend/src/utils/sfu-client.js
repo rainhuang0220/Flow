@@ -503,6 +503,13 @@ export class SFUClient {
     }
   }
 
+  // 手动重连：自动退避耗尽（onReconnectFailed）后用户点"重新连接"。
+  // 重置计数再走与自动重连相同的重进房路径，避免整页 reload 丢失会中状态。
+  retryNow() {
+    this._reconnectAttempts = 0
+    return this.reconnect()
+  }
+
   disconnect() {
     this._intentionalClose = true
     this.send({ type: 'leave' })

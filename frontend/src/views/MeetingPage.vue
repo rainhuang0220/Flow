@@ -184,7 +184,8 @@
         <p class="failed-title">连接已断开</p>
         <p class="failed-sub">多次重连未成功，请检查网络后重试</p>
         <div class="failed-actions">
-          <button class="btn-primary" @click="reloadPage">重新连接</button>
+          <button class="btn-primary" @click="manualReconnect">重新连接</button>
+          <button class="btn-ghost" @click="reloadPage">刷新页面</button>
           <button class="btn-ghost" @click="router.push('/')">返回首页</button>
         </div>
       </div>
@@ -523,6 +524,7 @@ onMounted(async () => {
   authStore.initAuth()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
   window.addEventListener('pointerdown', resumeLevelCtx) // autoplay 策略唤醒电平引擎
   window.addEventListener('keydown', resumeLevelCtx)
   await initMeeting()
@@ -531,19 +533,38 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pageshow', onPageShow)
   window.removeEventListener('pointerdown', resumeLevelCtx)
   window.removeEventListener('keydown', resumeLevelCtx)
   cleanup()
 })
 
-// 关标签页/刷新兜底：sendBeacon 登记离开（正常离开走 cleanup 里的 API 调用，
-// 两条路幂等——后端 leaveMeeting 重复执行无副作用）
-function onPageHide() {
+// 关标签页/刷新兜底：登记离开（正常离开走 cleanup 里的 API 调用，两条路幂等）。
+// 契约要求 leave 必须带 Authorization，而 sendBeacon 带不上任何请求头——
+// 改用 fetch keepalive：既能带鉴权头，又能在页面卸载后把请求发完。
+function onPageHide(event) {
+  // bfcache：页面只是被冻结、随时可能恢复，此时不能登记离开，
+  // 否则恢复后参会者已被服务端移除，会中状态变成僵尸。真正卸载（persisted=false）才离开。
+  if (event?.persisted) return
   if (!participantId.value) return
-  navigator.sendBeacon(
-    '/api/meeting/leave',
-    new Blob([JSON.stringify({ participantId: participantId.value })], { type: 'application/json' })
-  )
+  const token = authStore.token
+  try {
+    fetch('/api/meeting/leave', {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ participantId: participantId.value })
+    }).catch(() => {})
+  } catch (_) { /* 卸载路径尽力而为，后端读时 reconcile 兜底 */ }
+}
+
+// 从 bfcache 恢复：立刻唤醒电平引擎（媒体播放重试由 useMediaPlayback 的 pageshow 监听负责，
+// SFU 断线重连由其 ws.onclose 退避机制负责，这里不重复触发）。
+function onPageShow(event) {
+  if (event?.persisted) resumeLevelCtx()
 }
 
 async function initMeeting() {
@@ -630,6 +651,7 @@ async function initSFUClient() {
 
         // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
         attachLocalMeter(sfuClient.localStream)
+        armMicEndedWatch()
 
         // 开始音频录制用于转录
         if (room.value?.isRecording) {
@@ -813,6 +835,15 @@ function reloadPage() {
   location.reload()
 }
 
+// 自动重连耗尽后的手动恢复：原地重进房（保留会中视图与本地流），
+// 比整页 reload 更轻——移动端不必重新走权限/导航。失败会再次回到 failed 态。
+function manualReconnect() {
+  if (!sfuClient) { reloadPage(); return }
+  connState.value = 'reconnecting'
+  reconnectAttempt.value = 1
+  sfuClient.retryNow()
+}
+
 function avatarChar(name) {
   return (name || '游').trim().charAt(0).toUpperCase()
 }
@@ -847,6 +878,7 @@ const {
 function onMicSwitched(stream) {
   attachLocalMeter(stream)
   resetPeak()
+  armMicEndedWatch()
 }
 
 // 麦克风故障后的重试
@@ -857,9 +889,25 @@ async function retryMic() {
     micError.value = null
     await sfuClient.publish()
     attachLocalMeter(sfuClient.localStream)
+    armMicEndedWatch()
   } catch (e) {
     micError.value = mediaErrorInfo(e, 'mic')
     toast.warning(micError.value.title)
+  }
+}
+
+// 输入设备热拔出/系统中断会结束轨道（track.stop() 不触发 ended，故切换设备不会误报）。
+// 轨道一结束人就静默了——给出可行动提示，复用 micDenied 横幅的"重试"出口，而非无声失败。
+function armMicEndedWatch() {
+  const track = sfuClient?.localStream?.getAudioTracks?.()[0]
+  if (!track) return
+  track.onended = () => {
+    micError.value = {
+      title: '麦克风已断开',
+      detail: '输入设备被移除或连接中断。',
+      action: '点"重试"重新连接，或在测试面板换一个输入设备。'
+    }
+    micDenied.value = true
   }
 }
 
@@ -1470,7 +1518,7 @@ function cleanup() {
 }
 .failed-title { font-size: 20px; font-weight: 600; font-family: var(--font-display); }
 .failed-sub { font-size: 13px; color: var(--text-2); }
-.failed-actions { display: flex; gap: 12px; margin-top: 14px; }
+.failed-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 14px; }
 .btn-primary {
   background: var(--signal);
   border: none;

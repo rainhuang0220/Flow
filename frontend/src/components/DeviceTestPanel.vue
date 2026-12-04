@@ -108,7 +108,16 @@ function playTestTone() {
 }
 
 watch(() => props.active, (v) => { if (v) loadMicDevices() })
-onMounted(() => { if (props.active) loadMicDevices() })
+// 设备热插拔（USB 麦克风插拔、蓝牙耳机连断）→ 刷新输入设备列表。
+// 面板常驻挂载（抽屉用 v-show），故整个会中都能感知 devicechange。
+function onDeviceChange() { loadMicDevices() }
+onMounted(() => {
+  if (props.active) loadMicDevices()
+  navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange)
+})
+onUnmounted(() => {
+  navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange)
+})
 
 defineExpose({ refresh: loadMicDevices })
 </script>
