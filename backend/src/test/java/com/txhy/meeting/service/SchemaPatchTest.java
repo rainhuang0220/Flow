@@ -29,6 +29,18 @@ class SchemaPatchTest {
     }
 
     @Test
+    void defaultCatalogsRefuseTheHistoricalDatabase() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.queryForObject("SELECT DATABASE()", String.class)).thenReturn("txhy_meeting");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).run(null));
+
+        assertTrue(error.getMessage().contains("txhy_meeting"));
+        verify(jdbc, never()).execute(anyString());
+    }
+
+    @Test
     void defaultCatalogsPatchTheCapstoneDatabases() {
         for (String catalog : SchemaPatch.DEFAULT_CATALOGS.split(",")) {
             JdbcTemplate jdbc = upToDateDatabase(catalog);
