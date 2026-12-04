@@ -24,6 +24,10 @@
 # deploy/test/e2e-https.js makes a call.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# A developer proxy (http_proxy) makes curl report a loopback port as reachable
+# on the LAN address: the proxy answers, not MySQL. This run talks to the
+# machine directly.
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy no_proxy NO_PROXY
 
 case "${1:-}" in
   "") TEARDOWN=0 ;;
