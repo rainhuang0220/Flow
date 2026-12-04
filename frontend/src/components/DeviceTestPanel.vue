@@ -160,9 +160,13 @@ defineExpose({ refresh: loadMicDevices })
 .test-hint { font-size: 12px; color: var(--text-3); margin: 0 0 10px; }
 .test-btn {
   width: 100%;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
-  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
   font-size: 13px;
   font-weight: 600;
   font-family: var(--font-body);

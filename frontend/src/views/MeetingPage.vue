@@ -264,6 +264,11 @@
           @mic-switched="onMicSwitched"
           @retry-mic="retryMic"
         />
+        <ConnectionDiagnostics
+          :sfu="sfuClient"
+          :active="drawerOpen && drawerTab === 'test'"
+          :room-id="roomId"
+        />
       </div>
     </aside>
 
@@ -330,6 +335,7 @@ import { SFUClient } from '@/utils/sfu-client'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
+import ConnectionDiagnostics from '@/components/ConnectionDiagnostics.vue'
 import { useAudioLevels } from '@/composables/useAudioLevels'
 import { useViewport } from '@/composables/useViewport'
 import { useMediaPlayback } from '@/composables/useMediaPlayback'
@@ -1842,6 +1848,9 @@ function cleanup() {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .drawer.open { transform: translateY(0); }
+  /* 抽屉为贴底全宽形态，控制坞（z-index 30）浮在其底部之上；
+     列表预留坞高度，末尾内容（诊断复制按钮/最后一位参与者）可滚到坞上方，不被遮挡 */
+  .drawer-list { padding-bottom: 96px; }
   .drawer-grip {
     display: flex;
     justify-content: center;
