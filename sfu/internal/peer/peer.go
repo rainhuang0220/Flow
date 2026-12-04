@@ -55,10 +55,17 @@ type Peer struct {
 }
 
 // NewPeer creates a Peer with a fresh PeerConnection.
-func NewPeer(id, roomID, name string, cfg *config.WebRTCConfig) (*Peer, error) {
-	pc, err := webrtc.NewPeerConnection(webrtc.Configuration{
-		ICEServers: toICEServers(cfg.ICEServers),
-	})
+// api is the process-wide factory from ice.Prepare. Nil uses pion defaults,
+// which is correct for localhost and for tests that do not advertise a public address.
+func NewPeer(id, roomID, name string, cfg *config.WebRTCConfig, api *webrtc.API) (*Peer, error) {
+	rtc := webrtc.Configuration{ICEServers: toICEServers(cfg.ICEServers)}
+	var pc *webrtc.PeerConnection
+	var err error
+	if api != nil {
+		pc, err = api.NewPeerConnection(rtc)
+	} else {
+		pc, err = webrtc.NewPeerConnection(rtc)
+	}
 	if err != nil {
 		return nil, err
 	}

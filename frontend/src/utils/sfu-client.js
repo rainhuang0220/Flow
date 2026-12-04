@@ -4,6 +4,15 @@
  * 发布与订阅复用它。远端流通过服务器设置的 streamID（= 发布者 peerID）关联参与者。
  */
 
+import { fetchIceServers } from '@/utils/ice-config'
+import {
+  classifyInboundMedia,
+  classifyPeerState,
+  classifyPermission,
+  classifyWebSocketClose,
+  insecureContext
+} from '@/utils/connection-diagnostics'
+
 export class SFUClient {
   constructor(options = {}) {
     this.roomId = options.roomId
@@ -33,6 +42,7 @@ export class SFUClient {
     this.onReconnecting = options.onReconnecting || (() => {})
     this.onReconnected = options.onReconnected || (() => {})
     this.onReconnectFailed = options.onReconnectFailed || (() => {})
+    this.onDiagnostic = options.onDiagnostic || (() => {})
 
     // 断线重连状态
     this._intentionalClose = false
@@ -63,14 +73,19 @@ export class SFUClient {
     if (!this.ticket) {
       throw new Error('缺少入会凭证')
     }
+    const blocked = insecureContext()
+    if (blocked) this.onDiagnostic(blocked)
+    await this.ensureIceServers()
     return new Promise((resolve, reject) => {
       let settled = false
+      let opened = false
 
       try {
         const url = `${this.sfuUrl}?ticket=${encodeURIComponent(this.ticket)}`
         this.ws = new WebSocket(url)
 
         this.ws.onopen = () => {
+          opened = true
           console.log('SFU WebSocket connected')
         }
 
@@ -88,20 +103,16 @@ export class SFUClient {
           }
         }
 
-        this.ws.onerror = (error) => {
-          console.error('WebSocket error:', error)
-          this.onError(error)
-          if (!settled) {
-            settled = true
-            reject(error)
-          }
+        this.ws.onerror = () => {
+          if (!settled) return
+          this.report(classifyWebSocketClose(null, opened))
         }
 
-        this.ws.onclose = () => {
+        this.ws.onclose = (event) => {
           console.log('SFU WebSocket closed')
           if (!settled) {
             settled = true
-            reject(new Error('WebSocket closed before joined'))
+            reject(this.report(classifyWebSocketClose(event, opened), { throwBack: true }))
             return
           }
           this.onLeft()
@@ -182,6 +193,7 @@ export class SFUClient {
       return this.localStream
     } catch (error) {
       console.error('Failed to get local stream:', error)
+      error.diagnostic = classifyPermission(error)
       throw error
     }
   }
@@ -251,11 +263,19 @@ export class SFUClient {
       this.onRemoteStream(peerId, stream)
     }
 
+    pc.oniceconnectionstatechange = () => {
+      const found = classifyPeerState({ ice: pc.iceConnectionState, connection: pc.connectionState })
+      if (found?.code === 'ice_failed') this.report(found)
+      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+        this.armMediaWatch()
+      }
+    }
+
     pc.onconnectionstatechange = () => {
       console.log(`SFU connection state: ${pc.connectionState}`)
-      if (pc.connectionState === 'failed') {
-        this.onError(new Error('PeerConnection failed'))
-      } else if (pc.connectionState === 'closed') {
+      const found = classifyPeerState({ ice: pc.iceConnectionState, connection: pc.connectionState })
+      if (found?.code === 'dtls_failed') this.report(found)
+      if (pc.connectionState === 'closed') {
         this.remoteStreams.clear()
       }
     }
@@ -502,6 +522,9 @@ export class SFUClient {
 
   async reconnect() {
     if (this._intentionalClose) return
+    this._iceReady = false
+    clearTimeout(this._mediaWatch)
+    this._mediaWatch = null
     // 拆除旧 PC；本地流轨道未停，可直接重新发布
     if (this.pc) {
       this.pc.close()
@@ -532,6 +555,60 @@ export class SFUClient {
     this._intentionalClose = true
     clearTimeout(this._reconnectTimer)
     this._reconnectTimer = null
+    clearTimeout(this._mediaWatch)
+    this._mediaWatch = null
+  }
+
+  report(found, options = {}) {
+    if (!found) return null
+    const error = new Error(found.title)
+    error.diagnostic = found
+    if (options.throwBack) return error
+    if (found.fatal) this.onError(error)
+    else this.onDiagnostic(found)
+    return null
+  }
+
+  async ensureIceServers() {
+    if (this._iceReady) return
+    this._iceReady = true
+    try {
+      const servers = await fetchIceServers()
+      if (servers.length > 0) this.config = { iceServers: servers }
+    } catch {
+      this.onDiagnostic({
+        code: 'ice_config',
+        title: '没有拿到 TURN 配置',
+        detail: '继续使用默认 STUN。受限网络里的媒体可能失败。',
+        fatal: false
+      })
+    }
+  }
+
+  armMediaWatch() {
+    if (this._mediaWatch || !this.pc) return
+    const started = Date.now()
+    this._mediaWatch = setTimeout(async () => {
+      this._mediaWatch = null
+      if (!this.pc || this._intentionalClose) return
+      try {
+        const stats = await this.pc.getStats()
+        let packets = 0
+        stats.forEach(row => {
+          if (row.type === 'inbound-rtp' && row.kind === 'audio') packets += row.packetsReceived || 0
+        })
+        const remoteAudioTracks = this.pc.getReceivers().filter(receiver => receiver.track?.kind === 'audio').length
+        const found = classifyInboundMedia({
+          ice: this.pc.iceConnectionState,
+          inboundAudioPackets: packets,
+          remoteAudioTracks,
+          elapsedMs: Date.now() - started
+        })
+        if (found) this.report(found)
+      } catch {
+        // Stats are a hint. A thrown getter must not end the meeting.
+      }
+    }, 8000)
   }
 
   disconnect() {

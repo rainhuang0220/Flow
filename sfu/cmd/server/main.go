@@ -4,6 +4,7 @@ import (
 	"flag"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/txhy/sfu/internal/config"
 	"github.com/txhy/sfu/internal/sfu"
@@ -52,6 +53,19 @@ func main() {
 	}
 
 	server := sfu.NewServer(cfg)
+	if err := server.NetworkError(); err != nil {
+		logger.Error("WebRTC network: %v", err)
+		os.Exit(1)
+	}
+	if ips := cfg.WebRTC.NATIPs; len(ips) > 0 {
+		logger.Info("Advertising NAT IPs: %s", strings.Join(ips, ","))
+	}
+	if cfg.WebRTC.UDPMuxPort != 0 {
+		logger.Info("ICE UDP mux port: %d", cfg.WebRTC.UDPMuxPort)
+	} else if cfg.WebRTC.UDPPortMin != 0 {
+		logger.Info("ICE UDP ports: %d-%d", cfg.WebRTC.UDPPortMin, cfg.WebRTC.UDPPortMax)
+	}
+	logger.Info("ICE servers configured: %d", len(cfg.WebRTC.ICEServers))
 
 	httpServer := &http.Server{
 		Addr:    cfg.Admission.Bind + ":" + port,

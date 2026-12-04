@@ -37,6 +37,13 @@ flow:
   internal-token: ${FLOW_INTERNAL_TOKEN}
   cors:
     origins: ${FLOW_CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+  # Browser-facing origin used in invite links. Empty means the page's own origin.
+  public-base-url: ${FLOW_PUBLIC_BASE_URL:}
+  stun-urls: ${FLOW_STUN_URLS:stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+  # Both empty disables TURN. Set them together. The secret is never sent to browsers.
+  turn-urls: ${FLOW_TURN_URLS:}
+  turn-secret: ${FLOW_TURN_SECRET:}
+  turn-ttl-seconds: ${FLOW_TURN_TTL_SECONDS:7200}
   rate-limit:
     per-minute: 8
     password-per-minute: 5

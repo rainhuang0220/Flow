@@ -6,11 +6,12 @@ import (
 )
 
 type Config struct {
-	Server    ServerConfig
-	Redis     RedisConfig
-	WebRTC    WebRTCConfig
-	Room      RoomConfig
-	Admission AdmissionConfig
+	Server     ServerConfig
+	Redis      RedisConfig
+	WebRTC     WebRTCConfig
+	Room       RoomConfig
+	Admission  AdmissionConfig
+	networkErr error
 }
 
 // AdmissionConfig is the SFU side of the Spring-issued join ticket.
@@ -45,6 +46,10 @@ type WebRTCConfig struct {
 	SimulcastLayers int
 	TWCCEnabled     bool
 	REMBEnabled     bool
+	NATIPs          []string
+	UDPPortMin      uint16
+	UDPPortMax      uint16
+	UDPMuxPort      uint16
 }
 
 type ICEServer struct {
@@ -62,7 +67,7 @@ type RoomConfig struct {
 }
 
 func DefaultConfig() *Config {
-	return &Config{
+	cfg := &Config{
 		Server: ServerConfig{
 			// 默认 7100：macOS 的 AirPlay 接收器占用 7000
 			Port:         getEnv("SFU_PORT", "7100"),
@@ -105,6 +110,17 @@ func DefaultConfig() *Config {
 			Bind:           getEnv("SFU_BIND", "127.0.0.1"),
 		},
 	}
+	cfg.networkErr = ApplyNetwork(&cfg.WebRTC)
+	return cfg
+}
+
+// NetworkError reports an invalid SFU_NAT_IPS, UDP port, or ICE server
+// setting. The process must not listen until this is nil.
+func (c *Config) NetworkError() error {
+	if c == nil {
+		return nil
+	}
+	return c.networkErr
 }
 
 func getEnv(key, defaultValue string) string {

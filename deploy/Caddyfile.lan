@@ -1,0 +1,26 @@
+# LAN edge. TLS uses Caddy's internal CA. Each device must trust that CA
+# before Chrome or Safari will allow the microphone.
+# WebRTC UDP does not pass through this proxy.
+{
+	admin off
+}
+
+{$FLOW_SITE_ADDRESS:flow.local} {
+	tls internal
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy {$FLOW_SPRING_UPSTREAM:127.0.0.1:8080}
+	}
+
+	handle /sfu/* {
+		uri strip_prefix /sfu
+		reverse_proxy {$FLOW_SFU_UPSTREAM:127.0.0.1:7100}
+	}
+
+	handle {
+		root * {$FLOW_WEB_ROOT:/var/lib/flow/frontend}
+		try_files {path} /index.html
+		file_server
+	}
+}

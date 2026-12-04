@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -24,6 +25,7 @@ import (
 	"github.com/pion/webrtc/v4"
 	"github.com/txhy/sfu/internal/admission"
 	"github.com/txhy/sfu/internal/config"
+	"github.com/txhy/sfu/internal/ice"
 	"github.com/txhy/sfu/internal/peer"
 	"github.com/txhy/sfu/internal/room"
 	"github.com/txhy/sfu/pkg/logger"
@@ -41,6 +43,9 @@ type Server struct {
 	allowAny      bool
 	origins       map[string]struct{}
 	verifier      admission.Verifier
+	pcAPI         *webrtc.API
+	udpCloser     io.Closer
+	networkErr    error
 
 	mu    sync.RWMutex
 	peers map[string]*peer.Peer
@@ -88,6 +93,14 @@ func NewServer(cfg *config.Config) *Server {
 		revoked:       map[string]int64{},
 		byPID:         map[string]*livePeer{},
 	}
+	if err := cfg.NetworkError(); err != nil {
+		s.networkErr = err
+	} else if api, closer, err := ice.Prepare(&cfg.WebRTC); err != nil {
+		s.networkErr = err
+	} else {
+		s.pcAPI = api
+		s.udpCloser = closer
+	}
 	if cfg.Admission.ControlURL != "" {
 		s.verifier = &admission.HTTPVerifier{
 			BaseURL:       strings.TrimRight(cfg.Admission.ControlURL, "/"),
@@ -102,6 +115,15 @@ func NewServer(cfg *config.Config) *Server {
 		WriteBufferSize: 1024,
 	}
 	return s
+}
+
+// NetworkError is set when public ICE settings are invalid or the UDP mux
+// port cannot be bound. main refuses to listen. Tests leave it nil.
+func (s *Server) NetworkError() error {
+	if s == nil {
+		return nil
+	}
+	return s.networkErr
 }
 
 // SetVerifier replaces the admission verifier. Tests use this to install an
@@ -178,6 +200,10 @@ func (s *Server) Close() {
 // --- WebSocket signaling ---
 
 func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	if s.networkErr != nil {
+		http.Error(w, `{"error":"media network is not configured"}`, http.StatusServiceUnavailable)
+		return
+	}
 	ticket := r.URL.Query().Get("ticket")
 	if ticket == "" {
 		http.Error(w, `{"error":"ticket is required"}`, http.StatusUnauthorized)
@@ -210,7 +236,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	peerID := "peer-" + uuid.NewString()[:8]
-	p, err := peer.NewPeer(peerID, roomID, name, &s.config.WebRTC)
+	p, err := peer.NewPeer(peerID, roomID, name, &s.config.WebRTC, s.pcAPI)
 	if err != nil {
 		logger.Error("Failed to create peer: %v", err)
 		conn.Close()

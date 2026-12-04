@@ -1,0 +1,17 @@
+# Optional Coturn. Flow mints time-limited usernames as "<expiry>:<user-id>".
+# The password is base64(HMAC-SHA1(static-auth-secret, username)).
+# Use the same secret as FLOW_TURN_SECRET. Do not commit a real secret.
+# Do not enable an anonymous open relay.
+
+listening-port=3478
+fingerprint
+use-auth-secret
+static-auth-secret=REPLACE_WITH_FLOW_TURN_SECRET
+realm=flow.local
+total-quota=100
+user-quota=12
+no-multicast-peers
+no-loopback-peers
+no-cli
+# Behind 1:1 NAT, set the address clients can reach:
+# external-ip=PUBLIC_V4/PRIVATE_V4

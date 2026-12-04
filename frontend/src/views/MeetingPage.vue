@@ -68,8 +68,12 @@
 
     <!-- 麦克风权限被拒 -->
     <div v-if="micDenied" class="banner banner-signal">
-      无法使用麦克风：请在浏览器地址栏允许权限后重试
+      {{ micHint }}
       <button class="banner-btn" @click="retryMic">重试</button>
+    </div>
+
+    <div v-if="passiveHint" class="banner banner-amber">
+      {{ passiveHint.title }}。{{ passiveHint.detail }}
     </div>
 
     <!-- 视频区 -->
@@ -169,8 +173,8 @@
 
       <!-- 重连失败 -->
       <div v-if="connState === 'failed'" class="failed">
-        <p class="failed-title">连接已断开</p>
-        <p class="failed-sub">多次重连未成功，请检查网络后重试</p>
+        <p class="failed-title">{{ failureTitle }}</p>
+        <p class="failed-sub">{{ failureDetail }}</p>
         <div class="failed-actions">
           <button class="btn-primary" @click="reloadPage">重新连接</button>
           <button class="btn-ghost" @click="router.push('/')">返回首页</button>
@@ -307,6 +311,8 @@ import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
+import { classifyApiError } from '@/utils/connection-diagnostics'
+import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import { formatRoomId } from '@/utils/roomId'
@@ -393,6 +399,23 @@ function routeAnno(data) {
 const connState = ref('connecting') // connecting | connected | reconnecting | failed
 const reconnectAttempt = ref(0)
 const micDenied = ref(false)
+const failureTitle = ref('连接已断开')
+const failureDetail = ref('多次重连未成功，请检查网络后重试')
+const connHint = ref(null)
+const passiveHint = computed(() => {
+  const code = connHint.value?.code
+  if (code === 'insecure_context' || code === 'media_silent' || code === 'ice_config' || code === 'websocket_dropped') {
+    return connHint.value
+  }
+  return null
+})
+const micHint = computed(() => {
+  const code = connHint.value?.code
+  if (code === 'permission_denied' || code === 'device_missing' || code === 'device_busy' || code === 'device_failed') {
+    return `${connHint.value.title}。${connHint.value.detail}`
+  }
+  return '无法使用麦克风：请在浏览器地址栏允许权限后重试'
+})
 
 // 网格布局算法（设计文档 5.2 布局表）
 const tileCount = computed(
@@ -486,7 +509,7 @@ async function initMeeting() {
     }
     await joinAndConnect(null)
   } catch (e) {
-    toast.error(e.message || '加入会议失败')
+    toast.error(joinErrorText(e))
     router.push('/')
   }
 }
@@ -499,7 +522,7 @@ async function submitPw() {
     await joinAndConnect(pwInput.value)
     pwGate.value = false
   } catch (e) {
-    pwError.value = e.message || '加入会议失败'
+    pwError.value = joinErrorText(e)
   } finally {
     pwJoining.value = false
   }
@@ -561,6 +584,7 @@ async function initSFUClient() {
       } catch (e) {
         console.error('Failed to get local stream:', e)
         micDenied.value = true
+        if (e.diagnostic) connHint.value = e.diagnostic
       }
 
       // 记录现有参与者（订阅由 SFU 通过重协商推送，无需逐 peer 建连）
@@ -644,7 +668,19 @@ async function initSFUClient() {
 
     onError: (error) => {
       console.error('SFU Error:', error)
-      toast.error('连接错误')
+      const found = error.diagnostic
+      if (found) {
+        failureTitle.value = found.title
+        failureDetail.value = found.detail
+        if (found.fatal) connState.value = 'failed'
+        toast.error(found.title)
+        return
+      }
+      toast.error(error.message || '连接错误')
+    },
+
+    onDiagnostic: (found) => {
+      if (found) connHint.value = found
     },
 
     onLeft: () => {
@@ -665,6 +701,8 @@ async function initSFUClient() {
     },
 
     onReconnectFailed: () => {
+      failureTitle.value = '信令重连没有成功'
+      failureDetail.value = '多次重连未成功。请检查 WebSocket 地址、证书和网络后再试。'
       connState.value = 'failed'
     }
   })
@@ -723,8 +761,18 @@ function hasVideo(stream) {
 
 // ---- P1：空态引导卡（复制邀请 + 麦克风测试音柱）----
 const inviteCopied = ref(false)
-function copyInvite() {
-  const link = `${location.origin}/meeting/${roomId.value}?guest=1`
+function joinErrorText(error) {
+  if (error?.diagnostic?.title) return error.diagnostic.title
+  if (!error?.response) {
+    const found = classifyApiError(error)
+    if (found.code === 'api_unreachable' || found.code === 'api_timeout') return found.title
+  }
+  return error?.message || '加入会议失败'
+}
+
+async function copyInvite() {
+  const cfg = await loadPublicConfig()
+  const link = inviteUrl(roomId.value, cfg)
   navigator.clipboard?.writeText(link).then(
     () => {
       inviteCopied.value = true

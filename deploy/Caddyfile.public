@@ -1,0 +1,26 @@
+# Public self-host edge. Caddy obtains a public certificate for FLOW_SITE_ADDRESS.
+# Do not proxy /internal. Spring and the SFU stay on loopback.
+# Open the UDP port range, or the single mux port, on the host firewall.
+# An HTTPS page does not mean the media path works.
+{
+	admin off
+}
+
+{$FLOW_SITE_ADDRESS} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy {$FLOW_SPRING_UPSTREAM:127.0.0.1:8080}
+	}
+
+	handle /sfu/* {
+		uri strip_prefix /sfu
+		reverse_proxy {$FLOW_SFU_UPSTREAM:127.0.0.1:7100}
+	}
+
+	handle {
+		root * {$FLOW_WEB_ROOT:/var/lib/flow/frontend}
+		try_files {path} /index.html
+		file_server
+	}
+}
