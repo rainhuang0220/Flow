@@ -1,0 +1,199 @@
+# Flow production deployment.
+#
+#   cd deploy && ./flow init     # writes .env with generated secrets, or write it by hand
+#   ./flow up --build            # or: docker compose --env-file .env up -d --build --wait
+#
+# Published: Caddy (FLOW_HTTP_PORT, FLOW_HTTPS_PORT) and the SFU UDP mux port.
+# For host-side debugging only, bound to loopback: MySQL on FLOW_MYSQL_HOST_PORT
+# (also for backups), Spring on FLOW_SPRING_HOST_PORT, the SFU on FLOW_SFU_HOST_PORT.
+# Nothing else reaches Spring or the SFU: they are on the compose network only,
+# and /internal is not on the edge. A healthy container is an HTTP check. It is
+# not evidence that WebRTC UDP reaches a phone.
+name: ${FLOW_PROJECT_NAME:-flow-deploy}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  mysql:
+    build:
+      context: ..
+      dockerfile: deploy/mysql/Dockerfile
+    image: ${FLOW_IMAGE_PREFIX:-flow}/mysql:${FLOW_IMAGE_TAG:-local}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+      MYSQL_DATABASE: ${DB_NAME:-flow_deploy}
+      TZ: ${FLOW_TZ:-Asia/Shanghai}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:${FLOW_MYSQL_HOST_PORT:-3307}:3306"
+    healthcheck:
+      # A refused connection still exits 0 for mysqladmin ping: the server is
+      # up. During first-boot init the temporary server has no TCP, so this
+      # only passes once the real server listens.
+      test: ["CMD", "mysqladmin", "ping", "-h127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  spring:
+    build:
+      context: ..
+      dockerfile: deploy/spring/Dockerfile
+    image: ${FLOW_IMAGE_PREFIX:-flow}/spring:${FLOW_IMAGE_TAG:-local}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: ${FLOW_TZ:-Asia/Shanghai}
+      # Inside the container Spring listens on every interface of the compose
+      # network. The routes in are Caddy and the loopback port below.
+      # /internal keeps its own token.
+      SERVER_ADDRESS: 0.0.0.0
+      # Caddy sets X-Forwarded-For; the login and join rate limits key on it.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-flow_deploy}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=${FLOW_TZ:-Asia/Shanghai}
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+      FLOW_SCHEMA_CATALOGS: ${DB_NAME:-flow_deploy}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/.env}
+      FLOW_ADMISSION_SECRET: ${FLOW_ADMISSION_SECRET:?set FLOW_ADMISSION_SECRET in deploy/.env}
+      FLOW_INTERNAL_TOKEN: ${FLOW_INTERNAL_TOKEN:?set FLOW_INTERNAL_TOKEN in deploy/.env}
+      SFU_BASE_URL: http://sfu:7100
+      FLOW_CORS_ORIGINS: https://${FLOW_SITE_ADDRESS:?set FLOW_SITE_ADDRESS in deploy/.env}
+      FLOW_PUBLIC_BASE_URL: https://${FLOW_SITE_ADDRESS:?set FLOW_SITE_ADDRESS in deploy/.env}
+      FLOW_STUN_URLS: ${FLOW_STUN_URLS:-stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+      FLOW_TURN_URLS: ${FLOW_TURN_URLS:-}
+      FLOW_TURN_SECRET: ${FLOW_TURN_SECRET:-}
+      FLOW_TURN_TTL_SECONDS: ${FLOW_TURN_TTL_SECONDS:-7200}
+    ports:
+      # Loopback only: a shell on this host can call Spring directly to debug.
+      - "127.0.0.1:${FLOW_SPRING_HOST_PORT:-8280}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 90s
+
+  sfu:
+    build:
+      context: ..
+      dockerfile: deploy/sfu/Dockerfile
+    image: ${FLOW_IMAGE_PREFIX:-flow}/sfu:${FLOW_IMAGE_TAG:-local}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      TZ: ${FLOW_TZ:-Asia/Shanghai}
+      SFU_BIND: 0.0.0.0
+      SFU_PORT: "7100"
+      SFU_CONTROL_URL: http://spring:8080
+      SFU_ADMISSION_SECRET: ${FLOW_ADMISSION_SECRET:?set FLOW_ADMISSION_SECRET in deploy/.env}
+      SFU_INTERNAL_TOKEN: ${FLOW_INTERNAL_TOKEN:?set FLOW_INTERNAL_TOKEN in deploy/.env}
+      SFU_ALLOWED_ORIGINS: https://${FLOW_SITE_ADDRESS:?set FLOW_SITE_ADDRESS in deploy/.env}
+      SFU_NAT_IPS: ${SFU_NAT_IPS:?set SFU_NAT_IPS to the IPv4 address browsers send UDP to}
+      SFU_UDP_MUX_PORT: ${SFU_UDP_MUX_PORT:-50000}
+      SFU_ICE_SERVERS: ${SFU_ICE_SERVERS:-}
+      SFU_TURN_USERNAME: ${SFU_TURN_USERNAME:-}
+      SFU_TURN_CREDENTIAL: ${SFU_TURN_CREDENTIAL:-}
+    ports:
+      - "${SFU_UDP_MUX_PORT:-50000}:${SFU_UDP_MUX_PORT:-50000}/udp"
+      # Loopback only, for debugging from this host. Browsers use /sfu on the edge.
+      - "127.0.0.1:${FLOW_SFU_HOST_PORT:-7300}:7100"
+    healthcheck:
+      test: ["CMD", "/healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web/Dockerfile
+    image: ${FLOW_IMAGE_PREFIX:-flow}/web:${FLOW_IMAGE_TAG:-local}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      spring:
+        condition: service_healthy
+      sfu:
+        condition: service_healthy
+    # lan: Caddy's internal CA. public: Let's Encrypt for a public name.
+    # The shell strips the port from FLOW_SITE_ADDRESS for default_sni.
+    command: ["sh", "-c", "export FLOW_SITE_HOST=\"$${FLOW_SITE_ADDRESS%%:*}\"; exec caddy run --config /etc/flow/Caddyfile.$${FLOW_EDGE_MODE:-lan} --adapter caddyfile"]
+    environment:
+      FLOW_SITE_ADDRESS: ${FLOW_SITE_ADDRESS:?set FLOW_SITE_ADDRESS in deploy/.env}
+      FLOW_SPRING_UPSTREAM: spring:8080
+      FLOW_SFU_UPSTREAM: sfu:7100
+      FLOW_WEB_ROOT: /var/lib/flow/frontend
+    ports:
+      - "${FLOW_HTTP_PORT:-80}:80"
+      - "${FLOW_HTTPS_PORT:-443}:443"
+    volumes:
+      # The internal CA root lives here. Losing this volume means every phone
+      # has to trust a new root certificate.
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      # A verified TLS handshake with the site's server name, not just an open
+      # port: s_client exits 0 on some handshake failures, so the verification
+      # result is checked. The internal root is added when it exists (LAN mode).
+      test: ["CMD-SHELL", "root=/data/caddy/pki/authorities/local/root.crt; args=; [ -f \"$$root\" ] && args=\"-CAfile $$root\"; echo | openssl s_client -connect 127.0.0.1:443 -servername \"$${FLOW_SITE_ADDRESS%%:*}\" $$args 2>/dev/null | grep -q 'Verify return code: 0 (ok)'"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Opt-in: COMPOSE_PROFILES=turn in .env, plus FLOW_TURN_URLS and
+  # FLOW_TURN_SECRET. Off by default. The entrypoint refuses a missing secret,
+  # so there is no open relay. Host networking so relay addresses are the
+  # host's own; behind 1:1 NAT set FLOW_TURN_EXTERNAL_IP=PUBLIC_IPV4/PRIVATE_IPV4.
+  turn:
+    build:
+      context: ..
+      dockerfile: deploy/turn/Dockerfile
+    image: ${FLOW_IMAGE_PREFIX:-flow}/turn:${FLOW_IMAGE_TAG:-local}
+    profiles: ["turn"]
+    restart: unless-stopped
+    logging: *logging
+    network_mode: host
+    environment:
+      FLOW_TURN_SECRET: ${FLOW_TURN_SECRET:-}
+      FLOW_TURN_REALM: ${FLOW_TURN_REALM:-flow}
+      FLOW_TURN_PORT: ${FLOW_TURN_PORT:-3478}
+      FLOW_TURN_MIN_PORT: ${FLOW_TURN_MIN_PORT:-49152}
+      FLOW_TURN_MAX_PORT: ${FLOW_TURN_MAX_PORT:-49200}
+      FLOW_TURN_EXTERNAL_IP: ${FLOW_TURN_EXTERNAL_IP:-}
+    healthcheck:
+      # A UDP socket on the TURN port, read from /proc: the image has neither
+      # curl nor wget. It says the process listens, not that a relay works;
+      # deploy/test/turn-check.js makes an allocation.
+      test:
+        - CMD-SHELL
+        - >-
+          awk -v p=":$$(printf '%04X' "$${FLOW_TURN_PORT:-3478}")"
+          'NR>1 && index($2, p) && $4 == "07" { found = 1 } END { exit !found }'
+          /proc/net/udp
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  mysql-data:
+  # The caddy-data volume holds the internal CA. Back it up with mysql-data.
+  caddy-data:
+  caddy-config:

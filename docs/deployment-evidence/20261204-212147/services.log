@@ -1,0 +1,50 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-04T21:22:01.583+08:00  INFO 1 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Starting TxhyMeetingApplication v1.0.0 using Java 17.0.21.1 with PID 1 (/app/app.jar started by flow in /app)
+2026-12-04T21:22:01.585+08:00  INFO 1 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T21:22:02.636+08:00  INFO 1 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2026-12-04T21:22:02.649+08:00  INFO 1 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-04T21:22:02.649+08:00  INFO 1 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-04T21:22:02.670+08:00  INFO 1 --- [txhy-meeting-server] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-04T21:22:02.671+08:00  INFO 1 --- [txhy-meeting-server] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1054 ms
+2026-12-04T21:22:03.470+08:00  INFO 1 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2026-12-04T21:22:03.484+08:00  INFO 1 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Started TxhyMeetingApplication in 2.277 seconds (process running for 2.638)
+2026-12-04T21:22:03.486+08:00  INFO 1 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-04T21:22:03.619+08:00  INFO 1 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@92cc561
+2026-12-04T21:22:03.620+08:00  INFO 1 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-04T21:22:05.925+08:00  INFO 1 --- [txhy-meeting-server] [0.0-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-04T21:22:05.926+08:00  INFO 1 --- [txhy-meeting-server] [0.0-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-04T21:22:05.927+08:00  INFO 1 --- [txhy-meeting-server] [0.0-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-04 21:21:55+08:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.4.13.1-1.el9 started.
+2026-12-04 21:21:55+08:00 [Note] [Entrypoint]: Switching to dedicated user 'mysql'
+[2026-12-04 21:21:55.171] [INFO] Starting Flow SFU Server...
+[2026-12-04 21:21:55.171] [INFO] Bind: 0.0.0.0:7100
+[2026-12-04 21:21:55.171] [INFO] Max participants per room: 500
+[2026-12-04 21:21:55.171] [INFO] Admission control plane: http://spring:8080
+2026-12-04 21:21:55+08:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.4.13.1-1.el9 started.
+'/var/lib/mysql/mysql.sock' -> '/var/run/mysqld/mysqld.sock'
+2026-12-04T13:21:55.660813Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-04T13:21:55.891105Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.4.13) starting as process 1
+2026-12-04T13:21:55.891109Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+2026-12-04T13:21:55.898753Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-04T13:21:56.277470Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-04T13:21:56.359318Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-04T13:21:56.363401Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-04T13:21:56.434603Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-04T13:21:56.434638Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+[2026-12-04 21:21:55.171] [INFO] Advertising NAT IPs: 172.17.138.141
+[2026-12-04 21:21:55.171] [INFO] ICE UDP mux port: 50000
+[2026-12-04 21:21:55.171] [INFO] ICE servers configured: 2
+[2026-12-04 21:21:55.171] [INFO] Flow SFU Server listening on 0.0.0.0:7100
+2026-12-04T13:21:56.436276Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-04T13:21:56.450672Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-12-04T13:21:56.450732Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.13'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.

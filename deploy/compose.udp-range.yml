@@ -1,0 +1,19 @@
+# Opt-in UDP port range instead of the single mux port.
+#
+# docker compose -f docker-compose.yml -f compose.udp-range.yml up -d --wait
+#
+# deploy/flow adds this file by itself when SFU_UDP_PORT_MIN and
+# SFU_UDP_PORT_MAX are set in .env. Both files must be given together.
+# A range and a mux port cannot be set at the same time; the SFU refuses it.
+services:
+  sfu:
+    environment:
+      SFU_UDP_MUX_PORT: ""
+      SFU_UDP_PORT_MIN: ${SFU_UDP_PORT_MIN:?set SFU_UDP_PORT_MIN}
+      SFU_UDP_PORT_MAX: ${SFU_UDP_PORT_MAX:?set SFU_UDP_PORT_MAX}
+    ports: !override
+      # Host range and container range: the SFU advertises the port it listens
+      # on, so each one has to be the same on the host. A range with the host
+      # half left out ("50010-50020/udp") is published on random host ports.
+      - "${SFU_UDP_PORT_MIN:?}-${SFU_UDP_PORT_MAX:?}:${SFU_UDP_PORT_MIN:?}-${SFU_UDP_PORT_MAX:?}/udp"
+      - "127.0.0.1:${FLOW_SFU_HOST_PORT:-7300}:7100"

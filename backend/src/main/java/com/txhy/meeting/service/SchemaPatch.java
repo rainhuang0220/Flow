@@ -1,27 +1,41 @@
 package com.txhy.meeting.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 /**
  * Adds columns introduced after the first capstone schema.
- * Runs only against the datasource this process was given, which is
- * flow_capstone or flow_capstone_test. It does not open another database.
+ * Runs only against the datasource this process was given, and only when that
+ * database is named in flow.schema.catalogs (the capstone databases by default).
+ * It does not open another database.
  */
 @Component
 public class SchemaPatch implements ApplicationRunner {
-    private final JdbcTemplate jdbc;
+    public static final String DEFAULT_CATALOGS = "flow_capstone,flow_capstone_test";
 
-    public SchemaPatch(JdbcTemplate jdbc) {
+    private final JdbcTemplate jdbc;
+    private final Set<String> catalogs;
+
+    public SchemaPatch(JdbcTemplate jdbc,
+            @Value("${flow.schema.catalogs:" + DEFAULT_CATALOGS + "}") String catalogs) {
         this.jdbc = jdbc;
+        this.catalogs = Arrays.stream(catalogs.split(","))
+                .map(String::trim)
+                .filter(name -> !name.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override
     public void run(ApplicationArguments args) {
         String catalog = jdbc.queryForObject("SELECT DATABASE()", String.class);
-        if (!"flow_capstone".equals(catalog) && !"flow_capstone_test".equals(catalog)) {
+        if (!catalogs.contains(catalog)) {
             throw new IllegalStateException("refusing to patch schema in " + catalog);
         }
         addColumn("meeting_room", "admit_seq",
