@@ -32,6 +32,11 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      # The performance schema keeps about 250 MiB resident in MySQL 8.4 at
+      # rest (measured, docs/deployment.md). off trades the statement history
+      # and the sys schema views for that memory. Transactions, backups and
+      # restores do not use it.
+      - --performance-schema=${FLOW_MYSQL_PERFORMANCE_SCHEMA:-ON}
     volumes:
       - mysql-data:/var/lib/mysql
     ports:

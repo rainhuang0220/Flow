@@ -177,6 +177,10 @@ check() {
     warn "SFU_NAT_IPS ($nat) differs from FLOW_SITE_ADDRESS ($site). Correct if the browsers reach the SFU through another address."
   fi
 
+  local ps
+  ps=$(printf '%s' "$(env_value FLOW_MYSQL_PERFORMANCE_SCHEMA)" | tr '[:upper:]' '[:lower:]'); ps=${ps:-on}
+  case $ps in on | off) ;; *) bad "FLOW_MYSQL_PERFORMANCE_SCHEMA is on or off, got '$(env_value FLOW_MYSQL_PERFORMANCE_SCHEMA)'" ;; esac
+
   local min max mux
   min=$(env_value SFU_UDP_PORT_MIN)
   max=$(env_value SFU_UDP_PORT_MAX)
