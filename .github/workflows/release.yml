@@ -5,6 +5,10 @@ name: release
 # ghcr.io/<owner>/flow/<service>:<tag>. A self-hoster sets
 # FLOW_IMAGE_PREFIX=ghcr.io/<owner>/flow and FLOW_IMAGE_TAG=<tag> in .env.
 # The compose bundle is attached to the release as a second artifact.
+#
+# After the first release, the five packages on GHCR are private: a
+# self-hoster cannot pull them. Make them public once, by hand: Package
+# settings > Danger Zone > Change visibility. No workflow setting does it.
 on:
   push:
     tags:
@@ -55,8 +59,12 @@ jobs:
       - name: Show the published tags
         run: echo "${{ steps.meta.outputs.tags }}"
 
+  # Attaching a file to the release needs more than the read the workflow
+  # grants by default.
   bundle:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Pack the self-hosting files
