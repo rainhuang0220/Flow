@@ -1,6 +1,8 @@
 # Acceptance matrix
 
-Checked on this machine on 2026-12-04 unless a row says otherwise. "Pass" means a command or a browser run completed. It does not mean a phone or a public network was involved.
+The table below is the 2026-12-04 course record. It is not the RC1 result. The merged tree is recorded in `docs/product/rc1.md`, with the commit, command, and evidence for each run. A row here does not carry forward.
+
+Checked on this machine on 2026-12-04 unless a row says otherwise. "Pass" means a command or a browser run completed on that date. It does not mean a phone or a public network was involved.
 
 | Check | Result | Evidence |
 | --- | --- | --- |

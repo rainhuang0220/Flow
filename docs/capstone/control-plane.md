@@ -1,5 +1,7 @@
 # 控制面（2026-12-03）
 
+这是课程记录，不是产品首页。产品说明在根 `README.md`，自建部署在 `deploy/README.md`，集成验收以 `docs/product/rc1.md` 里写明的提交为准。下文的通过次数是当时那次运行，不能累加成后来的集成版本已经通过。
+
 基线是 `860bf224fb62c9e862f9bc9cd9354c0bbaaeb92e`。这一版不重写 Go SFU，不换会议产品，不重做导播台界面。Spring Boot 仍是业务权威，Go SFU 仍是媒体权威。两边没有同一个数据库事务。
 
 历史库 `txhy_meeting`（`sql/init.sql`）没有被读取、迁移或删除。新库只叫 `flow_capstone`。测试库只叫 `flow_capstone_test`。

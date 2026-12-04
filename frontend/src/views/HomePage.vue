@@ -57,7 +57,7 @@
         </p>
         <p v-else class="panel-foot">无需下载，浏览器即开</p>
         <p v-if="stats === null" class="sfu-down">
-          未检测到会议服务器（SFU）。请先启动：<code>cd sfu && go run ./cmd/server</code>
+          会议服务暂时不可用。请稍后再试，或联系部署这台 Flow 的人。
         </p>
 
         <!-- PWA 安装（可选、轻量）：仍是浏览器内核，不是应用商店下载，与"无需下载"定位一致 -->

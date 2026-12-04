@@ -7,6 +7,10 @@
  *
  *   cd deploy && ./flow up && ./flow ca && node test/e2e-https.js
  *
+ * The default env file is deploy/.env, the live deployment. An acceptance or
+ * candidate run sets FLOW_ENV_FILE=.env.acceptance so this call does not
+ * write accounts into the live database or talk to project flow-deploy.
+ *
  * Needs frontend/test/e2e/node_modules (cd frontend/test/e2e && npm ci) for
  * puppeteer-core, Google Chrome, openssl and docker. Evidence goes to
  * docs/deployment-evidence/e2e-https/. Passwords and tokens are not written;
@@ -29,10 +33,12 @@ const roomPassword = crypto.randomBytes(6).toString("hex");
 const userPassword = "E2e-" + crypto.randomBytes(9).toString("hex");
 const report = { steps: [], stats: [] };
 
+const envFile = process.env.FLOW_ENV_FILE || ".env";
+const envPath = path.isAbsolute(envFile) ? envFile : path.join(deploy, envFile);
+
 function env(name, fallback = "") {
-  const file = path.join(deploy, ".env");
   const line = fs
-    .readFileSync(file, "utf8")
+    .readFileSync(envPath, "utf8")
     .split("\n")
     .filter((item) => item.startsWith(name + "="))
     .pop();
@@ -44,7 +50,7 @@ const httpsPort = env("FLOW_HTTPS_PORT", "443");
 const siteHost = site.split(":")[0];
 const dbName = env("DB_NAME", "flow_deploy");
 const origin = "https://" + site;
-if (!site) throw new Error("FLOW_SITE_ADDRESS is empty in deploy/.env");
+if (!site) throw new Error("FLOW_SITE_ADDRESS is empty in " + envPath);
 
 function log(step, extra) {
   const row = { step, at: new Date().toISOString(), ...extra };
@@ -55,7 +61,7 @@ function log(step, extra) {
 function compose(args, options = {}) {
   return execFileSync(
     "docker",
-    ["compose", "--env-file", ".env", "-f", "docker-compose.yml", ...args],
+    ["compose", "--env-file", envPath, "-f", "docker-compose.yml", ...args],
     { cwd: deploy, encoding: "utf8", env: { ...process.env, MYSQL_PWD: env("DB_PASSWORD") }, ...options }
   ).trim();
 }

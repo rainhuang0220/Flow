@@ -13,21 +13,18 @@ iPhone 无实体设备，单列「兼容性证据」一节，**以 WebKit 引擎
 
 ### 0.1 起栈
 
-在开发机（macOS）上：
+实体设备走自建 HTTPS，不走 `http://<局域网地址>:3000`，也不把 `sql/init.sql` 导入 `txhy_meeting`。那个脚本是历史库，这一版不读它，也不改它。
 
 ```bash
-# 1) MySQL：确保已建库并执行 sql/init.sql（默认库 txhy_meeting；
-#    自动化矩阵用隔离库 flow_cross_platform + 隔离端口 Spring 8180/SFU 7200/vite 3100，避免污染验收数据）
-# 2) 后端 :8080（JDK17 + Maven）
-cd backend && mvn spring-boot:run
-# 3) SFU :7100（Go）
-cd sfu && go run ./cmd/server -port 7100
-# 4) 前端 :3000
-cd frontend && npm install && npm run dev
+cd deploy
+./flow check && ./flow up
+./flow ca          # 导出根证书，记下 SHA-256 指纹
+./flow lan         # 这台电脑现在的地址
 ```
 
-健康检查：`curl http://localhost:8080/api/health`、`curl http://localhost:7100/health`、
-浏览器打开 `http://localhost:3000`。
+手机打开 `./flow status` 打印的 `https://` 地址。先安装 `flow-root.crt`，再对照指纹。步骤在 `deploy/README.md`。注册策略见同一篇的 “Who may register”：`closed` 时已有账号仍可登录并入会。
+
+自动化矩阵仍用隔离栈，不占用上面的部署：Spring 8180、SFU 7200、Vite 3100，库 `flow_cross_platform`。见 `frontend/test/xplat/README.md`。
 
 ### 0.2 安全上下文（实体手机的第一道坑）
 
