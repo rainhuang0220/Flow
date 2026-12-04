@@ -1,0 +1,9 @@
+flow-deploy-mysql-1	0.68%	438.1MiB / 7.653GiB
+flow-deploy-sfu-1	0.00%	5.02MiB / 7.653GiB
+flow-deploy-spring-1	0.25%	267.6MiB / 7.653GiB
+flow-deploy-web-1	0.00%	18.92MiB / 7.653GiB
+flow/turn:local	241MB
+flow/web:local	98.7MB
+flow/spring:local	453MB
+flow/sfu:local	29.3MB
+flow/mysql:local	1.08GB

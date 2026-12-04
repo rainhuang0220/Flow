@@ -1,0 +1,1 @@
+{"code":200,"message":"success","data":{"spring":"ok","database":"ok","databaseName":"flow_deploy","sfu":"ok","sfuRooms":0,"sfuPeers":0,"lastReconcile":{"ranAt":"2026-12-04T13:22:03.645166676Z","checked":0,"ended":0,"skippedUnreachable":0,"skippedYoungOrActive":0,"skippedGrace":0,"drift":0},"mediaRevokeFailed":0}}
