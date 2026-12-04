@@ -131,11 +131,26 @@ services:
         condition: service_healthy
       sfu:
         condition: service_healthy
-    # lan: Caddy's internal CA. public: Let's Encrypt for a public name.
-    # The shell strips the port from FLOW_SITE_ADDRESS for default_sni.
-    command: ["sh", "-c", "export FLOW_SITE_HOST=\"$${FLOW_SITE_ADDRESS%%:*}\"; exec caddy run --config /etc/flow/Caddyfile.$${FLOW_EDGE_MODE:-lan} --adapter caddyfile"]
+    # lan: Caddy's internal CA. public: Let's Encrypt for a public name. The
+    # shell strips the port from FLOW_SITE_ADDRESS for default_sni, and writes
+    # the registration rule both Caddyfiles import: empty unless
+    # FLOW_REGISTER_CIDRS is set (./flow check validates that value).
+    command:
+      - sh
+      - -c
+      - |
+        export FLOW_SITE_HOST="$${FLOW_SITE_ADDRESS%%:*}"
+        reg=/etc/flow/register.caddy
+        if [ -n "$${FLOW_REGISTER_CIDRS:-}" ]; then
+          list=$$(printf '%s' "$$FLOW_REGISTER_CIDRS" | tr ',' ' ')
+          printf '@register path /api/auth/register\nhandle @register {\n\t@outside not client_ip %s\n\trespond @outside 403\n\treverse_proxy %s\n}\n' "$$list" "$${FLOW_SPRING_UPSTREAM:-127.0.0.1:8080}" > "$$reg"
+        else
+          : > "$$reg"
+        fi
+        exec caddy run --config "/etc/flow/Caddyfile.$${FLOW_EDGE_MODE:-lan}" --adapter caddyfile
     environment:
       FLOW_SITE_ADDRESS: ${FLOW_SITE_ADDRESS:?set FLOW_SITE_ADDRESS in deploy/.env}
+      FLOW_REGISTER_CIDRS: ${FLOW_REGISTER_CIDRS:-}
       FLOW_SPRING_UPSTREAM: spring:8080
       FLOW_SFU_UPSTREAM: sfu:7100
       FLOW_WEB_ROOT: /var/lib/flow/frontend
