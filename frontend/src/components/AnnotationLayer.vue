@@ -8,6 +8,7 @@
       @pointerdown="onDown"
       @pointermove="onMove"
       @pointerup="onUp"
+      @pointercancel="onUp"
       @pointerleave="onUp"
     ></canvas>
     <div v-if="active" class="anno-tools">
@@ -16,10 +17,10 @@
         :key="c"
         class="anno-color"
         :class="{ sel: color === c }"
-        :style="{ background: c }"
         :aria-label="`笔色 ${c}`"
+        :aria-pressed="color === c"
         @click="color = c"
-      ></button>
+      ><span class="anno-dot" :style="{ background: c }"></span></button>
       <span class="anno-sep"></span>
       <button class="anno-tool" @click="clearAll">清除</button>
       <button class="anno-tool strong" @click="$emit('done')">完成</button>
@@ -102,9 +103,11 @@ function norm(e) {
 
 function onDown(e) {
   if (!props.active || drawing) return
+  if (e.isPrimary === false) return // 多指触控只认主指针，第二根手指不另起笔画
+  if (e.pointerType === 'mouse' && e.button !== 0) return
   cvRef.value.setPointerCapture(e.pointerId)
   const id = `${props.ownerId}-${++seq}`
-  drawing = { id, color: color.value, points: [norm(e)] }
+  drawing = { id, pointerId: e.pointerId, color: color.value, points: [norm(e)] }
   activeStrokes.set(id, drawing)
   props.broadcast('anno-start', { id, color: color.value })
   pending = []
@@ -116,15 +119,23 @@ function onDown(e) {
 }
 
 function onMove(e) {
-  if (!drawing) return
-  const p = norm(e)
-  drawing.points.push(p)
-  pending.push(p)
-  drawStroke(drawing, drawing.points.length - 1)
+  if (!drawing || e.pointerId !== drawing.pointerId) return
+  // 高刷触控屏一帧内合并多个采样点，全部取出才能画出平滑曲线（否则折线感明显）
+  const events = e.getCoalescedEvents?.() || [e]
+  for (const ev of events) {
+    const p = norm(ev)
+    drawing.points.push(p)
+    pending.push(p)
+  }
+  drawStroke(drawing, drawing.points.length - events.length)
 }
 
-function onUp() {
+function onUp(e) {
   if (!drawing) return
+  if (e && e.pointerId !== undefined && e.pointerId !== drawing.pointerId) return
+  if (cvRef.value.hasPointerCapture?.(drawing.pointerId)) {
+    cvRef.value.releasePointerCapture(drawing.pointerId)
+  }
   clearInterval(flushTimer)
   flushTimer = null
   if (pending.length) {
@@ -202,22 +213,25 @@ onUnmounted(() => {
   top: 10px; left: 10px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(10px);
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
 }
+/* 色板：视觉圆点 18px，外层按钮承担命中区（桌面 28，触控 44） */
 .anno-color {
-  width: 18px; height: 18px;
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  background: transparent; border: none; padding: 0;
   border-radius: 50%;
-  border: 2px solid transparent;
   cursor: pointer;
-  padding: 0;
+  touch-action: manipulation;
 }
-.anno-color.sel { border-color: var(--text-1); }
+.anno-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; }
+.anno-color.sel .anno-dot { border-color: var(--text-1); }
 .anno-sep { width: 1px; height: 16px; background: var(--line); }
 .anno-tool {
   background: transparent;
@@ -225,9 +239,18 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--text-2);
   cursor: pointer;
-  padding: 4px 6px;
+  padding: 6px 8px;
+  min-height: 28px;
   border-radius: 6px;
+  touch-action: manipulation;
 }
 .anno-tool:hover { color: var(--text-1); background: var(--ink-3); }
 .anno-tool.strong { color: var(--signal); font-weight: 600; }
+
+/* 触控设备（Android / iPhone / 触屏笔电）：命中区放大到 ≥44px，圆点视觉不变 */
+@media (pointer: coarse) {
+  .anno-tools { gap: 2px; padding: 3px 8px; }
+  .anno-color { width: 44px; height: 44px; }
+  .anno-tool { min-height: 44px; padding: 8px 12px; font-size: 13px; }
+}
 </style>

@@ -182,7 +182,15 @@
     </main>
 
     <!-- 侧栏抽屉：参与者 / 转录 Tab 二合一（设计文档 5.2） -->
-    <aside class="drawer" :class="{ open: drawerOpen }">
+    <aside class="drawer" :class="{ open: drawerOpen }" :style="drawerStyle">
+      <div
+        class="drawer-grip"
+        aria-hidden="true"
+        @pointerdown="onSheetDown"
+        @pointermove="onSheetMove"
+        @pointerup="onSheetUp"
+        @pointercancel="onSheetUp"
+      ></div>
       <div class="drawer-head">
         <div class="drawer-tabs">
           <button
@@ -324,7 +332,7 @@ const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
 const caps = detectCapabilities()
 // 动态视口：把 visualViewport 实测高度/键盘侵占写入 --vvh/--vvtop/--kbd（CSS 消费）
-useViewport()
+const { isMedium } = useViewport()
 
 const roomId = ref(route.params.roomId)
 const room = ref(null)
@@ -369,6 +377,39 @@ function toggleDrawer(tab) {
   } else {
     openDrawer(tab)
   }
+}
+
+// ---- 底部抽屉手势：下拉把手 dismiss（仅 ≤1199 的 bottom-sheet 形态）----
+// 真机移动交互，不是 CSS 缩放：手指拖把手实时跟手，松手过阈值则关闭、否则回弹。
+const sheetDrag = ref(0)
+let sheetStartY = 0
+let sheetPointerId = null
+let sheetDragging = false
+const SHEET_DISMISS_PX = 80
+
+const drawerStyle = computed(() => {
+  if (isMedium.value && drawerOpen.value && sheetDrag.value > 0) {
+    return { transform: `translateY(${sheetDrag.value}px)`, transition: 'none' }
+  }
+  return null
+})
+function onSheetDown(e) {
+  if (!isMedium.value || !drawerOpen.value || e.isPrimary === false) return
+  sheetDragging = true
+  sheetPointerId = e.pointerId
+  sheetStartY = e.clientY
+  e.currentTarget.setPointerCapture(e.pointerId)
+}
+function onSheetMove(e) {
+  if (!sheetDragging || e.pointerId !== sheetPointerId) return
+  sheetDrag.value = Math.max(0, e.clientY - sheetStartY)
+}
+function onSheetUp(e) {
+  if (!sheetDragging || (e && e.pointerId !== sheetPointerId)) return
+  sheetDragging = false
+  const dy = sheetDrag.value
+  sheetDrag.value = 0 // 归零后交还 CSS transition：过阈值→收起，否则→回弹
+  if (dy > SHEET_DISMISS_PX) drawerOpen.value = false
 }
 
 // ---- P2：远端屏幕共享跟踪（replaceVideoTrack 模型下，共享内容走共享者本人磁贴）----
@@ -1429,6 +1470,8 @@ function cleanup() {
   flex-direction: column;
 }
 .drawer.open { transform: translateX(0); }
+/* 下拉把手：桌面侧栏形态隐藏，≤1199 bottom-sheet 形态显示（见响应式块） */
+.drawer-grip { display: none; }
 .drawer-head {
   display: flex;
   align-items: center;
@@ -1692,6 +1735,22 @@ function cleanup() {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .drawer.open { transform: translateY(0); }
+  .drawer-grip {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 30px;
+    touch-action: none; /* 拖把手时不触发页面滚动/下拉刷新 */
+    cursor: grab;
+  }
+  .drawer-grip::before {
+    content: "";
+    width: 40px; height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .drawer-grip:active { cursor: grabbing; }
 }
 
 @media (max-width: 768px) {
