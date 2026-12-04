@@ -1,0 +1,17 @@
+# Optional MySQL. The published host port is DB_PORT, the same variable Spring
+# and scripts/init-db.sh read. Default 3306 matches application.yml.
+# If the host already uses 3306, set DB_PORT in .env.local before compose, init, and Spring.
+# A healthy HTTP container is not evidence that WebRTC UDP works.
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${CAPSTONE_MYSQL_PASSWORD:?set CAPSTONE_MYSQL_PASSWORD}
+      MYSQL_DATABASE: flow_capstone
+    volumes:
+      - flow_capstone_mysql:/var/lib/mysql
+      - ./sql/flow_capstone.sql:/docker-entrypoint-initdb.d/01-flow.sql:ro
+volumes:
+  flow_capstone_mysql:

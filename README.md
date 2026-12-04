@@ -214,36 +214,36 @@ txhy/
 |------|------|------|
 | SFU | Go + pion/webrtc **v4** | 100% Go，无 CGO 依赖 |
 | 前端 | Vue 3.5 + Vite 8 + Element Plus | 快速开发 |
-| 后端 | Spring Boot | 企业级稳定（可选——免登录模式不需要） |
+| 后端 | Spring Boot 3.5 / Java 17 | 用户、房间、权限、出席的权威。基本会议必须启动它 |
 | 转写 | Flask + Whisper | 开源、免费 |
 | 数据库 | MySQL | 成熟方案 |
-| 缓存 | Redis | 多节点同步 |
+| 缓存 | Redis | 多节点时才需要。单机会议不连接 Redis |
 
 ---
 
 ## 启动
 
-**登录是开会的前置条件**（2026-08-14 产品决策：无游客通路）。本地全栈四件套：
+登录之后才能开会。业务库是 `flow_capstone`，不要把 `sql/init.sql` 再导入一遍：那个脚本是历史库 `txhy_meeting`，这一版不读它，也不改它。密钥放在 gitignore 的 `.env.local`，样例是 `.env.example`。控制面说明、状态机和这次的测试记录在 `docs/capstone/control-plane.md`。
 
 ```bash
-# 0. 数据库（一次性）：MySQL 在跑（brew services start mysql），然后建库
-mysql -uroot -proot < sql/init.sql
+cp .env.example .env.local
+# 编辑 .env.local：填 DB_PASSWORD、JWT_SECRET、FLOW_ADMISSION_SECRET、FLOW_INTERNAL_TOKEN
 
-# 1. 后端 API（8080，登录/房间/转写存档；必须）
-cd backend && mvn spring-boot:run
+./scripts/init-db.sh
+./scripts/dev.sh
+```
 
-# 2. SFU 服务器（7100；macOS 的 7000 被 AirPlay 占用）
-cd sfu && go run ./cmd/server
+`dev.sh` 启动 Spring `127.0.0.1:8080`、SFU `127.0.0.1:7100`、Vite `3000`。MySQL 需要已经在 `DB_PORT`（默认 3306）上运行，脚本不会重启它。Spring、`scripts/init-db.sh` 和 `docker-compose.yml` 读的是同一个 `DB_PORT`。
 
-# 3. 前端（3000，dev 自带 /api→8080、/sfu→7100 代理）
-cd frontend && npm install && npm run dev
+转写可选，不启动也不影响基本会议：
 
-# 4. 语音转写（可选；macOS 5000 被 AirPlay 占用，必须 PORT=5100）
+```bash
 cd flask-service && source .venv/bin/activate && PORT=5100 python app.py
 ```
 
-> 1+2+3 也可以 `./scripts/dev.sh`（SFU+前端），backend 单独起（依赖 MySQL）。
-> 摄像头已按产品决策从前端移除（部署无 HTTPS），SFU 与客户端的视频接口保留。
+`docker-compose.yml` 是可选的 MySQL，发布端口是 `DB_PORT`，默认 3306。这一轮没有启动它。容器 HTTP 健康不等于 WebRTC 能通。上面「理论上 500+」仍是旧说法，这次没有压测。转写入口默认隐藏，不是正式功能。本机双浏览器会议的证据在 `docs/capstone/evidence/duo/`。局域网、HTTPS、NAT 和 TURN 没有验证。
+
+开发日志里 2026-08-14 的「免登录直连 SFU」已经关掉：SFU 只接受 Spring 签发的短时票据，成员也不能自己广播「会议结束」。
 
 ---
 
