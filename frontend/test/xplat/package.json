@@ -1,0 +1,27 @@
+{
+  "name": "xplat",
+  "version": "1.0.0",
+  "description": "Flow 跨浏览器 × 跨尺寸客户端测试（Chromium/WebKit，真 WebRTC/SFU）",
+  "scripts": {
+    "test": "node verify-matrix.js",
+    "test:full": "node verify-matrix.js --full",
+    "media": "node verify-media.js --reuse",
+    "media:webkit": "node probes/probe-webkit-media.js",
+    "layout": "node probes/probe-layout.js",
+    "probe:touch": "node probes/probe-touch.js",
+    "probe:pwa": "node probes/probe-pwa.js",
+    "probe:diag": "node probes/probe-diag-panel.js",
+    "probe:diag-mobile": "node probes/probe-diag-mobile.js",
+    "probe:reconnect": "node probes/probe-reconnect.js",
+    "probe:leave": "node probes/probe-leave.js",
+    "probe:share": "node probes/probe-share-audio.js",
+    "probe:share-stop": "node probes/probe-share-stop.js",
+    "probe:autoplay": "node probes/probe-autoplay-block.js",
+    "probe:device": "node probes/probe-device.js"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

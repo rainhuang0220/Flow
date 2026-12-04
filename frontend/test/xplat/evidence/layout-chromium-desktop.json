@@ -1,0 +1,65 @@
+{
+  "label": "chromium-desktop",
+  "engine": "chromium",
+  "viewport": "1280x900",
+  "mobile": false,
+  "touch": false,
+  "room": "755379475",
+  "joined": {
+    "onair": true,
+    "roomChip": "755 379 475",
+    "conn": "connected"
+  },
+  "overflow": {
+    "scrollWidth": 1280,
+    "innerWidth": 1280,
+    "offenders": []
+  },
+  "dock": {
+    "visible": true,
+    "bottom": 878,
+    "right": 1280,
+    "withinViewport": true,
+    "btns": [
+      {
+        "w": 46,
+        "h": 46,
+        "label": "麦克风",
+        "visible": true
+      },
+      {
+        "w": 46,
+        "h": 46,
+        "label": "屏幕共享",
+        "visible": true
+      }
+    ]
+  },
+  "drawer": {
+    "open": true,
+    "left": 980,
+    "right": 1280,
+    "top": 58,
+    "bottom": 900,
+    "width": 300,
+    "withinViewport": true,
+    "bottomSheet": false,
+    "diag": true
+  },
+  "stage": {
+    "tiles": 1
+  },
+  "drawerClosed": true,
+  "pageerrors": [],
+  "checks": {
+    "joined": true,
+    "noOverflow": true,
+    "dockVisible": true,
+    "dockTouch": true,
+    "drawerOpen": true,
+    "stage": true,
+    "drawerClosed": true,
+    "noErrors": true
+  },
+  "pass": true
+}

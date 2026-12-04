@@ -1,0 +1,29 @@
+{
+  "kind": "media-gate",
+  "engine": "chromium",
+  "audioCapture": "webaudio-shim (macOS26 fake-audio hang)",
+  "room": "100641281",
+  "a0": {
+    "state": "connected",
+    "audioIn": 834,
+    "out": 4227
+  },
+  "a1": {
+    "state": "connected",
+    "audioIn": 13066,
+    "out": 16458
+  },
+  "b0": {
+    "state": "connected",
+    "audioIn": 972,
+    "out": 933
+  },
+  "b1": {
+    "state": "connected",
+    "audioIn": 13122,
+    "out": 13165
+  },
+  "audibleA": true,
+  "audibleB": true,
+  "at": "2026-12-04T14:38:02.108Z"
+}

@@ -1,0 +1,45 @@
+{
+  "at": "2026-12-04T14:31:56.855Z",
+  "results": {
+    "admission-ticket": true,
+    "ice-config": true,
+    "forged-ticket-rejected": true,
+    "consumed-ticket-rejected": true,
+    "reconnect-reticket": true,
+    "conn-gen-advanced": true,
+    "rest-leave": true,
+    "host-succession": true,
+    "rest-end": true,
+    "end-room-status": true,
+    "end-sfu-closed": true,
+    "end-sockets-closed": true,
+    "ended-room-rejected": true
+  },
+  "report": {
+    "room": "219566047",
+    "ice": {
+      "spring": [
+        [
+          "stun:stun.l.google.com:19302",
+          "stun:stun1.l.google.com:19302"
+        ]
+      ],
+      "turnEnabled": false
+    },
+    "reconnect": {
+      "before": "1\t0",
+      "after": "2\t1"
+    },
+    "succession": {
+      "leaveCode": 200,
+      "newHost": "cp-guest-lu51"
+    },
+    "end": {
+      "endCode": 200,
+      "status": "0",
+      "sfuProbe": 404,
+      "sockets": 0
+    },
+    "ok": true
+  }
+}

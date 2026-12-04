@@ -1,0 +1,29 @@
+{
+  "kind": "webkit-media-gate",
+  "engine": "webkit",
+  "audioCapture": "webaudio-shim (prototype-level, gesture-resumed)",
+  "room": "354068452",
+  "a0": {
+    "state": "connected",
+    "audioIn": 613,
+    "out": 4391
+  },
+  "a1": {
+    "state": "connected",
+    "audioIn": 12926,
+    "out": 16541
+  },
+  "b0": {
+    "state": "connected",
+    "audioIn": 729,
+    "out": 794
+  },
+  "b1": {
+    "state": "connected",
+    "audioIn": 12879,
+    "out": 13031
+  },
+  "audibleA": true,
+  "audibleB": true,
+  "at": "2026-12-04T14:38:08.324Z"
+}

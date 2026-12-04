@@ -1,0 +1,209 @@
+{
+  "kind": "share-stop",
+  "at": "2026-12-04T14:39:47.117Z",
+  "room": "696906315",
+  "during": {
+    "videoEls": 1,
+    "vids": [
+      {
+        "muted": true,
+        "paused": false,
+        "currentTime": 0.77,
+        "readyState": 4,
+        "tracks": [
+          {
+            "readyState": "live",
+            "muted": false,
+            "enabled": true
+          }
+        ]
+      }
+    ],
+    "remote": [
+      {
+        "id": "peer-d88503e1",
+        "video": [
+          "live"
+        ],
+        "audio": [
+          "live"
+        ]
+      }
+    ],
+    "shareBadge": true,
+    "screenTile": true
+  },
+  "lateSnap": {
+    "videoEls": 1,
+    "vids": [
+      {
+        "muted": true,
+        "paused": false,
+        "currentTime": 0.17,
+        "readyState": 4,
+        "tracks": [
+          {
+            "readyState": "live",
+            "muted": false,
+            "enabled": true
+          }
+        ]
+      }
+    ],
+    "remote": [
+      {
+        "id": "peer-d88503e1",
+        "video": [
+          "live"
+        ],
+        "audio": [
+          "live"
+        ]
+      },
+      {
+        "id": "peer-b09f7734",
+        "video": [],
+        "audio": [
+          "live"
+        ]
+      }
+    ],
+    "shareBadge": true,
+    "screenTile": true
+  },
+  "timeline": [
+    {
+      "atMs": 300,
+      "dt": 300,
+      "videoEls": 0,
+      "vids": [],
+      "remote": [
+        {
+          "id": "peer-d88503e1",
+          "video": [
+            "live"
+          ],
+          "audio": [
+            "live"
+          ]
+        },
+        {
+          "id": "peer-7c8fc11f",
+          "video": [],
+          "audio": [
+            "live"
+          ]
+        }
+      ],
+      "shareBadge": false,
+      "screenTile": false
+    },
+    {
+      "atMs": 1000,
+      "dt": 700,
+      "videoEls": 0,
+      "vids": [],
+      "remote": [
+        {
+          "id": "peer-d88503e1",
+          "video": [
+            "live"
+          ],
+          "audio": [
+            "live"
+          ]
+        },
+        {
+          "id": "peer-7c8fc11f",
+          "video": [],
+          "audio": [
+            "live"
+          ]
+        }
+      ],
+      "shareBadge": false,
+      "screenTile": false
+    },
+    {
+      "atMs": 2000,
+      "dt": 1000,
+      "videoEls": 0,
+      "vids": [],
+      "remote": [
+        {
+          "id": "peer-d88503e1",
+          "video": [
+            "live"
+          ],
+          "audio": [
+            "live"
+          ]
+        },
+        {
+          "id": "peer-7c8fc11f",
+          "video": [],
+          "audio": [
+            "live"
+          ]
+        }
+      ],
+      "shareBadge": false,
+      "screenTile": false
+    },
+    {
+      "atMs": 4000,
+      "dt": 2000,
+      "videoEls": 0,
+      "vids": [],
+      "remote": [
+        {
+          "id": "peer-d88503e1",
+          "video": [
+            "live"
+          ],
+          "audio": [
+            "live"
+          ]
+        },
+        {
+          "id": "peer-7c8fc11f",
+          "video": [],
+          "audio": [
+            "live"
+          ]
+        }
+      ],
+      "shareBadge": false,
+      "screenTile": false
+    }
+  ],
+  "lateAfter": {
+    "videoEls": 0,
+    "vids": [],
+    "remote": [
+      {
+        "id": "peer-d88503e1",
+        "video": [
+          "live"
+        ],
+        "audio": [
+          "live"
+        ]
+      },
+      {
+        "id": "peer-b09f7734",
+        "video": [],
+        "audio": [
+          "live"
+        ]
+      }
+    ],
+    "shareBadge": false,
+    "screenTile": false
+  },
+  "frozen": false,
+  "lingeringVideo": false,
+  "lateLingering": false,
+  "lateSeesVideo": true,
+  "ok": true
+}

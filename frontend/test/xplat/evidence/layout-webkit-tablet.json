@@ -1,0 +1,65 @@
+{
+  "label": "webkit-tablet",
+  "engine": "webkit",
+  "viewport": "820x1180",
+  "mobile": false,
+  "touch": true,
+  "room": "003602657",
+  "joined": {
+    "onair": true,
+    "roomChip": "003 602 657",
+    "conn": "connected"
+  },
+  "overflow": {
+    "scrollWidth": 820,
+    "innerWidth": 820,
+    "offenders": []
+  },
+  "dock": {
+    "visible": true,
+    "bottom": 1158,
+    "right": 820,
+    "withinViewport": true,
+    "btns": [
+      {
+        "w": 46,
+        "h": 46,
+        "label": "麦克风",
+        "visible": true
+      },
+      {
+        "w": 46,
+        "h": 46,
+        "label": "屏幕共享",
+        "visible": true
+      }
+    ]
+  },
+  "drawer": {
+    "open": true,
+    "left": 0,
+    "right": 820,
+    "top": 760,
+    "bottom": 1180,
+    "width": 820,
+    "withinViewport": true,
+    "bottomSheet": true,
+    "diag": true
+  },
+  "stage": {
+    "tiles": 1
+  },
+  "drawerClosed": true,
+  "pageerrors": [],
+  "checks": {
+    "joined": true,
+    "noOverflow": true,
+    "dockVisible": true,
+    "dockTouch": true,
+    "drawerOpen": true,
+    "stage": true,
+    "drawerClosed": true,
+    "noErrors": true
+  },
+  "pass": true
+}

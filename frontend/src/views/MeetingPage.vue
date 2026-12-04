@@ -66,14 +66,21 @@
       连接中断，正在第 {{ reconnectAttempt }} 次重连…
     </div>
 
-    <!-- 麦克风权限被拒 -->
-    <div v-if="micDenied" class="banner banner-signal">
+    <!-- 麦克风故障：文案由连接诊断契约统一给出（connHint → micHint），不再并行第二套 mic 文案 -->
+    <div v-if="micDenied" class="banner banner-signal" role="alert">
       {{ micHint }}
       <button class="banner-btn" @click="retryMic">重试</button>
     </div>
 
     <div v-if="passiveHint" class="banner banner-amber">
       {{ passiveHint.title }}。{{ passiveHint.detail }}
+    </div>
+
+    <!-- 自动播放被挡：远端声音静默丢失的全局出口（Safari/iOS 无手势拒播）。
+         轻触/按键由 useMediaPlayback 全局监听并逐个重试，这里只负责告知。 -->
+    <div v-if="blockedCount > 0" class="banner banner-amber" role="status">
+      <span class="onair-dot amber"></span>
+      有 {{ blockedCount }} 路声音被浏览器拦截，轻触屏幕任意处即可恢复
     </div>
 
     <!-- 视频区 -->
@@ -100,10 +107,14 @@
           role="figure"
           :aria-label="`${getParticipantName(stream[0])}的共享画面`"
         >
-          <video v-if="hasVideo(stream[1])" :ref="el => setVideoRef(stream[0], el)" autoplay playsinline></video>
+          <!-- 画面只在对方正在共享时渲染：SFU 停止转发后远端视频轨仍保持 live（不 ended），
+               单看轨道存在会留下定格末帧的磁贴。共享态以 sharingPeerId 广播为准（无摄像头，远端视频即共享）。 -->
+          <video v-if="stream[0] === sharingPeerId && hasVideo(stream[1])" :ref="videoRefFor(stream[0])" autoplay playsinline :muted="true"></video>
           <div v-else class="fallback">
             <span class="avatar">{{ avatarChar(getParticipantName(stream[0])) }}</span>
           </div>
+          <!-- 音频输出：纯音频发布者也必须听得到对方（声音唯一通路，不依赖视频轨） -->
+          <audio :ref="audioRefFor(stream[0])" autoplay playsinline></audio>
           <!-- 远端共享磁贴：批注层 -->
           <AnnotationLayer
             v-if="stream[0] === sharingPeerId"
@@ -136,7 +147,7 @@
 
         <!-- 屏幕共享 -->
         <div v-if="currentScreenShare" class="tile screen">
-          <video ref="screenVideoRef" autoplay playsinline></video>
+          <video ref="screenVideoRef" autoplay playsinline :muted="true"></video>
           <AnnotationLayer
             ref="annoLocalRef"
             :active="annoEnabled"
@@ -176,14 +187,23 @@
         <p class="failed-title">{{ failureTitle }}</p>
         <p class="failed-sub">{{ failureDetail }}</p>
         <div class="failed-actions">
-          <button class="btn-primary" @click="reloadPage">重新连接</button>
+          <button class="btn-primary" @click="manualReconnect">重新连接</button>
+          <button class="btn-ghost" @click="reloadPage">刷新页面</button>
           <button class="btn-ghost" @click="router.push('/')">返回首页</button>
         </div>
       </div>
     </main>
 
     <!-- 侧栏抽屉：参与者 / 转录 Tab 二合一（设计文档 5.2） -->
-    <aside class="drawer" :class="{ open: drawerOpen }">
+    <aside class="drawer" :class="{ open: drawerOpen }" :style="drawerStyle">
+      <div
+        class="drawer-grip"
+        aria-hidden="true"
+        @pointerdown="onSheetDown"
+        @pointermove="onSheetMove"
+        @pointerup="onSheetUp"
+        @pointercancel="onSheetUp"
+      ></div>
       <div class="drawer-head">
         <div class="drawer-tabs">
           <button
@@ -232,22 +252,27 @@
         <div v-if="transcriptions.length === 0" class="t-empty">暂无转录内容</div>
       </div>
 
-      <!-- 设备测试：麦克风能不能用、扬声器能不能听，开会前自助确诊 -->
+      <!-- 设备测试（抽出到 DeviceTestPanel）：麦克风能不能用、扬声器能不能听，开会前自助确诊 -->
       <div v-show="drawerTab === 'test'" class="drawer-list">
-        <div class="test-sec">
-          <div class="test-title">麦克风</div>
-          <select class="dev-select" v-model="selectedMicId" @change="switchMic">
-            <option v-for="d in micDevices" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
-          </select>
-          <div class="meter big"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
-          <p class="test-status" :class="{ ok: micOk }">{{ micStatusText }}</p>
-          <p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}<template v-if="diagDevice"> · {{ diagDevice }}</template></p>
-        </div>
-        <div class="test-sec">
-          <div class="test-title">扬声器</div>
-          <p class="test-hint">播放三声递增测试音，确认你能听到声音</p>
-          <button class="test-btn" @click="playTestTone">播放测试音</button>
-        </div>
+        <DeviceTestPanel
+          :sfu="sfuClient"
+          :active="drawerOpen && drawerTab === 'test'"
+          :mic-level="micLevel"
+          :mic-peak="micPeak"
+          :diag-ctx="diagCtx"
+          :diag-track="diagTrack"
+          :diag-device="diagDevice"
+          :is-muted="isMuted"
+          :mic-denied="micDenied"
+          :get-audio-ctx="ensureLevelCtx"
+          @mic-switched="onMicSwitched"
+          @retry-mic="retryMic"
+        />
+        <ConnectionDiagnostics
+          :sfu="sfuClient"
+          :active="drawerOpen && drawerTab === 'test'"
+          :room-id="roomId"
+        />
       </div>
     </aside>
 
@@ -266,9 +291,10 @@
         </button>
         <button
           class="dock-btn"
-          :class="{ warn: isScreenSharing }"
-          title="屏幕共享"
+          :class="{ warn: isScreenSharing, blocked: screenShareBlocked }"
+          :title="screenShareBlocked ? screenBlockText : '屏幕共享'"
           :aria-pressed="isScreenSharing"
+          :aria-disabled="screenShareBlocked"
           aria-label="屏幕共享"
           @click="toggleScreenShare"
         >
@@ -287,7 +313,7 @@
         </button>
         <button
           v-if="transcriptionUi"
-          class="dock-btn"
+          class="dock-btn transcription-dock"
           :class="{ on: drawerOpen && drawerTab === 'transcription' }"
           title="会议转录"
           :aria-pressed="drawerOpen && drawerTab === 'transcription'"
@@ -305,22 +331,32 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
-import { classifyApiError } from '@/utils/connection-diagnostics'
+import { classifyApiError, problem } from '@/utils/connection-diagnostics'
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
+import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
+import ConnectionDiagnostics from '@/components/ConnectionDiagnostics.vue'
+import { useAudioLevels } from '@/composables/useAudioLevels'
+import { useViewport } from '@/composables/useViewport'
+import { useMediaPlayback } from '@/composables/useMediaPlayback'
+import { detectCapabilities } from '@/utils/capabilities'
+import { mediaErrorInfo } from '@/utils/mediaErrors'
 import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
 const router = useRouter()
 const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
+const caps = detectCapabilities()
+// 动态视口：把 visualViewport 实测高度/键盘侵占写入 --vvh/--vvtop/--kbd（CSS 消费）
+const { isMedium } = useViewport()
 
 const roomId = ref(route.params.roomId)
 const room = ref(null)
@@ -343,7 +379,30 @@ const pwInputRef = ref(null)
 
 const participants = ref([])
 const remoteStreams = ref({})
-const videoRefs = ref({})
+// 元素登记表必须是普通对象（非 ref）：函数 ref 在每次 patch 都会被 Vue 调用，
+// 若登记表是反应式的，patch 期间读写它会把组件重新置脏 → 无限渲染。
+const videoEls = {}
+const audioEls = {}
+
+// 远端媒体播放韧性：每个远端 peer 都有音频输出元素（纯音频也听得到），
+// 自动播放被挡/iOS 中断时登记 blocked，手势或回到前台逐个重试（见 useMediaPlayback）。
+const { blockedCount, attach: attachPlayback, detach: detachPlayback } = useMediaPlayback()
+
+// v-for 内的函数 ref 按 peer 缓存，保持身份稳定（电平引擎 20fps 重渲染，内联箭头每帧新身份）。
+// 但稳定身份并不够：Vue 对函数 ref 每次 patch 都会调用，故 setXxxRef 内必须做幂等守卫，
+// 同一元素重复登记时直接返回，绝不重挂 srcObject（否则 pause/play→blockedCount 回写→无限渲染）。
+const audioRefSetters = new Map()
+const videoRefSetters = new Map()
+function audioRefFor(userId) {
+  let fn = audioRefSetters.get(userId)
+  if (!fn) { fn = (el) => setAudioRef(userId, el); audioRefSetters.set(userId, fn) }
+  return fn
+}
+function videoRefFor(userId) {
+  let fn = videoRefSetters.get(userId)
+  if (!fn) { fn = (el) => setVideoRef(userId, el); videoRefSetters.set(userId, fn) }
+  return fn
+}
 
 const isMuted = ref(false)
 const isScreenSharing = ref(false)
@@ -370,10 +429,38 @@ function toggleDrawer(tab) {
   }
 }
 
-// 打开测试面板即枚举输入设备（设备可能热插拔，每次打开都刷新）
-watch([drawerOpen, drawerTab], ([open, tab]) => {
-  if (open && tab === 'test') loadMicDevices()
+// ---- 底部抽屉手势：下拉把手 dismiss（仅 ≤1199 的 bottom-sheet 形态）----
+// 真机移动交互，不是 CSS 缩放：手指拖把手实时跟手，松手过阈值则关闭、否则回弹。
+const sheetDrag = ref(0)
+let sheetStartY = 0
+let sheetPointerId = null
+let sheetDragging = false
+const SHEET_DISMISS_PX = 80
+
+const drawerStyle = computed(() => {
+  if (isMedium.value && drawerOpen.value && sheetDrag.value > 0) {
+    return { transform: `translateY(${sheetDrag.value}px)`, transition: 'none' }
+  }
+  return null
 })
+function onSheetDown(e) {
+  if (!isMedium.value || !drawerOpen.value || e.isPrimary === false) return
+  sheetDragging = true
+  sheetPointerId = e.pointerId
+  sheetStartY = e.clientY
+  e.currentTarget.setPointerCapture(e.pointerId)
+}
+function onSheetMove(e) {
+  if (!sheetDragging || e.pointerId !== sheetPointerId) return
+  sheetDrag.value = Math.max(0, e.clientY - sheetStartY)
+}
+function onSheetUp(e) {
+  if (!sheetDragging || (e && e.pointerId !== sheetPointerId)) return
+  sheetDragging = false
+  const dy = sheetDrag.value
+  sheetDrag.value = 0 // 归零后交还 CSS transition：过阈值→收起，否则→回弹
+  if (dy > SHEET_DISMISS_PX) drawerOpen.value = false
+}
 
 // ---- P2：远端屏幕共享跟踪（replaceVideoTrack 模型下，共享内容走共享者本人磁贴）----
 const sharingPeerId = ref(null)
@@ -417,6 +504,17 @@ const micHint = computed(() => {
   return '无法使用麦克风：请在浏览器地址栏允许权限后重试'
 })
 
+// 屏幕共享能力降级（设计文档铁律 2：状态可见，不静默藏按钮）
+const screenShareBlocked = computed(() => !!caps.screenShareBlock)
+const screenBlockText = computed(() => {
+  switch (caps.screenShareBlock) {
+    case 'mobile': return '手机浏览器不开放主动共享屏幕；你仍可观看他人共享并批注，发起共享请用桌面端'
+    case 'insecure': return '屏幕共享需要 HTTPS 安全连接，请改用 HTTPS 访问'
+    case 'unsupported': return '此浏览器不支持屏幕共享（getDisplayMedia 不可用）'
+    default: return ''
+  }
+})
+
 // 网格布局算法（设计文档 5.2 布局表）
 const tileCount = computed(
   () => 1 + Object.keys(remoteStreams.value).length + (currentScreenShare.value ? 1 : 0)
@@ -458,6 +556,7 @@ onMounted(async () => {
   authStore.initAuth()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
   window.addEventListener('pointerdown', resumeLevelCtx) // autoplay 策略唤醒电平引擎
   window.addEventListener('keydown', resumeLevelCtx)
   await initMeeting()
@@ -466,26 +565,38 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pageshow', onPageShow)
   window.removeEventListener('pointerdown', resumeLevelCtx)
   window.removeEventListener('keydown', resumeLevelCtx)
-  stopLevelEngine()
   cleanup()
 })
 
-// 关标签页/刷新兜底：sendBeacon 登记离开（正常离开走 cleanup 里的 API 调用，
-// 两条路幂等——后端 leaveMeeting 重复执行无副作用）
-function onPageHide() {
+// 关标签页/刷新兜底：登记离开（正常离开走 cleanup 里的 API 调用，两条路幂等）。
+// 契约要求 leave 必须带 Authorization，而 sendBeacon 带不上任何请求头——
+// 改用 fetch keepalive：既能带鉴权头，又能在页面卸载后把请求发完。
+function onPageHide(event) {
+  // bfcache：页面只是被冻结、随时可能恢复，此时不能登记离开，
+  // 否则恢复后参会者已被服务端移除，会中状态变成僵尸。真正卸载（persisted=false）才离开。
+  if (event?.persisted) return
   if (!participantId.value) return
-  const token = localStorage.getItem('token')
-  fetch('/api/meeting/leave', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    },
-    body: JSON.stringify({ participantId: participantId.value }),
-    keepalive: true
-  }).catch(() => {})
+  const token = authStore.token
+  try {
+    fetch('/api/meeting/leave', {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ participantId: participantId.value })
+    }).catch(() => {})
+  } catch (_) { /* 卸载路径尽力而为，后端读时 reconcile 兜底 */ }
+}
+
+// 从 bfcache 恢复：立刻唤醒电平引擎（媒体播放重试由 useMediaPlayback 的 pageshow 监听负责，
+// SFU 断线重连由其 ws.onclose 退避机制负责，这里不重复触发）。
+function onPageShow(event) {
+  if (event?.persisted) resumeLevelCtx()
 }
 
 async function initMeeting() {
@@ -577,6 +688,7 @@ async function initSFUClient() {
 
         // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
         attachLocalMeter(sfuClient.localStream)
+        armMicEndedWatch()
 
         if (transcriptionUi && room.value?.isRecording) {
           startAudioRecording(sfuClient.localStream)
@@ -621,6 +733,12 @@ async function initSFUClient() {
       participants.value = participants.value.filter(p => p.userId !== peerId)
       delete remoteStreams.value[peerId]
       detachRemoteMeter(peerId)
+      detachPlayback(`a-${peerId}`)
+      detachPlayback(`v-${peerId}`)
+      delete audioEls[peerId]
+      delete videoEls[peerId]
+      audioRefSetters.delete(peerId)
+      videoRefSetters.delete(peerId)
       if (sharingPeerId.value === peerId) sharingPeerId.value = null
       // 主持人顺延感知：离开的可能是主持人（后端会把 host 顺延给最早在会者），
       // 延迟 800ms 再拉房间信息，给对端 leave API 落库留出时间
@@ -637,10 +755,9 @@ async function initSFUClient() {
       remoteStreams.value[peerId] = stream
       attachRemoteMeter(peerId, stream) // 远端说话电平柱
       nextTick(() => {
-        const videoEl = videoRefs.value[peerId]
-        if (videoEl) {
-          videoEl.srcObject = stream
-        }
+        // 流更新（含 replaceTrack 后的共享切换）：重挂音频/视频输出并接管播放
+        if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: false })
+        if (videoEls[peerId]) attachPlayback(`v-${peerId}`, videoEls[peerId], stream, { muted: true })
       })
     },
 
@@ -723,13 +840,32 @@ function getParticipantName(userId) {
   return participant?.displayName || '未知'
 }
 
+// 视频元素只负责画面（静音），声音统一走每个 peer 的音频元素，
+// 避免纯音频↔共享切换时声音断档或双重播放。
 function setVideoRef(userId, el) {
   if (el) {
-    videoRefs.value[userId] = el
+    if (videoEls[userId] === el) return // 幂等：同一元素重复 patch 不重挂
+    videoEls[userId] = el
     const stream = remoteStreams.value[userId]
-    if (stream) {
-      el.srcObject = stream
-    }
+    if (stream) attachPlayback(`v-${userId}`, el, stream, { muted: true })
+  } else {
+    if (!videoEls[userId]) return
+    delete videoEls[userId]
+    detachPlayback(`v-${userId}`)
+  }
+}
+
+// 音频输出元素：每个远端 peer 常驻（含纯音频发布者），这是听到对方的唯一通路。
+function setAudioRef(userId, el) {
+  if (el) {
+    if (audioEls[userId] === el) return // 幂等：同一元素重复 patch 不重挂
+    audioEls[userId] = el
+    const stream = remoteStreams.value[userId]
+    if (stream) attachPlayback(`a-${userId}`, el, stream, { muted: false })
+  } else {
+    if (!audioEls[userId]) return
+    delete audioEls[userId]
+    detachPlayback(`a-${userId}`)
   }
 }
 
@@ -748,6 +884,15 @@ function copyRoomId() {
 
 function reloadPage() {
   location.reload()
+}
+
+// 自动重连耗尽后的手动恢复：原地重进房（保留会中视图与本地流），
+// 比整页 reload 更轻——移动端不必重新走权限/导航。失败会再次回到 failed 态。
+function manualReconnect() {
+  if (!sfuClient) { reloadPage(); return }
+  connState.value = 'reconnecting'
+  reconnectAttempt.value = 1
+  sfuClient.reconnect()
 }
 
 function avatarChar(name) {
@@ -783,202 +928,52 @@ async function copyInvite() {
   )
 }
 
-const micLevel = ref(0)
-const remoteLevels = ref({})
-// 测试面板的诊断读数（电平问题的现场证据，别再靠猜）
-const micPeak = ref(0)
-const diagCtx = ref('未启动')
-const diagTrack = ref('无')
-const diagDevice = ref('')
-const micDevices = ref([])
-const selectedMicId = ref('')
-let levelCtx = null
-let levelTimer = null
-let localSource = null
-let localAnalyser = null
-let diagCounter = 0
-const remoteNodes = {} // peerId -> { source, analyser }
+// ---- 电平引擎（抽出到 useAudioLevels，行为不变：共享 AudioContext + 50ms setInterval RMS）----
+const {
+  micLevel, micPeak, remoteLevels, diagCtx, diagTrack, diagDevice,
+  ensureLevelCtx, resumeLevelCtx, attachLocalMeter, attachRemoteMeter,
+  detachRemoteMeter, resetPeak
+} = useAudioLevels({ getLocalTrack: () => sfuClient?.localStream?.getAudioTracks?.()[0] })
 
-// 电平引擎：本地麦克风 + 全部远端流共享一个 AudioContext，单 setInterval 循环采样 RMS
-// （不用 rAF：后台标签页 rAF 停摆，电平会假死）。
-// 用途有三：空房引导卡的麦克风测试音柱、自己磁贴的说话电平柱、远端磁贴的说话电平柱。
-function ensureLevelCtx() {
-  if (!levelCtx) levelCtx = new (window.AudioContext || window.webkitAudioContext)()
-  if (levelCtx.state === 'suspended') levelCtx.resume().catch(() => {})
-  return levelCtx
+// 设备切换后由父组件重挂电平（枚举与 switchMic 在 DeviceTestPanel 内）
+function onMicSwitched(stream) {
+  attachLocalMeter(stream)
+  resetPeak()
+  armMicEndedWatch()
 }
 
-// 真实浏览器里 AudioContext 可能因 autoplay 策略停在 suspended（无头测试带特权旗标
-// 不会触发，真人会）：任何一次真实点击/按键都尝试唤醒；采样循环里再每秒兜底重试一次。
-function resumeLevelCtx() {
-  if (levelCtx && levelCtx.state === 'suspended') levelCtx.resume().catch(() => {})
-}
-
-function rmsOf(analyser, buf) {
-  analyser.getByteTimeDomainData(buf)
-  let sum = 0
-  for (let i = 0; i < buf.length; i++) {
-    const v = (buf[i] - 128) / 128
-    sum += v * v
-  }
-  // 增益 6.0：测试蜂鸣是纯音（RMS 高），真人语音 RMS 只有 0.02-0.1，
-  // 3.2 增益下 12px 电平柱只动 2-3px，肉眼几乎不可见——按真实语音标定
-  return Math.min(1, Math.sqrt(sum / buf.length) * 6.0)
-}
-
-function startLevelLoop() {
-  if (levelTimer) return
-  const buf = new Uint8Array(256) // fftSize=256，时域数据长度同为 256
-  let resumeTriedAt = 0
-  // 用 setInterval 而非 rAF：后台标签页 rAF 直接停摆（电平柱假死、诊断不刷新），
-  // 定时器在后台只降到 1Hz 但仍在走——会中切去别的窗口是常态
-  levelTimer = setInterval(() => {
-    if (levelCtx && levelCtx.state === 'suspended') {
-      const now = performance.now()
-      if (now - resumeTriedAt > 1000) {
-        resumeTriedAt = now
-        resumeLevelCtx()
-      }
-    }
-    if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
-    micPeak.value = Math.max(micLevel.value, micPeak.value * 0.9) // 峰值缓降，状态文案不抖动
-    if (++diagCounter % 10 === 0) updateDiag()
-    for (const [pid, n] of Object.entries(remoteNodes)) {
-      remoteLevels.value[pid] = rmsOf(n.analyser, buf)
-    }
-  }, 50) // 20fps 足够顺滑；后台被钳到 1Hz 也仍有更新
-}
-
-function updateDiag() {
-  diagCtx.value = levelCtx ? levelCtx.state : '未启动'
-  const track = sfuClient?.localStream?.getAudioTracks?.()[0]
-  diagTrack.value = track
-    ? `${track.readyState}${track.muted ? '·muted' : ''}${track.enabled ? '' : '·disabled'}`
-    : '无'
-  diagDevice.value = track?.label || ''
-}
-
-// 打开测试面板时枚举输入设备（此时麦克风权限已授予，label 拿得到）。
-// enumerateDevices 在某些环境会挂起（无头假设备实测：刚 join 完即调用永不 resolve），
-// 所以 3s 超时兜底 + 至少展示当前轨道（track.label 不依赖枚举）
-async function loadMicDevices() {
-  let devs = []
-  try {
-    devs = await Promise.race([
-      navigator.mediaDevices.enumerateDevices(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('enumerateDevices 超时')), 3000))
-    ])
-  } catch (e) {
-    console.error('enumerateDevices failed:', e)
-  }
-  micDevices.value = devs
-    .filter(d => d.kind === 'audioinput')
-    .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `输入设备 ${i + 1}` }))
-  if (!micDevices.value.length) {
-    const track = sfuClient?.localStream?.getAudioTracks?.()[0]
-    if (track) {
-      micDevices.value = [{ deviceId: track.getSettings?.().deviceId || '', label: track.label || '当前输入设备' }]
-    }
-  }
-  const current = sfuClient?.localStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId
-  selectedMicId.value = current || micDevices.value[0]?.deviceId || ''
-}
-
-// 切换输入设备：replaceTrack 不断线，电平引擎重挂新流
-async function switchMic() {
-  if (!selectedMicId.value || !sfuClient) return
-  try {
-    const stream = await sfuClient.switchMic(selectedMicId.value)
-    attachLocalMeter(stream)
-    micPeak.value = 0
-    toast.success('已切换麦克风')
-  } catch (e) {
-    toast.error('切换麦克风失败：' + (e.message || '设备不可用'))
-  }
-}
-
-// 设备测试状态文案
-const micOk = computed(() => micPeak.value > 0.05 && !isMuted.value && !micDenied.value)
-const micStatusText = computed(() => {
-  if (micDenied.value) return '麦克风未授权或被占用——点上方错误条的重试'
-  if (isMuted.value) return '已静音：取消静音后说话即可看到电平'
-  if (micPeak.value > 0.05) return '正常：正在接收你的声音'
-  return '检测不到声音——说句话试试；若一直无变化，在上方换个输入设备，或检查系统麦克风权限'
-})
-
-// 扬声器测试：三声递增蜂鸣（点击即手势，AudioContext 必被允许运行）
-function playTestTone() {
-  const ctx = ensureLevelCtx()
-  resumeLevelCtx()
-  const t0 = ctx.currentTime + 0.05
-  for (let i = 0; i < 3; i++) {
-    const osc = ctx.createOscillator()
-    const g = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.value = 440 + i * 220
-    g.gain.setValueAtTime(0.0001, t0 + i * 0.35)
-    g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.35 + 0.03)
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.35 + 0.25)
-    osc.connect(g).connect(ctx.destination)
-    osc.start(t0 + i * 0.35)
-    osc.stop(t0 + i * 0.35 + 0.3)
-  }
-}
-
-function attachLocalMeter(stream) {
-  if (!stream || !stream.getAudioTracks().length) return
-  const ctx = ensureLevelCtx()
-  if (localSource) localSource.disconnect()
-  localSource = ctx.createMediaStreamSource(stream)
-  localAnalyser = ctx.createAnalyser()
-  localAnalyser.fftSize = 256
-  localSource.connect(localAnalyser)
-  startLevelLoop()
-}
-
-function attachRemoteMeter(peerId, stream) {
-  detachRemoteMeter(peerId)
-  if (!stream || !stream.getAudioTracks().length) return
-  const ctx = ensureLevelCtx()
-  const source = ctx.createMediaStreamSource(stream)
-  const analyser = ctx.createAnalyser()
-  analyser.fftSize = 256
-  source.connect(analyser)
-  remoteNodes[peerId] = { source, analyser }
-  startLevelLoop()
-}
-
-function detachRemoteMeter(peerId) {
-  const n = remoteNodes[peerId]
-  if (n) {
-    n.source.disconnect()
-    delete remoteNodes[peerId]
-  }
-  delete remoteLevels.value[peerId]
-}
-
-function stopLevelEngine() {
-  if (levelTimer) clearInterval(levelTimer)
-  levelTimer = null
-  localSource = null
-  localAnalyser = null
-  for (const pid of Object.keys(remoteNodes)) detachRemoteMeter(pid)
-  if (levelCtx) levelCtx.close().catch(() => {})
-  levelCtx = null
-  micLevel.value = 0
-  micPeak.value = 0
-  remoteLevels.value = {}
-}
-
-// 麦克风权限被拒后的重试
+// 麦克风故障后的重试
 async function retryMic() {
   try {
     await sfuClient.initLocalStream(false, true)
     micDenied.value = false
+    // 只清掉 mic 类提示，保留 insecure_context / media_silent 等被动提示
+    if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) {
+      connHint.value = null
+    }
     await sfuClient.publish()
     attachLocalMeter(sfuClient.localStream)
+    armMicEndedWatch()
   } catch (e) {
-    toast.warning('仍无法获取麦克风，请检查浏览器权限设置')
+    micDenied.value = true
+    if (e.diagnostic) connHint.value = e.diagnostic
+    toast.warning(e.diagnostic?.title || '无法使用麦克风')
+  }
+}
+
+// 输入设备热拔出/系统中断会结束轨道（track.stop() 不触发 ended，故切换设备不会误报）。
+// 轨道一结束人就静默了——给出可行动提示，复用 micDenied 横幅的"重试"出口，而非无声失败。
+function armMicEndedWatch() {
+  const track = sfuClient?.localStream?.getAudioTracks?.()[0]
+  if (!track) return
+  track.onended = () => {
+    connHint.value = problem(
+      'device_missing',
+      '麦克风已断开',
+      '输入设备被移除或连接中断。点"重试"重新连接，或在测试面板换一个输入设备。',
+      false
+    )
+    micDenied.value = true
   }
 }
 
@@ -1008,9 +1003,14 @@ function onKeydown(e) {
 async function toggleScreenShare() {
   if (isScreenSharing.value) {
     await stopScreenShare()
-  } else {
-    await startScreenShare()
+    return
   }
+  // 能力降级：不假设移动浏览器能主动共享（设计文档铁律 2，给出原因而非静默失败）
+  if (screenShareBlocked.value) {
+    toast.warning(screenBlockText.value)
+    return
+  }
+  await startScreenShare()
 }
 
 async function startScreenShare() {
@@ -1020,9 +1020,9 @@ async function startScreenShare() {
     // 通知其他人开始屏幕共享
     sfuClient?.broadcast('screen-share-start', {})
 
-    // 本地显示屏幕共享
+    // 本地显示屏幕共享（静音防回授；本地声音不经扬声器回放）
     if (screenVideoRef.value) {
-      screenVideoRef.value.srcObject = screenStream.value
+      attachPlayback('local-screen', screenVideoRef.value, screenStream.value, { muted: true })
     }
     currentScreenShare.value = screenStream.value
     isScreenSharing.value = true
@@ -1032,8 +1032,13 @@ async function startScreenShare() {
       stopScreenShare()
     }
   } catch (e) {
-    console.error('Screen share failed:', e)
-    toast.error('屏幕共享失败')
+    const info = mediaErrorInfo(e, 'screen')
+    if (info.canceled) {
+      toast.info(info.title) // 用户取消系统选择器不是故障
+    } else {
+      console.error('Screen share failed:', e)
+      toast.error(info.title)
+    }
   }
 }
 
@@ -1041,6 +1046,8 @@ async function stopScreenShare() {
   if (screenStream.value) {
     screenStream.value.getTracks().forEach(track => track.stop())
   }
+  detachPlayback('local-screen')
+  if (screenVideoRef.value) screenVideoRef.value.srcObject = null
   screenStream.value = null
   currentScreenShare.value = null
   isScreenSharing.value = false
@@ -1273,7 +1280,9 @@ function cleanup() {
 <style scoped>
 .mp {
   width: 100%;
-  height: 100vh;
+  height: 100vh;            /* 旧浏览器回退 */
+  height: 100dvh;           /* 动态视口：iOS 工具栏收起/展开不遮挡 */
+  height: var(--vvh, 100dvh); /* visualViewport 实测（含软键盘收缩），由 useViewport 写入 */
   display: flex;
   flex-direction: column;
   background:
@@ -1285,8 +1294,8 @@ function cleanup() {
 
 /* ---- 顶栏 ---- */
 .topbar {
-  height: 58px;
-  padding: 0 20px;
+  height: calc(58px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 20px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1344,8 +1353,10 @@ function cleanup() {
 .stage {
   flex: 1;
   position: relative;
-  padding: 18px 20px 96px; /* 底部留出控制坞悬浮空间 */
+  /* 底部留出控制坞悬浮空间 + 安全区；左右避开刘海/圆角 */
+  padding: 18px calc(20px + env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
   overflow-y: auto;
+  overscroll-behavior: contain; /* 会中滚动不触发整页下拉刷新 */
   z-index: 1;
   transition: filter 0.25s, opacity 0.25s;
 }
@@ -1468,6 +1479,12 @@ function cleanup() {
   cursor: pointer;
 }
 .banner-btn:hover { background: rgba(255, 255, 255, 0.3); }
+.banner-signal { align-items: flex-start; }
+.banner-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.banner-title { font-size: 13px; font-weight: 600; }
+.banner-detail { font-size: 12px; opacity: 0.92; }
+.banner-action { font-size: 11.5px; opacity: 0.82; line-height: 1.45; }
+.banner-signal .banner-btn { margin-left: auto; flex-shrink: 0; align-self: center; }
 
 /* ---- 空房引导卡 ---- */
 .guide {
@@ -1567,7 +1584,7 @@ function cleanup() {
 }
 .failed-title { font-size: 20px; font-weight: 600; font-family: var(--font-display); }
 .failed-sub { font-size: 13px; color: var(--text-2); }
-.failed-actions { display: flex; gap: 12px; margin-top: 14px; }
+.failed-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 14px; }
 .btn-primary {
   background: var(--signal);
   border: none;
@@ -1615,7 +1632,7 @@ function cleanup() {
 /* ---- 抽屉（参与者/转录共用） ---- */
 .drawer {
   position: fixed;
-  top: 58px; right: 0; bottom: 0;
+  top: calc(58px + env(safe-area-inset-top, 0px)); right: 0; bottom: 0;
   width: 300px;
   background: var(--ink-2);
   border-left: 1px solid var(--line);
@@ -1626,6 +1643,8 @@ function cleanup() {
   flex-direction: column;
 }
 .drawer.open { transform: translateX(0); }
+/* 下拉把手：桌面侧栏形态隐藏，≤1199 bottom-sheet 形态显示（见响应式块） */
+.drawer-grip { display: none; }
 .drawer-head {
   display: flex;
   align-items: center;
@@ -1686,11 +1705,12 @@ function cleanup() {
 /* ---- 控制坞 ---- */
 .dock-wrap {
   position: fixed;
-  left: 0; right: 0; bottom: 22px;
+  left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   display: flex;
   justify-content: center;
   z-index: 30;
   pointer-events: none;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 .dock {
   pointer-events: auto;
@@ -1718,6 +1738,8 @@ function cleanup() {
 .dock-btn.off { background: var(--signal); color: #fff; }
 .dock-btn.warn { background: var(--amber); color: #1a1405; }
 .dock-btn.on { background: var(--signal-soft); color: var(--signal); border: 1px solid var(--signal); }
+.dock-btn.blocked { opacity: 0.45; }
+.dock-btn.blocked:hover { transform: none; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 .leave-btn {
   border: 1px solid var(--signal);
@@ -1749,6 +1771,9 @@ function cleanup() {
     radial-gradient(1100px 520px at 78% -12%, rgba(37, 99, 235, 0.08), transparent 60%),
     var(--ink-1);
   padding: 20px;
+  /* 软键盘弹起时把密码卡上移，输入框不被键盘盖住（--kbd 由 useViewport 实测） */
+  padding-bottom: calc(20px + var(--kbd, 0px));
+  transition: padding-bottom 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gate-card {
   width: 360px;
@@ -1806,7 +1831,7 @@ function cleanup() {
   border-radius: var(--radius-s);
   color: var(--text-1);
   padding: 13px 15px;
-  font-size: 15px;
+  font-size: 16px; /* ≥16px：防 iOS Safari 聚焦自动放大 */
   font-family: var(--font-body);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -1869,62 +1894,78 @@ function cleanup() {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---- 设备测试面板 ---- */
-.test-sec { padding: 16px 18px; border-bottom: 1px solid var(--line-soft); }
-.test-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; letter-spacing: 0.04em; }
-.meter.big { height: 10px; border-radius: 5px; }
-.test-status { margin: 10px 0 6px; font-size: 12.5px; color: var(--amber); }
-.test-status.ok { color: var(--green); }
-.test-diag { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); margin: 0; word-break: break-all; }
-.dev-select {
-  width: 100%;
-  margin-bottom: 12px;
-  background: var(--ink-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  color: var(--text-1);
-  padding: 9px 11px;
-  font-size: 13px;
-  font-family: var(--font-body);
-  outline: none;
-  cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.dev-select:focus { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
-.test-hint { font-size: 12px; color: var(--text-3); margin: 0 0 10px; }
-.test-btn {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  padding: 10px 0;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: var(--font-body);
-  color: var(--text-2);
-  background: transparent;
-  cursor: pointer;
-  transition: color 0.2s, border-color 0.2s;
-}
-.test-btn:hover { color: var(--text-1); border-color: var(--text-3); }
-
-/* 设计文档 §6：<1200 抽屉改底部上拉；<768 坞按钮 42px、房号 chip 只留 Mono 值 */
+/* ---- 响应式（设计文档 §6）：<1200 抽屉底部上拉；<768 真机移动布局 ---- */
 @media (max-width: 1199px) {
   .drawer {
     top: auto; left: 0; right: 0; bottom: 0;
     width: 100%;
-    height: min(46vh, 420px);
+    height: min(50dvh, 420px);
     border-left: none;
     border-top: 1px solid var(--line);
     border-radius: var(--radius-m) var(--radius-m) 0 0;
     transform: translateY(100%);
     transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .drawer.open { transform: translateY(0); }
+  /* 抽屉为贴底全宽形态，控制坞（z-index 30）浮在其底部之上；
+     列表预留坞高度，末尾内容（诊断复制按钮/最后一位参与者）可滚到坞上方，不被遮挡 */
+  .drawer-list { padding-bottom: 96px; }
+  .drawer-grip {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 30px;
+    touch-action: none; /* 拖把手时不触发页面滚动/下拉刷新 */
+    cursor: grab;
+  }
+  .drawer-grip::before {
+    content: "";
+    width: 40px; height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .drawer-grip:active { cursor: grabbing; }
 }
 
 @media (max-width: 768px) {
-  .dock { gap: 6px; padding: 8px 10px; }
-  .dock-btn { width: 42px; height: 42px; }
+  /* 顶栏：房名让位给会议号 chip，文本按钮收紧，避免 375px 横向溢出 */
+  .topbar { padding-left: 12px; padding-right: 12px; }
+  .room-name { display: none; }
   .room-chip .rc-label { display: none; }
+  .tb-left { gap: 8px; }
+  .tb-right { gap: 6px; }
+  .text-btn { padding: 6px 9px; font-size: 12px; }
+
+  /* 控制坞：贴底全宽，触控目标 ≥44px；转录入口收进抽屉 Tab（参与者→转录），避免坞溢出 */
+  .dock-wrap { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px; padding: 0; }
+  .dock { width: 100%; max-width: 100%; justify-content: center; gap: 6px; padding: 8px 10px; }
+  .dock-btn { width: 44px; height: 44px; }
+  .dock-btn.transcription-dock { display: none; }
+  .dock-sep { margin: 0 2px; height: 24px; }
+  .leave-btn { padding: 11px 14px; font-size: 13px; }
+
+  .stage { padding: 12px 12px calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .guide { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); padding: 18px 22px 14px; }
+  .grid { gap: 10px; }
+  .avatar { width: 60px; height: 60px; font-size: 24px; }
+}
+
+/* 极窄屏（≤380，如 320px 设备）：再收紧坞间距与离开/结束按钮，保证不溢出 */
+@media (max-width: 380px) {
+  .dock { gap: 4px; padding: 8px 8px; }
+  .leave-btn { padding: 11px 10px; font-size: 12px; }
+  .text-btn { padding: 6px 7px; font-size: 11.5px; }
+}
+
+/* 横屏手机（高度受限）：压缩顶栏/舞台留白/引导卡，磁贴优先可见 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar { height: calc(46px + env(safe-area-inset-top, 0px)); }
+  .stage { padding-top: 10px; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .dock-wrap { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .dock { padding: 6px 10px; }
+  .guide { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 14px 20px 12px; }
+  .drawer { height: min(72dvh, 320px); }
 }
 </style>

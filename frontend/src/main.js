@@ -22,6 +22,7 @@ import './styles/global.css'
 import App from './App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
+import { initPwa } from '@/utils/pwa'
 
 const app = createApp(App)
 
@@ -37,5 +38,7 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(router)
 useAuthStore().initAuth()
+
+initPwa()
 
 app.mount('#app')
