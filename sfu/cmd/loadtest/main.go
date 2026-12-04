@@ -5,8 +5,10 @@
 // server-initiated renegotiation offers and trickle ICE. Each client receives
 // every other client's track. Measurement starts only after a full
 // subscription mesh is established (every client got at least one packet from
-// every other client), so startup transients do not pollute the delivery
-// rate. Metrics: per-client / per-publisher packet counts, delivery rate,
+// every other client). The delivery rate counts a packet only when its RTP
+// sequence was sent inside the window, once. Packets still in flight from
+// before the window, and duplicates, are reported separately and are not the
+// success rate. Metrics: per-client / per-publisher packet counts, delivery rate,
 // receive-side jitter (RMS deviation from the 20 ms packet interval, sampled
 // on a few clients) and, in in-process mode, goroutine counts as a coarse
 // leak check.
@@ -133,11 +135,21 @@ type client struct {
 
 	// measurement-window counters
 	sent      atomic.Int64
-	recv      atomic.Int64
+	recv      atomic.Int64 // distinct in-window packets
 	recvBytes atomic.Int64
+	preWindow atomic.Int64 // arrived during the window but sent before it
+	dupes     atomic.Int64
+
+	sendMu      sync.Mutex
+	windowLo    uint16
+	windowHi    uint16
+	inWindowSet bool
+
+	peers map[string]*client // publisher stream id -> client, set before the window
 
 	pubsMu sync.Mutex
-	pubs   map[string]int64 // publisher stream id -> packets received in window
+	pubs   map[string]int64               // publisher stream id -> distinct in-window packets
+	seen   map[string]map[uint16]struct{} // publisher -> sequences already counted
 
 	firstPktMu sync.Mutex
 	firstPkt   map[string]bool // publisher stream id -> >=1 packet ever received
@@ -188,6 +200,7 @@ func newClient(wsBase, room, name, secret string, idx int, measuring *atomic.Boo
 		done:      make(chan struct{}),
 		stopPub:   make(chan struct{}),
 		pubs:      make(map[string]int64),
+		seen:      make(map[string]map[uint16]struct{}),
 		firstPkt:  make(map[string]bool),
 		joined:    make(chan struct{}),
 		jitter:    newJitterSampler(),
@@ -379,12 +392,45 @@ func (c *client) publishLoop() {
 			},
 			Payload: make([]byte, payloadBytes),
 		}
+		this := seq
 		seq++
 		ts += payloadBytes
-		if err := c.track.WriteRTP(pkt); err == nil && c.measuring.Load() {
-			c.sent.Add(1)
+		// Publish the sequence bound before WriteRTP. In-process forwarding can
+		// deliver the packet before WriteRTP returns; the receiver would otherwise
+		// see a sequence that is not in the window yet and drop it.
+		if c.armWindow(this) {
+			if err := c.track.WriteRTP(pkt); err == nil {
+				c.sent.Add(1)
+			}
+			continue
 		}
+		_ = c.track.WriteRTP(pkt)
 	}
+}
+
+// armWindow includes seq in the measurement window when the window is open.
+// The sequence is visible to receivers before the packet is written.
+func (c *client) armWindow(seq uint16) bool {
+	if !c.measuring.Load() {
+		return false
+	}
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if !c.measuring.Load() {
+		return false
+	}
+	if !c.inWindowSet {
+		c.windowLo = seq
+		c.inWindowSet = true
+	}
+	c.windowHi = seq
+	return true
+}
+
+func (c *client) seqAccepted(seq uint16) bool {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	return seqInWindow(c.inWindowSet, c.windowLo, c.windowHi, seq)
 }
 
 // readTrack counts packets/bytes per publisher and feeds the jitter sampler.
@@ -402,11 +448,25 @@ func (c *client) readTrack(track *webrtc.TrackRemote) {
 		if !c.measuring.Load() {
 			continue
 		}
-		c.recv.Add(1)
-		c.recvBytes.Add(int64(len(pkt.Payload)))
+		pubClient := c.peers[pub]
+		if pubClient == nil || !pubClient.seqAccepted(pkt.SequenceNumber) {
+			c.preWindow.Add(1)
+			continue
+		}
 		c.pubsMu.Lock()
+		if c.seen[pub] == nil {
+			c.seen[pub] = make(map[uint16]struct{})
+		}
+		if _, dup := c.seen[pub][pkt.SequenceNumber]; dup {
+			c.dupes.Add(1)
+			c.pubsMu.Unlock()
+			continue
+		}
+		c.seen[pub][pkt.SequenceNumber] = struct{}{}
 		c.pubs[pub]++
 		c.pubsMu.Unlock()
+		c.recv.Add(1)
+		c.recvBytes.Add(int64(len(pkt.Payload)))
 		c.jitter.add(pub, time.Now())
 	}
 }
@@ -415,8 +475,16 @@ func (c *client) resetWindow() {
 	c.sent.Store(0)
 	c.recv.Store(0)
 	c.recvBytes.Store(0)
+	c.preWindow.Store(0)
+	c.dupes.Store(0)
+	c.sendMu.Lock()
+	c.inWindowSet = false
+	c.windowLo = 0
+	c.windowHi = 0
+	c.sendMu.Unlock()
 	c.pubsMu.Lock()
 	c.pubs = make(map[string]int64)
+	c.seen = make(map[string]map[uint16]struct{})
 	c.pubsMu.Unlock()
 	c.jitter.reset()
 }
@@ -581,8 +649,13 @@ func main() {
 	gorSteady := runtime.NumGoroutine()
 
 	// --- measurement window ---
+	peers := make(map[string]*client, len(active))
+	for _, c := range active {
+		peers[c.id] = c
+	}
 	for _, c := range active {
 		c.resetWindow()
+		c.peers = peers
 	}
 	measuring.Store(true)
 	fmt.Printf("[measure] window open, running %.1fs...\n", *dur)
@@ -619,12 +692,9 @@ func main() {
 	fmt.Println("\n--- per-client ------------------------------------------------")
 	fmt.Printf("%-8s %8s %8s %9s %10s %12s\n", "client", "sent", "recv", "expected", "delivery%", "recv_bytes")
 	for _, r := range rows {
-		rate := 0.0
-		if r.expected > 0 {
-			rate = 100 * float64(r.c.recv.Load()) / float64(r.expected)
-		}
-		fmt.Printf("%-8s %8d %8d %9d %9.2f%% %12d\n",
-			r.c.name, r.c.sent.Load(), r.c.recv.Load(), r.expected, rate, r.c.recvBytes.Load())
+		fmt.Printf("%-8s %8d %8d %9d %10s %12d\n",
+			r.c.name, r.c.sent.Load(), r.c.recv.Load(), r.expected,
+			formatDelivery(r.c.recv.Load(), r.expected), r.c.recvBytes.Load())
 	}
 
 	fmt.Println("\n--- per-publisher ---------------------------------------------")
@@ -644,11 +714,7 @@ func main() {
 			}
 			c.firstPktMu.Unlock()
 		}
-		rate := 0.0
-		if expected > 0 {
-			rate = 100 * float64(delivered) / float64(expected)
-		}
-		fmt.Printf("%-22s %8d %10d %9d %9.2f%%\n", p.name+"("+p.id+")", p.sent.Load(), delivered, expected, rate)
+		fmt.Printf("%-22s %8d %10d %9d %10s\n", p.name+"("+p.id+")", p.sent.Load(), delivered, expected, formatDelivery(delivered, expected))
 	}
 
 	// Jitter over the first few active clients.
@@ -667,9 +733,11 @@ func main() {
 		jTracks += t
 	}
 
-	delivery := 0.0
-	if totalExpected > 0 {
-		delivery = 100 * float64(totalRecv) / float64(totalExpected)
+	delivery, deliveryBounded := deliveryRate(totalRecv, totalExpected)
+	var preWindow, dupes int64
+	for _, c := range active {
+		preWindow += c.preWindow.Load()
+		dupes += c.dupes.Load()
 	}
 
 	var serverErrTotal int64
@@ -696,9 +764,16 @@ func main() {
 	fmt.Printf("measurement window: %.1fs\n", *dur)
 	fmt.Printf("subscription mesh:  %d/%d pairs (complete: %v)\n", established, totalPairs, meshComplete)
 	fmt.Printf("total sent:         %d\n", totalSent)
-	fmt.Printf("total recv:         %d\n", totalRecv)
+	fmt.Printf("total recv:         %d (distinct RTP sequences sent inside the window)\n", totalRecv)
 	fmt.Printf("total expected:     %d (= sum over pairs of publisher sent)\n", totalExpected)
-	fmt.Printf("delivery rate:      %.2f%%\n", delivery)
+	fmt.Printf("excluded pre-window:%d\n", preWindow)
+	fmt.Printf("excluded duplicates:%d\n", dupes)
+	if deliveryBounded {
+		fmt.Printf("delivery rate:      %.2f%%\n", delivery)
+	} else {
+		fmt.Printf("delivery rate:      not a success rate (distinct recv %d, sent %d, raw %.2f%%)\n",
+			totalRecv, totalExpected, delivery)
+	}
 	fmt.Printf("total recv bytes:   %d\n", totalBytes)
 	fmt.Printf("jitter RMS vs 20ms: mean=%.3fms max=%.3fms (sampled %d clients, %d tracks, %d intervals)\n",
 		jMean, jMax, min(jitterSampleN, len(active)), jTracks, jSamples)
@@ -707,13 +782,21 @@ func main() {
 		fmt.Printf("goroutines:         baseline=%d steady=%d final=%d\n", gorBaseline, gorSteady, gorFinal)
 	}
 
-	pass := failed == 0 && meshComplete && delivery >= 99.0
+	pass := failed == 0 && meshComplete && deliveryBounded && delivery >= 99.0 && delivery <= 100.0
 	if pass {
-		fmt.Println("result:             PASS (delivery >= 99%)")
+		fmt.Println("result:             PASS (in-window delivery >= 99% and <= 100%)")
 	} else {
 		fmt.Println("result:             FAIL (see counters above)")
 		os.Exit(1)
 	}
+}
+
+func formatDelivery(distinct, sent int64) string {
+	rate, ok := deliveryRate(distinct, sent)
+	if !ok {
+		return fmt.Sprintf("raw %.2f%%", rate)
+	}
+	return fmt.Sprintf("%.2f%%", rate)
 }
 
 func min(a, b int) int {
