@@ -58,7 +58,7 @@ Use the ports in the collaboration README. Do not stop the processes on 8080, 71
 
 The principal branch has integrated `feat/deployment-ci` (`7e6ca52`) and still has the simulcast extmap fix (`9328ddc`). The integration merge is `cb07c34ec3b5c239f20b8e61734bca6e73d5fe76`. `main` is still `860bf22`. Do not merge `feat/cross-platform` into the principal branch yet. Finish on your own branch, then hand back one commit for the principal session to integrate.
 
-The code you need is merge `cb07c34ec3b5c239f20b8e61734bca6e73d5fe76`. The baseline to merge is the commit that added this section, subject `docs(collab): close SchemaPatch catalog requests`. It contains that merge. Later media commits on the principal branch are not part of your baseline. From `~/Desktop/Flow-worktrees/cross-platform`:
+Checkpoint: `0a6efd181556190aa3402686d7793cd3ab8dd384` (`docs(collab): close SchemaPatch catalog requests`). It contains merge `cb07c34ec3b5c239f20b8e61734bca6e73d5fe76`. Later media commits on the principal branch are not part of your baseline. From `~/Desktop/Flow-worktrees/cross-platform`:
 
 ```
 git merge cb07c34ec3b5c239f20b8e61734bca6e73d5fe76
