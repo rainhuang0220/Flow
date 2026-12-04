@@ -11,23 +11,34 @@
 const fs = require("fs");
 const path = require("path");
 const X = path.resolve(__dirname, "..");
-const { chromium } = require(path.join(X, "node_modules/playwright-core"));
 const { launchChromium, AUDIO_SHIM, seedAuth } = require(path.join(X, "lib/page"));
+const { ensureBackend, startStack, startPreview, BASE, PREVIEW, SFU_PORT, log } = require(path.join(X, "lib/stack"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
-const PREVIEW = "http://localhost:4173";
-const DEV = "http://localhost:3000";
+const DEV = BASE;
 const DIST_SW = path.join(X, "../../dist/sw.js");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = {};
 function check(name, ok, detail) { results[name] = ok; console.error(`${ok ? "PASS" : "FAIL"} ${name}${detail ? " :: " + detail : ""}`); }
+async function stackUp() {
+  try {
+    const a = await fetch(`http://localhost:${SFU_PORT}/health`, { signal: AbortSignal.timeout(2000) });
+    const b = await fetch(BASE + "/", { signal: AbortSignal.timeout(2000) });
+    return a.ok && (b.ok || b.status === 404);
+  } catch (_) { return false; }
+}
 
 async function main() {
-  const wd = setTimeout(() => { console.error("WATCHDOG 120s"); console.log(JSON.stringify(results)); process.exit(2); }, 120000); wd.unref?.();
-  const originalSw = fs.readFileSync(DIST_SW, "utf8");
-  const host = await makeUser("pwa-host");
-  const roomId = await makeRoom(host.token, "pwa gate");
-  const browser = await launchChromium();
+  const wd = setTimeout(() => { console.error("WATCHDOG 180s"); console.log(JSON.stringify(results)); process.exit(2); }, 180000); wd.unref?.();
+  let stackCleanup = () => {}, previewCleanup = () => {}, browser = null, originalSw = null;
   try {
+    await ensureBackend();
+    if (await stackUp()) log("reusing running SFU+vite");
+    else ({ cleanup: stackCleanup } = await startStack());
+    ({ cleanup: previewCleanup } = await startPreview()); // vite build → dist，再起 preview :4173
+    originalSw = fs.readFileSync(DIST_SW, "utf8");
+    const host = await makeUser("pwa-host");
+    const roomId = await makeRoom(host.token, "pwa gate");
+    browser = await launchChromium();
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.addInitScript(AUDIO_SHIM);
     const page = await ctx.newPage();
@@ -159,9 +170,11 @@ async function main() {
     console.log(allOk ? "PWA_PASS" : "PWA_FAIL");
     if (!allOk) process.exitCode = 1;
   } finally {
-    fs.writeFileSync(DIST_SW, originalSw); // restore dist sw.js
+    if (originalSw != null) { try { fs.writeFileSync(DIST_SW, originalSw); } catch (_) {} } // restore dist sw.js
     clearTimeout(wd);
-    await Promise.race([browser.close(), sleep(5000)]);
+    if (browser) await Promise.race([browser.close(), sleep(5000)]);
+    previewCleanup();
+    stackCleanup();
   }
 }
 main().catch((e) => { console.error("ERR", e.message); process.exit(1); });

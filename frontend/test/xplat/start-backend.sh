@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# 启动 cross-platform 会话的隔离 Spring：127.0.0.1:8180，库 flow_cross_platform。
+# 只起 Spring（自己的进程）。不启动/停止 MySQL，不触碰其他会话或别的项目（如 FireGuard:18080）。
+# 端口被占时退出并报告，绝不杀死占用者。SFU(:7200)+vite(:3100) 由 lib/stack.js 负责。
+set -euo pipefail
+cd "$(dirname "$0")/../../.."   # 仓库根
+if [[ -f .env.local ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env.local
+  set +a
+fi
+: "${DB_PASSWORD:?set DB_PASSWORD in .env.local}"
+: "${JWT_SECRET:?set JWT_SECRET in .env.local}"
+: "${FLOW_ADMISSION_SECRET:?set FLOW_ADMISSION_SECRET in .env.local}"
+: "${FLOW_INTERNAL_TOKEN:?set FLOW_INTERNAL_TOKEN in .env.local}"
+
+export SERVER_PORT="${SERVER_PORT:-8180}"
+export SFU_BASE_URL="${SFU_BASE_URL:-http://127.0.0.1:7200}"
+export FLOW_CORS_ORIGINS="${FLOW_CORS_ORIGINS:-http://localhost:3100,http://127.0.0.1:3100}"
+# 强制隔离库，避免误连主工程的 flow_capstone（application.yml 默认值）
+export SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL:-jdbc:mysql://127.0.0.1:${DB_PORT:-3306}/flow_cross_platform?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}"
+
+if lsof -tnP -iTCP:"${SERVER_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "✗ :${SERVER_PORT} 已被占用。本会话不杀死任意监听者——请确认归属并释放后重试。" >&2
+  exit 1
+fi
+
+echo "▶ Spring http://127.0.0.1:${SERVER_PORT}  (db flow_cross_platform)"
+cd backend
+exec mvn -q spring-boot:run

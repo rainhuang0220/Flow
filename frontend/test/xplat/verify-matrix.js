@@ -6,7 +6,7 @@
  * --full：追加 Chromium 专项门禁（触控批注 / 诊断 / PWA / 离开 / 重连 /
  *       共享音频 / 共享停止定格 / 自动播放拦截 / 设备切换）。
  *
- * 栈只起一次，各 probe 复用 :7100/:3000（backend :8080 需已启动）。
+ * 栈只起一次，各 probe 复用 :7200/:3100（隔离 backend :8180 需已启动，见 start-backend.sh）。
  * 证据：evidence/matrix.json（逐格 pass/exit/token/耗时/输出尾）。exit 0 = 全过。
  *
  * 诚实边界：webkit 为 playwright 的 WebKit 引擎构建（非实体 Safari/iOS）。

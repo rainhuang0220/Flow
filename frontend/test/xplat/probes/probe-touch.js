@@ -4,7 +4,7 @@
  * WebRTC/SFU/renegotiation stay real). Audio shim from lib/page.js. */
 const path = require("path");
 const X = path.resolve(__dirname, "..");
-const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
+const { ensureBackend, startStack, BASE, BACKEND, SFU_PORT, log } = require(path.join(X, "lib/stack"));
 const { launchChromium, newPage, joinViaUI, clickButton } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 
@@ -36,7 +36,7 @@ async function main() {
   const deadline = Date.now() + 90000;
   let up = false;
   while (Date.now() < deadline) {
-    try { const r = await fetch("http://localhost:8080/api/health", { signal: AbortSignal.timeout(2000) }); if (r.ok) { up = true; break; } } catch (_) {}
+    try { const r = await fetch(BACKEND + "/api/health", { signal: AbortSignal.timeout(2000) }); if (r.ok) { up = true; break; } } catch (_) {}
     await sleep(1500);
   }
   if (!up) throw new Error("backend did not boot in 90s");

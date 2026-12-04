@@ -1,17 +1,19 @@
 /**
  * e2e 共享助手：登录前置链路（设计文档 §1 决策）下的测试基建。
- * - 后端必须在跑（8080），否则明确报错退出（不静默降级）
+ * - 后端必须在跑（默认 8080），否则明确报错退出（不静默降级）
  * - makeUser 走真实 register/login API；seedAuth 在页面脚本前种 localStorage
  * - makeRoom 走真实创建接口，返回 roomId
+ * 端口可用 XPLAT_BACKEND_URL 覆盖：xplat 会话栈（lib/stack.js）会注入自己的隔离端口，
+ * 主工程 e2e 不设此变量时仍默认 8080，互不影响。
  */
-const BACKEND = "http://localhost:8080";
+const BACKEND = process.env.XPLAT_BACKEND_URL || "http://localhost:8080";
 
 async function ensureBackend() {
   try {
     const r = await fetch(BACKEND + "/api/health", { signal: AbortSignal.timeout(3000) });
     if (r.ok) return;
   } catch (_) {}
-  console.error("[e2e] backend 未就绪：请先启动 Spring（数据库是 flow_capstone，不是 sql/init.sql 里的 txhy_meeting）");
+  console.error(`[e2e] backend 未就绪 (${BACKEND})：请先启动对应 Spring 后端（主工程默认库 flow_capstone；xplat 隔离会话见 frontend/test/xplat/start-backend.sh）。`);
   process.exit(3);
 }
 

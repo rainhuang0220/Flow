@@ -2,7 +2,7 @@
  * 媒体门禁：两真实用户 host 建房 → 双方 HomePage 加入 → 断言双端 PC connected
  * 且 inbound-rtp 音频字节增长、outbound>0。真实 WebRTC/SFU；音频采集用 shim（见 lib/page.js）。
  *
- * 用法: node verify-media.js [--reuse]   (--reuse 复用已在跑的 :7100/:3000)
+ * 用法: node verify-media.js [--reuse]   (--reuse 复用已在跑的 :7200/:3100)
  * 证据: evidence/media.json   exit 0 = 通过
  */
 const fs = require("fs");
