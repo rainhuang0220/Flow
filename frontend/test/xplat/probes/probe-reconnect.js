@@ -34,14 +34,19 @@ async function main() {
     await a.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000 });
     await sleep(800);
 
-    // Force failed state on A: no auto-retry budget, then drop the socket (accidental close).
+    // Force the auto-retry-exhausted failed state on A, then drop the socket (accidental close).
+    // attempts=max=1 → scheduleReconnect immediately calls onReconnectFailed (failed UI), while
+    // keeping _reconnectAttempts>0 so the merged connect() re-issues a fresh admission ticket on
+    // manual recovery. (max=0 left attempts=0 — a state real retry never produces — so connect()
+    // skipped refreshTicket and reused the consumed one-time ticket, which Spring rejects.)
     await a.evaluate(() => {
       window.__noReload = true;
-      window.__sfu._maxReconnectAttempts = 0;
+      window.__sfu._maxReconnectAttempts = 1;
+      window.__sfu._reconnectAttempts = 1;
       window.__sfu._intentionalClose = false;
       window.__sfu.ws.close();
     });
-    await a.waitForFunction(() => [...document.querySelectorAll(".failed-title")].some((e) => e.textContent.includes("连接已断开")), { timeout: 10000 });
+    await a.waitForFunction(() => [...document.querySelectorAll(".failed-title")].some((e) => e.textContent.includes("信令重连没有成功")), { timeout: 10000 });
     const failedShown = await a.evaluate(() => !!document.querySelector(".failed"));
     console.error("[A failed UI]", failedShown);
 

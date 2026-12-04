@@ -122,8 +122,8 @@ async function joinViaUI(page, roomId, { connectedTimeout = 25000 } = {}) {
     el.dispatchEvent(new Event("input", { bubbles: true }));
   }, roomId);
   await clickButton(page, "加入会议", ".actions");
-  await page.waitForFunction(() => location.pathname.startsWith("/meeting/"), { timeout: 20000, polling: 300 });
-  await page.waitForFunction(() => window.__sfu?.pc?.connectionState === "connected", { timeout: connectedTimeout, polling: 300 });
+  await page.waitForFunction(() => location.pathname.startsWith("/meeting/"), null, { timeout: 20000, polling: 300 });
+  await page.waitForFunction(() => window.__sfu?.pc?.connectionState === "connected", null, { timeout: connectedTimeout, polling: 300 });
 }
 
 async function sampleInbound(page) {
