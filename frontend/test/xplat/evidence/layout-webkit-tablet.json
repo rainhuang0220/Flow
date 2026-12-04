@@ -4,10 +4,10 @@
   "viewport": "820x1180",
   "mobile": false,
   "touch": true,
-  "room": "208814602",
+  "room": "003602657",
   "joined": {
     "onair": true,
-    "roomChip": "208 814 602",
+    "roomChip": "003 602 657",
     "conn": "connected"
   },
   "overflow": {
@@ -31,12 +31,6 @@
         "w": 46,
         "h": 46,
         "label": "屏幕共享",
-        "visible": true
-      },
-      {
-        "w": 46,
-        "h": 46,
-        "label": "会议转录",
         "visible": true
       }
     ]

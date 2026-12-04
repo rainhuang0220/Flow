@@ -2,28 +2,28 @@
   "kind": "webkit-media-gate",
   "engine": "webkit",
   "audioCapture": "webaudio-shim (prototype-level, gesture-resumed)",
-  "room": "517235530",
+  "room": "354068452",
   "a0": {
     "state": "connected",
-    "audioIn": 0,
-    "out": 3363
+    "audioIn": 613,
+    "out": 4391
   },
   "a1": {
     "state": "connected",
-    "audioIn": 12260,
-    "out": 15594
+    "audioIn": 12926,
+    "out": 16541
   },
   "b0": {
     "state": "connected",
-    "audioIn": 162,
-    "out": 168
+    "audioIn": 729,
+    "out": 794
   },
   "b1": {
     "state": "connected",
-    "audioIn": 12312,
-    "out": 12435
+    "audioIn": 12879,
+    "out": 13031
   },
   "audibleA": true,
   "audibleB": true,
-  "at": "2026-12-04T10:20:53.074Z"
+  "at": "2026-12-04T14:38:08.324Z"
 }

@@ -1,7 +1,7 @@
 {
   "kind": "xplat-matrix",
   "full": true,
-  "at": "2026-12-04T10:22:50.319Z",
+  "at": "2026-12-04T14:40:12.270Z",
   "total": 20,
   "passed": 20,
   "failed": 0,
@@ -21,8 +21,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7691,
-      "tail": "[xplat] 10:19:41 reusing (chromium-desktop) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=300 scrollW=1280/1280 | LAYOUT_PASS"
+      "ms": 9330,
+      "tail": "[xplat] 14:36:52 reusing (chromium-desktop) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=300 scrollW=1280/1280 | LAYOUT_PASS"
     },
     {
       "name": "layout/chromium-mobile",
@@ -40,8 +40,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7579,
-      "tail": "[xplat] 10:19:49 reusing (chromium-mobile) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=390 scrollW=390/390 | LAYOUT_PASS"
+      "ms": 8178,
+      "tail": "[xplat] 14:37:01 reusing (chromium-mobile) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=390 scrollW=390/390 | LAYOUT_PASS"
     },
     {
       "name": "layout/chromium-tablet",
@@ -59,8 +59,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7761,
-      "tail": "[xplat] 10:19:57 reusing (chromium-tablet) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=820 scrollW=820/820 | LAYOUT_PASS"
+      "ms": 8046,
+      "tail": "[xplat] 14:37:09 reusing (chromium-tablet) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=820 scrollW=820/820 | LAYOUT_PASS"
     },
     {
       "name": "layout/chromium-landscape",
@@ -78,8 +78,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7703,
-      "tail": "[xplat] 10:20:04 reusing (chromium-landscape) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=844 scrollW=844/844 | LAYOUT_PASS"
+      "ms": 8072,
+      "tail": "[xplat] 14:37:17 reusing (chromium-landscape) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=844 scrollW=844/844 | LAYOUT_PASS"
     },
     {
       "name": "layout/webkit-desktop",
@@ -96,8 +96,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7600,
-      "tail": "[xplat] 10:20:12 reusing (webkit-desktop) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=300 scrollW=1280/1280 | LAYOUT_PASS"
+      "ms": 7892,
+      "tail": "[xplat] 14:37:25 reusing (webkit-desktop) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=300 scrollW=1280/1280 | LAYOUT_PASS"
     },
     {
       "name": "layout/webkit-mobile",
@@ -115,8 +115,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7343,
-      "tail": "[xplat] 10:20:20 reusing (webkit-mobile) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=390 scrollW=390/390 | LAYOUT_PASS"
+      "ms": 7550,
+      "tail": "[xplat] 14:37:33 reusing (webkit-mobile) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=390 scrollW=390/390 | LAYOUT_PASS"
     },
     {
       "name": "layout/webkit-tablet",
@@ -134,8 +134,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7292,
-      "tail": "[xplat] 10:20:27 reusing (webkit-tablet) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=820 scrollW=820/820 | LAYOUT_PASS"
+      "ms": 7589,
+      "tail": "[xplat] 14:37:40 reusing (webkit-tablet) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=820 scrollW=820/820 | LAYOUT_PASS"
     },
     {
       "name": "layout/webkit-landscape",
@@ -153,8 +153,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 7275,
-      "tail": "[xplat] 10:20:34 reusing (webkit-landscape) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=3 drawerW=844 scrollW=844/844 | LAYOUT_PASS"
+      "ms": 7556,
+      "tail": "[xplat] 14:37:48 reusing (webkit-landscape) | {\"joined\":true,\"noOverflow\":true,\"dockVisible\":true,\"dockTouch\":true,\"drawerOpen\":true,\"stage\":true,\"drawerClosed\":true,\"noErrors\":true} dockVisible=2 drawerW=844 scrollW=844/844 | LAYOUT_PASS"
     },
     {
       "name": "media/chromium",
@@ -168,8 +168,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 6038,
-      "tail": "[xplat] 10:20:41 room=596563590 host=xm-host-apxl | [xplat] 10:20:43 A connected | [xplat] 10:20:44 B connected | [xplat] 10:20:47 PASS A audioIn 76->12276, B 162->12312, audible A=true B=true"
+      "ms": 6499,
+      "tail": "[xplat] 14:37:56 room=100641281 host=xm-host-ip1o | [xplat] 14:37:58 A connected | [xplat] 14:37:59 B connected | [xplat] 14:38:02 PASS A audioIn 834->13066, B 972->13122, audible A=true B=true"
     },
     {
       "name": "media/webkit",
@@ -181,8 +181,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 5496,
-      "tail": "[xplat] 10:20:48 room=517235530 | [xplat] 10:20:49 A connected | [xplat] 10:20:50 B connected | [xplat] 10:20:53 PASS A audioIn 0->12260 out=15594, B 162->12312 out=12435, audible A=true B=true"
+      "ms": 6133,
+      "tail": "[xplat] 14:38:03 room=354068452 | [xplat] 14:38:04 A connected | [xplat] 14:38:05 B connected | [xplat] 14:38:08 PASS A audioIn 613->12926 out=16541, B 729->12879 out=13031, audible A=true B=true"
     },
     {
       "name": "gate/touch",
@@ -194,7 +194,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 10063,
+      "ms": 10208,
       "tail": "  ], |   \"pageerrors\": [] | } | TOUCH_PASS"
     },
     {
@@ -207,8 +207,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 11898,
-      "tail": "  \"clipboard\": \"Flow 连接诊断 · 2026-12-04T10:21:09.554Z\\n房间 068344192\\n状态 已连接\\n通路 局域网直连 · UDP\\n往返时延 1 ms\\n丢包 0.0%\\n抖动 2 ms\\n音频下行 32 kbps · OPUS\\n质量 良好\", |   \"toastText\": true | } | DIAG_PANEL_PASS"
+      "ms": 12447,
+      "tail": "  \"clipboard\": \"Flow 连接诊断 · 2026-12-04T14:38:25.482Z\\n房间 342771413\\n状态 已连接\\n通路 局域网直连 · UDP\\n往返时延 0 ms\\n丢包 0.0%\\n抖动 2 ms\\n音频下行 32 kbps · OPUS\\n质量 良好\", |   \"toastText\": true | } | DIAG_PANEL_PASS"
     },
     {
       "name": "gate/diag-mobile",
@@ -220,7 +220,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 11305,
+      "ms": 11800,
       "tail": "    \"innerH\": 844 |   } | } | DIAG_MOBILE_PASS"
     },
     {
@@ -233,7 +233,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 17353,
+      "ms": 19707,
       "tail": "  \"ios-install-hint\": true, |   \"no-page-errors\": true | } | PWA_PASS"
     },
     {
@@ -246,8 +246,8 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 9689,
-      "tail": "  \"bodyPid\": 181, |   \"authOk\": true | } | LEAVE_PASS"
+      "ms": 10166,
+      "tail": "  \"bodyPid\": 90, |   \"authOk\": true | } | LEAVE_PASS"
     },
     {
       "name": "gate/reconnect",
@@ -259,7 +259,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 9691,
+      "ms": 10165,
       "tail": "  }, |   \"bSees\": 1 | } | RECONNECT_PASS"
     },
     {
@@ -272,7 +272,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 12169,
+      "ms": 12721,
       "tail": "    ] |   } | } | SHARE_AUDIO_PASS"
     },
     {
@@ -285,7 +285,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 15650,
+      "ms": 16551,
       "tail": "  \"lateSeesVideo\": true, |   \"ok\": true | } | SHARE_STOP_PASS"
     },
     {
@@ -298,7 +298,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 10286,
+      "ms": 10876,
       "tail": "    \"banner\": null |   } | } | AUTOPLAY_BLOCK_PASS"
     },
     {
@@ -311,7 +311,7 @@
       "token": true,
       "pass": true,
       "exitCode": 0,
-      "ms": 9095,
+      "ms": 9266,
       "tail": "    \"pc\": \"connected\" |   } | } | DEVICE_PASS"
     }
   ]
