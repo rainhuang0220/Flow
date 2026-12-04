@@ -2,11 +2,13 @@
   <div id="app">
     <router-view />
     <FeedbackHost />
+    <PwaUpdate />
   </div>
 </template>
 
 <script setup>
 import FeedbackHost from '@/components/FeedbackHost.vue'
+import PwaUpdate from '@/components/PwaUpdate.vue'
 </script>
 
 <style>

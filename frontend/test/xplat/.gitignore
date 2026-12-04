@@ -1,0 +1,9 @@
+# 依赖与本地构建产物（不入库）
+node_modules/
+lib/.sfu-bin
+
+# 截图等二进制证据（体积大；文本证据 evidence/*.json 入库）
+evidence/*.png
+evidence/*.jpg
+evidence/*.jpeg
+*.log

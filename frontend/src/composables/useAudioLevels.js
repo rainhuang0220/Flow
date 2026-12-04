@@ -1,0 +1,150 @@
+/**
+ * 电平引擎（从 MeetingPage 抽出，行为不变）：
+ * 本地麦克风 + 全部远端流共享一个 AudioContext，单 setInterval 循环采样 RMS。
+ * 不用 rAF：后台标签页 rAF 停摆，电平会假死；定时器后台降到 1Hz 仍在走。
+ * 用途：空房引导卡麦克风测试、自己磁贴说话电平柱、远端磁贴说话电平柱。
+ */
+import { ref, onUnmounted } from 'vue'
+
+export function useAudioLevels({ getLocalTrack } = {}) {
+  const micLevel = ref(0)
+  const micPeak = ref(0)
+  const remoteLevels = ref({})
+  const diagCtx = ref('未启动')
+  const diagTrack = ref('无')
+  const diagDevice = ref('')
+
+  let levelCtx = null
+  let levelTimer = null
+  let localSource = null
+  let localAnalyser = null
+  let diagCounter = 0
+  const remoteNodes = {} // peerId -> { source, analyser }
+
+  function ensureLevelCtx() {
+    if (!levelCtx) levelCtx = new (window.AudioContext || window.webkitAudioContext)()
+    resumeLevelCtx()
+    return levelCtx
+  }
+
+  // autoplay 策略 / iOS 中断（来电、Siri）会把上下文停在 suspended 或 interrupted：
+  // 任何一次真实点击/按键都尝试唤醒；采样循环里再每秒兜底重试一次。
+  function resumeLevelCtx() {
+    if (levelCtx && (levelCtx.state === 'suspended' || levelCtx.state === 'interrupted')) {
+      levelCtx.resume().catch(() => {})
+    }
+  }
+
+  function rmsOf(analyser, buf) {
+    analyser.getByteTimeDomainData(buf)
+    let sum = 0
+    for (let i = 0; i < buf.length; i++) {
+      const v = (buf[i] - 128) / 128
+      sum += v * v
+    }
+    // 增益 6.0：真人语音 RMS 只有 0.02-0.1，按真实语音标定（见 opt.md 第 11 轮）
+    return Math.min(1, Math.sqrt(sum / buf.length) * 6.0)
+  }
+
+  function startLevelLoop() {
+    if (levelTimer) return
+    const buf = new Uint8Array(256) // fftSize=256，时域数据长度同为 256
+    let resumeTriedAt = 0
+    levelTimer = setInterval(() => {
+      if (levelCtx && levelCtx.state !== 'running') {
+        const now = performance.now()
+        if (now - resumeTriedAt > 1000) {
+          resumeTriedAt = now
+          resumeLevelCtx()
+        }
+      }
+      if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
+      micPeak.value = Math.max(micLevel.value, micPeak.value * 0.9) // 峰值缓降，状态文案不抖动
+      if (++diagCounter % 10 === 0) updateDiag()
+      for (const [pid, n] of Object.entries(remoteNodes)) {
+        remoteLevels.value[pid] = rmsOf(n.analyser, buf)
+      }
+    }, 50) // 20fps 足够顺滑；后台被钳到 1Hz 也仍有更新
+  }
+
+  function updateDiag() {
+    diagCtx.value = levelCtx ? levelCtx.state : '未启动'
+    const track = getLocalTrack?.()
+    diagTrack.value = track
+      ? `${track.readyState}${track.muted ? '·muted' : ''}${track.enabled ? '' : '·disabled'}`
+      : '无'
+    diagDevice.value = track?.label || ''
+  }
+
+  function attachLocalMeter(stream) {
+    if (!stream || !stream.getAudioTracks().length) return
+    const ctx = ensureLevelCtx()
+    if (localSource) localSource.disconnect()
+    localSource = ctx.createMediaStreamSource(stream)
+    localAnalyser = ctx.createAnalyser()
+    localAnalyser.fftSize = 256
+    localSource.connect(localAnalyser)
+    startLevelLoop()
+    updateDiag()
+  }
+
+  function attachRemoteMeter(peerId, stream) {
+    detachRemoteMeter(peerId)
+    if (!stream || !stream.getAudioTracks().length) return
+    const ctx = ensureLevelCtx()
+    const source = ctx.createMediaStreamSource(stream)
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 256
+    source.connect(analyser)
+    remoteNodes[peerId] = { source, analyser }
+    startLevelLoop()
+  }
+
+  function detachRemoteMeter(peerId) {
+    const n = remoteNodes[peerId]
+    if (n) {
+      n.source.disconnect()
+      delete remoteNodes[peerId]
+    }
+    delete remoteLevels.value[peerId]
+  }
+
+  function stopLevelEngine() {
+    if (levelTimer) clearInterval(levelTimer)
+    levelTimer = null
+    localSource = null
+    localAnalyser = null
+    for (const pid of Object.keys(remoteNodes)) detachRemoteMeter(pid)
+    if (levelCtx) levelCtx.close().catch(() => {})
+    levelCtx = null
+    micLevel.value = 0
+    micPeak.value = 0
+    remoteLevels.value = {}
+    diagCtx.value = '未启动'
+    diagTrack.value = '无'
+    diagDevice.value = ''
+  }
+
+  function resetPeak() {
+    micPeak.value = 0
+  }
+
+  onUnmounted(stopLevelEngine)
+
+  return {
+    micLevel,
+    micPeak,
+    remoteLevels,
+    diagCtx,
+    diagTrack,
+    diagDevice,
+    ensureLevelCtx,
+    resumeLevelCtx,
+    attachLocalMeter,
+    attachRemoteMeter,
+    detachRemoteMeter,
+    stopLevelEngine,
+    resetPeak,
+    getCtxState: () => (levelCtx ? levelCtx.state : '未启动')
+  }
+}
