@@ -232,6 +232,53 @@ export class SFUClient {
     return this.localStream
   }
 
+  // 麦克风重试：维护唯一发送音轨。已有 audio sender → replaceTrack（不重协商）；
+  // 尚无 sender（入会时麦克风被拒）→ 换轨后 publish 一次。旧采集必须停止释放。
+  async retryMic() {
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: false
+      })
+    } catch (error) {
+      error.diagnostic = classifyPermission(error)
+      throw error
+    }
+    const newTrack = stream.getAudioTracks()[0]
+    if (!newTrack) {
+      stream.getTracks().forEach(t => t.stop())
+      throw new Error('该输入设备没有音频轨道')
+    }
+    const oldTrack = this.localStream?.getAudioTracks?.()[0]
+    if (oldTrack) newTrack.enabled = oldTrack.enabled // 静音态随旧轨继承
+
+    const sender = this.pc?.getSenders().find(s => s.track?.kind === 'audio')
+    try {
+      if (sender) {
+        await sender.replaceTrack(newTrack)
+      }
+      if (this.localStream) {
+        if (oldTrack) {
+          this.localStream.removeTrack(oldTrack)
+          oldTrack.stop()
+        }
+        this.localStream.addTrack(newTrack)
+      } else {
+        this.localStream = stream
+      }
+      if (!sender) await this.publish()
+    } catch (error) {
+      newTrack.stop()
+      throw error
+    }
+    return this.localStream
+  }
+
   createPeerConnection() {
     if (this.pc) {
       return this.pc

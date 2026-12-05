@@ -942,16 +942,16 @@ function onMicSwitched(stream) {
   armMicEndedWatch()
 }
 
-// 麦克风故障后的重试
+// 麦克风故障后的重试：单发送轨替换（有 sender 走 replaceTrack 不重协商，
+// 无 sender 才 publish），旧采集由 sfu-client 释放，避免重复音轨与重复协商
 async function retryMic() {
   try {
-    await sfuClient.initLocalStream(false, true)
+    await sfuClient.retryMic()
     micDenied.value = false
     // 只清掉 mic 类提示，保留 insecure_context / media_silent 等被动提示
     if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) {
       connHint.value = null
     }
-    await sfuClient.publish()
     attachLocalMeter(sfuClient.localStream)
     armMicEndedWatch()
   } catch (e) {
