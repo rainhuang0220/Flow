@@ -1,0 +1,22 @@
+# Port 54100 from outside, with the capture checked, 2026-12-06 04:51:03 CST
+server: tcp listeners on 54100: 1, udp listeners: 1; capture running: 1
+mac udp: sent 10 datagrams, echo matched 0
+mac tcp: 3 connections tried, completed 3
+server control: the STUN server answered over UDP
+server control: a DNS lookup was made
+server: the capture has ended: 0 packets dropped by kernel
+server: tcp listener: accepted accepted accepted 
+server: udp listener: 
+server: packets on the interface, counted after the capture ended:
+  tcp 22 (the ssh sessions of this probe): 120
+  tcp 54100: 16
+  udp 54100: 0
+  udp to other ports (the two lookups made by the host): 1
+--- the first line of each kind, every address but the server's redacted
+tcp 22:      04:51:06.144278 eth0  In  IP x.x.x.x.49267 > x.x.x.x.22: Flags [SEW], seq 1342903498, win 64240, options [mss 1424,nop,wscale 8,nop,nop,sackOK], length 0
+tcp 54100:   04:51:20.138744 eth0  In  IP x.x.x.x.21445 > x.x.x.x.54100: Flags [S], seq 3762605944, win 65535, options [mss 1424,nop,wscale 6,nop,nop,TS val 4285511497 ecr 0,sackOK,eol], length 0
+udp 54100:   
+udp other:   04:51:22.484652 eth0  In  IP x.x.x.x.3478 > x.x.x.x.36352: UDP, length 68|
+server: probe gone, files removed
+exit 0
+04:52:01 CST

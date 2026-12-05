@@ -1,0 +1,14 @@
+# The grants the application account needs, checked on a scratch database of this computer's MySQL (9.6.0); 2026-12-06 05:00:26 CST
+# The schema is the one of the release (bb529b84): seven tables, six foreign keys. Not run on the MySQL 5.7.43 of the host.
+## 1. the list database.sql had before this check (no INDEX, no REFERENCES): the failing baseline
+ERROR 1142 (42000) at line 20: REFERENCES command denied to user 'flow_rc21_grant_check'@'localhost' for table 'flow_rc21_grant_check.user'
+exit 1; tables made before it stopped: 1
+## 2. with REFERENCES added: the same import
+exit 0; tables: 7
+## 3. a fresh import with the least list, after ALL PRIVILEGES was narrowed back to it
+SHOW GRANTS: GRANT USAGE ON *.*
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES, INDEX, ALTER ON `flow_rc21_grant_check`.*
+exit 0; tables: 7
+## 4. what that account sees: SHOW DATABASES
+flow_rc21_grant_check information_schema performance_schema 
+scratch removed: databases named flow_rc21_grant_check: 0, accounts named flow_rc21_grant_check: 0

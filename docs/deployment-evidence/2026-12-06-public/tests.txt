@@ -1,0 +1,69 @@
+# Tests of bb529b84c9c56116d5a252f021169288446826e4, run on 2026-12-06 in a worktree of this commit
+## Go: go1.25.7, as CI runs them
+ok  	github.com/txhy/sfu/internal/admission	2.199s
+ok  	github.com/txhy/sfu/internal/config	1.573s
+ok  	github.com/txhy/sfu/internal/ice	2.731s
+?   	github.com/txhy/sfu/internal/peer	[no test files]
+?   	github.com/txhy/sfu/internal/room	[no test files]
+?   	github.com/txhy/sfu/internal/router	[no test files]
+ok  	github.com/txhy/sfu/internal/sfu	3.082s
+go-internal-race exit 0
+ok  	github.com/txhy/sfu/cmd/loadtest	1.909s
+?   	github.com/txhy/sfu/cmd/server	[no test files]
+ok  	github.com/txhy/sfu/internal/admission	0.612s
+ok  	github.com/txhy/sfu/internal/config	2.327s
+ok  	github.com/txhy/sfu/internal/ice	1.239s
+?   	github.com/txhy/sfu/internal/peer	[no test files]
+?   	github.com/txhy/sfu/internal/room	[no test files]
+?   	github.com/txhy/sfu/internal/router	[no test files]
+ok  	github.com/txhy/sfu/internal/sfu	2.376s
+?   	github.com/txhy/sfu/pkg/logger	[no test files]
+?   	github.com/txhy/sfu/pkg/redis	[no test files]
+ok  	github.com/txhy/sfu/test	6.630s
+go-all exit 0
+go-vet exit 0
+## Frontend: npm run test:diagnostics
+✔ localhost http is not an insecure-context failure (1.73275ms)
+✔ a LAN address without TLS cannot be called a generic disconnect (0.143625ms)
+✔ api, websocket, ice, and dtls stay distinct (0.279459ms)
+✔ connected with zero audio packets is not an ICE failure (0.123542ms)
+✔ microphone denial is a permission problem (0.11775ms)
+✔ invite links use the public origin and the logged-in meeting path (2.399416ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 212.755875
+frontend-diagnostics exit 0
+## Backend: mvn -B -ntp clean test, JDK 17.0.18, against the development MySQL (per-class lines and the total)
+java: openjdk version "17.0.18" 2026-01-20
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in com.txhy.meeting.RegistrationPolicyTest
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.16 s -- in com.txhy.meeting.ControlPlaneTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.930 s -- in com.txhy.meeting.config.ClientNetworkHttpTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.txhy.meeting.config.ClientNetworkSettingsTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.798 s -- in com.txhy.meeting.security.RegisterSourceLimitTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.txhy.meeting.security.ClientAddressTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.txhy.meeting.security.AuthLimitOrderTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.184 s -- in com.txhy.meeting.security.AdmissionAndLimitTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.txhy.meeting.security.TurnCredentialsTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.023 s -- in com.txhy.meeting.security.ProductionThresholdTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.393 s -- in com.txhy.meeting.security.LoginSourceLimitTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.644 s -- in com.txhy.meeting.security.LoginAccountLimitTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.775 s -- in com.txhy.meeting.security.RegisterGlobalLimitTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.194 s -- in com.txhy.meeting.RegistrationClosedHttpTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.137 s -- in com.txhy.meeting.service.HttpSfuGatewayTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.398 s -- in com.txhy.meeting.service.SchemaPatchTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.939 s -- in com.txhy.meeting.RegistrationOpenHttpTest
+[INFO] Tests run: 85, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  45.656 s
+mvn-clean-test-jdk17 exit 0
+## Two ways that do not pass, both of the machine and not of the code
+1. JDK 25.0.2 (this computer default): compilation fails, the constructors Lombok generates are missing: 200 error lines in the main sources, the first at config/ClientNetworkSettings.java:[71,16]; model/dto/ApiResponse.java and service/RoomReconciler.java among the files. Nothing compiles, nothing runs. Fix: JAVA_HOME=openjdk@17.
+2. JDK 17 without the development database credentials: 58 of the 85 tests error (39 of them in ControlPlaneTest), 10 classes. Cause: java.sql.SQLException: Access denied for user 'root'@'localhost' (using password: YES) at DataSourceInitialization: application-test.yml falls back to an account this MySQL refuses. Fix: DB_USERNAME and DB_PASSWORD of a development MySQL in the environment.
+## The environment does not decide the outcome (each one full suite, exit 0)
+- JWT_SECRET set to a random value: ControlPlaneTest 39/39.
+- FLOW_ADMISSION_SECRET and FLOW_INTERNAL_TOKEN set to random values: 85 run, 0 failures, 0 errors.

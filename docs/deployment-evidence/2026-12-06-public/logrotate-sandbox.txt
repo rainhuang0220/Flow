@@ -1,0 +1,87 @@
+# logrotate-flow-public: a recorded run in a sandbox on the host, 2026-12-06 04:46:15 CST
+# The template, with its two paths rewritten into one temporary directory.
+# Run as 'ssh ubuntu@<host> sudo bash -s < script'; the template's sha256 is printed first.
+
+template sha256: 4e7cc76aec80c0e39651d726bbb9917551829a0a6a0edda25e281ca49eb2c64e
+stand-in for the nginx master: pid 2779428 (a bash that stays up and records the signal)
+--- the config as logrotate gets it
+/tmp/flow-lr.cmJ4UE/log/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0644 root root
+    sharedscripts
+    postrotate
+        [ -f /tmp/flow-lr.cmJ4UE/nginx.pid ] && kill -USR1 "$(cat /tmp/flow-lr.cmJ4UE/nginx.pid)" || true
+    endscript
+}
+guard: no real path is left in the config
+logrotate: logrotate 3.19.0
+--- rotation 1 (forced)
+exit 0
+--- rotation 2 (forced)
+exit 0
+--- the log directory afterwards (mode, owner, bytes, name)
+-rw-r--r-- root 0 access.log
+-rw-r--r-- root 2 access.log.1
+-rw-r--r-- root 24 access.log.2.gz
+-rw-r--r-- root 0 error.log
+-rw-r--r-- root 2 error.log.1
+access.log.1 holds: c/
+access.log.2.gz holds: a/b/
+error.log.1 holds: x/ (every log with content in the directory is rotated; an empty one is left alone)
+--- what logrotate refused to use, in debug mode (nothing rotates, no script runs)
+[config mode 664]
+WARNING: logrotate in debug mode does nothing except printing debug messages!  Consider using verbose mode (-v) instead if this is not what you want.
+
+Potentially dangerous mode on /tmp/flow-lr.cmJ4UE/logrotate.conf: 0664
+error: Ignoring /tmp/flow-lr.cmJ4UE/logrotate.conf because it is writable by group or others.
+[config owned by ubuntu]
+WARNING: logrotate in debug mode does nothing except printing debug messages!  Consider using verbose mode (-v) instead if this is not what you want.
+
+error: Ignoring /tmp/flow-lr.cmJ4UE/logrotate.conf because the file owner is wrong (should be root or user with uid 0).
+Reading state from file: /tmp/flow-lr.cmJ4UE/state/status2
+[log directory 775, owner and group ubuntu]
+considering log /tmp/flow-lr.cmJ4UE/log/access.log
+error: skipping "/tmp/flow-lr.cmJ4UE/log/access.log" because parent directory has insecure permissions (It's world writable or writable by group which is not "root") Set "su" directive in config file to tell logrotate which user/group should be used for rotation.
+[log directory 775 with group root]
+considering log /tmp/flow-lr.cmJ4UE/log/access.log
+considering log /tmp/flow-lr.cmJ4UE/log/error.log
+(the fourth case shows that a group-writable directory is taken when the group is root; the real one is 755 root:root)
+signals the stand-in wrote down:
+USR1 received by the stand-in at 04:46:16
+USR1 received by the stand-in at 04:46:16
+sandbox removed: no /tmp/flow-lr.* is left
+the real one is not installed: ls: cannot access '/etc/logrotate.d/flow-public': No such file or directory
+the nginx master is still pid 1105, started Sun Aug  9 17:38:00 2026
+  2742516: nginx: worker process, started Sun Dec  6 02:51:40 2026
+  2742517: nginx: worker process, started Sun Dec  6 02:51:40 2026
+  2742518: nginx: cache manager process, started Sun Dec  6 02:51:40 2026
+lines in the nginx error log today from 04:00 on: 0
+ssh exit 0
+
+# What the earlier attempts did, before this recorded one
+#
+# Four unrecorded attempts to run the template in a sandbox, between about
+# 04:19 and 04:25 CST, rewrote the nginx pid path with a sed that replaced only
+# the first of its two occurrences on the postrotate line. The line that ran was
+#   [ -f /tmp/flow-lr.<x>/nginx.pid ] && kill -USR1 "$(cat /www/server/nginx/logs/nginx.pid)" || true
+# so the test read the real pid file, and logrotate sent USR1 (reopen log files)
+# to the shared nginx master five times in all. That is the signal a log rotation
+# sends every day; it is not a restart or a reload. It was not meant to happen:
+# the nginx serves eight other sites.
+#
+# Checked afterwards, and again in the recorded run above:
+#   master pid 1105, started 2026-08-09 17:38, unchanged
+#   two workers and the cache manager, all started 2026-12-06 02:51:40 by a
+#   reload at 02:51:40, the last one before the attempts; none restarted
+#   nginx -t: successful (checked shortly after the attempts)
+#   flow.plainlist.space 503 and plainlist.space 200, asked from the host
+#   nginx error log: no line at all written from 04:00 on (04:46)
+#   the state of the other sites, 04:29:58: other-sites-before.txt (taken after the attempts)
+#
+# The recorded run has the substitution with the g flag, and stops before logrotate
+# runs if a real path is left in the config.

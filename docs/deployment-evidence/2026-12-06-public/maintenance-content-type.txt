@@ -1,0 +1,17 @@
+# The maintenance answer as a browser gets it, 2026-12-06 04:58:20 CST
+## The host from outside: edge-headers.txt (Content-Type application/octet-stream, with nosniff)
+## A stand-in on this computer: nginx 1.27 in two containers, one server block each, the same if and the same header,
+## with and without 'default_type text/plain;'
+without the line (18999):
+HTTP/1.1 503 Service Temporarily Unavailable
+Content-Type: application/octet-stream
+X-Content-Type-Options: nosniff
+with the line (18998):
+HTTP/1.1 503 Service Temporarily Unavailable
+Content-Type: text/plain
+X-Content-Type-Options: nosniff
+## Headless Google Chrome 158.0.8127.108 on this computer, --no-proxy-server (the page text it ends up with)
+18999 failed: net::ERR_INVALID_RESPONSE at http://127.0.0.1:18999/
+18998 status 503 type text/plain body "Flow deployment is being prepared.\n"
+containers removed: 0
+## Not tried: the nginx 1.28.1 of the host with the line. It needs a reload of the nginx that serves eight other sites.

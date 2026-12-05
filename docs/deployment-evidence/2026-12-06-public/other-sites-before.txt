@@ -1,0 +1,13 @@
+# The other sites on the host, asked from this client, 2026-12-06 04:29:58 CST: the baseline for after the start
+# curl -o /dev/null -w '%{http_code} %{time_total} %{ssl_verify_result}': the HTTP status, the seconds, and
+# curl's ssl_verify_result (0 is fine). 000 with tls 1 or 10: no answer was taken, the certificate
+# did not verify. Taken after the logrotate attempts, before any Flow service ran.
+https://fire.plainlist.space/ -> 503 0.504530s tls=0
+https://foreshadow.plainlist.space/ -> 502 0.529603s tls=0
+https://get.plainlist.space/ -> 000 0.458396s tls=1
+https://kiln.plainlist.space/ -> 200 0.500590s tls=0
+https://plainlist.space/ -> 000 0.896934s tls=10
+https://wepaper.plainlist.space/ -> 200 0.518341s tls=0
+https://wepaper.175.24.134.228.sslip.io/ -> 000 0.397992s tls=1
+https://wheretoken.plainlist.space/ -> 200 0.252505s tls=0
+https://flow.plainlist.space/ -> 503 0.522121s tls=0

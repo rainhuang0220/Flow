@@ -3,8 +3,12 @@
 This is the record behind `deploy/README.md`: what was run on this machine,
 what came out of it, and what was not run. It covers the self-hosting
 deployment only: Dockerfiles, the compose project, the `deploy/flow` helper,
-its tests, and the CI workflows. Three parts:
+its tests, and the CI workflows; since RC2.1 the layout without Docker under
+systemd as well (`deploy/native/`). Four parts:
 
+- **RC2.1** (2026-12-06, on top of RC2, at `bb529b8`): one public host,
+  without Docker. It took over an instance that was mostly laid out already,
+  and stopped at a database the owner makes and a port the cloud lets in.
 - **RC2** (2026-12-05, on top of RC1, `a6e8389`): backups that can be
   checked before a restore, the whole UDP range, addresses and networks, what
   a failed upgrade says. It ran in a project of its own, `flow-rc2`.
@@ -12,6 +16,213 @@ its tests, and the CI workflows. Three parts:
   `7e6ca52`): operations, the edge, and the preparation for real devices.
 - **Round 1** (the first delivery, baseline `8e0f43f`): further down, as it
   was written then. Where round 2 changed something, a line says so.
+
+## RC2.1: one public host, without Docker
+
+Branch `feat/deployment-ci`, at `bb529b8` (RC2.1; `feat/capstone-control-plane`
+holds the same commit), on top of the RC2 commits. The instance this round
+took over was laid out before the round began: the release, the two environment
+files, the two units, the nginx file and its certificate were on the host.
+Nothing was deployed again and nothing was redesigned. The round checked each
+of those without changing it, wrote the layout down as templates with one page
+of operating notes (`deploy/native/`), and prepared the start. It stopped at
+two things that are not a deployment's to do: the database, which the owner
+makes in the panel, and UDP on the media port, which the cloud lets in or does
+not. So the two services have never been started, their units are disabled,
+and the site answers 503 on every path from its maintenance marker.
+
+### Where it ran
+
+| | |
+| --- | --- |
+| Host | one cloud VM of the owner (Tencent Cloud), Ubuntu 22.04.5, with a panel that manages nginx and MySQL for other sites: nginx 1.28.1, MySQL 5.7.43, OpenJDK 17.0.18 |
+| Release | `/opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4`, linked as `/opt/flow-public/current`: five files whose SHA-256 equal those of a build on this computer |
+| Site | `https://flow.plainlist.space`: Spring on `127.0.0.1:18280`, SFU on `127.0.0.1:17300`, media on UDP 54100, the host's MySQL on 3306 |
+| Run from | this computer, over SSH as `ubuntu` with sudo: read-only, except the temporary sandboxes the section names, each removed after it |
+| Evidence | `docs/deployment-evidence/2026-12-06-public/`: twelve files |
+
+No password, key, token or ticket is in the evidence, and no address of a
+client is.
+
+### What was checked on the host
+
+| What | What came out | Evidence |
+| --- | --- | --- |
+| The release | `app.jar`, `sfu`, `schema.sql`, `REVISION`, `web/index.html`: the same SHA-256 on the host as on this computer | `artifacts.txt` |
+| The environment files | 21 keys in `app.env` and 10 in `sfu.env`, each read by the code; the two secrets the services share are equal, and the database password in `app.env` is the one in `db-password`; no CRLF, quotes, duplicates or placeholders; `/etc/flow-public` is 700 root and its files 600 root. No value was printed | `host-preflight.txt` |
+| The units and the account | `systemd-analyze verify` exit 0; both units `disabled` and `inactive`; `MemoryMax` 400M for Spring and 192M for the SFU; the account `flow-public` (uid 998) has no shell, and it reads the release and runs Java 17.0.18 | `host-preflight.txt` |
+| Memory and disk | `MemTotal` 2010712 kB, `MemAvailable` 757592 kB at 04:38 CST; swap 1 GiB with 939 MiB free; no memory pressure; 25 GiB free of 50 on `/` | `host-preflight.txt` |
+| The web server | `nginx -t` passes; the master is pid 1105 since 2026-08-09. The live vhost file differs from the template by four lines (below) | `artifacts.txt`, `host-preflight.txt` |
+| The certificate | Let's Encrypt for the domain, verified against the system roots from outside, TLS 1.3, valid to 2027-03-05 17:50:16 UTC. One simulated renewal of this certificate (04:04 to 04:08 CST) succeeded; the deploy hook was skipped, as certbot 1.21.0 does in a dry run. The hook on the host is byte-identical to the template and was not run | `edge-outside.txt`, `host-preflight.txt`, `artifacts.txt` |
+| The firewall | Nothing for the media port: iptables INPUT policy ACCEPT; chains that reject listed sources on port 22 and drop tcp 7777 and tcp 8787; the panel's port chain is empty; ufw and firewalld inactive | `blocked.txt`, `host-preflight.txt` |
+| The other sites | Asked from this computer at 04:29:58 CST: the baseline for after the start | `other-sites-before.txt` |
+
+### The edge from outside
+
+From this computer, 04:32 CST. http answers 301 to https, on `/` and on a deep
+path. The certificate verifies against the system roots. While the marker
+exists, `/`, `/api/health`, `/sfu/health`, `/sfu/ws` (a WebSocket handshake
+included), an asset, the service worker and a path that does not exist all
+answer 503 with the five headers of the vhost. Port 3306 of MySQL answers a
+TCP connect from outside; 18280 and 17300 do not (`edge-outside.txt`,
+`edge-headers.txt`).
+
+**The maintenance answer as a browser gets it.** The 503 goes out as
+`application/octet-stream`, and with `X-Content-Type-Options: nosniff` headless
+Chrome 158 shows an error page (`ERR_INVALID_RESPONSE`) instead of the line of
+text. With `default_type text/plain;` in the server block, an nginx 1.27
+container with the same `if` and the same header answers `text/plain`, and
+that Chrome shows the text (`maintenance-content-type.txt`). The template holds
+the line. The host's file does not, because the line needs a reload of an nginx
+that serves eight other sites; that is left for the owner's word: one
+`sudo nginx -t && sudo nginx -s reload` after the file is replaced.
+
+### What blocks the start
+
+**The database.** `flow_public` and its account do not exist: at 05:06 CST
+the login with the password of `db-password` is refused and the data directory
+holds no `flow_public`. No administrator account of MySQL is at hand: the root
+socket login and the panel's own administrator were refused before this round,
+and the brief rules out blind retries, a reset of root, a skipped grant and the
+credentials of other projects. The owner makes the database in the panel. What
+the account needs is in the next part.
+
+**UDP 54100.** From this computer, 04:51 CST, with a TCP listener and a UDP
+listener on the host and a capture on its interface: ten UDP datagrams to the
+port, none echoed and none seen by the capture; three TCP connections to the
+same port, all three completed and 16 packets captured. The capture is checked
+by controls: 120 packets of tcp 22, and one UDP packet that answers a request
+the host made itself. So UDP on the port is dropped before the host, from this
+network, while TCP on it arrives; and the host's own firewall has no rule for
+the port. The owner says the security group holds the rule. What to look at on
+the cloud side is the protocol of that rule (UDP, not TCP), whether it is bound
+to this instance, and whether a network ACL or a cloud firewall sits in front
+of it (`port-instrument.txt`, `blocked.txt`). From no other network was it
+tried.
+
+**What follows.** Spring and the SFU have never run on the host: what they
+settle at in memory is not measured, the schema was not imported, the marker
+is still there, and the two services' logs do not exist. The acceptance script
+against the site stops with exit 3 at its first request, as it is written to
+do.
+
+### The grants of the application account
+
+A gap in a template of this round, found before anyone ran it. `database.sql`
+granted SELECT, INSERT, UPDATE, DELETE, ALTER and CREATE, without INDEX and
+REFERENCES. The schema of `bb529b84` has six foreign keys in seven tables. On
+a scratch database of this computer's MySQL (9.6.0), with a scratch account:
+
+- with the six privileges, the import stops at the second table: `ERROR 1142
+  (42000) ... REFERENCES command denied`, one table made, exit 1;
+- with REFERENCES added: seven tables, exit 0;
+- after ALL PRIVILEGES on the database was narrowed to eight, SELECT, INSERT,
+  UPDATE, DELETE, CREATE, ALTER, INDEX and REFERENCES: the import gives seven
+  tables again, and `SHOW GRANTS` lists the eight and nothing more;
+- `database.sql` as committed, its placeholders filled on a scratch name: exit
+  0, the database utf8mb4 / utf8mb4_unicode_ci, the account `@localhost`.
+
+That is `grants.txt` and `database-sql.txt`. The service was not run on those
+eight privileges, here or anywhere, and the check was not made on the MySQL
+5.7.43 of the host. It is the open question B1 left: whether a whole meeting
+and the admin page need a ninth.
+
+### Tests of bb529b84
+
+`tests.txt`: the SFU in Go with the race detector and without it, and `go vet`,
+exit 0; the six diagnostics of the frontend, 6 of 6; the backend under JDK
+17.0.18 against the development MySQL, 85 run, 0 failures, 0 errors.
+
+Two ways that do not pass, both of the machine and not of the code:
+
+- JDK 25.0.2, this computer's default: compilation fails, the constructors
+  Lombok generates are missing, 200 error lines in the main sources. JDK 17 is
+  what the release needs (`JAVA_HOME` of `openjdk@17`).
+- JDK 17 without the development database credentials: 58 of the 85 tests
+  error, `Access denied for user 'root'@'localhost'`. The credentials are
+  `DB_USERNAME` and `DB_PASSWORD` of the git-ignored `.env.local`.
+
+And a claim disproved. A note of another session said the three secrets in
+this computer's environment break the suite. With `FLOW_ADMISSION_SECRET` and
+`FLOW_INTERNAL_TOKEN` set to random values the suite passed 85 of 85, and with
+a random `JWT_SECRET` `ControlPlaneTest` passed 39 of 39.
+
+### Problems found while verifying
+
+1. **The README's own check was wrong.** The command that compares the
+   secrets of `app.env` with those of `sfu.env` compared against
+   `SFU_FLOW_ADMISSION_SECRET`, a key that does not exist, so it printed
+   `DIFFERENT` for two equal values. Fixed to name the pairs; run verbatim on
+   the host it prints `same` three times, and against a modified copy
+   `DIFFERENT`.
+2. **Five signals to the shared nginx, by mistake.** Four unrecorded attempts
+   to run `logrotate-flow-public` in a sandbox on the host (about 04:19 to
+   04:25 CST) rewrote one of the two occurrences of the nginx pid path in the
+   template, so the test read the real pid file and logrotate sent USR1 to the
+   nginx master five times. That is the signal a log rotation sends every day:
+   the master reopens its log files; it is not a restart or a reload. It was not
+   meant to happen. Checked afterwards: the master is still pid 1105 since
+   August, its two workers and its cache manager still from the reload of
+   02:51:40, `nginx -t` passes, no line was written to the nginx error log,
+   and the other sites answer as before the attempts. The recorded run
+   (`logrotate-sandbox.txt`) has both occurrences rewritten, a guard that
+   stops before logrotate runs if a real path is left, and the disclosure.
+3. **A count read too early.** The first four probes of UDP 54100 reported
+   "0 packets on the interface" from a tcpdump that was still writing in
+   blocks, and their listeners had been killed before they printed. The
+   numbers proved nothing either way. The fifth probe (`port-instrument.sh`)
+   counts after tcpdump has exited, writes line by line, and has controls; its
+   result is the one in "What blocks the start". The echo count, 0 of 10, was
+   the same in all five.
+4. **What logrotate refuses.** 3.19.0 ignores a config that is writable by
+   group or others or owned by another user, and skips logs in a directory that
+   is world-writable, or group-writable with a group other than root. The real
+   directory, 755 root, needs no `su` line. The template was run twice in a
+   sandbox with a stand-in for the nginx master; it is not installed on the
+   host.
+5. **`database.sql` had no REFERENCES.** The part above.
+
+### Observed on the host, not changed
+
+- `plainlist.space`: its certificate expired on 2026-11-29 00:40:35 UTC, and
+  its renewal fails with 404 on `/.well-known/acme-challenge/` of port 80; the
+  latest attempt is today's. Flow's files there were laid out two weeks after
+  the failure began.
+- `foreshadow.plainlist.space` answers 502 and `fire.plainlist.space` 503;
+  `get.plainlist.space` and `wepaper.175.24.134.228.sslip.io` present
+  certificates that do not verify.
+- MySQL 3306 answers from the Internet. That is why the application account is
+  `'flow_public'@'localhost'` and nothing wider.
+- The brief said 302 MiB of memory and 2.9 GiB of disk were available; the
+  host showed 745 MiB and 25 GiB. Nothing was cleaned, stopped or changed for
+  it.
+
+### Not run
+
+- The two services on the host, the schema import there, and so every number
+  of memory and time of a start.
+- `deploy/test/public-accept.sh` and `deploy/test/e2e-public.js` against the
+  live site: the first was run only against a stand-in on this computer (48 of
+  48, plain HTTP, without the nine checks of the edge that it adds for a real
+  site), the second not at all. UDP 54100 from any other network, a phone, and
+  TURN: not tried; no relay is configured, and nothing here says a call across
+  networks works.
+- `database.sql` and the eight privileges on MySQL 5.7.43.
+- The deploy hook in a real renewal; logrotate in daily operation.
+- The vhost file with the four lines on the host's nginx.
+
+### Commits of RC2.1
+
+| # | Commit | Files |
+| --- | --- | --- |
+| 1 | `ba56340` `deploy(native): the layout of a public host under systemd` | `deploy/native/` (ten files), `deploy/README.md` |
+| 2 | `3efd0bc` `test(deploy): the acceptance of a public site from outside` | `deploy/test/public-accept.sh` |
+| 3 | `c4bba45` `test(deploy): a WebRTC call through a public site, two browsers` | `deploy/test/e2e-public.js` |
+| 4 | `docs(rc21): the public host as it stands, and what blocks its start` | `docs/deployment.md`, `docs/deployment-evidence/2026-12-06-public/` (twelve files); this record cannot hold the hash of the commit it is in |
+
+Four commits on `bb529b8`, which is where `feat/capstone-control-plane`
+stood on the remote when this was written: they go there as a fast-forward
+push. `main` is not touched and no release is made.
 
 ## RC2: a backup that is checked before it is restored
 

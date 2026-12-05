@@ -1,0 +1,23 @@
+# The release on the host and the templates, 2026-12-06
+## Five files: the build on this computer and /opt/flow-public/current on the host (sha256, bytes, path); equal
+2af734dfe240b276583c32eeddad99145a8abebd1eb3241c789b8b53f78af47c  44963143  app.jar
+7950c07b6e7176014b80253f5826414fd45c4ed4ef23d1dffb4d5965cd032fc9  16750301  sfu
+80e382567cab7a6333c900b1c15035e9c08c0cd06ace59664c3e2a9984d3fc19      4776  schema.sql
+53d1c012fafcf59893c5363ee039c9cd35c79218f9821d8a7cfff65de72ab10e        41  REVISION
+3d07f790b2148a704428d44bd3d45c49d33d0236bcbd0579e1d3ef852df3ad85      1171  web/index.html
+app.jar here is backend/target/meeting-server-1.0.0.jar of the main checkout (same hash). REVISION holds the commit. The jar manifest says Build-Jdk-Spec 17, Spring Boot 3.5.16; the SFU was built with go1.25.7.
+## Host copies of the templates and the files in deploy/native (sha256)
+89036914b41d48a3f9495b0f519e56839d0ba5f6a220a57c9bd944c699de5657  644 root:root  flow-public-spring.service     (same here)
+25225df8353458690eb5b03d5b9dba9a938a2ee40a8c24e17c59a03a9b562215  644 root:root  flow-public-sfu.service        (same here)
+c69ddc77bce9edec18112cc287e577949e7a8bbfed829587d43d1c3b39ebae4c  755 root:root  flow-public-reload-nginx.sh   (same here)
+6c48d9502768033caf9c735b4ab72e87b7eefcd1e6c94de12dc3f3629c488579  644 root:root  nginx/flow-acme.conf            (same here)
+dd264ac65ec00817352926c55d9afce449eb14ba7f5052304aa1d32874a7480c  644 root:root  nginx/flow.plainlist.space.conf (host: without the next four lines)
+9d15821b270feab60351316d507ecce3f843590625ddb2bd1a081903ed02f876             nginx/flow.plainlist.space.conf (here)
+## The four lines that differ (diff of the host file against the repository file)
+30a31,34
+>     # The text of the maintenance answer below. Without this line it is
+>     # application/octet-stream, and with nosniff a browser shows an error page
+>     # instead of the message.
+>     default_type text/plain;
+## Not on the host
+logrotate-flow-public (sha256 4e7cc76aec80c0e39651d726bbb9917551829a0a6a0edda25e281ca49eb2c64e): tested in a temporary directory only, see logrotate-sandbox.txt.

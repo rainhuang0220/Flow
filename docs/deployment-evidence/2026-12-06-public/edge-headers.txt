@@ -1,0 +1,15 @@
+## every header of the maintenance answer
+Server: nginx
+Date: Sat, 05 Dec 2026 20:32:40 GMT
+Content-Type: application/octet-stream
+Content-Length: 35
+Connection: keep-alive
+Strict-Transport-Security: max-age=31536000
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: same-origin
+Permissions-Policy: camera=(), microphone=(self), display-capture=(self)
+## the body as it arrives (curl prints it; a browser gets ERR_INVALID_RESPONSE, see notes)
+0000000    F   l   o   w       d   e   p   l   o   y   m   e   n   t    
+0000020    i   s       b   e   i   n   g       p   r   e   p   a   r   e
+0000040    d   .  \n                                                    

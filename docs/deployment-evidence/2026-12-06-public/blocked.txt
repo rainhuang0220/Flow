@@ -1,0 +1,67 @@
+# The two blockers, 2026-12-06 04:47 CST
+# Re-checked at 04:36, 04:40, 04:47 and 05:06 CST (the database) and 04:51 (UDP); nothing changed.
+## database: the account as the service will use it (TCP, password from the root-only file, never printed)
+datadir: no flow_public directory yet
+ERROR 1045 (28000): Access denied for user 'flow_public'@'localhost' (using password: YES)
+## UDP 54100: a temporary listener and a capture on the host, ten datagrams from this client
+listener up on udp 54100
+mac: sent 10 datagrams, echo matched 0
+server: listener log:
+server: udp 54100 packets on the interface: 0
+server: probe gone, files removed
+# The count of 0 above, and in the three probes before it, was read while
+# tcpdump was still running: without a terminal it writes its lines in blocks,
+# so a count of 0 there proves nothing. The echo result does (0 of 10, four
+# times). The capture that counts is port-instrument.txt, taken after tcpdump
+# had exited, with controls: 120 packets of the ssh sessions on tcp 22, 16 of
+# three connections to tcp 54100 (all three completed, the host accepted them),
+# 0 of udp 54100, and 1 UDP answer to a request the host made itself.
+## does UDP leave this client's network at all: a STUN binding request to three public servers (RFC 5389, own socket, no proxy), 04:48
+stun.miwifi.com:3478  answered=True type=0x0101 XOR-MAPPED-ADDRESS in the answer (not recorded)
+stun.qq.com:3478  NO answer (TimeoutError)
+stun.chat.bilibili.com:3478  answered=True type=0x0101 XOR-MAPPED-ADDRESS in the answer (not recorded)
+## the path to the host: ICMP arrives, UDP gets no answer from the last hops
+ping: 3 packets transmitted, 3 packets received, 0.0% packet loss round-trip min/avg/max/stddev = 81.086/81.172/81.303/0.094 ms
+icmp traceroute (last hops):
+10  x.x.x.x  77.383 ms   (the cloud edge device; its address is not recorded)
+11  *
+12  175.24.134.228  81.146 ms
+udp traceroute to port 54100 (last hops):
+ 9  *
+10  x.x.x.x  72.430 ms   (the same device, for the UDP probe)
+11  *
+12  *
+13  *
+14  *
+## how this client reaches the host: the physical interface, no tunnel
+ gateway: x.x.x.x (the client network's, not recorded)  interface: en0
+
+## How to read the traceroute lines
+The public address answers at two hops: 10 (77 ms) and 12 (81 ms) for ICMP, 10
+(72 ms) for the UDP probe. The first is the cloud's edge device that holds the
+address; the second is the host. A UDP probe that dies at hop 10 with its TTL
+spent gets its answer from the edge device, which says nothing about whether
+a datagram with a full TTL reaches the host's interface. Only the capture on
+the host does, and it counted 0 every time.
+
+## What the capture with controls says (port-instrument.txt, 04:51 CST)
+  tcp 22:    120 packets   the ssh sessions of the probe (the control)
+  tcp 54100:  16 packets   three connections from this client, all completed
+  udp 54100:   0 packets   ten datagrams from this client, none echoed
+  udp, other:  1 packet    an answer to a STUN request the host made itself
+So the capture sees inbound TCP and inbound UDP on the host's interface, and
+UDP 54100 does not reach it while TCP on the same port does. The datagrams are
+dropped before the host.
+
+## The host's own firewall (read-only, 04:48 CST): nothing in it for the port
+  iptables INPUT: policy ACCEPT, 7 rules: a jump to the panel's chains, a block
+  list for port 22 (70 rules, each for one source), tcp 7777 and tcp 8787
+  dropped, and the ssh port handed to fail2ban. No rule names 54100.
+  The panel's own port chain (IN_BT_user_port) is empty, its country chain is
+  empty, its two address sets are empty. ufw inactive, firewalld inactive.
+  nft: the rules are docker's; one drops tcp 7777, one tcp 8787 from outside.
+A rule for the port that passes TCP and not UDP would do exactly this. The
+first thing to check on the cloud side is the protocol of the 54100 rule.
+
+What was not tested: any other network than this client's, and the server's
+own view of its security group (no cloud console access from here).

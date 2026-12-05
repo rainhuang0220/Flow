@@ -1,0 +1,7 @@
+# database.sql as committed, run with its two placeholders filled on a scratch name of this computer's MySQL (9.6.0); 2026-12-06 05:01 CST
+# Not run on the MySQL 5.7.43 of the host: there is no administrator account for it here.
+database.sql, with its two placeholders filled: exit 0
+SHOW GRANTS: GRANT USAGE ON *.*
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES, INDEX, ALTER ON `flow_rc21_sql_check`.*
+charset, collation: utf8mb4	utf8mb4_unicode_ci
+scratch removed: databases 0, accounts 0

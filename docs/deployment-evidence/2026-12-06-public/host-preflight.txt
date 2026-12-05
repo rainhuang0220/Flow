@@ -1,0 +1,74 @@
+# The host before the first start, 2026-12-06 04:38 CST: read-only checks, values of secrets never printed
+## Environment files: key names
+app.env (21 keys): TZ SERVER_ADDRESS SERVER_PORT SERVER_FORWARD_HEADERS_STRATEGY SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES SPRING_DATASOURCE_URL SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE DB_USERNAME DB_PASSWORD FLOW_SCHEMA_CATALOGS FLOW_REGISTRATION FLOW_BOOTSTRAP_USERNAME FLOW_BOOTSTRAP_PASSWORD JWT_SECRET FLOW_ADMISSION_SECRET FLOW_INTERNAL_TOKEN FLOW_PUBLIC_BASE_URL FLOW_CORS_ORIGINS FLOW_TRUSTED_PROXIES SFU_BASE_URL 
+sfu.env (10 keys): TZ SFU_BIND SFU_PORT SFU_CONTROL_URL SFU_ADMISSION_SECRET SFU_INTERNAL_TOKEN SFU_ALLOWED_ORIGINS SFU_NAT_IPS SFU_UDP_MUX_PORT GOMEMLIMIT 
+## The README's same-value check, run verbatim
+FLOW_ADMISSION_SECRET = SFU_ADMISSION_SECRET: same
+FLOW_INTERNAL_TOKEN = SFU_INTERNAL_TOKEN: same
+DB_PASSWORD = db-password: same
+(the same check against a copy of sfu.env with one value changed said DIFFERENT; the copy is removed)
+app.env: CRLF lines 0, quoted values 0, spaces around = 0, duplicate keys 0, placeholders 0
+sfu.env: CRLF lines 0, quoted values 0, spaces around = 0, duplicate keys 0, placeholders 0
+db-password: 48 characters, hex only: 1
+drwx------ 2 root root 4096 Dec  6 02:51
+-rw------- root:root app.env
+-rw------- root:root db-password
+-rw------- root:root initial-admin-password
+-rw-r--r-- root:root nginx-acme.conf
+-rw------- root:root sfu.env
+## Units
+systemd-analyze verify of both: exit 0
+is-enabled: disabled disabled   is-active: inactive inactive 
+User=flow-public
+EnvironmentFile=/etc/flow-public/app.env
+ExecStart=/usr/bin/java -Xms48m -Xmx128m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=32m -Xss512k -Duser.timezone=Asia/Shanghai -jar /opt/flow-public/current/app.jar
+ProtectSystem=strict
+MemoryMax=400M
+User=flow-public
+EnvironmentFile=/etc/flow-public/sfu.env
+ExecStart=/opt/flow-public/current/sfu
+ProtectSystem=strict
+MemoryMax=192M
+## The account
+flow-public:998:998:/home/flow-public:/usr/sbin/nologin
+home directory does not exist
+readable app.jar; readable sfu; readable schema.sql; readable REVISION; readable web/index.html; 
+sfu executable by the account
+openjdk version "17.0.18" 2026-01-20
+## Memory and disk
+MemTotal: 2010712 kB; MemAvailable: 757592 kB; SwapTotal: 1049596 kB; SwapFree: 961556 kB; 
+memory pressure: some avg10=0.00 avg60=0.00 avg300=0.00 total=8181803715
+load average: 0.02, 0.05, 0.02
+disk /: 25G free of 50G
+## Paths the README names
+mysqldump  Ver 10.13 Distrib 5.7.43, for Linux (x86_64)
+nc: /usr/bin/nc; tcpdump: /usr/bin/tcpdump; curl: /usr/bin/curl; jq: absent, the test scripts run from a client
+## The certificate hook, the timer, the renewal configuration
+hook (755 root:root):
+#!/bin/sh
+case " $RENEWED_DOMAINS " in
+  *" flow.plainlist.space "*) nginx -t && nginx -s reload ;;
+esac
+certbot  1.21.0
+certbot.timer: next run Sun 2026-12-06 16:30:59 CST; last run 2026-12-06 02:43:28 CST
+authenticator = webroot
+webroot_path = /var/www/flow-public-acme,
+2026-12-06 04:08:12,815:INFO:certbot._internal.hooks:Dry run: skipping deploy hook command: /etc/letsencrypt/renewal-hooks/deploy/flow-public-reload-nginx.sh
+2026-12-06 04:04:19,239:INFO:certbot._internal.renewal:Certificate not due for renewal, but simulating renewal for dry run
+2026-12-06 04:08:12,817:DEBUG:certbot._internal.display.obj:Notifying user: Congratulations, all simulated renewals succeeded: 
+## The shared nginx
+master pid 1105; 1 cache ;2 worker ;
+nginx: configuration file /www/server/nginx/conf/nginx.conf test is successful
+## Firewall, read-only, 04:48 CST (sources and addresses not recorded)
+iptables INPUT: policy ACCEPT; 7 rules. By shape:
+  a jump to YJ-FIREWALL-INPUT: 70 rules, each one source rejected on tcp or udp 22
+  a block list matched on SYN packets: 2788 addresses in the set
+  tcp 7777 dropped, tcp 7777 accepted, tcp 8787 dropped unless from lo
+  the ssh port handed to fail2ban (f2b-sshd: no entries)
+  a jump to IN_BT: the panel's chains. IN_BT_user_port 0 rules, IN_BT_Country 0
+  rules, IN_BT_log 0 rules, IN_BT_user_ip 2 (an accept set and a drop set, both
+  empty). The panel's firewall does not restrict any port.
+  rules that name 54100: 0
+ip6tables: rules that name 54100: 0
+nft: 239 lines in the ruleset, docker's tables among them; lines that name 54100: 0
+ufw: inactive. firewalld: inactive.
