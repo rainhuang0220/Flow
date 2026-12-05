@@ -27,6 +27,32 @@ public class SecurityConfig {
     }
 
     @Bean
+    public RateLimiter registerSourceLimiter(
+            @Value("${flow.rate-limit.register-per-source-per-minute:8}") int limit,
+            @Value("${flow.rate-limit.max-keys:4096}") int maxKeys) {
+        return new RateLimiter(limit, Duration.ofMinutes(1), maxKeys);
+    }
+
+    @Bean
+    public RateLimiter registerGlobalLimiter(
+            @Value("${flow.rate-limit.register-global-per-minute:30}") int limit) {
+        return new RateLimiter(limit, Duration.ofMinutes(1));
+    }
+
+    @Bean
+    public RateLimiter loginSourceLimiter(
+            @Value("${flow.rate-limit.login-per-source-per-minute:60}") int limit,
+            @Value("${flow.rate-limit.max-keys:4096}") int maxKeys) {
+        return new RateLimiter(limit, Duration.ofMinutes(1), maxKeys);
+    }
+
+    @Bean
+    public RateLimiter loginAccountLimiter(
+            @Value("${flow.rate-limit.login-per-account-per-minute:8}") int limit) {
+        return new RateLimiter(limit, Duration.ofMinutes(1), 100_000);
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter,
                                                     InternalTokenFilter internalTokenFilter,
                                                     CorsConfigurationSource corsConfigurationSource) throws Exception {

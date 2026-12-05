@@ -1,6 +1,8 @@
 server:
   address: 127.0.0.1
   port: 8080
+  # none unless this process sits behind the edge. Compose sets native.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
   error:
     include-message: never
     include-binding-errors: never
@@ -51,9 +53,17 @@ flow:
   turn-urls: ${FLOW_TURN_URLS:}
   turn-secret: ${FLOW_TURN_SECRET:}
   turn-ttl-seconds: ${FLOW_TURN_TTL_SECONDS:7200}
+  # Immediate peers allowed to supply X-Forwarded-For. Direct clients are not.
+  client-ip:
+    trusted-proxies: ${FLOW_TRUSTED_PROXIES:127.0.0.1/32,::1/128,172.16.0.0/12}
   rate-limit:
     per-minute: 8
     password-per-minute: 5
+    register-per-source-per-minute: ${FLOW_REGISTER_PER_SOURCE_PER_MINUTE:8}
+    register-global-per-minute: ${FLOW_REGISTER_GLOBAL_PER_MINUTE:30}
+    login-per-source-per-minute: ${FLOW_LOGIN_PER_SOURCE_PER_MINUTE:60}
+    login-per-account-per-minute: ${FLOW_LOGIN_PER_ACCOUNT_PER_MINUTE:8}
+    max-keys: ${FLOW_RATE_LIMIT_MAX_KEYS:4096}
   reconcile:
     enabled: true
     idle-minutes: 10

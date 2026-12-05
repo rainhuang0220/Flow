@@ -23,6 +23,11 @@ flow:
     origins: http://localhost:3000,http://127.0.0.1:3000
   rate-limit:
     per-minute: 1000
+    register-per-source-per-minute: 100000
+    register-global-per-minute: 100000
+    login-per-source-per-minute: 100000
+    login-per-account-per-minute: 100000
+    max-keys: 100000
   reconcile:
     enabled: false
     idle-minutes: 10

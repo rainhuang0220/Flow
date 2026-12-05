@@ -11,6 +11,7 @@ import com.txhy.meeting.security.DisplayNames;
 import com.txhy.meeting.security.Passwords;
 import com.txhy.meeting.security.RateLimiter;
 import com.txhy.meeting.security.RegistrationPolicy;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,30 +19,44 @@ public class AuthService {
     private final UserMapper userMapper;
     private final JwtConfig jwtConfig;
     private final Passwords passwords;
-    private final RateLimiter rateLimiter;
+    private final RateLimiter loginSourceLimiter;
+    private final RateLimiter loginAccountLimiter;
+    private final RateLimiter registerSourceLimiter;
+    private final RateLimiter registerGlobalLimiter;
     private final AuditService auditService;
     private final RegistrationPolicy registrationPolicy;
 
     public AuthService(UserMapper userMapper, JwtConfig jwtConfig, Passwords passwords,
-                       RateLimiter rateLimiter, AuditService auditService,
+                       @Qualifier("loginSourceLimiter") RateLimiter loginSourceLimiter,
+                       @Qualifier("loginAccountLimiter") RateLimiter loginAccountLimiter,
+                       @Qualifier("registerSourceLimiter") RateLimiter registerSourceLimiter,
+                       @Qualifier("registerGlobalLimiter") RateLimiter registerGlobalLimiter,
+                       AuditService auditService,
                        RegistrationPolicy registrationPolicy) {
         this.userMapper = userMapper;
         this.jwtConfig = jwtConfig;
         this.passwords = passwords;
-        this.rateLimiter = rateLimiter;
+        this.loginSourceLimiter = loginSourceLimiter;
+        this.loginAccountLimiter = loginAccountLimiter;
+        this.registerSourceLimiter = registerSourceLimiter;
+        this.registerGlobalLimiter = registerGlobalLimiter;
         this.auditService = auditService;
         this.registrationPolicy = registrationPolicy;
     }
 
-    public LoginResponse login(LoginRequest request, String ip) {
-        String username = request.getUsername().trim();
-        if (!rateLimiter.allow("login:" + ip + ":" + username)) {
+    public LoginResponse login(LoginRequest request, String source) {
+        String username = request.getUsername() == null ? "" : request.getUsername().trim();
+        String origin = source == null || source.isBlank() ? "unknown" : source;
+        if (!loginSourceLimiter.allow("login-src:" + origin)) {
             throw new ApiException(429, "尝试过多，请稍后再试");
         }
         UserEntity user = userMapper.findByUsername(username);
         if (user == null) {
             auditService.record(null, "LOGIN_FAIL", null, "unknown_user");
             throw new ApiException(401, "用户名或密码错误");
+        }
+        if (!loginAccountLimiter.allow("login-user:" + user.getId())) {
+            throw new ApiException(429, "尝试过多，请稍后再试");
         }
         boolean legacy = !passwords.bcrypt(user.getPassword());
         if (!passwords.matches(request.getPassword(), user.getPassword())) {
@@ -60,7 +75,7 @@ public class AuthService {
         return new LoginResponse(token, user.getId(), user.getUsername(), user.getDisplayName(), role);
     }
 
-    public UserProfile register(String username, String password, String displayName) {
+    public UserProfile register(String username, String password, String displayName, String source) {
         if (!registrationPolicy.open()) {
             auditService.record(null, "REGISTER_DENIED", null, "closed");
             throw new ApiException(403, "注册已关闭");
@@ -70,6 +85,13 @@ public class AuthService {
         }
         if (password == null || password.length() < 6 || password.length() > 72) {
             throw new ApiException(400, "密码长度需为 6-72 个字符");
+        }
+        String origin = source == null || source.isBlank() ? "unknown" : source;
+        if (!registerSourceLimiter.allow("reg-src:" + origin)) {
+            throw new ApiException(429, "尝试过多，请稍后再试");
+        }
+        if (!registerGlobalLimiter.allow("reg-global")) {
+            throw new ApiException(429, "尝试过多，请稍后再试");
         }
         String name = username.trim();
         if (userMapper.findByUsername(name) != null) {

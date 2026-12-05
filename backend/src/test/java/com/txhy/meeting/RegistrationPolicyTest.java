@@ -130,6 +130,19 @@ class RegistrationClosedHttpTest {
         }
 
         @Test
+        void repeatedRegistrationStaysForbidden() throws Exception {
+            for (int i = 0; i < 12; i++) {
+                mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"username\":\"rc" + i + "\",\"password\":\"" + RegistrationPolicyTest.PASSWORD + "\",\"displayName\":\"Closed\"}"))
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.message").value("注册已关闭"));
+            }
+            Integer created = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM `user` WHERE username LIKE 'rc%'", Integer.class);
+            assertEquals(0, created);
+        }
+
+        @Test
         void existingAccountCanLoginCreateAndJoin() throws Exception {
             jdbc.update(
                     "INSERT INTO `user`(username, password, display_name, status, role) VALUES (?,?,?,?,?)",

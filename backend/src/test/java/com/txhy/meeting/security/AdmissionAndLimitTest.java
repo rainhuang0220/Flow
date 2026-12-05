@@ -67,6 +67,18 @@ class AdmissionAndLimitTest {
     }
 
     @Test
+    void fullKeySetRejectsNewKeysAndReleasesExpiredOnes() throws Exception {
+        RateLimiter limiter = new RateLimiter(5, Duration.ofMillis(40), 2);
+        assertTrue(limiter.allow("a"));
+        assertTrue(limiter.allow("b"));
+        assertFalse(limiter.allow("c"));
+        assertTrue(limiter.allow("a"));
+        Thread.sleep(80);
+        assertTrue(limiter.allow("c"));
+        assertEquals(1, limiter.size());
+    }
+
+    @Test
     void chineseNicknameRoundTripsByCodePoint() {
         AdmissionTokens.Claims claims = new AdmissionTokens.Claims();
         claims.exp = 1893456000L;
