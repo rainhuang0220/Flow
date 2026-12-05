@@ -99,11 +99,47 @@ RC2 (client privacy and media lifecycle) is fixed on `feat/cross-platform` (`7c4
 
 1. **SFU broadcast payload normalization (F1). Closed** by `ba63da7` on this branch, before this merge. A member broadcast is re-encoded from an allowlist. Duplicate keys and case-aliased keys are rejected, and `meeting-ended` is not relayed. The server close is the object in the section above, with no `from` and `data.source` `sfu`. Qwen's client defense at `17b4d0f` ignores `meeting-ended` when `from` is present. It does not yet require `data.source`. That check is still open and is the next change on this branch. The failing baseline stays in `frontend/test/xplat/evidence/rc2-baseline/ended-defense.json`.
 
-2. **`deploy/test/device-checklist.md` camera acceptance (F8). Open until `feat/deployment-ci` is merged.** The checklist on that branch is asked to accept voice and a screen shared from a computer, not a camera. `docs/client/acceptance.md` on this merge already compares the root fingerprint before install, and it no longer treats automatic simulcast layer selection as an acceptance condition.
+2. **`deploy/test/device-checklist.md` camera acceptance (F8). Closed** by `fee2846` on `feat/deployment-ci`, merged here. The checklist accepts voice and a screen shared from a computer. It does not require a camera. `docs/client/acceptance.md` on this branch already compares the root fingerprint before install, and it no longer treats automatic simulcast layer selection as an acceptance condition.
 
 3. **`docs/product/rc1.md` WebKit cell wording (F11). Open.** Line 79 says "the matrix's eight WebKit layout cells". The layout matrix is 8 cells in total: 4 Chromium and 4 WebKit. The WebKit evidence is those 4 layout cells plus `media/webkit`. The historical evidence files stay as they were. The sentence is corrected in a later commit.
 
 Branch evidence, not a substitute for the joint run: on 8180/7200/3100/4173 and `flow_cross_platform`, gate/share-lifecycle 17/17, gate/mic-retry 10/10, gate/ended-defense 6/6, and the 23-cell matrix in `frontend/test/xplat/evidence/matrix.json`.
+
+## 2026-12-05 — deployment and CI — the client acceptance text trusts the root before it checks it, and expects what the product does not promise (closed)
+
+Need:
+`docs/client/acceptance.md` is what a client acceptance is signed against. Two of its lines contradict the deployment and the product. The files of `deploy/` were corrected for this on 2026-12-05 (RC2, `deploy/README.md`, `deploy/test/device-checklist.md`); the client file belongs to another session and is not edited here.
+
+Why the current contract is not enough:
+
+- `docs/client/acceptance.md:25` says "先安装 `flow-root.crt`，再对照指纹": install first, compare the fingerprint afterwards. The file is downloaded over plain HTTP, and a root that is installed trusts whoever handed it out for every HTTPS site the device opens. The order has to be the other way round, as `deploy/README.md` says ("Compare before installing") and section 2 of `deploy/test/device-checklist.md`: `./flow ca` prints the SHA-256 of the file, the downloaded file is compared with it on the device (or copied to the host for `./flow ca --verify FILE`), and only an equal hash is installed. A different hash is a stop, not a retry.
+- `docs/client/acceptance.md:135` (row 4.14) expects "simulcast 按网络选层". The deployment makes no such promise, and the RC1 call evidence (`docs/deployment-evidence/e2e-https/`) shows audio flowing, not a layer chosen by network. An acceptance that looks for it fails a working client or passes on a guess. The client session states what the client does (one layer, or several with a rule that can be observed in `chrome://webrtc-internals`), and the row follows that.
+- The deployment checklist asked for the camera and for two-way video (its old rows 2, 3, 4 and 6). Flow is a voice product with screen sharing: the client asks for the microphone when a meeting starts (`initLocalStream(videoEnabled = false, audioEnabled = true)` in `frontend/src/utils/sfu-client.js`), and a phone does not start a screen share (a product decision, and Safari on iOS before version 27 has no `getDisplayMedia`). The checklist now accepts a camera as optional and checks voice, a screen shared from a computer and watched on a phone, annotation, and reconnect. A video requirement in `docs/client/acceptance.md` should say the same, or be marked as optional.
+
+Closed on this merge. `docs/client/acceptance.md` from `feat/cross-platform` compares the SHA-256 of the root before it is installed, and row 4.14 no longer expects a layer chosen by the network. The deployment checklist from `fee2846` treats a camera as optional and checks voice, a screen shared from a computer, annotation, and reconnect. Nothing further in `deploy/` waits on this request.
+
+## 2026-12-05 — deployment and CI — an application account of its own for MySQL (open: B1, not in RC2)
+
+Need:
+the application connects to MySQL as `root` (`DB_USERNAME: root` in `deploy/docker-compose.yml`): the account whose password is `DB_PASSWORD`, which is `MYSQL_ROOT_PASSWORD` as well. A flaw in one statement of the application, or the password taken from the Spring container, is then the root of the database server. The review of RC1 (B1) asked for an account of the application's own, with the effect on existing deployments weighed first.
+
+Why nothing was changed in RC2:
+an existing server has no such account. It has to be made and granted by hand with root, in a running server, and that changes who may write in a user's database: not for this round to do on its own. The application must not get the account before it exists (Spring would not start), and the helper needs root for dumps, `<db>_restore_incoming`, `<db>_before_restore` and `./flow admin`. The evaluation, with what the application was seen to send to MySQL, is in `docs/deployment.md` ("B1").
+
+The proposal, opt-in:
+
+- Two optional keys in `.env`: `DB_APP_USER`, `DB_APP_PASSWORD`. Empty, the application connects as root, as now.
+- `deploy/docker-compose.yml` passes `DB_USERNAME: ${DB_APP_USER:-root}` and the matching password to Spring. No file of `backend/` changes: `application.yml` reads `DB_USERNAME` and `DB_PASSWORD` from the environment already.
+- A helper command makes the account with root, sets its password and grants on `DB_NAME`: `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES`. The last four are for the schema patch at start (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN`).
+- The order on an existing deployment: the two keys, the command, `./flow up`. Going back is removing the two keys.
+
+Files that would change:
+`deploy/docker-compose.yml`, `deploy/flow`, `deploy/.env.example`, `deploy/README.md`, `deploy/test/hardening.sh`. None of `backend/`.
+
+Before it is made:
+the general log of a whole meeting, of the admin page and of an upgrade that brings a schema patch, with the application on an account that has exactly those grants. What was recorded so far is a start and six requests (`app-statements.txt` in the evidence of RC2), so the list is what was seen, not a proof that it is complete. A statement refused for a missing grant is an error in Spring's log, and reading that log is the backend session's.
+
+This stays open after the RC2 integration. Do not create the account, and do not change `DB_USERNAME`, until that log is taken and the grants are agreed. The application keeps connecting as root.
 
 ```
 ## YYYY-MM-DD — author — title

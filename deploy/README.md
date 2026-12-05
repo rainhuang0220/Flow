@@ -21,27 +21,35 @@ network and from this host's loopback. `/internal` is not routed;
 ## Requirements
 
 - Docker with Compose v2 and BuildKit. Verified with Docker 29.3 and Compose 5.1.
-- `bash` 3.2 or newer, `openssl`, `curl`. For the test scripts also `jq`,
-  Node 22.2 or newer and Google Chrome (`deploy/test/e2e-https.js` needs
+- `bash` 3.2 or newer, `openssl`, `curl`, and for the backups `gzip` and
+  `tar`: every base system has them. A missing one is named with its package
+  before anything changes. To name the program that holds a port, `lsof`, or
+  on Linux `ss` from `iproute2`. For the test scripts also `jq`, Node 22.2 or
+  newer and Google Chrome (`deploy/test/e2e-https.js` needs
   `frontend/test/e2e/node_modules`, see its header).
 - Ports 80 and 443 free on the host, plus one UDP port. Otherwise
   `FLOW_HTTP_PORT` and `FLOW_HTTPS_PORT` (below).
 - A fixed address for the host: a DHCP reservation or a static LAN address.
-  `./flow lan` lists the addresses of this computer and marks the one in use.
-  When the address changes anyway: put the new one in `FLOW_SITE_ADDRESS` and
-  `SFU_NAT_IPS`, run `./flow up`. The root certificate stays (it is in the
-  `caddy-data` volume), so phones install nothing again. Until then
-  `./flow check` names the address this computer has now, and `./flow status`
-  exits 1.
+  `./flow init` takes the interface of the default route when it is a network
+  card, else the first one that is neither a bridge nor a tunnel; when only
+  bridges are left it warns that devices do not reach this computer there.
+  `./flow init ADDRESS` writes that address instead, and `./flow lan` lists
+  the addresses of this computer and marks the one in use. When the address
+  changes anyway: put the new one in `FLOW_SITE_ADDRESS` and `SFU_NAT_IPS`,
+  run `./flow up`. The root certificate stays (it is in the `caddy-data`
+  volume), so phones install nothing again. Until then `./flow check` names
+  the address this computer has now, and `./flow status` exits 1.
 
 ## Quick start (LAN)
 
 ```sh
 cd deploy
-./flow init              # writes .env with generated secrets
+./flow init              # writes .env with generated secrets and this computer's address
 ```
 
-Open `deploy/.env` and set two values. Everything else has a working default.
+Both values below are written already: check that they are the address phones
+reach this computer on. `./flow init 192.168.1.50` writes that one instead.
+Everything else has a working default.
 
 ```dotenv
 FLOW_SITE_ADDRESS=192.168.1.50     # this computer's LAN IPv4, no scheme
@@ -302,7 +310,7 @@ refused with 401.
 
 | Command | Does |
 | --- | --- |
-| `./flow check` | validates `.env`, Docker and port conflicts, and starts nothing. A wrong value is named with its key; a site address that is not an address of this computer is a warning, with the addresses this computer has |
+| `./flow check` | validates `.env`, Docker and port conflicts, and starts nothing. A wrong value is named with its key; a site address that is not an address of this computer is a warning, with the addresses this computer has. A UDP port of the range that is taken is a warning here, with who holds it, and an error before `up` |
 | `./flow status` | container health, an HTTPS check of the edge with `flow-root.crt`, what Docker uses on this disk and what is free; exits 1 when the site does not answer from this computer, or answers with a certificate that `flow-root.crt` does not cover, and says which |
 | `./flow ps` | the containers with state, CPU and memory |
 | `./flow logs [service] [-f]` | the last 200 lines of one service or of all |
@@ -314,8 +322,8 @@ refused with 401.
 | `./flow access [N]` | the last N requests that reached the edge, 20 by default; ticket values are removed |
 | `./flow traffic` | what the SFU reports, and the bytes per second it received and sent over five seconds |
 | `./flow ca`, `./flow ca --verify FILE` | export the LAN root with its two hashes; check a copy a device downloaded |
-| `./flow backup` | `backups/flow-<stamp>.sql.gz`, `backups/flow-<stamp>.caddy-data.tar.gz` and `backups/flow-<stamp>.env`: the database, the certificates and the configuration, readable by this user only |
-| `./flow restore FILE` | replaces the database from a dump, or the certificates from a certificate archive; asks first, and `--yes` answers the question where there is no terminal |
+| `./flow backup` | `backups/flow-<stamp>.sql.gz`, `backups/flow-<stamp>.caddy-data.tar.gz`, `backups/flow-<stamp>.env` and `backups/flow-<stamp>.sha256`: the database, the certificates, the configuration and the SHA-256 of the three, written last; readable by this user only |
+| `./flow restore FILE` | replaces the database from a dump, or the certificates from a certificate archive, after checking the file; asks first, and `--yes` answers the question where there is no terminal. `--check` does every check and loads a dump into a temporary database, changing nothing |
 | `./flow upgrade --build`, `./flow upgrade --pull` | dump, rebuild or pull the images, start behind a health gate |
 | `./flow rollback backups/upgrade-<stamp>.txt` | back to the images an upgrade replaced |
 
@@ -329,25 +337,81 @@ dump; `./flow restore backups/flow-<stamp>.caddy-data.tar.gz` replaces the
 certificates. Both ask first. After the second one, phones need the root of
 that backup: the one they have when it is this deployment's own backup.
 
-On another machine, from the three files of one backup:
+A backup that is checked before it is used:
+
+- `./flow backup` writes each file as `.part` and gives it its final name when
+  it is complete; `flow-<stamp>.sha256`, the SHA-256 of the three files, is
+  written last. A `.part` file is an interrupted backup and is refused.
+- `./flow restore FILE` checks the file against that manifest first. A file
+  that is not what the backup wrote is refused, and nothing is restored.
+- A dump is then read to its end before anything reaches the database: the
+  gzip stream has to end well, the last line has to be mysqldump's, no line
+  may name a database, and it may hold tables only. A dump with views,
+  triggers, procedures, functions or events is refused: such a dump is
+  restored by hand. The dumps of this deployment hold none.
+- What passes is loaded into `<db>_restore_incoming`, by an account that may
+  write nowhere else, and its tables and foreign keys are counted against the
+  dump's own count. Only then do the services stop, and one `RENAME TABLE`
+  swaps the tables: either every table moves or none.
+- `./flow restore FILE --check` does all of that and stops before the swap.
+  Nothing is changed: the temporary database is removed.
+
+A cut-off or damaged dump is refused as a whole. Before this version it was
+piped into the database as far as it went, which left some tables from the
+dump and some as they were, and the services stopped. A backup made before
+this version has no manifest: `./flow restore` takes it, says that nothing
+proves its bytes, and makes the other checks. Run `./flow backup` for a new
+one.
+
+After a restore, the tables as they were are in `<db>_before_restore`, in the
+same MySQL, until the next restore. Drop that database when the restore is
+known to be good:
+
+```sh
+docker compose exec mysql mysql -uroot -p -e "DROP DATABASE flow_deploy_before_restore"
+```
+
+The certificates: the archive is checked first, that it is an archive, that
+its root and its key are a pair, and that the root is the one this deployment
+has (`flow-root.crt`). The certificates as they were are kept in the volume as
+`caddy.before-<stamp>`; on a volume that was empty (`./flow down` and the
+volume removed) there is nothing to keep. When the web service is fine with
+the restored ones, delete them:
+
+```sh
+docker compose exec web rm -rf /data/caddy.before-<stamp>
+```
+
+On another machine, from the four files of one backup:
 
 1. Install Docker, check out the repository, `cd deploy`, and copy
    `flow-<stamp>.env` to `deploy/.env` (`chmod 600 deploy/.env`).
-2. `./flow check && ./flow up --build`. The empty volumes start with a new
+2. Put the three other files, the manifest among them, into `deploy/backups/`.
+3. `./flow check && ./flow up --build`. The empty volumes start with a new
    database and a new root.
-3. `./flow restore` the dump, then the certificate archive.
+4. `./flow restore backups/flow-<stamp>.sql.gz --check`, then without
+   `--check`, then the certificate archive.
 
 The database, the root and the secrets are then those of the backup: phones
 that have that root installed need nothing, and logged-in users stay
-logged in.
+logged in. A backup of an older version can be restored: the server adds
+what its schema needs when it starts.
 
 This was exercised on this machine as the same sequence after
-`docker compose down -v`, and not on a second machine.
+`docker compose down -v`, and not on a second machine. In the test of this
+machine nine dumps that are damaged or hold more than tables are refused, and
+nothing of them is loaded.
 
 A port in use ends `./flow up`, `./flow upgrade` and `./flow rollback` before
 anything is started ("Nothing was started") and names who holds the port.
-Nothing is ever stopped for it. When Docker is not installed or not running,
-the command says so and starts nothing.
+Nothing is ever stopped for it. With a UDP range every port of it is checked:
+by `lsof`, by `ss` where there is one, and by the UDP ports other projects'
+containers publish. The ports taken are named one line each, five at most, then
+the count. A socket that is connected holds its local port; a remote port is
+nothing. On Linux, a user who is not root sees that user's sockets in
+`lsof`; a port held by somebody else is found by `ss` and named as such. When
+Docker is not installed or not running, the command says so and starts
+nothing.
 
 Over a long run: each service's log is at most 10 MiB times 5 files, about
 50 MiB per service; `./flow backup` files stay in `deploy/backups/` until you
@@ -360,13 +424,16 @@ what is left.
 
 1. `./flow upgrade --build` (or `--pull`) checks the configuration and the
    ports, backs up the database and the certificates, and writes
-   `deploy/backups/upgrade-<stamp>.txt` with the images it replaces.
+   `deploy/backups/upgrade-<stamp>.txt` with the images it replaces. Each of
+   them is also kept under a second tag, `<service>:prev-<tag>-<stamp>`.
 2. It rebuilds or pulls, and starts the new version behind a health gate.
    When a service does not become healthy it prints that service's last log
-   lines and the record to roll back to.
-3. `./flow rollback backups/upgrade-<stamp>.txt` puts the recorded images back
-   and starts them behind the same health gate. With a local build it checks
-   afterwards that every container runs the recorded image.
+   lines, the record to roll back to, and what to do next. The kept images
+   stay.
+3. `./flow rollback backups/upgrade-<stamp>.txt` puts the recorded images
+   back and starts them behind the same health gate. Afterwards it checks
+   that every container runs the recorded image, for a local build and for
+   registry images alike.
 
 What a rollback does not do:
 
@@ -376,16 +443,18 @@ What a rollback does not do:
   old version cannot read the newer database. Schema changes are additive
   and run on start: Spring adds missing columns only to the database named
   in `DB_NAME`.
-- A local build is rolled back to the images the upgrade kept under a
-  second tag, `flow/<service>:prev-local-<stamp>`. They stay until the next
-  successful upgrade removes them. Without them the old images are gone:
-  a rebuild under the same tag deletes the previous image on Docker with the
+- The images before an upgrade are kept until the next successful upgrade
+  removes them. Without them the old images are gone: a rebuild or a pull
+  under the same tag deletes the previous image on Docker with the
   containerd image store (Docker Desktop). A record whose kept images were
-  removed (`docker image prune`, another machine) cannot be rolled back:
-  check out the earlier commit and run `./flow up --build` instead.
-- Images from a registry are rolled back by tag. A release whose tag was
-  pushed again cannot be rolled back to its earlier images.
+  removed (`docker image prune`, another machine) cannot be rolled back from
+  what is on this machine. With a local build, check out the earlier commit
+  and run `./flow up --build`. With a registry, `docker pull` brings an old
+  tag back while the registry still has it: that fails when the tag was
+  pushed again.
 - When `JWT_SECRET` changed in between, everybody logs in again.
+
+A rollback needs no registry: it runs from the images kept on this machine.
 
 Rolling back was exercised here after an upgrade: web came back on the
 recorded image and the stack was healthy.
@@ -408,8 +477,10 @@ does not cover (the certificate volume was lost or replaced: the row below).
 | Registration answers 403 | `FLOW_REGISTER_CIDRS` is set and the edge sees the device outside those networks. On Docker Desktop every request from this computer showed one internal address in the test here, and a phone's was not measured: allow the address `./flow access` shows for that device, or leave the key empty |
 | Page opens, meeting stays "connecting" | UDP to the SFU is blocked. With the phone in the room, `./flow traffic`: received bytes stay at zero when its UDP does not reach `SFU_UDP_MUX_PORT` on `SFU_NAT_IPS`. `node test/e2e-https.js` tells whether media flows from this computer; on a public host add TURN |
 | Meeting works on the LAN, not from a phone on cellular | That network needs a relay: see TURN above. With the profile on, `node test/turn-check.js` says whether Coturn answers at the address in `FLOW_TURN_URLS` |
-| `./flow up` ends with "some services did not become healthy" | It prints the last log lines of each failed service. Fix the cause and run `./flow up` again; after `./flow upgrade`, `./flow rollback backups/upgrade-<stamp>.txt` |
-| `./flow up` says a port "is in use by" something | 80, 443, the UDP port or a loopback port is taken, and the message names what holds it. Nothing was started and nothing was stopped: stop the other program yourself, or change the port in `.env` (`FLOW_HTTP_PORT`, `FLOW_HTTPS_PORT`, `SFU_UDP_MUX_PORT`, `FLOW_MYSQL_HOST_PORT`, `FLOW_SPRING_HOST_PORT`, `FLOW_SFU_HOST_PORT`) |
+| `./flow up` ends with "some services did not become healthy" | It prints the last log lines of each failed service. Fix the cause and run `./flow up` again. After `./flow upgrade` the message also names the record to roll back to and what to do next: `./flow rollback backups/upgrade-<stamp>.txt`, with the images of the version before kept on this machine and the data as it is |
+| `./flow up` says a port "is in use by" something | 80, 443, the UDP port or a loopback port is taken, and the message names what holds it. Nothing was started and nothing was stopped: stop the other program yourself, or change the port in `.env` (`FLOW_HTTP_PORT`, `FLOW_HTTPS_PORT`, `SFU_UDP_MUX_PORT`, `FLOW_MYSQL_HOST_PORT`, `FLOW_SPRING_HOST_PORT`, `FLOW_SFU_HOST_PORT`). With a UDP range (`SFU_UDP_PORT_MIN`, `SFU_UDP_PORT_MAX`) each port of the range that is taken has its line, five at most, then the count; `./flow check` says the same as a warning beforehand |
+| `./flow restore` refuses a file | The file is not what its backup wrote, it does not end well, or it holds more than tables: the message says which. Nothing was restored. `./flow restore FILE --check` says the same without changing anything. A `.part` file is a backup that was interrupted: run `./flow backup` |
+| `./flow check` warns that the site address is on a virtual interface | On Linux, the address chosen is that of a bridge or a tunnel, where devices do not reach this computer: put the address of the network card in `FLOW_SITE_ADDRESS` and `SFU_NAT_IPS`, or `./flow init ADDRESS`; `./flow lan` lists the addresses |
 | "docker is not installed" or "docker is not reachable" | Start Docker Desktop, or `systemctl start docker` on Linux, and run the command again. Nothing was started |
 | `./flow check` names a key | The value does not fit that key, and the message says what it needs. Put a fitting value in `.env` and run `./flow up` |
 | Edge is down | `./flow logs web`, `./flow access`, `curl -sS http://127.0.0.1:8280/api/health` and `curl -sS http://127.0.0.1:7300/health` from this host tell whether Spring and the SFU are up behind it |
@@ -429,6 +500,7 @@ The client connection codes are listed in `docs/product/acceptance-matrix.md`.
 | `deploy/web`, `deploy/spring`, `deploy/sfu`, `deploy/mysql`, `deploy/turn` | Dockerfiles and the SFU health probe, the TURN entrypoint |
 | `deploy/turn/turnserver.conf.example` | Coturn outside Docker |
 | `deploy/test/acceptance.sh` | boots the stack and checks everything on this page except a real call; `--teardown` stops the stack at the end. It restarts the stack and changes `.env` for a while; the operator's file comes back at the end |
+| `deploy/test/hardening.sh` | 11 steps on backups and restores, the UDP range, addresses and networks, upgrade and rollback, the registry path and recovery, in a compose project of its own (`flow-rc2`) on other ports; removes the project at the end. macOS only, as it is |
 | `deploy/test/device-checklist.md` | the procedure for real devices: the address, the certificate, a call, and what the symptoms mean |
 | `deploy/test/e2e-https.js` | two Chrome windows in a real call over HTTPS |
 | `deploy/test/turn-check.js` | a TURN allocation with a credential Spring minted, and whether the relay is reachable |
@@ -472,10 +544,25 @@ commands, numbers and evidence files are in `docs/deployment.md`:
   that says which of the two it is. `./flow check` warns in the first case
   and names the addresses this computer has. Both are checked by the
   acceptance (steps 11 and 12).
+- `deploy/test/hardening.sh`, in a compose project of its own: nine damaged
+  or unsuitable dumps refused, and none of them into the database being
+  restored, plus `--check`; the
+  certificate archive checked before a restore; the UDP range and the single
+  UDP port, against programs of this computer and containers of other
+  projects; upgrade and rollback for a local build and for registry images
+  on a local plain-HTTP registry; recovery after every volume was removed.
+  The address choice on Linux was run on six layouts with a fake `ip`, and
+  the port functions in Ubuntu 24.04 containers on this computer: neither is
+  a Linux host.
 
 Not verified:
 
 - A public certificate on a real host, and Let's Encrypt.
+- A Linux host. The address choice and the port functions ran on fixtures
+  and in Ubuntu containers here; `./flow` as root on a Linux host, and what
+  `lsof` names there, were not run.
+- A registry over the network with a login (GHCR or another), and release
+  images pulled by `./flow upgrade --pull` from it.
 - A call between two physical devices. Both browsers of the call test were
   on this computer; that another device reaches this computer's address is
   not verified. `deploy/test/device-checklist.md` is for that.

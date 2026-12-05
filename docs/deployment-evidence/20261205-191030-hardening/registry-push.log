@@ -1,0 +1,1055 @@
+The push refers to repository [localhost:5155/flow-rc2/mysql]
+c3e37fcae954: Waiting
+ffaf3a941dbd: Waiting
+8351005aea63: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+530576d27c33: Waiting
+2a21974f43fa: Waiting
+69362bed3b45: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+3d79a9756a1c: Waiting
+8351005aea63: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+530576d27c33: Waiting
+2a21974f43fa: Waiting
+69362bed3b45: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+3d79a9756a1c: Waiting
+c3e37fcae954: Waiting
+ffaf3a941dbd: Waiting
+530576d27c33: Waiting
+2a21974f43fa: Waiting
+69362bed3b45: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+3d79a9756a1c: Waiting
+c3e37fcae954: Waiting
+ffaf3a941dbd: Waiting
+8351005aea63: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+2b1950992dec: Waiting
+3d79a9756a1c: Waiting
+c3e37fcae954: Waiting
+ffaf3a941dbd: Waiting
+8351005aea63: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+530576d27c33: Waiting
+2a21974f43fa: Waiting
+69362bed3b45: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+e9953bb3a92f: Waiting
+3d79a9756a1c: Waiting
+c3e37fcae954: Waiting
+ffaf3a941dbd: Waiting
+8351005aea63: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+530576d27c33: Waiting
+2a21974f43fa: Waiting
+69362bed3b45: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+3ea1820af024: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+3d79a9756a1c: Waiting
+c3e37fcae954: Waiting
+ffaf3a941dbd: Waiting
+8351005aea63: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+530576d27c33: Waiting
+2a21974f43fa: Waiting
+69362bed3b45: Waiting
+180b115f1a4b: Waiting
+2b1950992dec: Pushed
+3d79a9756a1c: Pushed
+ffaf3a941dbd: Pushed
+8351005aea63: Pushed
+954231ca7843: Pushed
+530576d27c33: Pushed
+2a21974f43fa: Pushed
+69362bed3b45: Pushed
+180b115f1a4b: Pushed
+3ea1820af024: Pushed
+c3e37fcae954: Pushed
+6aa13d84bb63: Pushed
+e9953bb3a92f: Pushed
+rc1: digest: sha256:2644642f73d0d412288cf72d03d957b799dd6bc2cd880973a6372e7cae82e7fb size: 856
+The push refers to repository [localhost:5155/flow-rc2/spring]
+7ccdad079e8c: Waiting
+1a526f16358f: Waiting
+3ea31b908591: Waiting
+d0e57a888214: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+7ccdad079e8c: Waiting
+1a526f16358f: Waiting
+3ea31b908591: Waiting
+d0e57a888214: Waiting
+514ebc1a59da: Waiting
+f74d428f3a50: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+7ccdad079e8c: Waiting
+1a526f16358f: Waiting
+3ea31b908591: Waiting
+d0e57a888214: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+7ccdad079e8c: Waiting
+1a526f16358f: Waiting
+3ea31b908591: Waiting
+d0e57a888214: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+7ccdad079e8c: Waiting
+1a526f16358f: Waiting
+3ea31b908591: Waiting
+d0e57a888214: Waiting
+514ebc1a59da: Waiting
+f74d428f3a50: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+7ccdad079e8c: Waiting
+1a526f16358f: Waiting
+3ea31b908591: Waiting
+d0e57a888214: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+5d8a824b9183: Pushed
+ce5d14ef0dbc: Pushed
+7ccdad079e8c: Pushed
+3ea31b908591: Pushed
+514ebc1a59da: Pushed
+f74d428f3a50: Pushed
+d0e57a888214: Pushed
+1a526f16358f: Pushed
+5872e12b9ebb: Pushed
+rc1: digest: sha256:d0af613f06e24fdb8c867a8317dd11a0c79c9a26ef857bd08a020a0077c3745d size: 856
+The push refers to repository [localhost:5155/flow-rc2/sfu]
+3214acf345c0: Waiting
+52630fc75a18: Waiting
+b839dfae01f6: Waiting
+4db96f2c7ae9: Waiting
+faa417205734: Waiting
+990a9c434e5e: Waiting
+39dc083afc39: Waiting
+ee4602a332ed: Waiting
+38f2ce9bb061: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+f7c03e5221c3: Waiting
+bf7a4185f015: Waiting
+52630fc75a18: Waiting
+b839dfae01f6: Waiting
+4db96f2c7ae9: Waiting
+faa417205734: Waiting
+990a9c434e5e: Waiting
+39dc083afc39: Waiting
+ee4602a332ed: Waiting
+38f2ce9bb061: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+f7c03e5221c3: Waiting
+bf7a4185f015: Waiting
+3214acf345c0: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+f7c03e5221c3: Waiting
+bf7a4185f015: Waiting
+3214acf345c0: Waiting
+52630fc75a18: Waiting
+b839dfae01f6: Waiting
+4db96f2c7ae9: Waiting
+faa417205734: Waiting
+990a9c434e5e: Waiting
+39dc083afc39: Waiting
+ee4602a332ed: Waiting
+38f2ce9bb061: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+ee4602a332ed: Waiting
+38f2ce9bb061: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+f7c03e5221c3: Waiting
+bf7a4185f015: Waiting
+3214acf345c0: Waiting
+52630fc75a18: Waiting
+b839dfae01f6: Waiting
+4db96f2c7ae9: Waiting
+faa417205734: Waiting
+990a9c434e5e: Waiting
+39dc083afc39: Waiting
+ee4602a332ed: Waiting
+38f2ce9bb061: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+f7c03e5221c3: Waiting
+bf7a4185f015: Waiting
+3214acf345c0: Waiting
+52630fc75a18: Waiting
+b839dfae01f6: Waiting
+4db96f2c7ae9: Waiting
+faa417205734: Waiting
+990a9c434e5e: Waiting
+39dc083afc39: Waiting
+990a9c434e5e: Waiting
+39dc083afc39: Waiting
+ee4602a332ed: Waiting
+38f2ce9bb061: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+f7c03e5221c3: Waiting
+bf7a4185f015: Waiting
+3214acf345c0: Waiting
+52630fc75a18: Waiting
+b839dfae01f6: Waiting
+4db96f2c7ae9: Waiting
+faa417205734: Waiting
+b839dfae01f6: Pushed
+4db96f2c7ae9: Pushed
+faa417205734: Pushed
+990a9c434e5e: Pushed
+39dc083afc39: Pushed
+ee4602a332ed: Pushed
+38f2ce9bb061: Pushed
+7c12895b777b: Pushed
+dcaa5a89b0cc: Pushed
+2780920e5dbf: Pushed
+dd64bf2dd177: Pushed
+f7c03e5221c3: Pushed
+bf7a4185f015: Pushed
+3214acf345c0: Pushed
+52630fc75a18: Pushed
+rc1: digest: sha256:563f6e6ae23ae8b4782f3bc4a66766c81c787e4dfb2be1e575b652effb571953 size: 856
+The push refers to repository [localhost:5155/flow-rc2/web]
+b90627b8f429: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+aa096a4200ac: Waiting
+07eec072aa82: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+aa096a4200ac: Waiting
+07eec072aa82: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+aa096a4200ac: Waiting
+07eec072aa82: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+aa096a4200ac: Waiting
+07eec072aa82: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+aa096a4200ac: Waiting
+07eec072aa82: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+07eec072aa82: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+aa096a4200ac: Waiting
+4f4fb700ef54: Pushed
+b90627b8f429: Pushed
+87e497759aee: Pushed
+48ef7938947c: Pushed
+7d2898535f45: Pushed
+aa096a4200ac: Pushed
+07eec072aa82: Pushed
+020ddb702a1f: Pushed
+d01380b75b6b: Pushed
+rc1: digest: sha256:d8ecf4613c4be2c12f5e59d580258d2abe09ad418709e142bc49180934b6f8ed size: 856
+The push refers to repository [localhost:5155/flow-rc2/mysql]
+d458da6a23f5: Waiting
+69362bed3b45: Waiting
+c3e37fcae954: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+530576d27c33: Waiting
+ffaf3a941dbd: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+8351005aea63: Waiting
+3d79a9756a1c: Waiting
+3ea1820af024: Waiting
+8351005aea63: Waiting
+3d79a9756a1c: Waiting
+d458da6a23f5: Waiting
+69362bed3b45: Waiting
+c3e37fcae954: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+530576d27c33: Waiting
+ffaf3a941dbd: Waiting
+180b115f1a4b: Waiting
+d458da6a23f5: Waiting
+69362bed3b45: Waiting
+c3e37fcae954: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+530576d27c33: Waiting
+ffaf3a941dbd: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+8351005aea63: Waiting
+3d79a9756a1c: Waiting
+c3e37fcae954: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+530576d27c33: Waiting
+ffaf3a941dbd: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+8351005aea63: Waiting
+3d79a9756a1c: Waiting
+d458da6a23f5: Waiting
+69362bed3b45: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+530576d27c33: Waiting
+ffaf3a941dbd: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+8351005aea63: Waiting
+3d79a9756a1c: Waiting
+d458da6a23f5: Waiting
+69362bed3b45: Waiting
+c3e37fcae954: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+6aa13d84bb63: Waiting
+e9953bb3a92f: Waiting
+2b1950992dec: Waiting
+530576d27c33: Waiting
+ffaf3a941dbd: Waiting
+180b115f1a4b: Waiting
+3ea1820af024: Waiting
+8351005aea63: Waiting
+3d79a9756a1c: Waiting
+d458da6a23f5: Waiting
+69362bed3b45: Waiting
+c3e37fcae954: Waiting
+954231ca7843: Waiting
+530576d27c33: Layer already exists
+ffaf3a941dbd: Layer already exists
+180b115f1a4b: Layer already exists
+3ea1820af024: Layer already exists
+8351005aea63: Layer already exists
+3d79a9756a1c: Layer already exists
+d458da6a23f5: Pushed
+69362bed3b45: Layer already exists
+c3e37fcae954: Layer already exists
+954231ca7843: Layer already exists
+6aa13d84bb63: Layer already exists
+e9953bb3a92f: Layer already exists
+2b1950992dec: Layer already exists
+rc2: digest: sha256:1ba1f089a67823c8c28319c7dac2cc7d9518d61f947eeb251d7f955c6dad0ccc size: 856
+The push refers to repository [localhost:5155/flow-rc2/spring]
+f74d428f3a50: Waiting
+d0e57a888214: Waiting
+7ccdad079e8c: Waiting
+9726fccb9ff4: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+ce5d14ef0dbc: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+d0e57a888214: Waiting
+7ccdad079e8c: Waiting
+9726fccb9ff4: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+f74d428f3a50: Waiting
+d0e57a888214: Waiting
+7ccdad079e8c: Waiting
+9726fccb9ff4: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+d0e57a888214: Waiting
+7ccdad079e8c: Waiting
+9726fccb9ff4: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+d0e57a888214: Waiting
+7ccdad079e8c: Waiting
+9726fccb9ff4: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+9726fccb9ff4: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+ce5d14ef0dbc: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+d0e57a888214: Waiting
+7ccdad079e8c: Waiting
+1a526f16358f: Layer already exists
+5d8a824b9183: Layer already exists
+ce5d14ef0dbc: Layer already exists
+514ebc1a59da: Layer already exists
+5872e12b9ebb: Layer already exists
+f74d428f3a50: Layer already exists
+d0e57a888214: Layer already exists
+7ccdad079e8c: Layer already exists
+9726fccb9ff4: Pushed
+rc2: digest: sha256:0080e85dcfddd0c95e52c2db41fa9c1ee7bce2b2b2ecf8aa701d301f60681a34 size: 856
+The push refers to repository [localhost:5155/flow-rc2/sfu]
+dd64bf2dd177: Waiting
+4db96f2c7ae9: Waiting
+3214acf345c0: Waiting
+990a9c434e5e: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+faa417205734: Waiting
+52630fc75a18: Waiting
+36efe2dd7808: Waiting
+f7c03e5221c3: Waiting
+39dc083afc39: Waiting
+38f2ce9bb061: Waiting
+bf7a4185f015: Waiting
+b839dfae01f6: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+4db96f2c7ae9: Waiting
+3214acf345c0: Waiting
+990a9c434e5e: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+faa417205734: Waiting
+52630fc75a18: Waiting
+36efe2dd7808: Waiting
+f7c03e5221c3: Waiting
+39dc083afc39: Waiting
+38f2ce9bb061: Waiting
+bf7a4185f015: Waiting
+b839dfae01f6: Waiting
+2780920e5dbf: Waiting
+38f2ce9bb061: Waiting
+bf7a4185f015: Waiting
+b839dfae01f6: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+4db96f2c7ae9: Waiting
+3214acf345c0: Waiting
+990a9c434e5e: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+faa417205734: Waiting
+52630fc75a18: Waiting
+36efe2dd7808: Waiting
+f7c03e5221c3: Waiting
+39dc083afc39: Waiting
+38f2ce9bb061: Waiting
+bf7a4185f015: Waiting
+b839dfae01f6: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+4db96f2c7ae9: Waiting
+3214acf345c0: Waiting
+990a9c434e5e: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+faa417205734: Waiting
+52630fc75a18: Waiting
+36efe2dd7808: Waiting
+f7c03e5221c3: Waiting
+39dc083afc39: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+4db96f2c7ae9: Waiting
+3214acf345c0: Waiting
+990a9c434e5e: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+faa417205734: Waiting
+52630fc75a18: Waiting
+36efe2dd7808: Waiting
+f7c03e5221c3: Waiting
+39dc083afc39: Waiting
+38f2ce9bb061: Waiting
+bf7a4185f015: Waiting
+b839dfae01f6: Waiting
+bf7a4185f015: Waiting
+b839dfae01f6: Waiting
+2780920e5dbf: Waiting
+dd64bf2dd177: Waiting
+4db96f2c7ae9: Waiting
+3214acf345c0: Waiting
+990a9c434e5e: Waiting
+7c12895b777b: Waiting
+dcaa5a89b0cc: Waiting
+faa417205734: Waiting
+52630fc75a18: Waiting
+36efe2dd7808: Waiting
+f7c03e5221c3: Waiting
+39dc083afc39: Waiting
+38f2ce9bb061: Waiting
+990a9c434e5e: Layer already exists
+7c12895b777b: Layer already exists
+dcaa5a89b0cc: Layer already exists
+faa417205734: Layer already exists
+52630fc75a18: Layer already exists
+36efe2dd7808: Pushed
+f7c03e5221c3: Layer already exists
+39dc083afc39: Layer already exists
+38f2ce9bb061: Layer already exists
+bf7a4185f015: Layer already exists
+b839dfae01f6: Layer already exists
+2780920e5dbf: Layer already exists
+dd64bf2dd177: Layer already exists
+4db96f2c7ae9: Layer already exists
+3214acf345c0: Layer already exists
+rc2: digest: sha256:4000f0a67d473507c3365de3f7363ad4cbf5517475b09535c9a0aaf8fcdaa43e size: 856
+The push refers to repository [localhost:5155/flow-rc2/web]
+07eec072aa82: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+4f4fb700ef54: Waiting
+48ef7938947c: Waiting
+7f8ced1e5faf: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+7d2898535f45: Waiting
+48ef7938947c: Waiting
+7f8ced1e5faf: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+4f4fb700ef54: Waiting
+7f8ced1e5faf: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+4f4fb700ef54: Waiting
+48ef7938947c: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+4f4fb700ef54: Waiting
+48ef7938947c: Waiting
+7f8ced1e5faf: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+7d2898535f45: Waiting
+d01380b75b6b: Waiting
+4f4fb700ef54: Waiting
+48ef7938947c: Waiting
+7f8ced1e5faf: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+d01380b75b6b: Waiting
+4f4fb700ef54: Waiting
+48ef7938947c: Waiting
+7f8ced1e5faf: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+07eec072aa82: Layer already exists
+87e497759aee: Layer already exists
+d01380b75b6b: Layer already exists
+4f4fb700ef54: Layer already exists
+48ef7938947c: Layer already exists
+7f8ced1e5faf: Pushed
+b90627b8f429: Layer already exists
+020ddb702a1f: Layer already exists
+7d2898535f45: Layer already exists
+rc2: digest: sha256:d18f313d4f686a0ab6f24202ef083d6b96f709edb1d61c547c0b15852b1a7856 size: 856
+The push refers to repository [localhost:5155/flow-rc2/web]
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+7f8ced1e5faf: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+7f8ced1e5faf: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+7f8ced1e5faf: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+4f4fb700ef54: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+7f8ced1e5faf: Waiting
+b90627b8f429: Waiting
+020ddb702a1f: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+7f8ced1e5faf: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+4f4fb700ef54: Waiting
+020ddb702a1f: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+7f8ced1e5faf: Waiting
+07eec072aa82: Waiting
+87e497759aee: Waiting
+4f4fb700ef54: Waiting
+b90627b8f429: Waiting
+7f8ced1e5faf: Already exists
+07eec072aa82: Layer already exists
+87e497759aee: Layer already exists
+4f4fb700ef54: Layer already exists
+b90627b8f429: Layer already exists
+020ddb702a1f: Layer already exists
+d01380b75b6b: Layer already exists
+48ef7938947c: Layer already exists
+7d2898535f45: Layer already exists
+rc1: digest: sha256:d18f313d4f686a0ab6f24202ef083d6b96f709edb1d61c547c0b15852b1a7856 size: 856
+The push refers to repository [localhost:5155/flow-rc2/mysql]
+69362bed3b45: Waiting
+3ea1820af024: Waiting
+3d79a9756a1c: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+180b115f1a4b: Waiting
+ffaf3a941dbd: Waiting
+530576d27c33: Waiting
+e4680d6b4675: Waiting
+c3e37fcae954: Waiting
+2b1950992dec: Waiting
+8351005aea63: Waiting
+e9953bb3a92f: Waiting
+530576d27c33: Waiting
+e4680d6b4675: Waiting
+c3e37fcae954: Waiting
+2b1950992dec: Waiting
+8351005aea63: Waiting
+e9953bb3a92f: Waiting
+69362bed3b45: Waiting
+3ea1820af024: Waiting
+3d79a9756a1c: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+180b115f1a4b: Waiting
+ffaf3a941dbd: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+180b115f1a4b: Waiting
+ffaf3a941dbd: Waiting
+530576d27c33: Waiting
+e4680d6b4675: Waiting
+c3e37fcae954: Waiting
+2b1950992dec: Waiting
+8351005aea63: Waiting
+e9953bb3a92f: Waiting
+69362bed3b45: Waiting
+3ea1820af024: Waiting
+3d79a9756a1c: Waiting
+69362bed3b45: Waiting
+3ea1820af024: Waiting
+3d79a9756a1c: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+180b115f1a4b: Waiting
+ffaf3a941dbd: Waiting
+530576d27c33: Waiting
+e4680d6b4675: Waiting
+c3e37fcae954: Waiting
+2b1950992dec: Waiting
+8351005aea63: Waiting
+e9953bb3a92f: Waiting
+69362bed3b45: Waiting
+3ea1820af024: Waiting
+3d79a9756a1c: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+180b115f1a4b: Waiting
+ffaf3a941dbd: Waiting
+530576d27c33: Waiting
+e4680d6b4675: Waiting
+c3e37fcae954: Waiting
+2b1950992dec: Waiting
+8351005aea63: Waiting
+e9953bb3a92f: Waiting
+e9953bb3a92f: Waiting
+69362bed3b45: Waiting
+3ea1820af024: Waiting
+3d79a9756a1c: Waiting
+954231ca7843: Waiting
+6aa13d84bb63: Waiting
+180b115f1a4b: Waiting
+ffaf3a941dbd: Waiting
+530576d27c33: Waiting
+e4680d6b4675: Waiting
+c3e37fcae954: Waiting
+2b1950992dec: Waiting
+8351005aea63: Waiting
+69362bed3b45: Layer already exists
+3ea1820af024: Layer already exists
+3d79a9756a1c: Layer already exists
+954231ca7843: Layer already exists
+6aa13d84bb63: Layer already exists
+180b115f1a4b: Layer already exists
+ffaf3a941dbd: Layer already exists
+530576d27c33: Layer already exists
+e4680d6b4675: Pushed
+c3e37fcae954: Layer already exists
+2b1950992dec: Layer already exists
+8351005aea63: Layer already exists
+e9953bb3a92f: Layer already exists
+rc3: digest: sha256:e7b9100470174436530451da005d00f769ad2d19770a50df6cbba5a5640d7bbc size: 856
+The push refers to repository [localhost:5155/flow-rc2/spring]
+16bb11fef812: Waiting
+d0e57a888214: Waiting
+ce5d14ef0dbc: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+514ebc1a59da: Waiting
+7ccdad079e8c: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+514ebc1a59da: Waiting
+7ccdad079e8c: Waiting
+16bb11fef812: Waiting
+d0e57a888214: Waiting
+ce5d14ef0dbc: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+16bb11fef812: Waiting
+d0e57a888214: Waiting
+ce5d14ef0dbc: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+514ebc1a59da: Waiting
+7ccdad079e8c: Waiting
+7ccdad079e8c: Waiting
+16bb11fef812: Waiting
+d0e57a888214: Waiting
+ce5d14ef0dbc: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+514ebc1a59da: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+514ebc1a59da: Waiting
+7ccdad079e8c: Waiting
+16bb11fef812: Waiting
+d0e57a888214: Waiting
+ce5d14ef0dbc: Waiting
+5872e12b9ebb: Waiting
+f74d428f3a50: Waiting
+1a526f16358f: Waiting
+5d8a824b9183: Waiting
+514ebc1a59da: Waiting
+7ccdad079e8c: Waiting
+16bb11fef812: Waiting
+d0e57a888214: Waiting
+ce5d14ef0dbc: Waiting
+16bb11fef812: Pushed
+d0e57a888214: Layer already exists
+ce5d14ef0dbc: Layer already exists
+5872e12b9ebb: Layer already exists
+f74d428f3a50: Layer already exists
+1a526f16358f: Layer already exists
+5d8a824b9183: Layer already exists
+514ebc1a59da: Layer already exists
+7ccdad079e8c: Layer already exists
+rc3: digest: sha256:83ab5fd1e741ffa792e9841f65b97a3b002b7f15b02d32d0e750c2a0955d28e3 size: 856
+The push refers to repository [localhost:5155/flow-rc2/sfu]
+7c12895b777b: Waiting
+dd64bf2dd177: Waiting
+b839dfae01f6: Waiting
+dcaa5a89b0cc: Waiting
+39dc083afc39: Waiting
+bfea7df1639c: Waiting
+38f2ce9bb061: Waiting
+990a9c434e5e: Waiting
+faa417205734: Waiting
+bf7a4185f015: Waiting
+52630fc75a18: Waiting
+4db96f2c7ae9: Waiting
+f7c03e5221c3: Waiting
+3214acf345c0: Waiting
+2780920e5dbf: Waiting
+f7c03e5221c3: Waiting
+3214acf345c0: Waiting
+2780920e5dbf: Waiting
+7c12895b777b: Waiting
+dd64bf2dd177: Waiting
+b839dfae01f6: Waiting
+dcaa5a89b0cc: Waiting
+39dc083afc39: Waiting
+bfea7df1639c: Waiting
+38f2ce9bb061: Waiting
+990a9c434e5e: Waiting
+faa417205734: Waiting
+bf7a4185f015: Waiting
+52630fc75a18: Waiting
+4db96f2c7ae9: Waiting
+dd64bf2dd177: Waiting
+b839dfae01f6: Waiting
+dcaa5a89b0cc: Waiting
+39dc083afc39: Waiting
+bfea7df1639c: Waiting
+38f2ce9bb061: Waiting
+990a9c434e5e: Waiting
+faa417205734: Waiting
+bf7a4185f015: Waiting
+52630fc75a18: Waiting
+4db96f2c7ae9: Waiting
+f7c03e5221c3: Waiting
+3214acf345c0: Waiting
+2780920e5dbf: Waiting
+7c12895b777b: Waiting
+52630fc75a18: Waiting
+4db96f2c7ae9: Waiting
+f7c03e5221c3: Waiting
+3214acf345c0: Waiting
+2780920e5dbf: Waiting
+7c12895b777b: Waiting
+dd64bf2dd177: Waiting
+b839dfae01f6: Waiting
+dcaa5a89b0cc: Waiting
+39dc083afc39: Waiting
+bfea7df1639c: Waiting
+38f2ce9bb061: Waiting
+990a9c434e5e: Waiting
+faa417205734: Waiting
+bf7a4185f015: Waiting
+f7c03e5221c3: Waiting
+3214acf345c0: Waiting
+2780920e5dbf: Waiting
+7c12895b777b: Waiting
+dd64bf2dd177: Waiting
+b839dfae01f6: Waiting
+dcaa5a89b0cc: Waiting
+39dc083afc39: Waiting
+bfea7df1639c: Waiting
+38f2ce9bb061: Waiting
+990a9c434e5e: Waiting
+faa417205734: Waiting
+bf7a4185f015: Waiting
+52630fc75a18: Waiting
+4db96f2c7ae9: Waiting
+bfea7df1639c: Waiting
+38f2ce9bb061: Waiting
+990a9c434e5e: Waiting
+faa417205734: Waiting
+bf7a4185f015: Waiting
+52630fc75a18: Waiting
+4db96f2c7ae9: Waiting
+f7c03e5221c3: Waiting
+3214acf345c0: Waiting
+2780920e5dbf: Waiting
+7c12895b777b: Waiting
+dd64bf2dd177: Waiting
+b839dfae01f6: Waiting
+dcaa5a89b0cc: Waiting
+39dc083afc39: Waiting
+52630fc75a18: Layer already exists
+4db96f2c7ae9: Layer already exists
+f7c03e5221c3: Layer already exists
+3214acf345c0: Layer already exists
+2780920e5dbf: Layer already exists
+7c12895b777b: Layer already exists
+dd64bf2dd177: Layer already exists
+b839dfae01f6: Layer already exists
+dcaa5a89b0cc: Layer already exists
+39dc083afc39: Layer already exists
+bfea7df1639c: Pushed
+38f2ce9bb061: Layer already exists
+990a9c434e5e: Layer already exists
+faa417205734: Layer already exists
+bf7a4185f015: Layer already exists
+rc3: digest: sha256:583ded3088aff489060256d0b202234cac19b3fbf9bcd0a4cafd181e9213bf1a size: 856
+The push refers to repository [localhost:5155/flow-rc2/web]
+b90627b8f429: Waiting
+87e497759aee: Waiting
+7c17712adcb5: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+7c17712adcb5: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+07eec072aa82: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+7c17712adcb5: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+7c17712adcb5: Waiting
+07eec072aa82: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+7c17712adcb5: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+07eec072aa82: Waiting
+b90627b8f429: Waiting
+87e497759aee: Waiting
+7c17712adcb5: Waiting
+020ddb702a1f: Waiting
+4f4fb700ef54: Waiting
+d01380b75b6b: Waiting
+48ef7938947c: Waiting
+7d2898535f45: Waiting
+7c17712adcb5: Pushed
+020ddb702a1f: Layer already exists
+4f4fb700ef54: Layer already exists
+d01380b75b6b: Layer already exists
+48ef7938947c: Layer already exists
+7d2898535f45: Layer already exists
+07eec072aa82: Layer already exists
+b90627b8f429: Layer already exists
+87e497759aee: Layer already exists
+rc3: digest: sha256:0f260511bad72355f08e0c27f25a60c4d555ed95a2f4073ea8ee9d10faf050fc size: 856

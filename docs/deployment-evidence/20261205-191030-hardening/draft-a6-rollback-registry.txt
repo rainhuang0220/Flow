@@ -1,0 +1,60 @@
+# Baseline, deploy/flow before the fix (uncommitted RC2 work, 2026-12-05 ~17:17): ./flow rollback of a registry upgrade
+# command: ./flow rollback backups/upgrade-20261205-171634.txt (project flow-rc2, image prefix localhost:5155/flow-rc2, tag rc1)
+# exit code: 1: the services are healthy and run the recorded images, but the script ends without the status block and without its last line
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+ Container flow-rc2-sfu-1 Running 
+ Container flow-rc2-mysql-1 Running 
+ Container flow-rc2-spring-1 Running 
+ Container flow-rc2-web-1 Running 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-web-1 Waiting 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-web-1 Healthy 
+ Container flow-rc2-sfu-1 Healthy 
+
+# After the fix (deploy/flow with svc=${image##*/}): same command, same stack
+# exit code: 0
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+ Container flow-rc2-mysql-1 Running 
+ Container flow-rc2-sfu-1 Running 
+ Container flow-rc2-spring-1 Running 
+ Container flow-rc2-web-1 Running 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-web-1 Waiting 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-web-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-mysql-1 Healthy 
+project: flow-rc2
+  flow-rc2-mysql-1 running healthy
+  flow-rc2-sfu-1 running healthy
+  flow-rc2-spring-1 running healthy
+  flow-rc2-web-1 running healthy
+flow-rc2-mysql-1: cpu 0.65%, memory 437.3MiB / 7.653GiB
+flow-rc2-sfu-1: cpu 0.00%, memory 2.984MiB / 7.653GiB
+flow-rc2-spring-1: cpu 1.11%, memory 220.2MiB / 7.653GiB
+flow-rc2-web-1: cpu 1.09%, memory 16.44MiB / 7.653GiB
+  edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+Images: 88 total, 38 in use, 65.33GB on disk, 44.85GB (68%) reclaimable
+Containers: 31 total, 20 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 189 total, 23 in use, 13.84GB on disk, 11.15GB (80%) reclaimable
+Build Cache: 440 total, 0 in use, 39.64GB on disk, 11.07GB reclaimable
+  disk of /System/Volumes/Data: 271Gi free of 926Gi
+the database is as the new version left it. ./flow restore backups/flow-20261205-171634.sql.gz from before the upgrade only if this version cannot read it; everything written since is lost.

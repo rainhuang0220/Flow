@@ -1,0 +1,43 @@
+# After the fix: deploy/flow as it is now, same .env, same sockets, run right after the RC1 helper (before-fix-a2a3-rc1-check.txt). ./flow check only: nothing was started.
+
+== A2, first part: SFU_UDP range 50000-59999, as this computer was at this hour
+--- deploy/flow as it is now: check
+warning: port 50000/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-deploy-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: port 50100/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-accept-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: port 53882/udp is inside the SFU UDP range 50000-59999 and is in use by: peer-transport 47467. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: port 57844/udp is inside the SFU UDP range 50000-59999 and is in use by: peer-transport 47467. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 4 warning(s))
+rc=0
+
+== A2, second part: range 52231-52260, a socket bound on 52236 (the first port of the range, 52231, is free)
+--- deploy/flow as it is now: check
+warning: port 52236/udp is inside the SFU UDP range 52231-52260 and is in use by: node 85082. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 1 warning(s))
+rc=0
+
+== A3, first part: one UDP port (SFU_UDP_MUX_PORT 52299, no range): a socket that only has 52299 as its REMOTE port; nothing is bound on 52299
+--- lsof of the socket: node 85758 172.26.57.232:58529->192.0.2.1:52299
+--- deploy/flow as it is now: check
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 0 warning(s))
+rc=0
+
+== A3, control: the same port, a socket bound on 52299 (a real conflict: both helpers must warn)
+--- deploy/flow as it is now: check
+warning: port 52299/udp (SFU_UDP_MUX_PORT) is in use by: node 86450. Stop it yourself, or change the port in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 1 warning(s))
+rc=0
+
+== A3, second part: one UDP port (SFU_UDP_MUX_PORT 52280), published by a container of another project (rc2test-holder, 52280:9/udp); both helpers must warn
+--- deploy/flow as it is now: check
+warning: port 52280/udp (SFU_UDP_MUX_PORT) is in use by: container(s): rc2test-holder . Stop it yourself, or change the port in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 1 warning(s))
+rc=0
+
+== A3, networks: FLOW_REGISTER_CIDRS with four broken entries: 999.999.999.999/24, 192.168.001.5/24, 10.0.0.0/33, 192.168.1.300
+--- deploy/flow as it is now: check
+error: FLOW_REGISTER_CIDRS has '999.999.999.999/24': "999.999.999.999" has a number above 255. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+error: FLOW_REGISTER_CIDRS has '192.168.001.5/24': "192.168.001.5" has a leading zero: write it as 1. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+error: FLOW_REGISTER_CIDRS has '10.0.0.0/33': a prefix length of 33 is above 32, the longest there is for IPv4. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+error: FLOW_REGISTER_CIDRS has '192.168.1.300': "192.168.1.300" has a number above 255. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+error: 4 problem(s) in .env (see above). Nothing was started.
+rc=1

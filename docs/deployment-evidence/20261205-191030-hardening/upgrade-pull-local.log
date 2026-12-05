@@ -1,0 +1,1 @@
+error: FLOW_IMAGE_PREFIX is a local name (flow-rc2). Set it to ghcr.io/<owner>/flow and FLOW_IMAGE_TAG to pull release images.

@@ -1,0 +1,68 @@
+ Container flow-rc2-web-1 Stopping 
+ Container flow-rc2-web-1 Stopped 
+ Container flow-rc2-web-1 Removing 
+ Container flow-rc2-web-1 Removed 
+ Container flow-rc2-sfu-1 Stopping 
+ Container flow-rc2-spring-1 Stopping 
+ Container flow-rc2-sfu-1 Stopped 
+ Container flow-rc2-sfu-1 Removing 
+ Container flow-rc2-sfu-1 Removed 
+ Container flow-rc2-spring-1 Stopped 
+ Container flow-rc2-spring-1 Removing 
+ Container flow-rc2-spring-1 Removed 
+ Container flow-rc2-mysql-1 Stopping 
+ Container flow-rc2-mysql-1 Stopped 
+ Container flow-rc2-mysql-1 Removing 
+ Container flow-rc2-mysql-1 Removed 
+ Volume flow-rc2_mysql-data Removing 
+ Volume flow-rc2_caddy-data Removing 
+ Volume flow-rc2_caddy-config Removing 
+ Network flow-rc2_default Removing 
+ Volume flow-rc2_caddy-data Removed 
+ Volume flow-rc2_mysql-data Removed 
+ Volume flow-rc2_caddy-config Removed 
+ Network flow-rc2_default Removed 
+docker rmi localhost:5155/flow-rc2/spring:rc2
+Untagged: localhost:5155/flow-rc2/spring:rc2
+Deleted: sha256:0080e85dcfddd0c95e52c2db41fa9c1ee7bce2b2b2ecf8aa701d301f60681a34
+docker rmi localhost:5155/flow-rc2/spring:rc3
+Untagged: localhost:5155/flow-rc2/spring:rc3
+Deleted: sha256:83ab5fd1e741ffa792e9841f65b97a3b002b7f15b02d32d0e750c2a0955d28e3
+docker rmi flow-rc2/spring:rc2
+Untagged: flow-rc2/spring:rc2
+docker rmi localhost:5155/flow-rc2/spring:rc1
+Untagged: localhost:5155/flow-rc2/spring:rc1
+Deleted: sha256:d0af613f06e24fdb8c867a8317dd11a0c79c9a26ef857bd08a020a0077c3745d
+docker rmi localhost:5155/flow-rc2/web:rc3
+Untagged: localhost:5155/flow-rc2/web:rc3
+Deleted: sha256:0f260511bad72355f08e0c27f25a60c4d555ed95a2f4073ea8ee9d10faf050fc
+docker rmi flow-rc2/web:rc2
+Untagged: flow-rc2/web:rc2
+docker rmi localhost:5155/flow-rc2/web:rc1
+Untagged: localhost:5155/flow-rc2/web:rc1
+Deleted: sha256:d8ecf4613c4be2c12f5e59d580258d2abe09ad418709e142bc49180934b6f8ed
+docker rmi localhost:5155/flow-rc2/web:rc2
+Untagged: localhost:5155/flow-rc2/web:rc2
+Deleted: sha256:d18f313d4f686a0ab6f24202ef083d6b96f709edb1d61c547c0b15852b1a7856
+docker rmi localhost:5155/flow-rc2/sfu:rc2
+Untagged: localhost:5155/flow-rc2/sfu:rc2
+Deleted: sha256:4000f0a67d473507c3365de3f7363ad4cbf5517475b09535c9a0aaf8fcdaa43e
+docker rmi localhost:5155/flow-rc2/sfu:rc3
+Untagged: localhost:5155/flow-rc2/sfu:rc3
+Deleted: sha256:583ded3088aff489060256d0b202234cac19b3fbf9bcd0a4cafd181e9213bf1a
+docker rmi flow-rc2/sfu:rc2
+Untagged: flow-rc2/sfu:rc2
+docker rmi localhost:5155/flow-rc2/sfu:rc1
+Untagged: localhost:5155/flow-rc2/sfu:rc1
+Deleted: sha256:563f6e6ae23ae8b4782f3bc4a66766c81c787e4dfb2be1e575b652effb571953
+docker rmi localhost:5155/flow-rc2/mysql:rc3
+Untagged: localhost:5155/flow-rc2/mysql:rc3
+Deleted: sha256:e7b9100470174436530451da005d00f769ad2d19770a50df6cbba5a5640d7bbc
+docker rmi localhost:5155/flow-rc2/mysql:rc2
+Untagged: localhost:5155/flow-rc2/mysql:rc2
+Deleted: sha256:1ba1f089a67823c8c28319c7dac2cc7d9518d61f947eeb251d7f955c6dad0ccc
+docker rmi flow-rc2/mysql:rc2
+Untagged: flow-rc2/mysql:rc2
+docker rmi localhost:5155/flow-rc2/mysql:rc1
+Untagged: localhost:5155/flow-rc2/mysql:rc1
+Deleted: sha256:2644642f73d0d412288cf72d03d957b799dd6bc2cd880973a6372e7cae82e7fb

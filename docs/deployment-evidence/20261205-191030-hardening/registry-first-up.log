@@ -1,0 +1,56 @@
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+ Image localhost:5155/flow-rc2/sfu:rc1 Pulling 
+ Image localhost:5155/flow-rc2/mysql:rc1 Pulling 
+ Image localhost:5155/flow-rc2/spring:rc1 Pulling 
+ Image localhost:5155/flow-rc2/web:rc1 Pulling 
+ Image localhost:5155/flow-rc2/sfu:rc1 Pulled 
+ Image localhost:5155/flow-rc2/web:rc1 Pulled 
+ Image localhost:5155/flow-rc2/spring:rc1 Pulled 
+ Image localhost:5155/flow-rc2/mysql:rc1 Pulled 
+ Network flow-rc2_default Creating 
+ Network flow-rc2_default Created 
+ Container flow-rc2-mysql-1 Creating 
+ Container flow-rc2-sfu-1 Creating 
+ Container flow-rc2-mysql-1 Created 
+ Container flow-rc2-spring-1 Creating 
+ Container flow-rc2-sfu-1 Created 
+ Container flow-rc2-spring-1 Created 
+ Container flow-rc2-web-1 Creating 
+ Container flow-rc2-web-1 Created 
+ Container flow-rc2-sfu-1 Starting 
+ Container flow-rc2-mysql-1 Starting 
+ Container flow-rc2-mysql-1 Started 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-sfu-1 Started 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Starting 
+ Container flow-rc2-spring-1 Started 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-web-1 Starting 
+ Container flow-rc2-web-1 Started 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-web-1 Waiting 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-web-1 Healthy 
+project: flow-rc2
+  flow-rc2-mysql-1 running healthy
+  flow-rc2-sfu-1 running healthy
+  flow-rc2-spring-1 running healthy
+  flow-rc2-web-1 running healthy
+flow-rc2-mysql-1: cpu 0.32%, memory 438MiB / 7.653GiB
+flow-rc2-sfu-1: cpu 0.00%, memory 2.973MiB / 7.653GiB
+flow-rc2-spring-1: cpu 0.30%, memory 235MiB / 7.653GiB
+flow-rc2-web-1: cpu 0.00%, memory 14.86MiB / 7.653GiB
+  edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+Images: 96 total, 50 in use, 65.33GB on disk, 45.24GB (69%) reclaimable
+Containers: 31 total, 20 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 190 total, 23 in use, 14.23GB on disk, 11.55GB (81%) reclaimable
+Build Cache: 440 total, 0 in use, 39.64GB on disk, 11.07GB reclaimable
+  disk of /System/Volumes/Data: 271Gi free of 926Gi

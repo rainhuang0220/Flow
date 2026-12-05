@@ -3,13 +3,438 @@
 This is the record behind `deploy/README.md`: what was run on this machine,
 what came out of it, and what was not run. It covers the self-hosting
 deployment only: Dockerfiles, the compose project, the `deploy/flow` helper,
-its tests, and the CI workflows. Two parts:
+its tests, and the CI workflows. Three parts:
 
+- **RC2** (2026-12-05, on top of RC1, `a6e8389`): backups that can be
+  checked before a restore, the whole UDP range, addresses and networks, what
+  a failed upgrade says. It ran in a project of its own, `flow-rc2`.
 - **Round 2** (2026-12-04, ending in the night of 2026-12-05, on top of
-  `7e6ca52`): operations, the edge, and the preparation for real devices. It
-  comes first.
+  `7e6ca52`): operations, the edge, and the preparation for real devices.
 - **Round 1** (the first delivery, baseline `8e0f43f`): further down, as it
   was written then. Where round 2 changed something, a line says so.
+
+## RC2: a backup that is checked before it is restored
+
+Branch `feat/deployment-ci`, on top of RC1 (`a6e8389`), same machine. The
+review of RC1's deployment direction listed seven small findings, A1 to A6
+and E1, and one hardening suggestion, B1. This round takes them in a compose
+project of its own; `flow-deploy` and the RC1 candidate `flow-accept` were not
+touched. Four things it could not do here, for want of a public domain, a
+Linux host, a registry with release images and a second network, have
+acceptance plans at the end of the section. None of them was run.
+
+### Where it ran
+
+| | |
+| --- | --- |
+| Project | `flow-rc2`: database `flow_rc2`, image prefix `flow-rc2`, tag `rc2` |
+| Ports | 41080 and 41443 for the edge, 41317, 41281 and 41301 on loopback, UDP 52210-52220 |
+| Site | `https://172.26.57.232:41443`: the Wi-Fi address of this computer on 2026-12-05 |
+| Run from | `deploy-rc2-scratch/`, a copy of `deploy/` without `.env`, the certificates and the backups, made and removed by the harness and never committed |
+| Harness | `deploy/test/hardening.sh`: 11 steps |
+| Evidence | `docs/deployment-evidence/20261205-191030-hardening/` |
+
+Before and after every run the containers, started-at times, volumes and
+image tags of `flow-deploy` and `flow-accept` were listed and compared; every
+run ended with "ok: flow-deploy and flow-accept are as they were". Nothing was
+pushed, `main` was not touched, and no release was made.
+
+### What changed
+
+| Area | Before (`a6e8389`) | Now |
+| --- | --- | --- |
+| A backup | three files written under their final names at once; nothing proved their bytes afterwards | each file is written as `.part` and gets its final name when it is complete; the dump is counted and checked for the line mysqldump writes last before it is renamed. `flow-<stamp>.sha256`, the SHA-256 of the three files, is written last: it says the backup is complete |
+| A restore of a dump | the file was piped straight into the live database as root; a damaged dump was loaded up to its damage | nothing reaches the live database before the file is checked: its manifest when there is one, that the gzip stream ends well, its last line, that no line names a database, and that it holds tables only: a view, a trigger, a procedure, a function or an event is refused by kind before anything is loaded, and so is a dump without a table. Then it is loaded into `<db>_restore_incoming` with an account that may write nowhere else, and its tables and foreign keys are counted against the dump. Then the services stop and one `RENAME TABLE` swaps the tables: either every table moves or none. The tables as they were stay in `<db>_before_restore` until the next restore |
+| `--check` | did not exist | `./flow restore FILE --check` does all of that except the swap, changes nothing, and says so |
+| A restore of the certificates | the archive's listing was looked at, and whatever was in the volume was moved aside | manifest, listing, `./caddy/`, in LAN mode the root certificate and its key, and that the key is the one of the certificate; the root is compared with `flow-root.crt` before anything is touched. `caddy.before-<stamp>` is kept only when the volume held certificates: an empty volume, after `down -v`, keeps nothing and the line is not printed |
+| The UDP range | only the first port of the range was checked | every port of it: by `lsof` (one call for the whole range, whatever its size), by `ss` where there is one, and by the UDP ports other projects' containers publish. A connected socket counts by its local port; the remote port is nothing. One line for each port taken, five at most, then the count: a warning from `check`, an error before `up` |
+| One UDP port | `lsof -iUDP:PORT` matched a remote port as well, and the container list (`docker ps --filter publish=PORT`) matched TCP ports only | the local port alone, and a container of another project that publishes the port as UDP is named (`docker ps --filter publish=PORT/udp`) |
+| Addresses and networks | `is_cidr` took `999.999.999.999/24`; the octets were not looked at | four numbers up to 255 without a leading zero, a prefix length that exists for the family, IPv6; `cidr_reason` says what is wrong with an entry and `check` prints it |
+| The LAN address | macOS: `en0`, then `en1`. Linux: the first address of `hostname -I`, whatever interface it is on | macOS: the interface of the default route, unless it is a tunnel. Linux: the interface of the default route when it is not a virtual one, else the first interface that is not a bridge or a tunnel; when only virtual interfaces are left, a warning says devices do not reach this computer there. `./flow init ADDRESS` takes the address as given, checked as an IPv4 address |
+| A failed upgrade | printed the unhealthy service's log lines; the record to roll back to was not mentioned | "what now: back to the version before the upgrade: ./flow rollback backups/upgrade-<stamp>.txt. The images of that version are kept under :prev-<tag>-<stamp>; data stays. …" |
+| A rollback of registry images | by tag: a release whose tag was pushed again could not be rolled back | by the recorded image ID, as with a local build: every upgrade keeps the images under `prev-<tag>-<stamp>`, the rollback tags them back and checks that every container runs the recorded ID. No registry is needed |
+| Dependencies | `roll_failed` used `jq`, which the README did not list for `./flow` | `deploy/flow` does not use `jq`; a missing `gzip`, `tar` or `openssl` is named with its package before anything changes |
+| Tests and docs | the acceptance of 18 steps | plus `deploy/test/hardening.sh` (11 steps) and its evidence |
+
+### The regression
+
+`bash deploy/test/hardening.sh`, 2026-12-05, 19:10 to 19:23, exit 0, "all 11
+step(s) of the run are through", 56 ok lines in `results.txt` and no FAIL.
+Every line is in `hardening.log` of the evidence directory. The run was made
+with the helper and the harness as they are committed (`deploy/flow` has the
+SHA-256 `0c7e52daa3b6fbeb`, `deploy/test/hardening.sh` the
+`6a7a6a564f4df759`).
+
+| Step | What came out |
+| --- | --- |
+| 1 boot | `./flow init` chose `172.26.57.232`, the interface of the default route (`en0`). MySQL, Spring, the SFU and the edge healthy 27 s after `./flow up --build`; `/api/health` 200 for a client that trusts `flow-root.crt`; `./flow lan` says devices reach this computer at that address, and the site answers |
+| 2 validators | 17 valid entries taken and 26 refused with their reason (`validators.txt`); 20 values refused at the command line, and `./flow up` with the last one starts and recreates nothing. The gate the edge makes of the list: a listed client registers (200), one outside it gets 403 and no account. An IPv6 network is accepted by Caddy |
+| 3 the UDP range | A program on 52236/udp, inside 52231-52260: `check` warns, `up` refuses before any container is made and names the program. A socket that is bound and connected holds its local port. The first and the last port of the range are inside it. 6000-52225, four and five digits: every line names a port that a reading of its own (`lsof`, `docker inspect`) finds taken, among them the published UDP ports of `flow-deploy` and `flow-accept`. 50000-59999, 10000 ports, in about a second: a container of another project is named, five lines and the count of the rest. One port: a bound socket is named, a socket that has it as its remote port is nothing, and a container of another project that publishes the port as UDP is named. Without `lsof` and `ss` the check says what it could not check |
+| 4 backup and restore | The backup is four files for this user only, and its manifest verifies with `shasum -c`. Nine dumps are refused, and none of them into `flow_rc2`: eight before anything is loaded (a byte flipped under a manifest that fits it, one cut off, a complete gzip file whose dump has no last line, one with a `USE` statement, one with a stored procedure, one with a view, one with a trigger, and a file that is not a dump), and broken SQL under a manifest that matches it at the load into the temporary database, which stays for a look. A `.part` file is not a backup. `--check` loads into a temporary database that is removed again, and no container is touched. The dump of another database loads with a warning that names both. A backup that was interrupted (no manifest) is taken as one of an earlier version. The restore: 7 tables, 6 enforced foreign keys, the account made after the backup is gone, and the tables as they were are in `flow_rc2_before_restore` |
+| 5 certificates | `--check`: the root and its key are a pair, the root is the one this deployment has, and the edge never stopped. Four archives are refused before the volume is touched: not an archive, no LAN root, a key that is not the root's, and one that is not what its manifest says. The restore keeps the certificates as they were as `caddy.before-20261205-191302` |
+| 6 upgrade and rollback | `upgrade --build`: the record `backups/upgrade-20261205-191312.txt` (images, IDs, commit), a backup with its manifest, four `prev` tags. A second healthy upgrade forgets the kept images of the first. `rollback`: every service runs the recorded image ID again and is healthy. A record whose image is gone is refused before anything is tagged, and says what to do |
+| 7 the registry path | On `localhost:5155/flow-rc2`: `./flow up` pulls four images and the stack is healthy. A failed upgrade writes the record, prints its path and shows the unhealthy service with its log, without `jq`; the rollback restores tag and images. A tag that moved under the same name: the old image is kept under a `prev` tag, and the rollback runs it again. A good release is pulled, the earlier images are kept under one `prev` tag, and the rollback works with the registry stopped |
+| 8 recovery after `down -v` | Three volumes and every container of `flow-rc2` are gone. The database first, then the certificates: the account is back, and a client that trusted the old root trusts the site again. The certificates first, on the volume that lost everything, then the database: the stack comes up around the restored root, and the account logs in |
+| 9 what the application sends | `app-statements.txt` and `mysql-users.txt`; what they show is in B1, below |
+| 10 the LAN address on Linux layouts | Six layouts with a fake `ip` choose as intended (`lan-fixtures.txt`); `./flow init ADDRESS` takes a valid address as given and refuses the others with their reason. In an Ubuntu 24.04 container: the port functions read `ss` and name the ports, a connected socket's included; with `lsof` as well: a user's own sockets are named with their process, and a socket of another user is found by `ss`. Not a Linux host |
+| 11 bash 3.2 and a missing program | `deploy/flow` runs under `/bin/bash` 3.2; a missing `gzip`, `tar` or `openssl` is named with its package before anything changes, and no `jq` is needed. The last `./flow up` brings the project up with images of its own prefix |
+
+### Problems found while testing, each with its baseline
+
+The baselines are in the evidence directory: `before-fix-*.txt` with
+`after-fix-*.txt` beside them for the helper of RC1, and `draft-*.txt` for the
+drafts of this round. `BASELINES.txt` there lists them. Each was taken on the
+live state of this machine, with the ports other programs held at that hour.
+
+**A1: a dump that is cut off.** `before-fix-a1-restore-cut-dump.txt`,
+`after-fix-a1-restore-cut-dump.txt`. In `flow-rc2`: a good dump of a database
+with 100,000 rows of `audit_event` and 3 accounts was cut after 268,021 of its
+536,042 bytes, and 2 accounts were registered after the backup. RC1's helper
+stopped the services and piped the file into the live database. It loaded
+what the file still gave, failed at the cut statement (`ERROR 1064`), said
+"restore failed; the database may be partial", and left `spring`, `sfu` and
+`web` stopped. The database was a mix: the table at the cut had 42,694 of its
+100,000 rows, the tables before it in the dump were the dump's, those after it
+were as they were. The same file on the same database, with the helper as it
+is now: "is not a gzip file that ends well … Nothing was restored", exit 1,
+the rows as they were, no container stopped. The good backup restored
+afterwards: 7 tables, 100,000 rows, 3 accounts.
+
+**A2: the UDP range.** `before-fix-a2a3-rc1-check.txt`,
+`after-fix-a2a3-check.txt`. `./flow check` only, nothing started: the same
+`.env` read by RC1's helper and by the present one, one after the other, with
+the same sockets held. Range 50000-59999: on this computer at 19:23 the UDP
+ports of it that were taken are 50000 and 50100 (published by
+`flow-deploy-sfu-1` and `flow-accept-sfu-1`), 53882 and 57844
+(`peer-transport`); the listing by hand in the file also shows 5353 (Chrome),
+which is outside the range. RC1: "check ok (… 0 warning(s))". It looked at the
+first port of the range only, and its list of containers matched TCP ports
+only. Now: four warnings, each naming what holds the port. Range 52231-52260
+with a socket bound on 52236: RC1 0 warnings, now 1.
+
+**A3: one UDP port, and the networks.** The same two files. A socket that
+has 52299 only as its remote port: RC1 warned "in use by: node 85758", which
+was false; now 0 warnings. The control, a socket bound on 52299: both warn.
+The port published as UDP by a container of another project (`rc2test-holder`,
+`52280:9/udp`): RC1 0 warnings, because `docker ps --filter publish=PORT`
+matches TCP ports only; now "in use by: container(s): rc2test-holder".
+`FLOW_REGISTER_CIDRS=999.999.999.999/24,192.168.001.5/24,10.0.0.0/33,192.168.1.300`:
+RC1 refused `10.0.0.0/33` only; now each of the four is refused with its
+reason.
+
+**A4: the address on Linux.** `before-fix-a4-linux-lan-address.txt`,
+`after-fix-a4-linux-lan-address.txt`. Fixtures on this Mac, not a Linux host:
+RC1's `./flow init` with a `hostname -I` that answers as three layouts do. On
+each of the three it wrote `172.17.0.1`, the address of docker0, as "this
+computer's address": exit 0, no warning. The site and the SFU would have been
+advertised on an address no device reaches. RC2's `./flow init` on the same
+layouts: the network card's address, with the reason, or a warning when only
+bridges are left.
+
+**A5 and A6, from reading RC1's code.** No run of a failed upgrade was kept
+with RC1's helper. In its code, `roll_failed` called `jq`, which the README
+did not list for `./flow`, and printed the log lines of the unhealthy service
+and nothing about the record to roll back to. A rollback of registry images
+put the tag back and did not look at image IDs, so a release whose tag was
+pushed again could not be rolled back.
+
+**Found while testing the drafts of this round.** The harness and runs of
+my own found these in intermediate versions. None is in RC1 or in RC2 as
+delivered; the files show what each draft did.
+
+- `draft-a2-range.txt`: the first draft of the range check compared ports as
+  text, so 5353 fell inside 50000-59999: 6 conflicts where 5 ports were
+  taken. It named one holder once per socket, so one program was listed six
+  times under the same port.
+- `draft-a2-connected.txt`: a socket bound and connected on 52236, inside
+  52231-52260: a draft warned of nothing. A bound socket it did name.
+- `draft-a3-remote-port.txt`: the first draft of the single-port check still
+  matched a remote port: a false warning for a socket that only talked to
+  52299.
+- `draft-a6-rollback-registry.txt`: the rollback of a registry upgrade ended
+  with exit 1 after a healthy `up`, without its last lines: the service name
+  was cut from the image name with the registry host left in front of it.
+- `draft-e-empty-volume.txt`: after `down -v`, a restore of the certificates
+  made an empty `caddy.before-<stamp>` and said the certificates as they were
+  were kept.
+- `draft-a1-view-trigger-dump.txt`: the structure check of the drafts refused
+  a dump with a procedure, a function or an event, and let a dump with a view
+  or a trigger go on to the load. MySQL then refused the object, because the
+  loading account may not set a `DEFINER` (`ERROR 1227` for the view,
+  `ERROR 1419` for the trigger), the helper said "the dump does not load into a
+  fresh database", and `flow_rc2_restore_incoming` stayed with part of the
+  dump in it. The database was not touched. Found by `shellcheck`: two
+  counters that were set and never read. The same two dumps now: "the dump
+  holds objects that are not tables (view(s)) … Nothing was restored", before
+  anything is loaded, and no temporary database. Step 4 of the harness checks
+  both.
+- The container on a UDP port (the third case of A3): found when the baseline
+  of A3 was made. RC1 and the drafts of this round named neither a container
+  for a UDP port, for the reason given under A3. Step 3 of the harness checks
+  it now.
+
+### B1: an application account of its own for MySQL
+
+An evaluation, as the review asked for one. Nothing was changed: no account
+was created and no grant was given. The request is in
+`docs/collab/changes.md`.
+
+**What there is.** The server has one account besides the three of MySQL
+itself (`mysql.infoschema`, `mysql.session`, `mysql.sys`): `root`, at
+`localhost` and at `%` (`mysql-users.txt`). `deploy/docker-compose.yml`
+passes `DB_PASSWORD` as `MYSQL_ROOT_PASSWORD`, and gives the application that
+same account (`DB_USERNAME: root`), which
+`backend/src/main/resources/application.yml` reads. In `app-statements.txt`
+the application's connections are `[root] @ [172.24.0.4]`, from the compose
+network. The helper's backups and restores come in as root too, from
+`127.0.0.1` through the published port.
+
+**What the application sends.** The general log while Spring was restarted
+and served a registration, a login, `/api/auth/me`, the creation of a room,
+the list of rooms, and `/api/auth/me` with a token that is not one: 67
+`Query`, 12 `Connect`, 10 `Quit`. Other than plain `SELECT` and `SET`: 10 ×
+`SELECT @@session.auto_increment_increment`, 3 × `INSERT INTO audit_event`,
+1 × `CREATE TABLE IF NOT EXISTS media_revoke`, 1 × `INSERT INTO user`, 1 ×
+`INSERT INTO meeting_room`. Read in the source, not in that recording: the
+other three statements of the schema patch at start, each run once when its
+column is missing (`ALTER TABLE` on `meeting_room`, `meeting_participant` and
+`media_revoke` in `SchemaPatch.java`), and the `UPDATE` statements of the
+mappers (a participant leaving, a room ending, a ticket used).
+
+**The least an application account needs.** On the database of the
+deployment: `SELECT`, `INSERT`, `UPDATE`, `DELETE` for its rows, and `CREATE`,
+`ALTER`, `INDEX`, `REFERENCES` for the schema patch at start. That is what was
+seen and read, not a proof that the list is complete: a whole meeting, the
+admin page and an upgrade that brings a schema change were not recorded. In
+the source nothing was found that needs `DROP`, another database, a grant,
+`FILE` or `SUPER`.
+
+**What it could not do, and root can.** Drop a table or the database. Read or
+change another database on the same server: the system schemas, or
+`<db>_before_restore` after a restore. Create an account or give a grant.
+Read a file of the server. Today a flaw in one statement of the application,
+or the password taken from the Spring container, is the root of the database
+server: every database on it is open to it. With an account of its own, the
+same flaw reaches the rows of one database.
+
+**Why RC2 did not migrate anything.**
+
+- On an existing deployment the account has to be made by hand with root,
+  and its grants given, in a server that is running. That is a change to who
+  may write in a user's database, which this round was not to make on its
+  own.
+- The order matters. The application must not get the account before it
+  exists: Spring then fails to start ("Access denied"), and `./flow up` ends
+  at its health gate.
+- The helper needs root to stay for its own statements: dumps, the load into
+  `<db>_restore_incoming`, the database `<db>_before_restore`, `./flow admin`.
+
+So `DB_USERNAME` stays `root`, and a `.env` of any earlier version needs no
+change.
+
+**The proposal, opt-in.** Agreed, it is a small change, and going back is
+removing two keys.
+
+1. Two optional keys in `.env`, empty by default: `DB_APP_USER`,
+   `DB_APP_PASSWORD`. Without them the application connects as root, as now.
+2. `deploy/docker-compose.yml` gives Spring `DB_USERNAME: ${DB_APP_USER:-root}`
+   and the matching password. No file of `backend/` changes: the application
+   reads both from its environment already.
+3. A helper command makes the account with root from `.env`, sets that
+   password and the grants above on `DB_NAME`, and says which account the
+   application is configured for. It runs while the application still is
+   root, so a grant that is missing shows as an error in Spring's log, and
+   not as a stack that does not start.
+4. On an existing deployment, in this order: the two keys into `.env`; the
+   command; `./flow up`, which recreates Spring on the new account behind the
+   health gate. Going back: remove the two keys and `./flow up`. The account
+   stays in the server until it is dropped by hand, and can do nothing
+   without its password.
+
+**Before it is made.** The general log of a whole meeting (join, mute, a
+screen share, annotation, leave, the end of the room), of the admin page, and
+of an upgrade that brings a schema patch, with the application on an account
+that has exactly the grants above. A statement refused for a missing grant is
+an error in the application's log. Until that is recorded, the list is what
+was seen.
+
+### What needs another environment: four acceptance plans
+
+Each plan says what it needs, what to do and what to keep. Each has a domain,
+a host or a resource that this computer does not have: none was run, and no
+public host was brought up. The four would use a deployment made for the
+test, never one in use.
+
+#### 1. Let's Encrypt on a public name
+
+Needs: a host that the internet reaches on 80 and 443 tcp and on the UDP port
+of the SFU, a DNS name that points at its public address, and a second device
+on another network. Let's Encrypt refuses a host after five failed orders an
+hour, so a wrong `.env` costs an hour of waiting: `./flow check` first.
+
+1. `deploy/` of this commit on the host. `./flow init`, then in `.env`:
+   `FLOW_SITE_ADDRESS=meet.example.com`, `FLOW_EDGE_MODE=public`,
+   `SFU_NAT_IPS=<the public IPv4>`.
+2. `./flow up --build`. Keep: `./flow status` (in public mode it checks the
+   edge against the system's trust store), and from outside
+   `openssl s_client -connect meet.example.com:443 -servername meet.example.com`:
+   the issuer is Let's Encrypt and the names cover the site.
+3. From the second device, with no certificate installed: the page, an
+   account, a call. Keep `./flow access 20` (the client address as the edge
+   sees it there: on a Linux host it is the device's, which is what
+   `FLOW_REGISTER_CIDRS` needs) and `./flow traffic` during the call.
+4. `./flow down`, `./flow up`: the certificate is still there and no order was
+   made again (the edge's log).
+5. `FLOW_REGISTER_CIDRS=<a network the device is not in>`: register answers
+   403. Remove the key again.
+
+What can fail only there: a firewall that drops UDP (the page opens, the
+meeting stays "connecting": plan 4), a host behind 1:1 NAT (`SFU_NAT_IPS` is
+the public address, not the host's own), a port 80 that Let's Encrypt cannot
+reach (the edge's log says so).
+
+#### 2. A Linux host
+
+Needs: a machine or a virtual machine with Linux and Docker with its compose
+plugin, a network card on a LAN where a phone is, a user who may run `docker`,
+and once the same host as root.
+
+1. `deploy/` of this commit on the host, `./flow init`. Keep the line it
+   prints: the address is the network card's, with its reason, or the warning
+   when only bridges have an address. Beside it `ip -4 route show` and
+   `ip -o -4 addr show`, the reading the choice was made from. If the line
+   names a bridge, `./flow init ADDRESS` has the right one; that is a finding
+   for the helper.
+2. `./flow check && ./flow up --build`, `./flow lan`, and from the phone
+   sections 1 to 6 of `deploy/test/device-checklist.md`.
+3. Ports. With a program of another user bound on the UDP port (a second
+   login, or a throwaway container publishing it), `./flow check` as the
+   plain user says "a program of another user or a system service" and names
+   the `sudo ss` command that tells which; as root the line names the program.
+   Root's `lsof` reads the descriptors of every process on a host: that is
+   what the Ubuntu container here could not show.
+4. `./flow backup`, `./flow restore FILE --check`, a restore,
+   `./flow upgrade --build`, `./flow rollback`. Keep `docker info` of the host:
+   its image store is Docker Engine's, and this machine's results are from
+   Docker Desktop's.
+5. `deploy/test/acceptance.sh` once: it leaves accounts in the database of
+   the project it runs on. `deploy/test/hardening.sh` does not run there as it
+   is (it reads the address with `ipconfig`); the list above and steps 3 to 8
+   of its header are the same checks by hand.
+
+#### 3. A registry over the network, with a login
+
+Needs: images pushed by the release workflow (a `v*` tag, to
+`ghcr.io/<owner>/flow`), a login that may pull them, and a host that reaches
+the registry. GHCR packages are private until made public by hand, so a pull
+without a login fails there: by design.
+
+1. In the `.env` of a deployment made for the test:
+   `FLOW_IMAGE_PREFIX=ghcr.io/<owner>/flow`, `FLOW_IMAGE_TAG=<a release tag>`.
+   `docker login ghcr.io`, then `./flow up`: it pulls. Keep `docker images` of
+   the prefix and `./flow status`.
+2. `./flow upgrade --pull` with the next release tag. Keep the record
+   (`backups/upgrade-<stamp>.txt` with the image IDs), the `prev-` tags, and
+   the site answering.
+3. `./flow rollback <that record>` with the registry reachable: every
+   container on the recorded ID. Then the same once more with the host cut off
+   from the network: the rollback works from the images kept on the machine,
+   as it did here with the local registry stopped.
+4. A pull that fails: a wrong tag, and a login that has expired. What is
+   looked for: the line of Docker's error, the name of the command that
+   renews the login, and that nothing was started and no tag was moved.
+
+#### 4. A TURN relay across two networks
+
+Needs: the Linux host of plan 2 (on Docker Desktop the relay is not
+reachable at the computer's address), the profile on in `.env`
+(`COMPOSE_PROFILES=turn`, `FLOW_TURN_URLS`, `FLOW_TURN_SECRET`), ports 3478
+tcp and udp and 49152-49200/udp open in the firewall, a phone on cellular
+with its Wi-Fi off, and a computer on the LAN. On a host behind NAT,
+`FLOW_TURN_EXTERNAL_IP=<public>/<private>`.
+
+1. `./flow check && ./flow up`: the turn container is healthy. `node
+   test/turn-check.js` exits 0 from the computer, at the address in
+   `FLOW_TURN_URLS`.
+2. A call between the phone and the computer. On the computer
+   `chrome://webrtc-internals`: a candidate of type `relay` and the pair
+   nominated is a relayed one. Keep `./flow traffic` during the call and the
+   allocation lines of the turn container's log, with addresses left out.
+3. The relay forced: the computer's Chrome with
+   `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`, so that it
+   has no candidate but a relay. Without TURN in `.env` the meeting stays
+   "connecting"; with it, the call goes.
+4. A wrong credential is refused: `turn-check.js` makes one and looks for 401,
+   as it does here.
+
+What can fail only there: a cellular network whose NAT forbids the relay
+ports from outside (then the phone's candidate never completes), and a relay
+that advertises a private address because the external one is missing.
+
+### Not run in RC2
+
+- A Linux host. The LAN address choice was checked on six fixture layouts and
+  with the real `ip`, `ss` and `lsof` of two Ubuntu 24.04 containers on this
+  computer's Docker, not on a host; `deploy/test/hardening.sh` itself reads
+  this computer's address with `ipconfig` and builds its sandboxes from this
+  computer's programs, so it does not run on a Linux host as it is.
+- A public host: Let's Encrypt, a DNS name, a firewall.
+- A registry over the network with a login, and release images: the registry
+  path ran against a plain-HTTP registry on `127.0.0.1:5155`.
+- A call from another device, and a TURN relay across two networks.
+- The workflows on GitHub; anything running on amd64.
+- A restore on another machine.
+
+### Notes for integration
+
+- A `.env` of RC1 or round 2 needs no change: no key was added. `./flow init`
+  on a Linux computer may write another address than before; `./flow init
+  ADDRESS` sets it.
+- **Backups made before RC2 have no manifest.** `./flow restore` takes them:
+  it says that nothing proves their bytes, and the checks that follow are all
+  there are. A manifest written by hand afterwards would prove nothing; run
+  `./flow backup` for a new backup. From the `deploy/` directory,
+  `shasum -a 256 -c backups/flow-<stamp>.sha256` checks a new backup.
+- A `.part` file is a backup that was interrupted. `./flow restore` refuses
+  it with its reason; `./flow backup` makes a new one.
+- **A restore loads tables only.** A dump that holds views, triggers,
+  procedures, functions or events is refused before anything is loaded; such
+  a dump is restored by hand. The dumps of this deployment hold none.
+- After a restore the tables as they were are in `<db>_before_restore`, in
+  the same MySQL, until the next restore. They take space: drop that database
+  when the restore is known to be good.
+- A rollback works for a local build and for registry images alike, and
+  needs no registry. Without the kept images (`docker image prune`, another
+  machine) a registry rollback needs a `docker pull` of the old tag first,
+  which fails when the tag was pushed again.
+- `deploy/flow` needs `gzip`, `tar` and `openssl`, and to see the ports held
+  by this computer's own programs `lsof`, or `ss` from `iproute2` on Linux.
+  It does not need `jq`.
+- Linux, as a user who is not root: `lsof` names that user's sockets only.
+  The ports of others are found by `ss`, and the line says so; root on a host
+  names them (not run here, see the Linux plan).
+
+### Commits of RC2
+
+Five local commits on `feat/deployment-ci`, on top of `a6e8389`, in this
+order. Nothing was pushed, `main` was not touched, and no release was made.
+`git log --oneline a6e8389..feat/deployment-ci` shows the fifth with its
+hash: this record cannot hold the hash of the commit it is in.
+
+| # | Commit | Files |
+| --- | --- | --- |
+| 1 | `d5efaf3` feat(deploy): check a backup before anything is restored, and see every UDP port of the range | `deploy/flow` |
+| 2 | `b846c6c` docs(deploy): the checked restore, the UDP range and the Linux address | `deploy/README.md` |
+| 3 | `808387a` test(deploy): the hardening harness of RC2, with its evidence and its baselines | `deploy/test/hardening.sh`, `docs/deployment-evidence/20261205-191030-hardening/` |
+| 4 | `fee2846` docs(deploy): the device checklist trusts a root only after it is compared | `deploy/test/device-checklist.md` |
+| 5 | docs(rc2): record the hardening, the MySQL account proposal and four acceptance plans | `docs/deployment.md`, `docs/collab/changes.md` |
+
+Take them in this order, by a merge of the branch or a cherry-pick of the
+range: the harness of commit 3 and the evidence with it were made with the
+helper of commit 1, as that file is in it (SHA-256 `0c7e52daa3b6fbeb`), and
+the README of commit 2 describes that helper. Everything is under `deploy/`
+and in three places under `docs/`: no file of `backend/`, `frontend/` or the
+workflows was changed.
 
 ## Round 2: operations, the edge, and real devices
 
@@ -140,7 +565,7 @@ was stopped or changed.
 | Check | Result |
 | --- | --- |
 | `node test/e2e-https.js`, two Chrome windows on this computer, after the first acceptance | 23 steps, `ok: true`, on `https://172.17.138.141`. Both peers nominate `udp 172.17.138.141:50000` (host); the host receives 5193 bytes of audio, the guest 6613; then mute, screen share, annotation, a reconnect, host migration, the end of the meeting, history, the admin page. Console log: `20261204-235100/e2e-https-console.log`. Its screenshots and `result.json` were replaced by the later runs |
-| the same, after the third acceptance | 23 steps, `ok: true`, on `https://10.165.53.122`. Both peers nominate `udp 10.165.53.122:50000` (host); the host receives 4866 bytes of audio in 100 packets, the guest 5184 in 100; the same steps up to the admin page. Evidence: `docs/deployment-evidence/e2e-https/`, whose files are this run's; console log `20261205-010118/e2e-https-console.log` |
+| the same, after the third acceptance | 23 steps, `ok: true`, on `https://10.165.53.122`. Both peers nominate `udp 10.165.53.122:50000` (host); the host receives 4866 bytes of audio in 100 packets, the guest 5184 in 100; the same steps up to the admin page. Console log of this run: `20261205-010118/e2e-https-console.log`. **The directory `docs/deployment-evidence/e2e-https/` does not hold this run any more** (corrected on 2026-12-05, RC2): RC1 (`a6e8389`) replaced its `result.json` and its ten screenshots with the call on the candidate stack `flow-accept` (`https://10.165.53.122:19443`, `udp 10.165.53.122:50100`, database `flow_accept`; audio received 0 to 5904 bytes on the host and 0 to 6989 on the guest). That run is recorded in `docs/product/rc1.md`. `e2e-udp-range/` is still the run of round 1 on `flow-deploy` |
 | `./flow traffic` while the first call ran | `received 31 KiB/s, sent 18 KiB/s`, against `0 B/s` at rest |
 | `./flow lan`, `./flow status`, `./flow access`, `./flow ca --verify flow-root.crt` after the first acceptance | outputs in `20261204-235100/`; client addresses are `REDACTED`; the certificate file matches |
 | `./flow lan`, `./flow status`, `./flow access`, `./flow traffic` after the third acceptance | outputs in `20261205-010118/`: `lan` exit 0, with the lease renewed to 02:05:09; `status` exit 0; client addresses `REDACTED`; `33 B/s` received at rest |
@@ -501,7 +926,9 @@ report: 23 steps, `ok: true`. The page nominates `udp 172.17.138.141:50000`
 and sends 10246 bytes in 187. Then mute, screen share, annotation, a
 reconnect, host migration, the end of the meeting, history and the admin
 page. Evidence: `docs/deployment-evidence/e2e-https/` with `result.json` and
-ten screenshots.
+ten screenshots. (Round 2: the files of that run were replaced twice since,
+the last time by RC1, `a6e8389`; what the directory holds now is said in
+round 2, "After the acceptance".)
 
 The same script with the SFU on the range 50010-50020 passes as well: 23
 steps, the page on `udp 172.17.138.141:50010`, 5019 bytes received and

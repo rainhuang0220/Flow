@@ -1,0 +1,8 @@
+Flow upgrade record 20261205-191511
+image prefix: localhost:5155/flow-rc2, tag: rc1
+git commit: a6e8389
+localhost:5155/flow-rc2/mysql:rc1 sha256:2644642f73d0d412288cf72d03d957b799dd6bc2cd880973a6372e7cae82e7fb
+localhost:5155/flow-rc2/sfu:rc1 sha256:563f6e6ae23ae8b4782f3bc4a66766c81c787e4dfb2be1e575b652effb571953
+localhost:5155/flow-rc2/spring:rc1 sha256:d0af613f06e24fdb8c867a8317dd11a0c79c9a26ef857bd08a020a0077c3745d
+localhost:5155/flow-rc2/web:rc1 sha256:d8ecf4613c4be2c12f5e59d580258d2abe09ad418709e142bc49180934b6f8ed
+FLOW_IMAGE_TAG in .env when the upgrade started: rc2

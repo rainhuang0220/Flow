@@ -5,7 +5,7 @@
 # FLOW_PROJECT_NAME (flow-deploy when that line is absent). down does not
 # delete volumes.
 #
-#   ./flow init            write .env with generated secrets
+#   ./flow init [ADDRESS]   write .env with generated secrets
 #   ./flow check           validate .env, Docker, and port conflicts
 #   ./flow up --build      build if asked, start, wait for the health checks
 #   ./flow build           build the images without starting anything
@@ -14,7 +14,7 @@
 #   ./flow access [N]      the last N requests that reached the edge (20)
 #   ./flow traffic         peers the SFU counts, and its network rate
 #   ./flow ca [--verify FILE]  export the LAN root and its two hashes; check a download
-#   ./flow backup | restore FILE | rollback upgrade-record
+#   ./flow backup | restore FILE [--check] | rollback upgrade-record
 #   ./flow admin NAME      make an existing user ADMIN
 #   ./flow upgrade         dump, rebuild or pull, roll with a health gate
 #
@@ -72,26 +72,115 @@ set_env() {
 
 require_env() { [ -f "$ENV_FILE" ] || fail "no $ENV_FILE here. Run ./flow init first."; }
 
-is_ipv4() { [[ $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; }
+# A program a command needs, before it changes anything. HOW names the
+# package, for macOS and for Debian or Ubuntu style Linux.
+need() {
+  command -v "$1" >/dev/null 2>&1 && return 0
+  fail "$1 is not installed ($2). Nothing was changed."
+}
+
+# An IPv4 address as every stack writes it: four numbers up to 255, without a
+# leading zero (inet_aton reads 010 as octal; Go, which Caddy and the SFU use,
+# and the browsers refuse it).
+is_ipv4() {
+  local ip=$1 n
+  local -a octets
+  [[ $ip =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
+  IFS=. read -r -a octets <<< "$ip"
+  for n in "${octets[@]}"; do
+    [ "$n" -le 255 ] || return 1
+    case $n in 0*) [ "$n" = 0 ] || return 1 ;; esac
+  done
+  return 0
+}
 
 is_port() { [[ $1 =~ ^[0-9]{1,5}$ ]] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
 
-# An IP address, or one with a prefix length that exists for its family.
+# An IPv6 address: groups of one to four hex digits, one :: at most, and at
+# most an IPv4 address as the last group: 2001:db8::1, ::1, ::ffff:10.0.0.1.
+is_ipv6() {
+  local ip=$1 head tail side i g n=0 sum=0 colons=0
+  local -a groups
+  [ -n "$ip" ] || return 1
+  [[ $ip =~ ^[0-9A-Fa-f:.]+$ ]] || return 1
+  if [[ $ip == *::* ]]; then
+    head=${ip%%::*}; tail=${ip#*::}
+    [[ $tail != *::* ]] || return 1
+    colons=1
+  else
+    head=$ip; tail=""
+  fi
+  for side in "$head" "$tail"; do
+    [ -n "$side" ] || continue
+    case $side in :* | *:) return 1 ;; esac
+    n=0
+    IFS=: read -r -a groups <<< "$side"
+    for i in "${!groups[@]}"; do
+      g=${groups[$i]}
+      case $g in
+        *.*)
+          [ "$i" = $(( ${#groups[@]} - 1 )) ] || return 1
+          is_ipv4 "$g" || return 1
+          n=$((n + 2)) ;;
+        *) [[ $g =~ ^[0-9A-Fa-f]{1,4}$ ]] || return 1; n=$((n + 1)) ;;
+      esac
+    done
+    sum=$((sum + n))
+  done
+  if [ "$colons" = 1 ]; then [ "$sum" -le 7 ]; else [ "$sum" = 8 ]; fi
+}
+
+# An address, or one with a prefix length that exists for its family.
 is_cidr() {
   local ip prefix
   case $1 in
-    */*) ip=${1%%/*}; prefix=${1##*/} ;;
+    */*) ip=${1%%/*}; prefix=${1##*/}; [ -n "$prefix" ] || return 1 ;;
     *) ip=$1; prefix="" ;;
   esac
-  [ -n "$ip" ] || return 1
+  # 024 and 08 are not prefix lengths either: no leading zero.
+  case $prefix in 0[0-9]*) return 1 ;; esac
   if is_ipv4 "$ip"; then
     [ -z "$prefix" ] && return 0
     [[ $prefix =~ ^[0-9]{1,2}$ ]] && [ "$prefix" -le 32 ]
-  else
-    [[ $ip =~ ^([0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f:.]{0,4}$ ]] || return 1
+  elif is_ipv6 "$ip"; then
     [ -z "$prefix" ] && return 0
     [[ $prefix =~ ^[0-9]{1,3}$ ]] && [ "$prefix" -le 128 ]
+  else
+    return 1
   fi
+}
+
+# Why an entry is not an address or network, for the message of check: one
+# line, about the first thing that is wrong with it.
+cidr_reason() {
+  local e=$1 ip prefix n m reason=""
+  local -a parts
+  case $e in
+    */*) ip=${e%%/*}; prefix=${e##*/} ;;
+    *) ip=$e; prefix="" ;;
+  esac
+  if [ -z "$e" ]; then printf 'an empty entry: a doubled comma, or one at the start or the end'
+  elif [[ $e == *[[:space:]]* ]]; then printf 'it has a space in it: the list has no spaces'
+  elif [[ $e == */* ]] && [ -z "$prefix" ]; then printf 'nothing after the /'
+  elif [ -n "$prefix" ] && ! [[ $prefix =~ ^[0-9]{1,3}$ ]]; then printf '"%s" is not a prefix length: write a number after the /' "$prefix"
+  elif [ "${#prefix}" -gt 1 ] && [ "${prefix#0}" != "$prefix" ]; then printf 'the prefix length has a leading zero'
+  elif is_ipv4 "$ip" && [ -n "$prefix" ] && [ "$prefix" -gt 32 ]; then printf 'a prefix length of %s is above 32, the longest there is for IPv4' "$prefix"
+  elif is_ipv6 "$ip" && [ -n "$prefix" ] && [ "$prefix" -gt 128 ]; then printf 'a prefix length of %s is above 128, the longest there is for IPv6' "$prefix"
+  elif is_ipv4 "$ip" || is_ipv6 "$ip"; then printf 'it is valid'
+  elif [[ $ip == .* || $ip == *. ]]; then printf '"%s" starts or ends with a dot' "$ip"
+  elif [[ $ip =~ ^[0-9.]+$ ]] && [[ $ip == *.* ]]; then
+    IFS=. read -r -a parts <<< "$ip"
+    for n in "${parts[@]}"; do
+      [ -n "$n" ] || { reason='has an empty number'; break; }
+      [ "$n" -le 255 ] 2>/dev/null || { reason='has a number above 255'; break; }
+      case $n in 0*) [ "$n" = 0 ] || { m=$((10#$n)); reason="has a leading zero: write it as $m"; break; } ;; esac
+    done
+    [ -n "$reason" ] || reason=$(printf 'has %d numbers: an IPv4 address has four' "${#parts[@]}")
+    printf '"%s" %s' "$ip" "$reason"
+  elif [[ $ip == *:* ]] && [[ $ip == *.*.* ]]; then printf '"%s" has a port, or is not an address: write the address alone, without a port' "$ip"
+  elif [[ $ip == *:* ]]; then printf '"%s" is not an IPv6 address: groups of up to four hex digits, one :: at most' "$ip"
+  else printf '"%s" is neither an address nor a network' "$ip"; fi
+  return 0
 }
 
 range_mode() { [ -n "$(env_value SFU_UDP_PORT_MIN)" ] && [ -n "$(env_value SFU_UDP_PORT_MAX)" ]; }
@@ -100,15 +189,74 @@ turn_mode() { case ",$(env_value COMPOSE_PROFILES)," in *,turn,*) return 0 ;; es
 
 site_host() { local s=$1; s=${s%%:*}; printf '%s\n' "$s"; }
 
-lan_ip() {
-  local ip=""
-  if command -v ipconfig >/dev/null 2>&1; then
-    ip=$(ipconfig getifaddr en0 2>/dev/null || true)
-    [ -n "$ip" ] || ip=$(ipconfig getifaddr en1 2>/dev/null || true)
-  elif command -v hostname >/dev/null 2>&1; then
-    ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+# Interfaces whose address is not one of the network the devices are on:
+# Docker's and other virtual bridges, veth, VPN and tunnel interfaces.
+VIRTUAL_IFS='^(docker[0-9a-zA-Z_]*|br-[0-9a-f]+|veth[0-9a-f@]+|virbr[0-9]+|cni[0-9]*|flannel[0-9.]*|tailscale[0-9]*|zt[a-z0-9]+|wg[0-9]+|tun[0-9]+|tap[0-9]+|utun[0-9]+|ppp[0-9]+|vmnet[0-9]+|vboxnet[0-9]+|lxcbr[0-9]+|ifb[0-9]+|dummy[0-9]+)$'
+
+# Of "device address" lines, the address devices on the LAN reach this
+# computer on: the interface of the default route when it is not virtual, else
+# the first interface that is not one. `ip` lists interfaces in index order,
+# where docker0 often comes before the network card. Prints "address reason";
+# the reason starts with WARNING when only a virtual interface is left.
+lan_pick() {
+  awk -v virtual="$VIRTUAL_IFS" -v def="${1:-}" '
+    NF < 2 || $2 ~ /^127\./ || $2 ~ /^169\.254\./ { next }
+    { n++; dev[n] = $1; ip[n] = $2; if (dev[n] ~ virtual) virt[n] = 1 }
+    END {
+      for (i = 1; i <= n; i++) if (!virt[i] && dev[i] == def) { print ip[i] " the interface of the default route, " dev[i]; found = 1; exit }
+      for (i = 1; i <= n; i++) if (!virt[i]) { print ip[i] " the first interface that is not a bridge or a tunnel, " dev[i] (def == "" ? "" : " (the default route is on " def ")"); found = 1; exit }
+      for (i = 1; i <= n; i++) if (dev[i] == def) { print ip[i] " WARNING the default route is on " dev[i] ", a virtual interface: devices on the network do not reach this computer there"; found = 1; exit }
+      if (n) print ip[1] " WARNING only virtual interfaces have an address here (" dev[1] ")"
+    }'
+}
+
+# The interface of the default IPv4 route, where the system can tell.
+default_route_dev() {
+  local dev=""
+  if command -v ip >/dev/null 2>&1; then
+    dev=$(ip -4 route show 2>/dev/null | awk '$1 == "default" { for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }' || true)
+  elif command -v route >/dev/null 2>&1; then
+    dev=$(route -n get default 2>/dev/null | awk '$1 == "interface:" { print $2; exit }' || true)
   fi
-  printf '%s\n' "$ip"
+  printf '%s\n' "$dev"
+}
+
+# The IPv4 address devices on the LAN reach this computer on, in LAN_IP, or
+# nothing in it. LAN_WHY says why that one, or why nothing was chosen. Both
+# are variables, so the caller reads them after a plain call.
+lan_ip() {
+  local pick dev ip=""
+  LAN_IP=""
+  LAN_WHY=""
+  if command -v ipconfig >/dev/null 2>&1; then
+    # macOS: the interface of the default route when it is a network card. A
+    # tunnel (utun) holds the default route while a VPN is on; its address is
+    # not the one devices on the network reach this computer on.
+    dev=$(default_route_dev)
+    case $dev in ?*) [[ $dev =~ $VIRTUAL_IFS ]] || ip=$(ipconfig getifaddr "$dev" 2>/dev/null || true) ;; esac
+    if [ -n "$ip" ]; then
+      LAN_WHY="the interface of the default route, $dev"
+    else
+      for dev in en0 en1; do
+        ip=$(ipconfig getifaddr "$dev" 2>/dev/null || true)
+        if [ -n "$ip" ]; then
+          LAN_WHY="$dev, which is not the interface of the default route"
+          break
+        fi
+      done
+    fi
+  elif command -v ip >/dev/null 2>&1; then
+    pick=$(lan_addresses | cut -f1,2 | tr '\t' ' ' | lan_pick "$(default_route_dev)" || true)
+    case $pick in
+      ?*) ip=${pick%% *}; LAN_WHY=${pick#* } ;;
+    esac
+  elif command -v hostname >/dev/null 2>&1; then
+    for pick in $(hostname -I 2>/dev/null); do
+      is_ipv4 "$pick" && { ip=$pick; break; }
+    done
+    [ -z "$ip" ] || LAN_WHY="no interface names on this system, so the first address of hostname -I was taken without knowing its interface. Check it against the network card in use"
+  fi
+  LAN_IP=$ip
 }
 
 # Every IPv4 address of this computer, one "device address port name" line.
@@ -150,7 +298,9 @@ local_engine() {
 
 sha256_file() {
   if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
-  else sha256sum "$1" | cut -d' ' -f1; fi
+  elif command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else fail "neither shasum nor sha256sum is installed (perl's Digest::SHA on macOS, coreutils on Linux). Nothing was changed."
+  fi
 }
 
 # A Caddy timestamp as this zone's local time: -r on BSD date, -d @ on GNU.
@@ -185,34 +335,140 @@ sql() {
 
 # Who holds a host port outside this compose project: a program on this
 # machine, or a container of another project that publishes the same port.
-# Nothing is ever stopped. +c 0 keeps the full command name, so Docker's own
-# port publishers (com.docker.backend) can be told apart from a server.
+# Nothing is ever stopped. Field output (-F) keeps the full command name, so
+# Docker's own port publishers (com.docker.backend) can be told apart from a
+# server. The publish filter is given the protocol: without one it matches
+# TCP ports only, so a UDP port of another project's container was not seen.
 port_holders() {
   local port=$1 proto=$2 project users containers
   project=$(env_value FLOW_PROJECT_NAME); project=${project:-flow-deploy}
   users=""
   if command -v lsof >/dev/null 2>&1; then
     if [ "$proto" = tcp ]; then
-      users=$(lsof -nP +c 0 -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $1, $2}' || true)
+      users=$(lsof -nP -Fpcn -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | awk -v port="$port" '
+        /^p/ { pid = substr($0, 2) }
+        /^c/ { cmd = substr($0, 2) }
+        /^n/ { addr = substr($0, 2); sub(/->.*/, "", addr); sub(/^.*:/, "", addr); if (addr == port) print cmd, pid }' || true)
     else
-      users=$(lsof -nP +c 0 -iUDP:"$port" 2>/dev/null | awk 'NR>1 {print $1, $2}' || true)
+      # lsof matches a REMOTE port too: the local port alone says who holds it.
+      users=$(lsof -nP -Fpcn -iUDP:"$port" 2>/dev/null | awk -v port="$port" '
+        /^p/ { pid = substr($0, 2) }
+        /^c/ { cmd = substr($0, 2) }
+        /^n/ { addr = substr($0, 2); sub(/->.*/, "", addr); sub(/^.*:/, "", addr); if (addr == port) print cmd, pid }' || true)
     fi
     users=$(printf '%s\n' "$users" | { grep -v -i docker || true; } | sort -u | head -3 | tr '\n' ';')
   fi
-  containers=$(docker ps --filter "publish=$port" --format '{{.Names}}' 2>/dev/null | { grep -v "^$project-" || true; } | head -3 | tr '\n' ' ')
+  containers=$(docker ps --filter "publish=$port/$proto" --format '{{.Names}}' 2>/dev/null | { grep -v "^$project-" || true; } | head -3 | tr '\n' ' ')
   [ -z "$containers" ] || users="${users:+$users }container(s): $containers"
   printf '%s\n' "$users" | sed 's/; *$//; s/^ *$//'
 }
 
+# On Linux, lsof as a user who is not root lists that user's sockets only.
+# ss lists every port of the protocol, and names nobody. UDP is read with
+# -a: a connected socket holds its local port as a bound one does.
+ss_ports() {
+  local flag=t opt=-l
+  [ "$1" = udp ] && flag=u && opt=-a
+  [ "$(uname -s 2>/dev/null)" = Linux ] && command -v ss >/dev/null 2>&1 || return 1
+  ss -n"$flag" "$opt" 2>/dev/null | awk '{ port = $4; sub(/^.*:/, "", port); if (port ~ /^[0-9]+$/) print port }'
+  return 0
+}
+
+# Who holds a host port outside this compose project, as port_in_use says it.
+port_who() {
+  local port=$1 proto=$2 flag=t tip who
+  [ "$proto" = udp ] && flag=u && tip="sudo ss -anup names it"
+  tip=${tip:-"sudo ss -l${flag}p names it"}
+  who=$(port_holders "$port" "$proto")
+  if [ -z "$who" ] && ss_ports "$proto" 2>/dev/null | grep -qx "$port"; then
+    who="a program of another user or a system service, which lsof does not name for this user ($tip)"
+  fi
+  printf '%s\n' "$who"
+}
+
 port_in_use() {
   local port=$1 proto=$2 label=$3 who
-  who=$(port_holders "$port" "$proto")
+  who=$(port_who "$port" "$proto")
   [ -n "$who" ] || return 0
   if [ "$STRICT_PORTS" = 1 ]; then
     bad "port $port/$proto ($label) is in use by: $who. Nothing was started. Stop that program or container yourself, or change the port in $ENV_FILE. Nothing was stopped."
   else
     warn "port $port/$proto ($label) is in use by: $who. Stop it yourself, or change the port in $ENV_FILE. Nothing was stopped."
   fi
+}
+
+# Every UDP port from MIN to MAX that something outside this compose project
+# holds: one "port holder" line a port. One lsof, one ss and one docker ps for
+# the whole range, whatever its size. Nothing is stopped. A socket that is
+# connected holds its local port; the remote port is nothing here.
+range_holders() {
+  local min=$1 max=$2 project tab
+  project=$(env_value FLOW_PROJECT_NAME); project=${project:-flow-deploy}
+  tab=$(printf '\t')
+  {
+    if command -v lsof >/dev/null 2>&1; then
+      lsof -nP -Fpcn -iUDP 2>/dev/null | awk -v min="$min" -v max="$max" '
+        /^p/ { pid = substr($0, 2) }
+        /^c/ { cmd = substr($0, 2) }
+        /^n/ {
+          addr = substr($0, 2); sub(/->.*/, "", addr)
+          port = addr; sub(/^.*:/, "", port)
+          if (port !~ /^[0-9]+$/) next
+          port += 0
+          if (port < min || port > max) next
+          if (cmd ~ /[Dd]ocker/) next
+          print port "\t" cmd " " pid
+        }' || true
+    fi
+    ss_ports udp 2>/dev/null | awk -v min="$min" -v max="$max" '$1 + 0 >= min + 0 && $1 + 0 <= max + 0 { print $1 "\t" "" }' || true
+    docker ps --format '{{.Names}}\t{{.Ports}}' 2>/dev/null | awk -F'\t' -v min="$min" -v max="$max" -v project="$project" '
+      index($1, project "-") == 1 { next }
+      {
+        n = split($2, items, ", ")
+        for (i = 1; i <= n; i++) {
+          if (items[i] !~ /\/udp$/) continue
+          host = items[i]; sub(/->.*/, "", host)
+          ports = host; sub(/^.*:/, "", ports)
+          if (ports !~ /^[0-9]+(-[0-9]+)?$/) continue
+          lo = ports; sub(/-.*/, "", lo)
+          hi = ports; sub(/^.*-/, "", hi)
+          for (p = lo + 0; p <= hi + 0 && p <= max; p++) if (p >= min) print p "\t" "container " $1
+        }
+      }' || true
+  } | sort -u | sort -t "$tab" -k1,1n -s | awk -F'\t' '
+    function emit(port, list,    n, part, named, i) {
+      n = split(list, part, ";")
+      named = ""
+      for (i = 1; i <= n; i++) if (part[i] != "") named = named (named == "" ? "" : "; ") part[i]
+      print port "\t" (named == "" ? "a program lsof does not name for this user (sudo ss -anup names it)" : named)
+    }
+    $1 == prev { w = w ";" $2; next }
+    { if (prev != "") emit(prev, w); prev = $1; w = $2 }
+    END { if (prev != "") emit(prev, w) }'
+}
+
+# A line for each UDP port of the SFU range that is taken, five at most, then
+# the count of the rest: a warning from check, an error before up starts.
+range_in_use() {
+  local min=$1 max=$2 count=0 port who
+  while IFS=$'\t' read -r port who; do
+    [ -n "$port" ] || continue
+    count=$((count + 1))
+    [ "$count" -le 5 ] || continue
+    if [ "$STRICT_PORTS" = 1 ]; then
+      bad "port $port/udp is inside the SFU UDP range $min-$max and is in use by: $who. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in $ENV_FILE. Nothing was stopped."
+    else
+      warn "port $port/udp is inside the SFU UDP range $min-$max and is in use by: $who. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in $ENV_FILE. Nothing was stopped."
+    fi
+  done <<< "$(range_holders "$min" "$max")"
+  if [ "$count" -gt 5 ]; then
+    if [ "$STRICT_PORTS" = 1 ]; then
+      bad "$((count - 5)) more UDP port(s) of the range $min-$max are in use. Nothing was started. Move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in $ENV_FILE. Nothing was stopped."
+    else
+      warn "$((count - 5)) more UDP port(s) of the range $min-$max are in use. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in $ENV_FILE. Nothing was stopped."
+    fi
+  fi
+  return 0
 }
 
 check() {
@@ -243,10 +499,13 @@ check() {
   local register cidr rest
   register=$(env_value FLOW_REGISTER_CIDRS)
   if [ -n "$register" ]; then
+    case $register in
+      *,) bad "FLOW_REGISTER_CIDRS ends with a comma: $register" ;;
+    esac
     rest=$register
     while [ -n "$rest" ]; do
       cidr=${rest%%,*}
-      is_cidr "$cidr" || bad "FLOW_REGISTER_CIDRS has '$cidr': it is a list of IP addresses or CIDR blocks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8"
+      is_cidr "$cidr" || bad "FLOW_REGISTER_CIDRS has '$cidr': $(cidr_reason "$cidr"). It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8"
       [ "$rest" = "${rest#*,}" ] && rest="" || rest=${rest#*,}
     done
   fi
@@ -268,7 +527,18 @@ check() {
       ;;
     *)
       if [ -n "$site" ]; then
+        case $site in
+          \[* | *:*:*)
+            bad "FLOW_SITE_ADDRESS cannot be an IPv6 address in this version: use an IPv4 address or a DNS name, with its HTTPS port after a colon (got $site)" ;;
+        esac
         [[ $(site_host "$site") =~ ^[A-Za-z0-9.-]+$ ]] || bad "FLOW_SITE_ADDRESS has characters a browser cannot use: $site"
+        # Numbers and dots only, but not an address: 192.168.1 or 192.168.001.001.
+        # A browser reads those as another address than Caddy does.
+        case $(site_host "$site") in
+          *[!0-9.]*) ;;
+          ?*)
+            is_ipv4 "$(site_host "$site")" || bad "FLOW_SITE_ADDRESS looks like an address but is not one: $site. ($(cidr_reason "$(site_host "$site")")). Use four numbers up to 255 without leading zeros, or a DNS name" ;;
+        esac
         case $site in
           *:*)
             is_port "${site##*:}" || bad "FLOW_SITE_ADDRESS port is not a port: $site"
@@ -325,7 +595,20 @@ check() {
     is_ipv4 "$(site_host "$site")" && warn "public mode with a bare IP: Let's Encrypt usually issues to a DNS name"
     case $(site_host "$site") in *.local) warn "a .local name is mDNS; a public certificate needs a public DNS name" ;; esac
   fi
-  is_ipv4 "$nat" || bad "SFU_NAT_IPS must be one IPv4 address, got $nat"
+  local vdev
+  if [ "$mode" != public ] && local_engine && is_ipv4 "$(site_host "$site")"; then
+    vdev=$(lan_addresses | awk -F'\t' -v v="$VIRTUAL_IFS" -v s="$(site_host "$site")" '$2 == s && $1 ~ v { print $1; exit }' || true)
+    [ -z "$vdev" ] || warn "FLOW_SITE_ADDRESS is the address of $vdev, a virtual interface (a Docker bridge, a tunnel): devices on the network do not reach this computer there. Put the address of its network card in FLOW_SITE_ADDRESS and SFU_NAT_IPS; ./flow lan lists them"
+  fi
+  if ! is_ipv4 "$nat"; then
+    if is_ipv6 "$nat"; then
+      bad "SFU_NAT_IPS must be an IPv4 address: $nat is IPv6, which this version does not announce to browsers"
+    elif is_cidr "$nat"; then
+      bad "SFU_NAT_IPS must be one IPv4 address, got '$nat': it has a prefix length. It is the address browsers send audio to: no port, no prefix length"
+    else
+      bad "SFU_NAT_IPS must be one IPv4 address, got '$nat': $(cidr_reason "$nat"). It is the address browsers send audio to: no port, no prefix length"
+    fi
+  fi
   if [ "$mode" != public ] && [ "$FAILURES" = 0 ] && [ "$(site_host "$site")" != "$nat" ]; then
     warn "SFU_NAT_IPS ($nat) differs from FLOW_SITE_ADDRESS ($site). Correct if the browsers reach the SFU through another address."
   fi
@@ -393,18 +676,29 @@ check() {
   fi
   docker compose version >/dev/null 2>&1 || fail "docker compose v2 is not installed. It ships with Docker Desktop; on Linux install the docker-compose-plugin package."
   compose config -q || fail "docker compose rejected the configuration"
+  if ! command -v lsof >/dev/null 2>&1 && ! ss_ports tcp >/dev/null 2>&1; then
+    warn "neither lsof nor ss is installed: ports held by this computer's own programs were not checked, only those other projects' containers publish. Install lsof (apt install lsof), or Docker refuses a taken port after some containers were made"
+  fi
   port_in_use "$http" tcp FLOW_HTTP_PORT
   port_in_use "$https" tcp FLOW_HTTPS_PORT
   port_in_use "$mysql" tcp FLOW_MYSQL_HOST_PORT
   port_in_use "$spring_port" tcp FLOW_SPRING_HOST_PORT
   port_in_use "$sfu_port" tcp FLOW_SFU_HOST_PORT
   if [ -n "$min" ] && [ -n "$max" ]; then
-    port_in_use "$min" udp "SFU UDP range start $min"
+    # The whole range, not its first port: a port in the middle makes Docker
+    # refuse the sfu container after the others were made.
+    if is_port "$min" && is_port "$max" && [ "$min" -lt "$max" ]; then range_in_use "$min" "$max"; fi
   else
     port_in_use "${mux:-50000}" udp SFU_UDP_MUX_PORT
   fi
   if turn_mode; then
     port_in_use "$turn_port" tcp FLOW_TURN_PORT
+    # Coturn binds its relay ports on the host network: the SFU cannot publish them too.
+    if [ -n "$min" ] && [ -n "$max" ]; then
+      [ "$min" -gt "$turn_max" ] || [ "$turn_min" -gt "$max" ] || bad "the SFU UDP range $min-$max overlaps the TURN relay range $turn_min-$turn_max: move one of the two ranges"
+    else
+      [ "${mux:-50000}" -lt "$turn_min" ] || [ "${mux:-50000}" -gt "$turn_max" ] || bad "SFU_UDP_MUX_PORT $mux is inside the TURN relay range $turn_min-$turn_max: move SFU_UDP_MUX_PORT out of it"
+    fi
     # Coturn runs in the engine's host network. Docker Desktop's is the VM's.
     if docker info --format '{{.OperatingSystem}}' 2>/dev/null | grep -q 'Docker Desktop'; then
       warn "Docker Desktop: host networking is the Docker VM's network, not this computer's. Phones may not reach Coturn at $(site_host "$site"). test/turn-check.js tells"
@@ -414,13 +708,24 @@ check() {
   note "check ok ($([ "$mode" = public ] && echo public certificate || echo LAN certificate), $(site_host "$site") https://$site, $(is_ipv4 "$nat" && echo "UDP to $nat"), $WARNINGS warning(s))"
 }
 
+# ./flow init, or ./flow init ADDRESS with the address phones reach this
+# computer on, when the system's own choice is the wrong one (a machine with
+# several network cards, or with a virtual bridge among them).
 cmd_init() {
-  command -v openssl >/dev/null 2>&1 || fail "openssl is not installed"
+  need openssl "it ships with macOS; on Linux it is in the openssl package"
   [ -f "$ENV_FILE" ] && fail "$ENV_FILE already exists. Edit it by hand; nothing was changed."
+  local address=${1:-} ip jwt admission internal db
+  if [ -n "$address" ]; then
+    is_ipv4 "$address" || fail "'$address' is not an IPv4 address: $(cidr_reason "$address"). ./flow init ADDRESS takes one IPv4 address, the one phones reach this computer on; ./flow init without one takes this computer's"
+  fi
   cp .env.example "$ENV_FILE"
   chmod 600 "$ENV_FILE"
-  local ip jwt admission internal db
-  ip=$(lan_ip)
+  if [ -n "$address" ]; then
+    ip=$address
+  else
+    lan_ip
+    ip=$LAN_IP
+  fi
   jwt=$(openssl rand -hex 32)
   admission=$(openssl rand -hex 32)
   internal=$(openssl rand -hex 24)
@@ -434,10 +739,15 @@ cmd_init() {
     set_env SFU_NAT_IPS "$ip"
   fi
   note "wrote $ENV_FILE (mode 600) with generated secrets."
-  if [ -n "$ip" ]; then
-    note "FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address $ip. Change both if phones should use another address."
+  if [ -n "$address" ]; then
+    note "FLOW_SITE_ADDRESS and SFU_NAT_IPS are $address, as given. ./flow check says whether it is an address of this computer"
+  elif [ -n "$ip" ]; then
+    case $LAN_WHY in
+      WARNING*) warn "FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to $ip, because ${LAN_WHY#WARNING }. Put the address of the network card in use there by hand: ./flow lan lists the addresses" ;;
+      *) note "FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address $ip ($LAN_WHY). Change both if phones should use another address: ./flow init ADDRESS takes it" ;;
+    esac
   else
-    note "Set FLOW_SITE_ADDRESS and SFU_NAT_IPS to the IPv4 address phones reach this computer on."
+    note "Set FLOW_SITE_ADDRESS and SFU_NAT_IPS to the IPv4 address phones reach this computer on (./flow lan lists this computer's addresses)."
   fi
   note "next: ./flow check && ./flow up --build"
 }
@@ -464,7 +774,7 @@ cmd_up() {
   STRICT_PORTS=1
   check
   retire_turn
-  compose up -d --remove-orphans --wait --wait-timeout 300 $build_flag $pull_flag || roll_failed
+  compose up -d --remove-orphans --wait --wait-timeout 300 $build_flag $pull_flag || roll_failed "to go back to the version that ran before, check out the earlier commit and run ./flow up --build. ./flow logs SERVICE says more about a service"
   status
 }
 
@@ -473,13 +783,24 @@ cmd_build() {
   compose build
 }
 
+# The services that are not running and healthy, one "service state health"
+# a line; the health is none for a service without a health check. A service
+# that exited is among them: compose up --wait stops at it.
+unhealthy_services() {
+  compose ps -a --format '{{if or (ne .State "running") (and .Health (ne .Health "healthy"))}}{{.Service}} {{.State}} {{if .Health}}{{.Health}}{{else}}none{{end}}{{end}}' 2>/dev/null || true
+}
+
+# After compose up --wait failed. Says which service is not healthy and why,
+# then WHAT NOW, when the caller says. Exits 1.
 roll_failed() {
-  local svc
+  local svc state health
   note "some services did not become healthy:" >&2
-  for svc in $(compose ps -a --format json 2>/dev/null | jq -r 'select(.Health != "" and .Health != "healthy") | .Service'); do
-    note "--- $svc (last 40 log lines) ---" >&2
+  while read -r svc state health; do
+    [ -n "$svc" ] || continue
+    note "--- $svc is $state, health ${health:-none} (last 40 log lines) ---" >&2
     compose logs --tail=40 "$svc" >&2 || true
-  done
+  done <<< "$(unhealthy_services)"
+  [ -z "${1:-}" ] || note "what now: $1" >&2
   exit 1
 }
 
@@ -496,7 +817,9 @@ status() {
   [ -z "$ids" ] || docker stats --no-stream --format '  {{.Name}}: cpu {{.CPUPerc}}, memory {{.MemUsage}}' $ids 2>/dev/null || true
   site=$(env_value FLOW_SITE_ADDRESS)
   mode=$(env_value FLOW_EDGE_MODE); mode=${mode:-lan}
-  if [ -z "$site" ]; then
+  if ! command -v curl >/dev/null 2>&1; then
+    warn "curl is not installed (apt install curl): the site was not checked from this computer, only the containers were"
+  elif [ -z "$site" ]; then
     :
   elif [ "$mode" = public ]; then
     if curl -fsS --max-time 5 "https://$site/api/health" >/dev/null 2>&1; then
@@ -541,35 +864,63 @@ cmd_logs() {
 
 # Backup files hold everything: password hashes, and the CA's private key.
 # They are readable by this user only, also those an earlier version of this
-# script wrote with the default umask.
+# script wrote with the default umask. A .part file is one a backup wrote
+# before it was done: restore refuses it.
 private_backups() {
   mkdir -p backups
   chmod 700 backups
-  chmod 600 backups/flow-*.sql.gz backups/flow-*.caddy-data.tar.gz backups/flow-*.env backups/upgrade-*.txt 2>/dev/null || true
+  chmod 600 backups/flow-*.sql.gz backups/flow-*.caddy-data.tar.gz backups/flow-*.env backups/flow-*.sha256 backups/flow-*.part backups/upgrade-*.txt 2>/dev/null || true
 }
 
+# A backup is three files under one stamp: the dump, the certificate volume
+# and .env. Each is written under a .part name and gets its final name when
+# it is complete. The manifest with their SHA-256 is written last: it says
+# the backup is complete.
 cmd_backup() {
   require_env
-  local name stamp
+  local name stamp base part
+  need gzip "it is in every base system; on Debian and Ubuntu: apt install gzip"
+  need tar "it is in every base system; on Debian and Ubuntu: apt install tar"
+  need openssl "it ships with macOS; on Linux it is in the openssl package"
   umask 077
   name=$(env_value DB_NAME); name=${name:-flow_deploy}
   private_backups
-  stamp=$(date +%Y%m%d-%H%M%S)
-  sql_db_dump "$name" > "backups/flow-$stamp.sql.gz" || fail "dump failed"
-  gzip -t "backups/flow-$stamp.sql.gz" || fail "backup file is not a valid gzip file"
-  [ "$(stat -f%z "backups/flow-$stamp.sql.gz" 2>/dev/null || stat -c%s "backups/flow-$stamp.sql.gz")" -gt 1000 ] || fail "backup is suspiciously small"
-  note "wrote backups/flow-$stamp.sql.gz ($(du -h "backups/flow-$stamp.sql.gz" | cut -f1)), database $name"
-  if certs_archive "backups/flow-$stamp.caddy-data.tar.gz"; then
-    note "wrote backups/flow-$stamp.caddy-data.tar.gz ($(du -h "backups/flow-$stamp.caddy-data.tar.gz" | cut -f1)), certificates: the CA root and key, or the public certificate"
-  else
-    fail "the dump is there, the certificate volume could not be archived (is web running?)"
+  stamp=${1:-$(date +%Y%m%d-%H%M%S)}
+  base="backups/flow-$stamp"
+  for part in "$base.sql.gz" "$base.caddy-data.tar.gz" "$base.env" "$base.sha256"; do
+    [ ! -e "$part" ] && [ ! -e "$part.part" ] || fail "$part exists already. Nothing was written."
+  done
+  compose ps --status running -q mysql | grep -q . || fail "mysql is not running, so there is nothing to dump. ./flow up first"
+  part="$base.sql.gz.part"
+  sql_db_dump "$name" > "$part" || { rm -f "$part"; fail "the dump failed. Nothing was written."; }
+  if ! dump_info "$part" || [ "$DUMP_COMPLETE" != 1 ] || [ "$DUMP_TABLES" -lt 1 ]; then
+    rm -f "$part"
+    fail "the dump is not complete ($DUMP_TABLES table(s), finished: $DUMP_COMPLETE). Nothing was written."
   fi
-  # The configuration belongs to them: without its secrets a restored
-  # database and a restored certificate are of no use on another machine.
-  cp "$ENV_FILE" "backups/flow-$stamp.env" && chmod 600 "backups/flow-$stamp.env" || fail "the dump and the certificates are there, $ENV_FILE could not be copied"
+  mv "$part" "$base.sql.gz"
+  note "wrote backups/flow-$stamp.sql.gz ($(du -h "$base.sql.gz" | cut -f1)): database $name, $DUMP_TABLES table(s), $DUMP_FOREIGN foreign key(s)"
+  part="$base.caddy-data.tar.gz.part"
+  if ! certs_archive > "$part" || ! certs_check "$part"; then
+    rm -f "$part"
+    fail "the dump is there, the certificate volume could not be archived (is web running?). Nothing else was written."
+  fi
+  mv "$part" "$base.caddy-data.tar.gz"
+  note "wrote backups/flow-$stamp.caddy-data.tar.gz ($(du -h "$base.caddy-data.tar.gz" | cut -f1))"
+  if ! cp "$ENV_FILE" "$base.env.part" || ! chmod 600 "$base.env.part"; then
+    rm -f "$base.env.part"
+    fail "the dump and the certificates are there, $ENV_FILE could not be copied"
+  fi
+  mv "$base.env.part" "$base.env"
   note "wrote backups/flow-$stamp.env, the configuration of this deployment"
-  note "the three are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment."
-  note "restore: ./flow restore backups/flow-$stamp.sql.gz, then ./flow restore backups/flow-$stamp.caddy-data.tar.gz"
+  {
+    printf '%s  %s\n' "$(sha256_file "$base.sql.gz")" "flow-$stamp.sql.gz"
+    printf '%s  %s\n' "$(sha256_file "$base.caddy-data.tar.gz")" "flow-$stamp.caddy-data.tar.gz"
+    printf '%s  %s\n' "$(sha256_file "$base.env")" "flow-$stamp.env"
+  } > "$base.sha256.part"
+  mv "$base.sha256.part" "$base.sha256"
+  note "wrote backups/flow-$stamp.sha256, the SHA-256 of the three files, written last: it says the backup is complete"
+  note "the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment."
+  note "restore: ./flow restore backups/flow-$stamp.sql.gz, then ./flow restore backups/flow-$stamp.caddy-data.tar.gz. With --check first, each only checks its file"
   note "on another machine: copy backups/flow-$stamp.env to deploy/.env (chmod 600) before"
 }
 
@@ -579,31 +930,195 @@ sql_db_dump() {
   MYSQL_PWD="$password" compose exec -T -e MYSQL_PWD mysql mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces "$name" | gzip
 }
 
-# The certificate volume of the web service, as a tar.gz of its content.
+# One pass over a dump file: what it holds, in the DUMP_ variables. Fails
+# when the file is not a gzip stream that ends well: corrupt, or cut off.
+#   tables, foreign: the CREATE TABLE statements, and the foreign keys among them
+#   views, triggers, programs: objects that are not tables (the procedures,
+#     functions and events among the programs). dump_check refuses any of
+#     them: the dump_info counts are lines, not objects.
+#   dbstmt: lines that name or change a database (USE, CREATE DATABASE ...)
+#   complete: 1 when the last line is the one mysqldump writes when it is done
+#   db, made: the database it was made from, and when
+dump_info() {
+  local scan kv
+  DUMP_TABLES=0 DUMP_FOREIGN=0 DUMP_VIEWS=0 DUMP_TRIGGERS=0 DUMP_PROGRAMS=0
+  DUMP_DBSTMT=0 DUMP_COMPLETE=0 DUMP_DB="" DUMP_MADE=""
+  scan=$(gzip -dc "$1" 2>/dev/null | awk '
+    { last = $0 }
+    /^CREATE TABLE/ { t++ }
+    /^ *CONSTRAINT .* FOREIGN KEY/ { fk++ }
+    / VIEW `/ { v++ }
+    / TRIGGER `/ { g++ }
+    / PROCEDURE `| FUNCTION `| EVENT `/ { p++ }
+    /^USE |^CREATE DATABASE|^DROP DATABASE|^CREATE SCHEMA|^DROP SCHEMA|^CREATE USER|^GRANT |^DROP USER|SQL_LOG_BIN/ { d++ }
+    /^-- Host: / { db = $0; sub(/^.*Database: /, "", db) }
+    END {
+      made = last; sub(/^-- Dump completed on /, "", made)
+      printf "tables=%d foreign=%d views=%d triggers=%d programs=%d dbstmt=%d complete=%d\ndb=%s\nmade=%s\n", t, fk, v, g, p, d, (last ~ /^-- Dump completed on / ? 1 : 0), db, made
+    }' ) || return 1
+  DUMP_DB=$(printf '%s\n' "$scan" | sed -n 's/^db=//p')
+  DUMP_MADE=$(printf '%s\n' "$scan" | sed -n 's/^made=//p')
+  scan=${scan%%$'\n'*}
+  for kv in $scan; do
+    case $kv in
+      tables=*) DUMP_TABLES=${kv#tables=} ;;
+      foreign=*) DUMP_FOREIGN=${kv#foreign=} ;;
+      views=*) DUMP_VIEWS=${kv#views=} ;;
+      triggers=*) DUMP_TRIGGERS=${kv#triggers=} ;;
+      programs=*) DUMP_PROGRAMS=${kv#programs=} ;;
+      dbstmt=*) DUMP_DBSTMT=${kv#dbstmt=} ;;
+      complete=*) DUMP_COMPLETE=${kv#complete=} ;;
+    esac
+  done
+  return 0
+}
+
+# Whether a dump may be restored into database NAME. Prints what the file
+# is, and every problem with it. Nothing is loaded here.
+dump_check() {
+  local file=$1 name=$2 others=""
+  if ! dump_info "$file"; then
+    bad "$file is not a gzip file that ends well: it is corrupt or cut off, or not a dump. Nothing was restored"
+    return 1
+  fi
+  [ "$DUMP_COMPLETE" = 1 ] || bad "the last line of the dump is not the one mysqldump writes when it is done ('-- Dump completed on'): the file is cut off, or was not made by mysqldump. Nothing was restored"
+  [ "$DUMP_DBSTMT" = 0 ] || bad "the dump has $DUMP_DBSTMT line(s) that name or change a database (USE, CREATE DATABASE, ...): the dump of one database has none. Nothing was restored"
+  # Only tables are moved into place by a restore: a view or a trigger would
+  # be left in the temporary database and dropped with it.
+  [ "$DUMP_VIEWS" = 0 ] || others="view(s)"
+  [ "$DUMP_TRIGGERS" = 0 ] || others="${others:+$others, }trigger(s)"
+  [ "$DUMP_PROGRAMS" = 0 ] || others="${others:+$others, }procedure(s), function(s) or event(s)"
+  [ -z "$others" ] || bad "the dump holds objects that are not tables ($others): this version restores tables only, and they would be lost. Restore such a dump by hand. Nothing was restored"
+  [ "$DUMP_TABLES" -ge 1 ] || bad "the dump holds no table. Nothing was restored"
+  [ "$FAILURES" = 0 ] || return 1
+  note "the dump: $DUMP_TABLES table(s), $DUMP_FOREIGN foreign key(s), from database ${DUMP_DB:-unknown}, made on ${DUMP_MADE:-an unknown date}"
+  [ "$DUMP_DB" = "$name" ] || warn "the dump was made from database $DUMP_DB and goes into $name: make sure it is the backup of this deployment"
+  return 0
+}
+
+# The certificate volume of the web service, as a tar.gz on stdout.
 certs_archive() {
-  local out=$1 cid
+  local cid
   cid=$(compose ps --status running -q web)
   [ -n "$cid" ] || return 1
-  compose exec -T web tar -czf - -C /data . > "$out" || return 1
-  tar -tzf "$out" 2>/dev/null | grep -q '^\./caddy/'
+  compose exec -T web tar -czf - -C /data .
+}
+
+# What a certificate archive holds, read on this side of the volume. Prints
+# one line. Fails when it is not the archive of a certificate volume, or in
+# LAN mode holds no LAN root certificate with its key.
+certs_check() {
+  local file=$1 mode list
+  tar -tzf "$file" >/dev/null 2>&1 || { bad "$file is not a readable tar.gz archive. Nothing was restored"; return 1; }
+  list=$(tar -tzf "$file" 2>/dev/null || true)
+  printf '%s\n' "$list" | grep -q '^\./caddy/' || { bad "$file holds no caddy directory: it is not the archive of a certificate volume. Nothing was restored"; return 1; }
+  mode=$(env_value FLOW_EDGE_MODE)
+  if [ "$mode" = public ]; then
+    note "the archive: a certificate volume for public mode, $(printf '%s\n' "$list" | grep -c '/certificates/' || true) file(s) under caddy/certificates"
+    return 0
+  fi
+  if ! printf '%s\n' "$list" | grep -qx './caddy/pki/authorities/local/root.crt' || ! printf '%s\n' "$list" | grep -qx './caddy/pki/authorities/local/root.key'; then
+    bad "LAN mode, and the archive holds no LAN root certificate and key (caddy/pki/authorities/local/root.crt and root.key): phones would not trust the site after it. Nothing was restored"
+    return 1
+  fi
+  root_of "$file" || return 1
+  note "the archive: the LAN root certificate and its key, SHA-256 fingerprint $ROOT_FINGERPRINT, expires $ROOT_UNTIL"
+}
+
+# The LAN root of a certificate archive: its SHA-256 fingerprint and the day
+# it expires, in ROOT_FINGERPRINT and ROOT_UNTIL. Fails when the certificate
+# or its key does not read, or the key is not the one of the certificate.
+root_of() {
+  local file=$1 cert key pub1 pub2
+  cert=$(tar -xzOf "$file" ./caddy/pki/authorities/local/root.crt 2>/dev/null) || { bad "$file: its root certificate does not read. Nothing was restored"; return 1; }
+  key=$(tar -xzOf "$file" ./caddy/pki/authorities/local/root.key 2>/dev/null) || { bad "$file: its root key does not read. Nothing was restored"; return 1; }
+  if ! pub1=$(printf '%s\n' "$cert" | openssl x509 -noout -pubkey 2>/dev/null); then
+    bad "the root certificate in $file does not parse. Nothing was restored"
+    return 1
+  fi
+  if ! pub2=$(printf '%s\n' "$key" | openssl pkey -pubout 2>/dev/null); then
+    bad "the root key in $file does not parse. Nothing was restored"
+    return 1
+  fi
+  if [ "$pub1" != "$pub2" ]; then
+    bad "the root key in $file is not the one of its root certificate. Nothing was restored"
+    return 1
+  fi
+  ROOT_FINGERPRINT=$(printf '%s\n' "$cert" | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2)
+  ROOT_UNTIL=$(printf '%s\n' "$cert" | openssl x509 -noout -enddate | cut -d= -f2)
+  return 0
 }
 
 cmd_restore() {
   require_env
-  local file="" yes=0
+  local file="" yes=0 check=0
   while [ $# -gt 0 ]; do
     case $1 in
       --yes) yes=1 ;;
+      --check) check=1 ;;
+      -*) fail "unknown option $1" ;;
       *) file=$1 ;;
     esac
     shift
   done
-  [ -n "$file" ] && [ -f "$file" ] || fail "usage: ./flow restore backups/flow-<stamp>.sql.gz [--yes], or the flow-<stamp>.caddy-data.tar.gz of the same backup"
+  [ -n "$file" ] && [ -f "$file" ] || fail "usage: ./flow restore backups/flow-<stamp>.sql.gz [--check], or the flow-<stamp>.caddy-data.tar.gz of the same backup. --check verifies the file and changes nothing"
   case $file in
-    *.caddy-data.tar.gz) restore_certs "$file" "$yes" ;;
-    *.sql.gz) restore_db "$file" "$yes" ;;
+    *.part) fail "$file was still being written when a backup was interrupted (.part): it is not a backup. ./flow backup makes a new one" ;;
+    *.caddy-data.tar.gz) restore_certs "$file" "$yes" "$check" ;;
+    *.sql.gz) restore_db "$file" "$yes" "$check" ;;
     *) fail "$file is neither a database dump (.sql.gz) nor a certificate archive (.caddy-data.tar.gz)" ;;
   esac
+}
+
+# Every line of a manifest against its file, in the manifest's directory.
+# Prints "ok NAME", "DIFFERS NAME" or "MISSING NAME" a line. Fails when one
+# is not ok.
+manifest_verify() {
+  local manifest=$1 dir line hash name rc=0
+  dir=$(dirname "$manifest")
+  while read -r line; do
+    [ -n "$line" ] || continue
+    hash=$(printf '%s\n' "$line" | awk '{ print $1 }')
+    name=$(printf '%s\n' "$line" | awk '{ $1 = ""; sub(/^ +/, "") }1')
+    case $name in
+      "" | */*) printf 'BAD %s\n' "$name"; rc=1; continue ;;
+    esac
+    if [ ! -f "$dir/$name" ]; then
+      printf 'MISSING %s\n' "$name"; rc=1
+    elif [ "$(sha256_file "$dir/$name")" = "$hash" ]; then
+      printf 'ok %s\n' "$name"
+    else
+      printf 'DIFFERS %s\n' "$name"; rc=1
+    fi
+  done < "$manifest"
+  return $rc
+}
+
+# Whether a file is what its backup wrote. A backup made by this version has
+# a manifest next to it: the file has to match its line in it. Without a
+# manifest it is a backup of an earlier version, or one that was interrupted
+# after this file was made: then nothing proves its bytes, and the checks
+# that follow are all there are. A broken line of another file of the backup
+# is a warning: it matters when that file is restored.
+backup_verified() {
+  local file=$1 manifest=$2 lines state name
+  if [ ! -f "$manifest" ]; then
+    note "no manifest next to it ($manifest): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are"
+    return 0
+  fi
+  lines=$(manifest_verify "$manifest") || true
+  while read -r state name; do
+    case $state in
+      ok) ;;
+      *) warn "$name of this backup does not match its manifest ($state): restore that file only after checking it" ;;
+    esac
+  done <<< "$lines"
+  if printf '%s\n' "$lines" | grep -qx "ok $(basename "$file")"; then
+    note "the file is what the backup wrote: its SHA-256 matches $manifest"
+    return 0
+  fi
+  bad "$file is not what the backup wrote: its SHA-256 is not the one in $manifest, or it is not listed there. Copy it again from where it was kept, or run ./flow backup for a new one. Nothing was restored"
+  return 1
 }
 
 confirm() {
@@ -617,30 +1132,154 @@ confirm() {
   case $answer in y | Y | yes) ;; *) fail "cancelled" ;; esac
 }
 
-restore_db() {
-  local file=$1 yes=$2 name password
-  name=$(env_value DB_NAME); name=${name:-flow_deploy}
-  confirm "This replaces tables in database $name from $file." "$yes"
-  compose stop spring sfu web
+# A statement as root without a database: also for one that does not exist yet.
+sql_admin() {
+  local password
   password=$(env_value DB_PASSWORD)
-  gzip -dc "$file" | MYSQL_PWD="$password" compose exec -T -e MYSQL_PWD mysql mysql -uroot "$name" || fail "restore failed; the database may be partial. ./flow up to start again"
-  compose up -d --wait --wait-timeout 300 spring sfu web
-  note "restored $file into $name"
+  MYSQL_PWD="$password" compose exec -T -e MYSQL_PWD mysql mysql -uroot -N -B -e "$1"
 }
 
-# The web service is stopped, a one-off container of the same service, with
-# the same volumes, replaces the content of the certificate volume.
+# A dump goes in three steps, so that a damaged one never leaves the live
+# database half replaced:
+#  1. the file is checked: against the manifest of its backup, and as a dump.
+#  2. it is loaded into database <name>_restore_incoming, by an account that
+#     may write nowhere else; then the tables and foreign keys that arrived
+#     are counted against the dump.
+#  3. one RENAME TABLE moves every table of the live database to
+#     <name>_before_restore and every table of the incoming one in. The
+#     services are stopped around that statement, and started again after.
+# The tables as they were stay in <name>_before_restore until the next restore.
+restore_db() {
+  local file=$1 yes=$2 check=$3 name before incoming charset collation
+  local old_tables new_tables rename sep="" t tmp_user="flow_restore_tmp" tmp_pass loaded=0 count
+  name=$(env_value DB_NAME); name=${name:-flow_deploy}
+  before="${name}_before_restore"
+  incoming="${name}_restore_incoming"
+  need gzip "it is in every base system; on Debian and Ubuntu: apt install gzip"
+  need openssl "it ships with macOS; on Linux it is in the openssl package"
+  backup_verified "$file" "${file%.sql.gz}.sha256" || fail "nothing was restored"
+  dump_check "$file" "$name" || fail "nothing was restored"
+  if ! compose ps --status running -q mysql | grep -q .; then
+    if [ "$check" = 1 ]; then
+      warn "mysql is not running: the dump was checked as a file only. Start the stack (./flow up) and run this again to have it loaded into a temporary database"
+      note "checked only: nothing was restored"
+      return 0
+    fi
+    note "mysql is not running: starting it"
+    compose up -d --wait --wait-timeout 120 mysql || fail "mysql did not come up. ./flow up"
+  fi
+  read -r charset collation <<< "$(sql_admin "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$name'" || true)" || true
+  [ -n "$charset" ] || fail "database $name does not exist on this server: is this the deployment the backup belongs to? Nothing was restored"
+  # The scratch databases belong to this tool: one left by a restore that
+  # was interrupted is replaced.
+  sql_admin "DROP DATABASE IF EXISTS \`$incoming\`" || fail "a temporary database of an earlier restore ($incoming) could not be removed. Nothing was restored"
+  sql_admin "CREATE DATABASE \`$incoming\` CHARACTER SET $charset COLLATE $collation" || fail "the temporary database $incoming could not be made. Nothing was restored"
+  tmp_pass=$(openssl rand -hex 24)
+  sql_admin "CREATE USER '$tmp_user'@'localhost' IDENTIFIED BY '$tmp_pass'; GRANT ALL ON \`$incoming\`.* TO '$tmp_user'@'localhost';" || fail "the account that loads the dump could not be made. Nothing was restored"
+  note "loading the dump into $incoming, with an account that may write nowhere else"
+  if gzip -dc "$file" | MYSQL_PWD="$tmp_pass" compose exec -T -e MYSQL_PWD mysql mysql -u"$tmp_user" "$incoming"; then loaded=1; fi
+  sql_admin "DROP USER IF EXISTS '$tmp_user'@'localhost'" >/dev/null 2>&1 || true
+  [ "$loaded" = 1 ] || fail "the dump does not load into a fresh database (the error is above): it is damaged, or holds what this server does not take. Database $name was not touched. $incoming is left as it is for a look; the next restore replaces it"
+  count=$(sql_admin "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$incoming' AND TABLE_TYPE='BASE TABLE'") || count=""
+  [ "$count" = "$DUMP_TABLES" ] || fail "$count of the $DUMP_TABLES table(s) of the dump arrived in $incoming. Database $name was not touched"
+  count=$(sql_admin "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='$incoming'") || count=""
+  [ "$count" = "$DUMP_FOREIGN" ] || fail "$count of the $DUMP_FOREIGN foreign key(s) of the dump arrived in $incoming. Database $name was not touched"
+  if [ "$check" = 1 ]; then
+    sql_admin "DROP DATABASE \`$incoming\`" || true
+    note "checked only: the dump loads into a temporary database, which is removed again. Nothing was restored"
+    return 0
+  fi
+  count=$(sql_admin "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$before'") || count=0
+  [ "$count" = 0 ] || note "database $before held the $count table(s) of the restore before: they give way to the tables as they are now"
+  confirm "This replaces database $name with the $DUMP_TABLES table(s) of $file. The services stop for a moment. The tables as they are now are kept in database $before until the next restore$([ "$count" -gt 0 ] && printf ', which drops the %s table(s) a restore kept there before' "$count")." "$yes"
+  compose stop spring sfu web
+  # From here on the services are stopped: a failure says how to start them.
+  sql_admin "DROP DATABASE IF EXISTS \`$before\`; CREATE DATABASE \`$before\` CHARACTER SET $charset COLLATE $collation" || fail "database $name was not changed. The services are stopped: ./flow up"
+  old_tables=$(sql_admin "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='$name' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME") || old_tables=""
+  new_tables=$(sql_admin "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='$incoming' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME") || new_tables=""
+  [ -n "$new_tables" ] || fail "nothing arrived in $incoming: database $name was not changed. The services are stopped: ./flow up"
+  rename="RENAME TABLE"
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    rename="$rename$sep \`$name\`.\`$t\` TO \`$before\`.\`$t\`"; sep=","
+  done <<< "$old_tables"
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    rename="$rename$sep \`$incoming\`.\`$t\` TO \`$name\`.\`$t\`"; sep=","
+  done <<< "$new_tables"
+  # One statement: either every table moves, or none does.
+  sql_admin "$rename" || fail "the tables could not be swapped (the error is above). Database $name is as it was. The services are stopped: ./flow up"
+  sql_admin "DROP DATABASE \`$incoming\`" || true
+  compose up -d --wait --wait-timeout 300 spring sfu web || roll_failed "the database is restored. The tables as they were are in database $before"
+  count=$(sql_admin "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$name' AND TABLE_TYPE='BASE TABLE'") || count=""
+  [ "$count" = "$DUMP_TABLES" ] || bad "database $name has $count table(s) after the restore; the dump has $DUMP_TABLES. The tables as they were are in $before"
+  [ "$FAILURES" = 0 ] || fail "the restore did not end as intended"
+  note "restored $file into $name: $count table(s)"
+  note "the tables as they were before are kept in database $before until the next restore. To look into them: docker compose exec mysql mysql -uroot -p $before"
+  note "is this the backup of a version older than the one installed, the server adds what its schema needs when it starts"
+}
+
+# The certificate archive is checked on this side first, while web runs: with
+# an archive that fails there, the volume is not touched. Then the archive is
+# unpacked into the volume beside its content, and swapped in with two
+# renames: what was there stays as caddy.before-STAMP until it is deleted
+# (nothing is kept when the volume was empty, after down -v).
 restore_certs() {
-  local file=$1 yes=$2 dir base
-  confirm "This replaces the certificates in the caddy-data volume with $file. In LAN mode the phones then need the root of that backup." "$yes"
-  tar -tzf "$file" >/dev/null 2>&1 || fail "$file is not a readable tar.gz"
-  grep -q '^\./caddy/' <(tar -tzf "$file") || fail "$file does not hold a caddy directory"
+  local file=$1 yes=$2 check=$3 dir base stamp now swap
+  need openssl "it ships with macOS; on Linux it is in the openssl package"
+  need tar "it is in every base system; on Debian and Ubuntu: apt install tar"
+  backup_verified "$file" "${file%.caddy-data.tar.gz}.sha256" || fail "nothing was restored"
+  certs_check "$file" || fail "nothing was restored"
+  if [ "$(env_value FLOW_EDGE_MODE)" != public ]; then
+    if [ -s flow-root.crt ]; then
+      now=$(openssl x509 -in flow-root.crt -noout -fingerprint -sha256 | cut -d= -f2)
+      if [ "$now" = "$ROOT_FINGERPRINT" ]; then
+        note "it is the root this deployment has now (flow-root.crt): phones need nothing"
+      else
+        note "ANOTHER root than flow-root.crt: phones that installed the root of now need this one after the restore. Its fingerprint is above; ./flow ca exports it"
+      fi
+    else
+      note "no flow-root.crt here to compare with: ./flow ca exports the root after the restore"
+    fi
+  fi
+  if [ "$check" = 1 ]; then
+    note "checked only: nothing was restored"
+    return 0
+  fi
+  confirm "This replaces the certificates in the certificate volume with $file. In LAN mode the phones then need the root of that backup." "$yes"
   dir=$(cd "$(dirname "$file")" && pwd -P)
   base=$(basename "$file")
+  stamp=$(date +%Y%m%d-%H%M%S)
   compose stop web >/dev/null
-  compose run --rm --no-deps -T -v "$dir:/backup:ro" web sh -c "rm -rf /data/* /data/.[!.]* 2>/dev/null; tar -xzf \"/backup/$base\" -C /data" || fail "restoring the volume failed. ./flow up starts web again with whatever the volume holds now"
-  compose up -d --wait --wait-timeout 120 web || roll_failed
+  # What is in the volume moves aside, and comes back when the restored one
+  # cannot be moved in. On a volume that lost everything (down -v) there is
+  # nothing to move: the image's caddy directory, empty, is copied into every
+  # new volume. An empty directory is removed there (rmdir); what has content
+  # does not let itself be removed and moves aside. In this image mv moves a
+  # directory into an existing one, so the target has to be gone. The names
+  # go in as variables, not into the script text; the last line of the run
+  # says whether there was anything to move.
+  if ! swap=$(compose run --rm --no-deps -T -e "RESTORE_FILE=$base" -e "RESTORE_STAMP=$stamp" -v "$dir:/backup:ro" web sh -c '
+    set -e
+    rm -rf /data/.restore
+    mkdir /data/.restore
+    tar -xzf "/backup/$RESTORE_FILE" -C /data/.restore
+    had=0
+    if [ -d /data/caddy ] && ! rmdir /data/caddy 2>/dev/null; then mv /data/caddy "/data/caddy.before-$RESTORE_STAMP"; had=1; fi
+    if ! mv /data/.restore/caddy /data/caddy; then
+      if [ "$had" = 1 ]; then mv "/data/caddy.before-$RESTORE_STAMP" /data/caddy; fi
+      exit 1
+    fi
+    rm -rf /data/.restore || true
+    echo "had=$had"' 2>&1); then
+    printf '%s\n' "$swap" >&2
+    fail "restoring the volume failed (above). The certificates as they were are in the volume: ./flow up starts web with them"
+  fi
+  compose up -d --wait --wait-timeout 120 web || roll_failed "the certificates are restored. The ones as they were are kept in the volume as caddy.before-$stamp, when there were any: ./flow logs web says why web does not come up"
   note "restored the certificate volume from $file"
+  case $swap in
+    *had=1*) note "were there certificates before, they are kept in the volume as caddy.before-$stamp. When web is fine with the restored ones, delete them: docker compose exec web rm -rf /data/caddy.before-$stamp" ;;
+  esac
   # Public mode has no root to export: the certificate is Let's Encrypt's.
   [ "$(env_value FLOW_EDGE_MODE)" != public ] || return 0
   export_root || fail "web runs, but has no LAN root certificate"
@@ -683,9 +1322,22 @@ cmd_admin() {
   note "$user is ADMIN. The role is in the login token: log in again, then open https://$(env_value FLOW_SITE_ADDRESS)/admin."
 }
 
+# What the containers of this deployment run, one "image id" line a service:
+# read from the containers, not from .env. Prints nothing when none runs.
+running_images() {
+  local cid
+  for cid in $(compose ps -a -q 2>/dev/null); do
+    docker inspect --format '{{.Config.Image}} {{.Image}}' "$cid" 2>/dev/null || true
+  done | sort -u
+  return 0
+}
+
+# The image lines of an upgrade record: those under a prefix.
+record_images() { awk -v p="$2/" 'index($0, p) == 1' "$1"; }
+
 cmd_upgrade() {
   require_env
-  local stamp tag prefix build=0 pull=0
+  local stamp tag prefix build=0 pull=0 running env_tag env_prefix
   while [ $# -gt 0 ]; do
     case $1 in
       --build) build=1 ;;
@@ -695,10 +1347,10 @@ cmd_upgrade() {
     shift
   done
   [ "$build" = 1 ] && [ "$pull" = 1 ] && fail "--build and --pull are alternatives"
-  tag=$(env_value FLOW_IMAGE_TAG); tag=${tag:-local}
-  prefix=$(env_value FLOW_IMAGE_PREFIX); prefix=${prefix:-flow}
-  if [ "$pull" = 1 ] && local_prefix "$prefix"; then
-    fail "FLOW_IMAGE_PREFIX is a local name ($prefix). Set it to ghcr.io/<owner>/flow and FLOW_IMAGE_TAG to pull release images."
+  env_tag=$(env_value FLOW_IMAGE_TAG); env_tag=${env_tag:-local}
+  env_prefix=$(env_value FLOW_IMAGE_PREFIX); env_prefix=${env_prefix:-flow}
+  if [ "$pull" = 1 ] && local_prefix "$env_prefix"; then
+    fail "FLOW_IMAGE_PREFIX is a local name ($env_prefix). Set it to ghcr.io/<owner>/flow and FLOW_IMAGE_TAG to pull release images."
   fi
   STRICT_PORTS=1
   check
@@ -706,20 +1358,34 @@ cmd_upgrade() {
   umask 077
   private_backups
   stamp=$(date +%Y%m%d-%H%M%S)
-  # Only the images of this deployment's tag: other tags of the same prefix
-  # on this machine are not this deployment's version.
+  UPGRADE_RECORD="backups/upgrade-$stamp.txt"
+  # What runs now is what rollback has to put back, and it is read from the
+  # containers: .env may name the new tag already. Without a container, the
+  # images of .env's tag on this machine are the ones before.
+  running=$(running_images)
+  if [ -n "$running" ]; then
+    tag=${running%% *}; tag=${tag##*:}
+    prefix=${running%% *}; prefix=${prefix%/*}
+  else
+    prefix=$env_prefix; tag=$env_tag
+  fi
   {
     note "Flow upgrade record $stamp"
     note "image prefix: $prefix, tag: $tag"
     git rev-parse --short HEAD 2>/dev/null | sed 's/^/git commit: /' || true
-    docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | { grep "^$prefix/[^:]*:$tag " || true; }
-  } > "backups/upgrade-$stamp.txt"
-  note "the previous images are recorded in backups/upgrade-$stamp.txt"
-  if [ "$build" = 1 ] || { local_prefix "$prefix" && [ "$pull" != 1 ]; }; then
-    keep_previous "$prefix" "$tag" "$stamp" || fail "nothing was built"
-  fi
+    if [ -n "$running" ]; then
+      printf '%s\n' "$running"
+    else
+      docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | { grep "^$prefix/[^:]*:$tag " || true; }
+      note "no container was running: the images of tag $tag on this machine are the ones before"
+    fi
+    [ "$env_tag" = "$tag" ] || note "FLOW_IMAGE_TAG in .env when the upgrade started: $env_tag"
+    [ "$env_prefix" = "$prefix" ] || note "FLOW_IMAGE_PREFIX in .env when the upgrade started: $env_prefix"
+  } > "$UPGRADE_RECORD"
+  note "the images before are recorded in $UPGRADE_RECORD"
+  keep_previous "$prefix" "$tag" "$stamp" || fail "nothing was built or pulled: the images of the record are not all on this machine"
   if compose ps --status running -q mysql | grep -q .; then
-    cmd_backup
+    cmd_backup "$stamp"
   else
     note "mysql is not running, no backup was made"
   fi
@@ -729,11 +1395,11 @@ cmd_upgrade() {
   else
     compose pull
   fi
-  compose up -d --remove-orphans --wait --wait-timeout 300 || roll_failed
+  compose up -d --remove-orphans --wait --wait-timeout 300 || roll_failed "back to the version before the upgrade: ./flow rollback $UPGRADE_RECORD. The images of that version are kept under :prev-$tag-$stamp; data stays. ./flow restore backups/flow-$stamp.sql.gz only when the old version cannot read the newer database"
   forget_previous "$prefix" "$tag" "$stamp"
   status
-  note "not healthy, or a problem with this version: ./flow rollback backups/upgrade-$stamp.txt"
-  note "  that puts the previous images back; data stays. ./flow restore backups/flow-$stamp.sql.gz only when the old version cannot read the newer database"
+  note "not healthy, or a problem with this version: ./flow rollback $UPGRADE_RECORD"
+  note "  that puts the images before the upgrade back; data stays. ./flow restore backups/flow-$stamp.sql.gz only when the old version cannot read the newer database"
 }
 
 # A name with no registry host: flow, flow-accept. ghcr.io/owner/flow is not.
@@ -744,26 +1410,33 @@ local_prefix() {
   esac
 }
 
-# The images of the record, each also under prefix/service:prev-TAG-STAMP. The
-# rebuild moves the deployment's tag to the new image, and with the containerd
-# image store (Docker Desktop) an image that has no tag left is deleted at
-# once: without the second tag there would be nothing to roll back to.
+# The images of the record, each also under prefix/service:prev-TAG-STAMP. A
+# rebuild, or a pull that moves the same tag, moves the deployment's tag to
+# the new image, and with the containerd image store (Docker Desktop) an
+# image that has no tag left is deleted at once: without the second tag
+# there would be nothing to roll back to.
 keep_previous() {
-  local prefix=$1 tag=$2 stamp=$3 image id
+  local prefix=$1 tag=$2 stamp=$3 image id kept=0
   while read -r image id; do
     [ -n "$image" ] || continue
     docker tag "$id" "${image%:*}:prev-$tag-$stamp" || return 1
-  done < <(grep "^$prefix/" "backups/upgrade-$stamp.txt")
-  note "the previous images are kept under :prev-$tag-$stamp until the next upgrade"
+    kept=$((kept + 1))
+  done < <(record_images "backups/upgrade-$stamp.txt" "$prefix")
+  if [ "$kept" = 0 ]; then
+    note "no image of this deployment was on this machine before: there is nothing to roll back to"
+  else
+    note "$kept image(s) before the upgrade are kept under :prev-$tag-$stamp until the next upgrade"
+  fi
 }
 
 # After a healthy upgrade one previous version is enough: the keep tags of
-# earlier upgrades go. Only tags of this prefix and this deployment's tag.
+# earlier upgrades go. Only tags of this prefix's services.
 forget_previous() {
   local prefix=$1 tag=$2 stamp=$3 old
   {
     docker images --format '{{.Repository}}:{{.Tag}}' |
-      grep "^$prefix/[^:]*:prev-$tag-" | grep -v ":prev-$tag-$stamp\$" || true
+      awk -v p="$prefix/" 'index($0, p) == 1 && index($0, ":prev-") { print }' |
+      { grep -v ":prev-$tag-$stamp\$" || true; }
   } | while IFS= read -r old; do docker rmi "$old" >/dev/null 2>&1 || true; done
 }
 
@@ -779,67 +1452,76 @@ recorded_source() {
   return 0
 }
 
-# Back to the images an upgrade record names: by image ID for a local build,
-# by tag for images from a registry.
+# Back to the images an upgrade record names, for a local build and for a
+# registry alike: every upgrade keeps them under a prev- tag, so each is
+# tagged back to the reference of the record, and .env names the recorded
+# prefix and tag again. Then the containers have to run exactly the
+# recorded images.
 cmd_rollback() {
   require_env
-  local record=$1 prefix tag stamp image id source lines missing=0 retagged=0
+  local record=$1 prefix tag stamp image id source lines missing=0 retagged=0 env_tag env_prefix
   local images=() ids=() sources=()
+  local svc cid running i
   [ -n "$record" ] && [ -f "$record" ] || fail "usage: ./flow rollback backups/upgrade-<stamp>.txt (a record ./flow upgrade wrote)"
   prefix=$(sed -n 's/^image prefix: \(.*\), tag: .*/\1/p' "$record" | head -1)
   tag=$(sed -n 's/^image prefix: .*, tag: //p' "$record" | head -1)
   stamp=$(sed -n 's/^Flow upgrade record //p' "$record" | head -1)
   [ -n "$prefix" ] && [ -n "$tag" ] || fail "$record does not name the images it replaced"
+  lines=$(record_images "$record" "$prefix")
+  [ -n "$lines" ] || fail "$record lists no $prefix/ images"
+  # Every image of the record has to be there before anything is tagged.
+  while read -r image id; do
+    [ -n "$image" ] || continue
+    source=$(recorded_source "$image" "$id" "$tag" "$stamp")
+    if [ -z "$source" ]; then
+      note "  $image ($id) is no longer on this machine"
+      missing=$((missing + 1))
+    fi
+    images+=("$image")
+    ids+=("$id")
+    sources+=("$source")
+  done <<< "$lines"
+  if [ "$missing" != 0 ]; then
+    if local_prefix "$prefix"; then
+      fail "$missing image(s) of that version were removed from this machine. Check out the earlier commit and run ./flow up --build instead."
+    fi
+    fail "$missing image(s) of that version were removed from this machine. docker pull brings them back while the registry still has them under that tag; then run this again."
+  fi
   STRICT_PORTS=1
   check
-  if local_prefix "$prefix"; then
-    # Every image of the record has to be there before anything is tagged.
-    lines=$(grep "^$prefix/" "$record" || true)
-    [ -n "$lines" ] || fail "$record lists no $prefix/ images"
-    images=()
-    ids=()
-    sources=()
-    while read -r image id; do
-      [ -n "$image" ] || continue
-      source=$(recorded_source "$image" "$id" "$tag" "$stamp")
-      if [ -z "$source" ]; then
-        note "  $image ($id) is no longer on this machine"
-        missing=$((missing + 1))
-      fi
-      images+=("$image")
-      ids+=("$id")
-      sources+=("$source")
-    done <<< "$lines"
-    [ "$missing" = 0 ] || fail "$missing image(s) of that version were removed from this machine. Check out the earlier commit and run ./flow up --build instead."
-    for i in "${!images[@]}"; do
-      docker tag "${sources[$i]}" "${images[$i]}"
-      retagged=$((retagged + 1))
-    done
-    note "$retagged image(s) are the ones before the upgrade again (git commit $(sed -n 's/^git commit: //p' "$record"))"
-  else
+  for i in "${!images[@]}"; do
+    docker tag "${sources[$i]}" "${images[$i]}"
+    retagged=$((retagged + 1))
+  done
+  # .env names the images compose looks for: it has to name the recorded ones again.
+  env_prefix=$(env_value FLOW_IMAGE_PREFIX); env_prefix=${env_prefix:-flow}
+  env_tag=$(env_value FLOW_IMAGE_TAG); env_tag=${env_tag:-local}
+  if [ "$env_prefix" != "$prefix" ]; then
+    set_env FLOW_IMAGE_PREFIX "$prefix"
+    note "FLOW_IMAGE_PREFIX in $ENV_FILE is $prefix again"
+  fi
+  if [ "$env_tag" != "$tag" ]; then
     set_env FLOW_IMAGE_TAG "$tag"
     note "FLOW_IMAGE_TAG in $ENV_FILE is $tag again"
   fi
   retire_turn
-  compose up -d --remove-orphans --wait --wait-timeout 300 || roll_failed
-  if local_prefix "$prefix"; then
-    # The containers have to run exactly the images of the record.
-    local svc cid running
-    for i in "${!images[@]}"; do
-      image=${images[$i]}
-      svc=${image#*/}; svc=${svc%%:*}
-      cid=$(compose ps -q "$svc" 2>/dev/null | head -1)
-      [ -n "$cid" ] || continue
-      running=$(docker inspect --format '{{.Image}}' "$cid")
-      id=${ids[$i]}
-      case $running in "$id" | sha256:"$id"*) ;; *) bad "$svc runs $running, which is not $id from the record" ;; esac
-    done
-    [ "$FAILURES" = 0 ] || fail "the rollback did not put every service on the recorded image"
-    # The keep tags are not needed with the images under their own tag again.
-    for i in "${!images[@]}"; do docker rmi "${images[$i]%:*}:prev-$tag-$stamp" >/dev/null 2>&1 || true; done
-  fi
+  compose up -d --remove-orphans --wait --wait-timeout 300 || roll_failed "the images are the recorded ones again, but not every service is healthy: ./flow logs SERVICE"
+  # The containers have to run exactly the images of the record. The service
+  # is the last part of the image's name, after a registry's host and path.
+  for i in "${!images[@]}"; do
+    image=${images[$i]}
+    svc=${image##*/}; svc=${svc%%:*}
+    if ! cid=$(compose ps -q "$svc" 2>/dev/null | head -1); then fail "the container of $svc could not be read (docker compose ps -q $svc); the images are the recorded ones again"; fi
+    [ -n "$cid" ] || continue
+    running=$(docker inspect --format '{{.Image}}' "$cid")
+    id=${ids[$i]}
+    case $running in "$id" | sha256:"$id"*) ;; *) bad "$svc runs $running, which is not $id from the record" ;; esac
+  done
+  [ "$FAILURES" = 0 ] || fail "the rollback did not put every service on the recorded image"
+  # The keep tags are not needed with the images under their own tag again.
+  for i in "${!images[@]}"; do docker rmi "${images[$i]%:*}:prev-$tag-$stamp" >/dev/null 2>&1 || true; done
   status
-  note "the database is as the new version left it. ./flow restore backups/flow-<stamp>.sql.gz from before the upgrade only if this version cannot read it; everything written since is lost."
+  note "the database is as the new version left it. ./flow restore backups/flow-$stamp.sql.gz from before the upgrade only if this version cannot read it; everything written since is lost."
 }
 
 cmd_down() { require_env; compose down; }
@@ -854,6 +1536,7 @@ cmd_ca() {
     "") ;;
     *) fail "usage: ./flow ca [--verify FILE]" ;;
   esac
+  need openssl "it ships with macOS; on Linux it is in the openssl package"
   require_env
   export_root || fail "no LAN root certificate here. In public mode browsers trust the certificate without one; otherwise ./flow up first."
   [ "$ROOT_FRESH" = 1 ] || warn "web is not running: these are the values of the copy exported before, not of the certificate volume."
@@ -908,13 +1591,21 @@ cmd_lan() {
     [ -n "$dev" ] || continue
     line="  $ip   $dev"
     [ -z "$name" ] || line="$line ($name)"
-    if command -v ipconfig >/dev/null 2>&1; then
+    if [[ $dev =~ $VIRTUAL_IFS ]]; then
+      line="$line, a virtual interface: a bridge or a tunnel, not the network card devices reach"
+    elif command -v ipconfig >/dev/null 2>&1; then
       lease=$(ipconfig getsummary "$dev" 2>/dev/null | awk -F': ' '/LeaseExpirationTime/ { print $2 }')
       [ -z "$lease" ] || line="$line, a DHCP lease that ends $lease"
     fi
     note "$line"
     if [ "$ip" = "$site" ]; then found=1; local=1; note "     ^ FLOW_SITE_ADDRESS, and SFU_NAT_IPS if it is $ip"; fi
   done <<< "$list"
+  pick=$(printf '%s\n' "$list" | cut -f1,2 | tr '\t' ' ' | lan_pick "$(default_route_dev)" || true)
+  case $pick in
+    ?*) note "devices on the network reach this computer at ${pick%% *}: ${pick#* }" ;;
+    *) note "no address of a network card was found on this computer. Connect it to the network, or set FLOW_SITE_ADDRESS by hand" ;;
+  esac
+  note "  ./flow init ADDRESS takes that address; ./flow check says which one it would write now"
   if is_ipv4 "$site"; then
     if [ "$found" = 1 ]; then
       note "the site address $site is an address of this computer."
@@ -947,7 +1638,11 @@ cmd_lan() {
   note "  https://$address   the site itself"
   if [ "$local" = 0 ]; then
     note "no answer check from this computer: the site address is not one of its addresses."
-  elif [ -f flow-root.crt ] && curl -fsS --max-time 5 --cacert flow-root.crt "https://$address/api/health" >/dev/null 2>&1; then
+  elif ! command -v curl >/dev/null 2>&1; then
+    note "no answer check from this computer: curl is not installed."
+  elif [ ! -f flow-root.crt ]; then
+    note "no answer check from this computer: there is no flow-root.crt here (./flow ca exports it when web runs)."
+  elif curl -fsS --max-time 5 --cacert flow-root.crt "https://$address/api/health" >/dev/null 2>&1; then
     note "the site answers from this computer. That is not a test from another device: deploy/test/device-checklist.md is."
   else
     warn "https://$address did not answer from this computer with a certificate from flow-root.crt. Is the stack up (./flow status)?"
@@ -994,7 +1689,11 @@ cmd_traffic() {
   [ $# -eq 4 ] || fail "could not read the network counters of the sfu container"
   rx=$(($1 - $3)); tx=$(($2 - $4))
   sfu_port=$(env_value FLOW_SFU_HOST_PORT); sfu_port=${sfu_port:-7300}
-  health=$(curl -sS --max-time 5 "http://127.0.0.1:$sfu_port/health" 2>/dev/null || true)
+  if command -v curl >/dev/null 2>&1; then
+    health=$(curl -sS --max-time 5 "http://127.0.0.1:$sfu_port/health" 2>/dev/null || true)
+  else
+    health="health not read, curl is not installed"
+  fi
   note "sfu: ${health:-no answer on 127.0.0.1:$sfu_port/health}"
   note "its network in the last 5 seconds: received $(human $((rx / 5)))/s, sent $(human $((tx / 5)))/s"
   note "in a call both numbers move. Zero received while a phone sends means its UDP does not reach port $(env_value SFU_UDP_MUX_PORT) on $(env_value SFU_NAT_IPS): see the checklist in test/device-checklist.md."

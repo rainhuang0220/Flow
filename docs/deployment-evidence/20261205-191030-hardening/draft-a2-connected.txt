@@ -1,0 +1,3 @@
+# A draft of this round (2026-12-05, 16:34), neither RC1 nor RC2 as delivered: ./flow check with the UDP range 52231-52260, and a UDP socket bound and connected on 52236 (a throwaway process, stopped by its own process id after). check starts nothing.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+rc=0
