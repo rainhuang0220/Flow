@@ -135,21 +135,14 @@ type client struct {
 
 	// measurement-window counters
 	sent      atomic.Int64
-	recv      atomic.Int64 // distinct in-window packets
 	recvBytes atomic.Int64
-	preWindow atomic.Int64 // arrived during the window but sent before it
-	dupes     atomic.Int64
 
-	sendMu      sync.Mutex
-	windowLo    uint16
-	windowHi    uint16
-	inWindowSet bool
+	window sendWindow
 
 	peers map[string]*client // publisher stream id -> client, set before the window
 
 	pubsMu sync.Mutex
-	pubs   map[string]int64               // publisher stream id -> distinct in-window packets
-	seen   map[string]map[uint16]struct{} // publisher -> sequences already counted
+	meters map[string]*pairMeter // publisher stream id -> per-pair counters
 
 	firstPktMu sync.Mutex
 	firstPkt   map[string]bool // publisher stream id -> >=1 packet ever received
@@ -199,8 +192,7 @@ func newClient(wsBase, room, name, secret string, idx int, measuring *atomic.Boo
 		measuring: measuring,
 		done:      make(chan struct{}),
 		stopPub:   make(chan struct{}),
-		pubs:      make(map[string]int64),
-		seen:      make(map[string]map[uint16]struct{}),
+		meters:    make(map[string]*pairMeter),
 		firstPkt:  make(map[string]bool),
 		joined:    make(chan struct{}),
 		jitter:    newJitterSampler(),
@@ -414,23 +406,34 @@ func (c *client) armWindow(seq uint16) bool {
 	if !c.measuring.Load() {
 		return false
 	}
-	c.sendMu.Lock()
-	defer c.sendMu.Unlock()
 	if !c.measuring.Load() {
 		return false
 	}
-	if !c.inWindowSet {
-		c.windowLo = seq
-		c.inWindowSet = true
-	}
-	c.windowHi = seq
+	c.window.arm(seq)
 	return true
 }
 
-func (c *client) seqAccepted(seq uint16) bool {
-	c.sendMu.Lock()
-	defer c.sendMu.Unlock()
-	return seqInWindow(c.inWindowSet, c.windowLo, c.windowHi, seq)
+// totals sums this subscriber's per-publisher meters.
+func (c *client) totals() (inWindow, preWindow, dupes int64) {
+	c.pubsMu.Lock()
+	defer c.pubsMu.Unlock()
+	for _, m := range c.meters {
+		inWindow += m.inWindow
+		preWindow += m.preWindow
+		dupes += m.dupes
+	}
+	return
+}
+
+// deliveredFrom is the number of distinct in-window packets this subscriber
+// received from pub.
+func (c *client) deliveredFrom(pub string) int64 {
+	c.pubsMu.Lock()
+	defer c.pubsMu.Unlock()
+	if m := c.meters[pub]; m != nil {
+		return m.inWindow
+	}
+	return 0
 }
 
 // readTrack counts packets/bytes per publisher and feeds the jitter sampler.
@@ -448,24 +451,25 @@ func (c *client) readTrack(track *webrtc.TrackRemote) {
 		if !c.measuring.Load() {
 			continue
 		}
-		pubClient := c.peers[pub]
-		if pubClient == nil || !pubClient.seqAccepted(pkt.SequenceNumber) {
-			c.preWindow.Add(1)
-			continue
-		}
+		// Looked up per packet: resetWindow replaces the map, so a meter
+		// captured once would be orphaned and its counts lost.
 		c.pubsMu.Lock()
-		if c.seen[pub] == nil {
-			c.seen[pub] = make(map[uint16]struct{})
+		m := c.meters[pub]
+		if m == nil {
+			m = &pairMeter{}
+			c.meters[pub] = m
 		}
-		if _, dup := c.seen[pub][pkt.SequenceNumber]; dup {
-			c.dupes.Add(1)
+		pubClient := c.peers[pub]
+		if pubClient == nil {
+			m.preWindow++
 			c.pubsMu.Unlock()
 			continue
 		}
-		c.seen[pub][pkt.SequenceNumber] = struct{}{}
-		c.pubs[pub]++
+		class := m.observe(&pubClient.window, pkt.SequenceNumber)
 		c.pubsMu.Unlock()
-		c.recv.Add(1)
+		if class != classInWindow {
+			continue
+		}
 		c.recvBytes.Add(int64(len(pkt.Payload)))
 		c.jitter.add(pub, time.Now())
 	}
@@ -473,18 +477,10 @@ func (c *client) readTrack(track *webrtc.TrackRemote) {
 
 func (c *client) resetWindow() {
 	c.sent.Store(0)
-	c.recv.Store(0)
 	c.recvBytes.Store(0)
-	c.preWindow.Store(0)
-	c.dupes.Store(0)
-	c.sendMu.Lock()
-	c.inWindowSet = false
-	c.windowLo = 0
-	c.windowHi = 0
-	c.sendMu.Unlock()
+	c.window.reset()
 	c.pubsMu.Lock()
-	c.pubs = make(map[string]int64)
-	c.seen = make(map[string]map[uint16]struct{})
+	c.meters = make(map[string]*pairMeter)
 	c.pubsMu.Unlock()
 	c.jitter.reset()
 }
@@ -684,17 +680,19 @@ func main() {
 		c.firstPktMu.Unlock()
 		rows = append(rows, row{c, exp})
 		totalSent += c.sent.Load()
-		totalRecv += c.recv.Load()
 		totalBytes += c.recvBytes.Load()
 		totalExpected += exp
+		inWindow, _, _ := c.totals()
+		totalRecv += inWindow
 	}
 
 	fmt.Println("\n--- per-client ------------------------------------------------")
 	fmt.Printf("%-8s %8s %8s %9s %10s %12s\n", "client", "sent", "recv", "expected", "delivery%", "recv_bytes")
 	for _, r := range rows {
+		inWindow, _, _ := r.c.totals()
 		fmt.Printf("%-8s %8d %8d %9d %10s %12d\n",
-			r.c.name, r.c.sent.Load(), r.c.recv.Load(), r.expected,
-			formatDelivery(r.c.recv.Load(), r.expected), r.c.recvBytes.Load())
+			r.c.name, r.c.sent.Load(), inWindow, r.expected,
+			formatDelivery(inWindow, r.expected), r.c.recvBytes.Load())
 	}
 
 	fmt.Println("\n--- per-publisher ---------------------------------------------")
@@ -705,9 +703,7 @@ func main() {
 			if c == p {
 				continue
 			}
-			c.pubsMu.Lock()
-			delivered += c.pubs[p.id]
-			c.pubsMu.Unlock()
+			delivered += c.deliveredFrom(p.id)
 			c.firstPktMu.Lock()
 			if c.firstPkt[p.id] {
 				expected += p.sent.Load()
@@ -736,8 +732,9 @@ func main() {
 	delivery, deliveryBounded := deliveryRate(totalRecv, totalExpected)
 	var preWindow, dupes int64
 	for _, c := range active {
-		preWindow += c.preWindow.Load()
-		dupes += c.dupes.Load()
+		_, pre, dup := c.totals()
+		preWindow += pre
+		dupes += dup
 	}
 
 	var serverErrTotal int64
