@@ -1,0 +1,3 @@
+ok   01 init chose 172.26.57.232: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+ok   01 the scratch .env names project flow-rc2, database flow_rc2, ports 41080/41443/41317/41281/41301, UDP 52210-52220 (env.txt has it without the secrets)
+FAIL 01 ./flow up --build: exit 1, want 0

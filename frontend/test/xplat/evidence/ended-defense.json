@@ -1,17 +1,21 @@
 {
-  "at": "2026-12-05T06:56:20.607Z",
+  "at": "2026-12-05T14:14:22.323Z",
   "results": {
     "forged-plain-forged-ignored": true,
     "forged-from-spoof-ignored": true,
     "forged-casing-bypass-ignored": true,
+    "inject-no-source-ignored": true,
+    "inject-wrong-source-ignored": true,
+    "inject-extra-field-ignored": true,
+    "inject-from-and-source-ignored": true,
     "real-end-code": true,
     "real-end-server-origin": true,
     "real-end-guest-left": true
   },
   "report": {
-    "room": "153314718",
+    "room": "016726336",
     "plain-forged": {
-      "path": "/meeting/153314718",
+      "path": "/meeting/016726336",
       "pc": "connected",
       "wsOpen": true,
       "intentionalClose": false,
@@ -19,7 +23,7 @@
       "onAir": false
     },
     "from-spoof": {
-      "path": "/meeting/153314718",
+      "path": "/meeting/016726336",
       "pc": "connected",
       "wsOpen": true,
       "intentionalClose": false,
@@ -27,17 +31,53 @@
       "onAir": false
     },
     "casing-bypass": {
-      "path": "/meeting/153314718",
+      "path": "/meeting/016726336",
       "pc": "connected",
       "wsOpen": true,
       "intentionalClose": false,
       "endedToast": false,
       "onAir": false
     },
-    "realRoom": "715769728",
+    "no-source": {
+      "path": "/meeting/016726336",
+      "pc": "connected",
+      "wsOpen": true,
+      "intentionalClose": false,
+      "endedToast": false,
+      "onAir": false
+    },
+    "wrong-source": {
+      "path": "/meeting/016726336",
+      "pc": "connected",
+      "wsOpen": true,
+      "intentionalClose": false,
+      "endedToast": false,
+      "onAir": false
+    },
+    "extra-field": {
+      "path": "/meeting/016726336",
+      "pc": "connected",
+      "wsOpen": true,
+      "intentionalClose": false,
+      "endedToast": false,
+      "onAir": false
+    },
+    "from-and-source": {
+      "path": "/meeting/016726336",
+      "pc": "connected",
+      "wsOpen": true,
+      "intentionalClose": false,
+      "endedToast": false,
+      "onAir": false
+    },
+    "realRoom": "633086592",
     "realEnd": {
       "endCode": 200,
-      "endedFrom": "absent",
+      "ended": {
+        "from": "absent",
+        "source": "sfu",
+        "keys": "source,type"
+      },
       "dAfter": {
         "path": "/",
         "pc": null,

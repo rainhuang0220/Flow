@@ -1,0 +1,5 @@
+NAME                  IMAGE                      COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+flow-joint-mysql-1    flow-joint/mysql:accept    "docker-entrypoint.s…"   mysql     20 seconds ago   Up 20 seconds (healthy)   127.0.0.1:23317->3306/tcp
+flow-joint-sfu-1      flow-joint/sfu:accept      "/flow-sfu"              sfu       20 seconds ago   Up 19 seconds (healthy)   0.0.0.0:53100->53100/udp, [::]:53100->53100/udp, 127.0.0.1:27301->7100/tcp
+flow-joint-spring-1   flow-joint/spring:accept   "java -jar /app/app.…"   spring    20 seconds ago   Up 14 seconds (healthy)   127.0.0.1:28281->8080/tcp
+flow-joint-web-1      flow-joint/web:accept      "sh -c 'export FLOW_…"   web       20 seconds ago   Up 8 seconds (healthy)    0.0.0.0:39080->80/tcp, [::]:39080->80/tcp, 0.0.0.0:39443->443/tcp, [::]:39443->443/tcp

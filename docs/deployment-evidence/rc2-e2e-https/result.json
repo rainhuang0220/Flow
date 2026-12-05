@@ -1,0 +1,324 @@
+{
+  "steps": [
+    {
+      "step": "served-leaf-verified-against-root",
+      "at": "2026-12-05T14:32:31.114Z",
+      "spki": "Isk/vgbUANHT..."
+    },
+    {
+      "step": "secure-context",
+      "at": "2026-12-05T14:32:33.378Z",
+      "secure": true,
+      "media": true,
+      "protocol": "https:"
+    },
+    {
+      "step": "logged-in",
+      "at": "2026-12-05T14:32:33.757Z",
+      "username": "hmxaihrpn"
+    },
+    {
+      "step": "secure-context",
+      "at": "2026-12-05T14:32:34.343Z",
+      "secure": true,
+      "media": true,
+      "protocol": "https:"
+    },
+    {
+      "step": "logged-in",
+      "at": "2026-12-05T14:32:34.650Z",
+      "username": "gmxaihrpn"
+    },
+    {
+      "step": "host-joined",
+      "at": "2026-12-05T14:32:35.040Z",
+      "room": "180529168",
+      "sockets": [
+        "wss://172.26.57.232:39443/sfu/ws?ticket=<redacted>"
+      ]
+    },
+    {
+      "step": "sfu-room-from-inside",
+      "at": "2026-12-05T14:32:35.376Z",
+      "body": "{\"id\":\"180529168\",\"peers\":1,\"present\":true}"
+    },
+    {
+      "step": "wrong-password-rejected",
+      "at": "2026-12-05T14:32:36.194Z"
+    },
+    {
+      "step": "guest-joined",
+      "at": "2026-12-05T14:32:36.294Z"
+    },
+    {
+      "step": "count-two",
+      "at": "2026-12-05T14:32:36.404Z"
+    },
+    {
+      "step": "audio-rtp-grew",
+      "at": "2026-12-05T14:32:38.914Z",
+      "host": [
+        0,
+        5636
+      ],
+      "guest": [
+        0,
+        7150
+      ]
+    },
+    {
+      "step": "ice-pairs",
+      "at": "2026-12-05T14:32:38.915Z",
+      "pairs": [
+        {
+          "state": "succeeded",
+          "remote": "udp ?:53634 (prflx)",
+          "local": "udp 172.26.57.232:58724",
+          "roundTripMs": 0.002
+        },
+        {
+          "state": "succeeded",
+          "remote": "udp 172.26.57.232:53100 (host)",
+          "local": "udp x.x.x.x:31110",
+          "roundTripMs": 0.001
+        },
+        {
+          "state": "succeeded",
+          "remote": "udp ?:60889 (prflx)",
+          "local": "udp 172.26.57.232:58171",
+          "roundTripMs": 0.001
+        },
+        {
+          "state": "succeeded",
+          "remote": "udp 172.26.57.232:53100 (host)",
+          "local": "udp x.x.x.x:58962",
+          "roundTripMs": 0.001
+        }
+      ]
+    },
+    {
+      "step": "mute-unmute",
+      "at": "2026-12-05T14:32:38.945Z"
+    },
+    {
+      "step": "screen-video-received",
+      "at": "2026-12-05T14:32:39.159Z",
+      "bytes": 724
+    },
+    {
+      "step": "annotation-synced",
+      "at": "2026-12-05T14:32:40.172Z"
+    },
+    {
+      "step": "reconnect-banner",
+      "at": "2026-12-05T14:32:40.508Z"
+    },
+    {
+      "step": "reconnected",
+      "at": "2026-12-05T14:32:41.756Z",
+      "before": "1\t0",
+      "after": "2\t1"
+    },
+    {
+      "step": "host-migrated",
+      "at": "2026-12-05T14:32:42.919Z",
+      "host": "gmxaihrpn"
+    },
+    {
+      "step": "meeting-ended",
+      "at": "2026-12-05T14:32:43.416Z",
+      "sockets": 0,
+      "status": "0",
+      "sfu": "{\"peers\":0,\"present\":false}\n"
+    },
+    {
+      "step": "room-number-rejected",
+      "at": "2026-12-05T14:32:44.015Z"
+    },
+    {
+      "step": "history-shows-ended",
+      "at": "2026-12-05T14:32:44.603Z"
+    },
+    {
+      "step": "admin-health",
+      "at": "2026-12-05T14:32:46.235Z",
+      "database": "flow_joint"
+    },
+    {
+      "step": "admin-role-removed",
+      "at": "2026-12-05T14:32:46.480Z",
+      "username": "gmxaihrpn"
+    }
+  ],
+  "stats": [
+    {
+      "phase": "audio",
+      "beforeHost": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 2663,
+            "packetsReceived": 0,
+            "packetsSent": 57,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "state": "succeeded",
+            "remote": "udp ?:53634 (prflx)",
+            "local": "udp 172.26.57.232:58724",
+            "roundTripMs": 0
+          },
+          {
+            "state": "succeeded",
+            "remote": "udp 172.26.57.232:53100 (host)",
+            "local": "udp x.x.x.x:31110",
+            "roundTripMs": 0.001
+          }
+        ]
+      },
+      "afterHost": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 5636,
+            "bytesSent": 0,
+            "packetsReceived": 119,
+            "packetsSent": 0,
+            "framesDecoded": 0
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 10012,
+            "packetsReceived": 0,
+            "packetsSent": 182,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "state": "succeeded",
+            "remote": "udp ?:53634 (prflx)",
+            "local": "udp 172.26.57.232:58724",
+            "roundTripMs": 0.002
+          },
+          {
+            "state": "succeeded",
+            "remote": "udp 172.26.57.232:53100 (host)",
+            "local": "udp x.x.x.x:31110",
+            "roundTripMs": 0.001
+          }
+        ]
+      },
+      "beforeGuest": null,
+      "afterGuest": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 7150,
+            "bytesSent": 0,
+            "packetsReceived": 120,
+            "packetsSent": 0,
+            "framesDecoded": 0
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 5668,
+            "packetsReceived": 0,
+            "packetsSent": 120,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "state": "succeeded",
+            "remote": "udp ?:60889 (prflx)",
+            "local": "udp 172.26.57.232:58171",
+            "roundTripMs": 0.001
+          },
+          {
+            "state": "succeeded",
+            "remote": "udp 172.26.57.232:53100 (host)",
+            "local": "udp x.x.x.x:58962",
+            "roundTripMs": 0.001
+          }
+        ]
+      }
+    },
+    {
+      "phase": "screen",
+      "guest": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 7740,
+            "bytesSent": 0,
+            "packetsReceived": 132,
+            "packetsSent": 0,
+            "framesDecoded": 0
+          },
+          {
+            "type": "inbound-rtp",
+            "kind": "video",
+            "bytesReceived": 724,
+            "bytesSent": 0,
+            "packetsReceived": 2,
+            "packetsSent": 0,
+            "framesDecoded": 1
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytesReceived": 0,
+            "bytesSent": 6603,
+            "packetsReceived": 0,
+            "packetsSent": 132,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "state": "succeeded",
+            "remote": "udp ?:60889 (prflx)",
+            "local": "udp 172.26.57.232:58171",
+            "roundTripMs": 0.001
+          },
+          {
+            "state": "succeeded",
+            "remote": "udp 172.26.57.232:53100 (host)",
+            "local": "udp x.x.x.x:58962",
+            "roundTripMs": 0.001
+          }
+        ]
+      }
+    }
+  ],
+  "generation": {
+    "before": "1\t0",
+    "after": "2\t1"
+  },
+  "sfuProbe": {
+    "body": "{\"peers\":0,\"present\":false}\n"
+  },
+  "ok": true,
+  "site": "172.26.57.232:39443",
+  "origin": "https://172.26.57.232:39443"
+}

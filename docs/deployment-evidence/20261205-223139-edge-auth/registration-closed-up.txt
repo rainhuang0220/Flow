@@ -1,0 +1,38 @@
+warning: FLOW_REGISTRATION=closed and no bootstrap account is set. An empty database cannot create the first admin: the process refuses to start until both bootstrap variables are set, or registration is open.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:39443, UDP to 172.26.57.232, 1 warning(s))
+ Container flow-joint-sfu-1 Running 
+ Container flow-joint-mysql-1 Running 
+ Container flow-joint-spring-1 Recreate 
+ Container flow-joint-spring-1 Recreated 
+ Container flow-joint-web-1 Running 
+ Container flow-joint-mysql-1 Waiting 
+ Container flow-joint-mysql-1 Healthy 
+ Container flow-joint-spring-1 Starting 
+ Container flow-joint-spring-1 Started 
+ Container flow-joint-spring-1 Waiting 
+ Container flow-joint-sfu-1 Waiting 
+ Container flow-joint-sfu-1 Healthy 
+ Container flow-joint-spring-1 Healthy 
+ Container flow-joint-sfu-1 Waiting 
+ Container flow-joint-web-1 Waiting 
+ Container flow-joint-mysql-1 Waiting 
+ Container flow-joint-spring-1 Waiting 
+ Container flow-joint-sfu-1 Healthy 
+ Container flow-joint-mysql-1 Healthy 
+ Container flow-joint-web-1 Healthy 
+ Container flow-joint-spring-1 Healthy 
+project: flow-joint
+  flow-joint-mysql-1 running healthy
+  flow-joint-sfu-1 running healthy
+  flow-joint-spring-1 running healthy
+  flow-joint-web-1 running healthy
+flow-joint-mysql-1: cpu 1.27%, memory 444.9MiB / 7.653GiB
+flow-joint-sfu-1: cpu 0.06%, memory 5.008MiB / 7.653GiB
+flow-joint-spring-1: cpu 0.21%, memory 222.7MiB / 7.653GiB
+flow-joint-web-1: cpu 0.00%, memory 16.7MiB / 7.653GiB
+  edge: https://172.26.57.232:39443 answers with a certificate from flow-root.crt
+Images: 101 total, 36 in use, 65.83GB on disk, 44.05GB (66%) reclaimable
+Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+Build Cache: 453 total, 0 in use, 40.08GB on disk, 11.16GB reclaimable
+  disk of /System/Volumes/Data: 270Gi free of 926Gi

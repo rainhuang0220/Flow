@@ -1,0 +1,6 @@
+tables=7
+fks=6
+admit_seq=1
+conn_gen=1
+media_revoke=1
+failed_at=1

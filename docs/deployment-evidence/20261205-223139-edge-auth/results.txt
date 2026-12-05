@@ -1,0 +1,8 @@
+ok two accounts registered through Caddy
+ok login: 8 bad passwords are 401, the 9th is 429, a spoofed forwarding header stays 429, another account is still 401
+ok register: the 9th from one source is 429, and X-Forwarded-For: 203.0.113.50 does not open another bucket
+ok Caddy's own client address is 49.7.253.58, not the spoofed 203.0.113.50
+ok closed registration is 403 注册已关闭, including with a spoofed forwarding header
+ok registration is open again
+ok an old database without admit_seq, conn_gen and media_revoke is patched on spring start: 7 tables, 6 foreign keys, and login works
+ok flow-deploy and flow-accept are unchanged

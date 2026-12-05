@@ -1,0 +1,4 @@
+binlog_expire_logs_seconds	2592000
+innodb_buffer_pool_size	134217728
+max_connections	151
+performance_schema	ON

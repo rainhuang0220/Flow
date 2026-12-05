@@ -1,0 +1,8 @@
+wrote backups/flow-20261205-222629.sql.gz (4.0K): database flow_joint, 7 table(s), 6 foreign key(s)
+the archive: the LAN root certificate and its key, SHA-256 fingerprint 45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC, expires Oct 13 14:24:36 2036 GMT
+wrote backups/flow-20261205-222629.caddy-data.tar.gz (4.0K)
+wrote backups/flow-20261205-222629.env, the configuration of this deployment
+wrote backups/flow-20261205-222629.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+restore: ./flow restore backups/flow-20261205-222629.sql.gz, then ./flow restore backups/flow-20261205-222629.caddy-data.tar.gz. With --check first, each only checks its file
+on another machine: copy backups/flow-20261205-222629.env to deploy/.env (chmod 600) before

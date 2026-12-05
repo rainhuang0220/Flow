@@ -1,0 +1,4 @@
+flow-joint/spring:accept 453MB
+flow-joint/sfu:accept 29.3MB
+flow-joint/web:accept 98.9MB
+flow-joint/mysql:accept 1.08GB

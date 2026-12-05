@@ -1,0 +1,4 @@
+      sfu healthy again after 7s
+      spring healthy again after 8s
+      mysql healthy again after 10s
+      web healthy again after 7s

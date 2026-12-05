@@ -1,0 +1,12 @@
+HTTP/2 200 
+accept-ranges: bytes
+content-type: text/html; charset=utf-8
+etag: "dncv8ov6s1s0-wj"
+last-modified: Sat, 05 Dec 2026 14:24:09 GMT
+referrer-policy: same-origin
+vary: Accept-Encoding
+x-content-type-options: nosniff
+x-frame-options: DENY
+content-length: 1171
+date: Sat, 05 Dec 2026 14:24:46 GMT
+

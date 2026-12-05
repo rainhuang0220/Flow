@@ -1,0 +1,22 @@
+Flow RC2 hardening 20261205-221226
+project flow-rc2 in /Users/rainhuang/desktop/flow/deploy-rc2-scratch (live flow-deploy and candidate flow-accept are not this run)
+docker: 29.3.0 / 5.1.0
+git: 7f468e8, bash 3.2.57(1)-release on Darwin 25.5.0 arm64
+
+[01] boot: ./flow init on this computer, its own ports and project, ./flow up --build
+      | wrote .env (mode 600) with generated secrets.
+      | FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+      | next: ./flow check && ./flow up --build
+  ok: init chose 172.26.57.232: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+  ok: the scratch .env names project flow-rc2, database flow_rc2, ports 41080/41443/41317/41281/41301, UDP 52210-52220 (env.txt has it without the secrets)
+      | warning: port 52218/udp is inside the SFU UDP range 52210-52220 and is in use by: loadtest 10807. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      | error: port 52218/udp is inside the SFU UDP range 52210-52220 and is in use by: loadtest 10807. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: 1 port conflict(s) (see above). Nothing was started.
+  FAIL: ./flow up --build: exit 1, want 0
+
+the run stopped in step 1 (status 1)
+  ok: flow-deploy and flow-accept are as they were: containers, started-at times, volumes, image tags
+--keep: project flow-rc2 and /Users/rainhuang/desktop/flow/deploy-rc2-scratch stay
+
+evidence: /Users/rainhuang/desktop/flow/docs/deployment-evidence/20261205-221226-hardening

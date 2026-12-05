@@ -1,0 +1,6 @@
+the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-222629.sha256
+the dump: 7 table(s), 6 foreign key(s), from database flow_joint, made on 2026-12-05 22:26:29
+loading the dump into flow_joint_restore_incoming, with an account that may write nowhere else
+restored backups/flow-20261205-222629.sql.gz into flow_joint: 7 table(s)
+the tables as they were before are kept in database flow_joint_before_restore until the next restore. To look into them: docker compose exec mysql mysql -uroot -p flow_joint_before_restore
+is this the backup of a version older than the one installed, the server adds what its schema needs when it starts

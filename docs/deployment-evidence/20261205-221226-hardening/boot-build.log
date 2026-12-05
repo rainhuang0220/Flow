@@ -1,0 +1,2 @@
+error: port 52218/udp is inside the SFU UDP range 52210-52220 and is in use by: loadtest 10807. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+error: 1 port conflict(s) (see above). Nothing was started.

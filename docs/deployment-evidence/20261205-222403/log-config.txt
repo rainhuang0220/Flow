@@ -1,0 +1,4 @@
+mysql json-file map[max-file:5 max-size:10m]
+spring json-file map[max-file:5 max-size:10m]
+sfu json-file map[max-file:5 max-size:10m]
+web json-file map[max-file:5 max-size:10m]

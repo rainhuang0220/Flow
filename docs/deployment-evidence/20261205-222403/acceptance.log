@@ -1,0 +1,236 @@
+Flow self-hosting acceptance 20261205-222403
+project flow-joint (live flow-deploy is not this run)
+site https://172.26.57.232:39443  evidence ../docs/deployment-evidence/20261205-222403
+docker: 29.3.0 / 5.1.0
+git: 256e985
+
+[01] flow check
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:39443, UDP to 172.26.57.232, 0 warning(s))
+
+[02] boot: ./flow up --build (first boot creates the database and the CA)
+  ok: all services healthy after 40s
+  ok: mysql, spring, sfu and web report healthy
+      images: flow-joint/spring:accept 453MB flow-joint/sfu:accept 29.3MB flow-joint/web:accept 98.9MB flow-joint/mysql:accept 1.08GB 
+
+[03] LAN root certificate: export, fingerprint, chain, and trust is required
+      | wrote flow-root.crt. SHA-256 fingerprint of the certificate:
+      |   45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC
+      | SHA-256 of the file flow-root.crt, which is what the download below contains:
+      |   894658f3f0f9840b446542e8c211049ae21d5016049dfc39c54fed4de81c20af
+      | phones and other computers on this network download it from
+      |   http://172.26.57.232:39080/flow-root.crt
+      | That goes over plain HTTP. Whoever controls the network in between could hand out a different root. Read one of the two values above from this screen, and compare it with the file on the device before installing it:
+      |   Windows   certutil -hashfile flow-root.crt SHA256
+      |   macOS     shasum -a 256 flow-root.crt
+      |   Linux     sha256sum flow-root.crt
+      | A phone without a hash tool: transfer the file over USB from this computer, or check it there and run ./flow ca --verify FILE here. If the values differ, do not install.
+      | Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate
+      | iPhone: open the download, Settings > Profile Downloaded > Install, then Settings > General > About > Certificate Trust Settings > enable
+  ok: a client without the root is refused (curl exit 60), so a phone must install flow-root.crt first
+  ok: http://172.26.57.232:39080/flow-root.crt serves the same bytes as ./flow ca
+
+[04] edge: SPA, API, SFU health, redirects, blocked internal API
+  ok: SPA, /api, /sfu/health, redirects, public config; /internal and /sfu/internal are not reachable through the edge, Spring reaches them inside
+  ok: of the SFU only /sfu/ws and /sfu/health are routed; its demo page and its own API answer 404 at the edge
+
+[05] isolation: the edge and the UDP port are on every interface; MySQL, Spring and the SFU only on loopback
+  ok: on every interface only 39080/39443 (tcp) and 53100/udp; MySQL, Spring and the SFU answer on loopback only, not on 172.26.57.232
+  ok: schema is patched in flow_joint (SchemaPatch accepted the deployment catalog)
+
+[06] control plane: register, login, room, ICE config, admin, SFU health through Spring
+  ok: ICE servers for the browser: [{"urls":["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}]
+      | acc80687a is ADMIN. The role is in the login token: log in again, then open https://172.26.57.232:39443/admin.
+  ok: register, login, room create/end, admin promotion, Spring to SFU health all work through the edge; a garbage token is rejected
+
+[07] log hygiene: tickets, Authorization, Cookie and internal token headers are in neither edge log
+  ok: access log has /sfu/ws without the ticket, Authorization, Cookie or X-Flow-Internal values
+  ok: error log has the failed upstream request without ticket, Referer, Authorization, Cookie or X-Flow-Internal values; the access log shows ticket=REDACTED
+  ok: service logs do not print secret variables; no value of a secret, password or token in .env is in the evidence
+
+[08] persistence: down keeps volumes, up brings data and the same root
+  ok: healthy after 21s without a rebuild; volumes kept: flow-joint_caddy-data flow-joint_mysql-data 
+  ok: user, password and role survive down/up; root certificate fingerprint unchanged
+
+[09] restart recovery: each service's process exits, the restart policy brings it back
+      sfu healthy again after 7s
+      spring healthy again after 8s
+      mysql healthy again after 10s
+      web healthy again after 7s
+  ok: all four services recover from a process exit through the restart policy and the stack is usable
+  ok: a manual stop stays stopped; ./flow up starts it again (11s)
+
+[10] backup and restore
+      | wrote backups/flow-20261205-222613.sql.gz (4.0K): database flow_joint, 7 table(s), 6 foreign key(s)
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC, expires Oct 13 14:24:36 2036 GMT
+      | wrote backups/flow-20261205-222613.caddy-data.tar.gz (4.0K)
+      | wrote backups/flow-20261205-222613.env, the configuration of this deployment
+      | wrote backups/flow-20261205-222613.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+      | the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+      | restore: ./flow restore backups/flow-20261205-222613.sql.gz, then ./flow restore backups/flow-20261205-222613.caddy-data.tar.gz. With --check first, each only checks its file
+      | on another machine: copy backups/flow-20261205-222613.env to deploy/.env (chmod 600) before
+  ok: backup dumps the schema and data; restore brings the database back to the dump and restarts the services
+
+[11] the backup keeps the certificate volume too: losing every volume, then restoring both
+      | wrote backups/flow-20261205-222629.sql.gz (4.0K): database flow_joint, 7 table(s), 6 foreign key(s)
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC, expires Oct 13 14:24:36 2036 GMT
+      | wrote backups/flow-20261205-222629.caddy-data.tar.gz (4.0K)
+      | wrote backups/flow-20261205-222629.env, the configuration of this deployment
+      | wrote backups/flow-20261205-222629.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+      | the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+      | restore: ./flow restore backups/flow-20261205-222629.sql.gz, then ./flow restore backups/flow-20261205-222629.caddy-data.tar.gz. With --check first, each only checks its file
+      | on another machine: copy backups/flow-20261205-222629.env to deploy/.env (chmod 600) before
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:39443, UDP to 172.26.57.232, 0 warning(s))
+      |  Network flow-joint_default Creating 
+      |  Network flow-joint_default Created 
+      |  Volume flow-joint_caddy-data Creating 
+      |  Volume flow-joint_caddy-data Created 
+      |  Volume flow-joint_caddy-config Creating 
+      |  Volume flow-joint_caddy-config Created 
+      |  Volume flow-joint_mysql-data Creating 
+      |  Volume flow-joint_mysql-data Created 
+      |  Container flow-joint-sfu-1 Creating 
+      |  Container flow-joint-mysql-1 Creating 
+      |  Container flow-joint-mysql-1 Created 
+      |  Container flow-joint-spring-1 Creating 
+      |  Container flow-joint-sfu-1 Created 
+      |  Container flow-joint-spring-1 Created 
+      |  Container flow-joint-web-1 Creating 
+      |  Container flow-joint-web-1 Created 
+      |  Container flow-joint-mysql-1 Starting 
+      |  Container flow-joint-sfu-1 Starting 
+      |  Container flow-joint-sfu-1 Started 
+      |  Container flow-joint-mysql-1 Started 
+      |  Container flow-joint-mysql-1 Waiting 
+      |  Container flow-joint-mysql-1 Healthy 
+      |  Container flow-joint-spring-1 Starting 
+      |  Container flow-joint-spring-1 Started 
+      |  Container flow-joint-spring-1 Waiting 
+      |  Container flow-joint-sfu-1 Waiting 
+      |  Container flow-joint-sfu-1 Healthy 
+      |  Container flow-joint-spring-1 Healthy 
+      |  Container flow-joint-web-1 Starting 
+      |  Container flow-joint-web-1 Started 
+      |  Container flow-joint-sfu-1 Waiting 
+      |  Container flow-joint-web-1 Waiting 
+      |  Container flow-joint-mysql-1 Waiting 
+      |  Container flow-joint-spring-1 Waiting 
+      |  Container flow-joint-spring-1 Healthy 
+      |  Container flow-joint-mysql-1 Healthy 
+      |  Container flow-joint-sfu-1 Healthy 
+      |  Container flow-joint-web-1 Healthy 
+      | project: flow-joint
+      |   flow-joint-mysql-1 running healthy
+      |   flow-joint-sfu-1 running healthy
+      |   flow-joint-spring-1 running healthy
+      |   flow-joint-web-1 running healthy
+      | flow-joint-mysql-1: cpu 0.42%, memory 442MiB / 7.653GiB
+      | flow-joint-sfu-1: cpu 0.00%, memory 2.977MiB / 7.653GiB
+      | flow-joint-spring-1: cpu 0.13%, memory 237MiB / 7.653GiB
+      | flow-joint-web-1: cpu 0.00%, memory 14.03MiB / 7.653GiB
+      |   edge: https://172.26.57.232:39443 answers, but its certificate is not signed by flow-root.crt. After the certificate volume was lost, or restored from the backup of another installation, the root is another one: ./flow ca exports the root this deployment has now, and phones install that one; ./flow restore of a certificate archive of this deployment brings the old one back. A certificate that is not valid for 172.26.57.232:39443, or not yet valid on this computer's clock, gives the same line. status exits 1
+      | Images: 96 total, 33 in use, 65.81GB on disk, 44.12GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 189 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+  ok: a first boot on empty volumes is healthy after 21s; ./flow up exits 1 and says that the root is another one
+      root with the volume lost: C3571FB3EB97BB93228221A45FAD73383980458327446D149CB56B293136437F
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-222629.sha256
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC, expires Oct 13 14:24:36 2036 GMT
+      | ANOTHER root than flow-root.crt: phones that installed the root of now need this one after the restore. Its fingerprint is above; ./flow ca exports it
+      | restored the certificate volume from backups/flow-20261205-222629.caddy-data.tar.gz
+      | were there certificates before, they are kept in the volume as caddy.before-20261205-222654. When web is fine with the restored ones, delete them: docker compose exec web rm -rf /data/caddy.before-20261205-222654
+      | SHA-256 fingerprint of the root certificate this deployment serves now:
+      |   45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC
+      | phones that installed this root before need nothing; after another root they install flow-root.crt again (./flow ca).
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-222629.sha256
+      | the dump: 7 table(s), 6 foreign key(s), from database flow_joint, made on 2026-12-05 22:26:29
+      | loading the dump into flow_joint_restore_incoming, with an account that may write nowhere else
+      | restored backups/flow-20261205-222629.sql.gz into flow_joint: 7 table(s)
+      | the tables as they were before are kept in database flow_joint_before_restore until the next restore. To look into them: docker compose exec mysql mysql -uroot -p flow_joint_before_restore
+      | is this the backup of a version older than the one installed, the server adds what its schema needs when it starts
+  ok: the backup holds the dump, the certificates and a copy of .env, for this user only; after down -v a new root is issued, ./flow restore of the archive brings the old root back and the phones keep trusting it; the dump brings the users back
+
+[12] site address change and a non-default HTTPS port: the root certificate stays
+      | warning: FLOW_SITE_ADDRESS is 192.0.2.10:29443, and this computer has now: 172.26.57.232 (en0). No device can open the site at 192.0.2.10:29443 unless a router forwards the ports to this computer. After a network change put the new address in FLOW_SITE_ADDRESS and SFU_NAT_IPS, then ./flow up. ./flow lan lists the addresses
+      | check ok (LAN certificate, 192.0.2.10 https://192.0.2.10:29443, UDP to 192.0.2.10, 1 warning(s))
+      |  Container flow-joint-mysql-1 Running 
+      |  Container flow-joint-sfu-1 Recreate 
+      |  Container flow-joint-spring-1 Recreate 
+      |  Container flow-joint-sfu-1 Recreated 
+      |  Container flow-joint-spring-1 Recreated 
+      |  Container flow-joint-web-1 Recreate 
+      |  Container flow-joint-web-1 Recreated 
+      |  Container flow-joint-sfu-1 Starting 
+      |  Container flow-joint-mysql-1 Waiting 
+      |  Container flow-joint-sfu-1 Started 
+      |  Container flow-joint-mysql-1 Healthy 
+      |  Container flow-joint-spring-1 Starting 
+      |  Container flow-joint-spring-1 Started 
+      |  Container flow-joint-spring-1 Waiting 
+      |  Container flow-joint-sfu-1 Waiting 
+      |  Container flow-joint-sfu-1 Healthy 
+      |  Container flow-joint-spring-1 Healthy 
+      |  Container flow-joint-web-1 Starting 
+      |  Container flow-joint-web-1 Started 
+      |  Container flow-joint-spring-1 Waiting 
+      |  Container flow-joint-sfu-1 Waiting 
+      |  Container flow-joint-web-1 Waiting 
+      |  Container flow-joint-mysql-1 Waiting 
+      |  Container flow-joint-spring-1 Healthy 
+      |  Container flow-joint-sfu-1 Healthy 
+      |  Container flow-joint-mysql-1 Healthy 
+      |  Container flow-joint-web-1 Healthy 
+      | project: flow-joint
+      |   flow-joint-mysql-1 running healthy
+      |   flow-joint-sfu-1 running healthy
+      |   flow-joint-spring-1 running healthy
+      |   flow-joint-web-1 running healthy
+      | flow-joint-mysql-1: cpu 0.69%, memory 459.7MiB / 7.653GiB
+      | flow-joint-sfu-1: cpu 0.00%, memory 3.09MiB / 7.653GiB
+      | flow-joint-spring-1: cpu 0.26%, memory 219.6MiB / 7.653GiB
+      | flow-joint-web-1: cpu 0.00%, memory 16.59MiB / 7.653GiB
+      |   edge: https://192.0.2.10:29443 did not answer with a certificate from flow-root.crt
+      | Images: 96 total, 33 in use, 65.81GB on disk, 44.12GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 189 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      |   the site does not answer from this computer, so status exits 1. Containers healthy and this line: the address changed, or the network is in the way. ./flow lan tells whether 192.0.2.10:29443 is still an address of this computer; ./flow logs web says what the edge did
+  ok: ./flow up exits 1 at an address that is not this computer's, names it, and leaves the containers healthy
+  ok: the edge works on 192.0.2.10:29443 with ports 29080 and 29443, and back; with the certificate volume kept the root does not change, so phones install nothing again
+
+[13] registration is open; a network list closes it at the edge
+  ok: registration is refused (403) outside FLOW_REGISTER_CIDRS and allowed inside it; login and the other API paths are not affected
+
+[14] server registration policy: closed refuses new accounts even inside the edge list
+  ok: FLOW_REGISTRATION=closed is the server's 403, including when the edge would allow the client; an existing account can still log in, create and join
+
+[15] configuration change: one other UDP port, then a range, then back to 53100
+0.0.0.0:50101->50101/udp, [::]:50101->50101/udp, 127.0.0.1:27301->7100/tcp
+0.0.0.0:50110-50120->50110-50120/udp, [::]:50110-50120->50110-50120/udp, 127.0.0.1:27301->7100/tcp
+0.0.0.0:53100->53100/udp, [::]:53100->53100/udp, 127.0.0.1:27301->7100/tcp
+  ok: SFU recreated on 50101, on the range 50110-50120 (each port published as itself) and back on 53100; web, spring and mysql kept their containers
+
+[16] TURN relay: refused with a weak secret, on with a strong one, gone when turned off
+  ok: no turn: entry is handed out while TURN is not configured
+  ok: COMPOSE_PROFILES=turn with FLOW_TURN_SECRET=short: ./flow up refuses before anything starts
+      warning: Docker Desktop: host networking is the Docker VM's network, not this computer's. Phones may not reach Coturn at 172.26.57.232. test/turn-check.js tells;
+  ok: with a strong secret the turn container is healthy, understands every option it was given and refuses link-local peers; Spring hands out the turn: urls with a derived credential (28 characters), and the secret is not in the Coturn log
+      an allocation through 172.26.57.232 is not checked here: node test/turn-check.js does that
+  ok: the profile off again: the turn container is removed and the ICE servers are stun-only
+
+[17] upgrade: ./flow upgrade --build dumps, rebuilds and rolls behind a health gate
+  ok: ./flow upgrade --build: dump and record of the previous images, all services healthy after 27s
+  ok: the previous images are kept under :prev-accept-20261205-223007 (4), so they survive the rebuild
+  ok: ./flow rollback: web runs the image the upgrade recorded again, all services healthy, the keep tags are gone
+
+[18] resource usage at rest
+  ok: resource numbers in docker-stats.txt, mysql-variables.txt, volumes-size.txt and log-config.txt
+
+[19] result
+  the ADMIN role of acc80687a is removed; the account stays with a password nobody knows
+  ok: no secret from .env and no password of this run is in the evidence
+  ok: flow-deploy and flow-accept containers and volumes are unchanged
+
+all 35 checks passed. evidence in ../docs/deployment-evidence/20261205-222403

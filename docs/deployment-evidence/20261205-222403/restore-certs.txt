@@ -1,0 +1,8 @@
+the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-222629.sha256
+the archive: the LAN root certificate and its key, SHA-256 fingerprint 45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC, expires Oct 13 14:24:36 2036 GMT
+ANOTHER root than flow-root.crt: phones that installed the root of now need this one after the restore. Its fingerprint is above; ./flow ca exports it
+restored the certificate volume from backups/flow-20261205-222629.caddy-data.tar.gz
+were there certificates before, they are kept in the volume as caddy.before-20261205-222654. When web is fine with the restored ones, delete them: docker compose exec web rm -rf /data/caddy.before-20261205-222654
+SHA-256 fingerprint of the root certificate this deployment serves now:
+  45:7B:CF:61:46:0E:D0:23:8D:EF:E9:69:6B:C0:3C:1C:7A:0C:1D:13:29:E9:02:AD:06:95:43:E0:A8:6F:D6:EC
+phones that installed this root before need nothing; after another root they install flow-root.crt again (./flow ca).
