@@ -163,20 +163,26 @@ Do this with at least one phone. A computer on the same network can be the
 host of the meeting; the host computer of the deployment can be the other
 side, but then say so in the record.
 
+What the client is, so that "expected" is read right: a meeting is audio with
+avatars. There is no camera in this product. A computer can share its screen,
+and the others watch it and draw on it; a phone does not start a share (the
+client blocks it on iOS and Android). So "the other side hears it" is the
+check, and "video" below means the shared screen.
+
 Write down before starting, for each device: model, OS version, browser and
 version, Wi-Fi network name, mobile data on or off, VPN on or off.
 
 | # | Step | Expected | If not |
 | --- | --- | --- | --- |
 | 1 | On the computer, register an account and log in at `https://<site address>` | The page opens with a lock | Section 6, first two rows |
-| 2 | Create a meeting, copy the invitation link | A meeting page with your camera | Camera not allowed: the browser's site settings |
-| 3 | On the phone, open the invitation link. Or, separately, log in and join with the room number and the password | The phone asks for the camera and the microphone, then joins | 6, rows three and four |
-| 4 | Speak on each side | The other side hears it; the video moves both ways | 6, row five |
+| 2 | Create a meeting, copy the invitation link | A meeting page: your avatar, the microphone on | Microphone not allowed: the browser's site settings |
+| 3 | On the phone, open the invitation link. Or, separately, log in and join with the room number and the password | The phone asks for the microphone, then joins | 6, rows three and four |
+| 4 | Speak on each side | The other side hears it, both ways | 6, row five |
 | 5 | On the computer, share a screen, draw on the shared screen | The phone shows the screen and the drawing | Product issue, not deployment: record browser and OS |
-| 6 | On the phone, switch between the cameras, mute, unmute | Each works | Product issue |
+| 6 | On the phone, look at the share button; mute, unmute | The share button is marked as not available on a phone; mute and unmute each work | Product issue |
 | 7 | Press the home button on the phone, wait 20 seconds, come back | The phone is in the meeting again, without reloading | Reconnect: product issue; record the time |
 | 8 | Let the computer leave the meeting | The phone keeps the meeting, and is the host | Product issue |
-| 9 | Lock and unlock the phone during a call | Audio and video resume | 6, row six |
+| 9 | Lock and unlock the phone during a call | Audio resumes | 6, row six |
 
 While the call runs, on the host:
 
@@ -255,8 +261,8 @@ The deployment runs in a Linux VM on those systems. For devices on the LAN:
   here.
 - **The address of a client at the edge is not the device's own.** Every
   request from this computer is logged with one address
-  (`143.204.181.92`, the same on both networks this computer was on during
-  the round), also a request bound by hand to the Wi-Fi address. That
+  (the same on both networks this computer was on during the round; its value
+  is left out of this document), also a request bound by hand to the Wi-Fi address. That
   address is not one of this computer's, and it is not the edge's doing: a
   throwaway Caddy container outside the deployment, on a port published on
   every interface, logged the same address for a plain request from this
@@ -356,11 +362,17 @@ listed, because that change is the case section 6 starts with.
 | Does the host firewall let it through? | The macOS application firewall is disabled. No other firewall was examined |
 | Does UDP reach the SFU through the published port? | From this computer only. Network A: 300 datagrams of 1000 bytes in 6 s to `172.17.138.141:50000`, and `./flow traffic` read 37 KiB/s received against 0 B/s at rest. Network B: the call test of two Chrome windows nominated `udp 10.165.53.122:50000` on both sides, and each side received 100 packets of audio |
 | Does a container reach the host's LAN address? | Network A: no, `wget` from a container on the compose network to `http://172.17.138.141/flow-root.crt` timed out. Network B: yes, from the Spring container to `http://10.165.53.122/flow-root.crt`, the 627 bytes of the root at once |
-| The address a client has at the edge | Every request from this computer is logged with the one address `143.204.181.92`, on both networks, also a request bound by hand to the Wi-Fi address (`curl --interface`), and also to a throwaway Caddy container outside the deployment. With a port published on loopback only, the same request is logged as `172.17.0.1`. That address is not one of this computer's, so it belongs to the forward. **A request from another device was never seen** |
+| The address a client has at the edge | Every request from this computer is logged with one address (the same on both networks; its value is left out of this document), also a request bound by hand to the Wi-Fi address (`curl --interface`), and also to a throwaway Caddy container outside the deployment. With a port published on loopback only, the same request is logged as `172.17.0.1`. That address is not one of this computer's, so it belongs to the forward. **A request from another device was never seen** |
 
 The outputs are in `docs/deployment-evidence/20261204-235100/` (network A),
 `20261205-005000-address-change/` (the change and the probes) and
-`20261205-010118/` (network B).
+`20261205-010118/` (network B). The call test of two Chrome windows is in
+each as `e2e-https-console.log` only.
+
+`docs/deployment-evidence/e2e-https/`, with the screenshots and
+`result.json`, is not from these runs. It is the run of the RC1 candidate
+(project `flow-accept`, 2026-12-05 02:17, site `10.165.53.122:19443`, UDP
+port 50100): the same test on another deployment of this repository.
 
 Not run, by anyone, in this round:
 
