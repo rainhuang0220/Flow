@@ -231,9 +231,12 @@ func (m *pairMeter) observe(w *sendWindow, wantPub uint32, seq uint16, payload [
 
 // measurementIsTrustworthy reports whether the counters describe a run whose
 // delivery rate can be read as a delivery rate. A packet that could not be
-// classified leaves the numerator unknown.
+// classified leaves the numerator unknown. A write that returned an error was
+// armed inside the window but is not in the denominator, and it may or may
+// not have reached some subscribers, so the two sides stop describing the
+// same set of packets.
 func measurementIsTrustworthy(tooLate, corrupt, misattributed, sendFailed int64) bool {
-	return tooLate == 0 && corrupt == 0 && misattributed == 0
+	return tooLate == 0 && corrupt == 0 && misattributed == 0 && sendFailed == 0
 }
 
 // deliveryRate is distinct in-window packets divided by packets sent in the

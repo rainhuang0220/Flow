@@ -140,8 +140,9 @@ type client struct {
 	serverErrs atomic.Int64
 
 	// measurement-window counters
-	sent      atomic.Int64
-	recvBytes atomic.Int64
+	sent       atomic.Int64
+	sendFailed atomic.Int64
+	recvBytes  atomic.Int64
 
 	window sendWindow
 
@@ -401,6 +402,10 @@ func (c *client) publishLoop() {
 		if c.armWindow(this) {
 			if err := c.track.WriteRTP(pkt); err == nil {
 				c.sent.Add(1)
+			} else {
+				// The index is already inside the window and is not in the
+				// denominator; the run can no longer be read as a rate.
+				c.sendFailed.Add(1)
 			}
 			continue
 		}
@@ -485,6 +490,7 @@ func (c *client) readTrack(track *webrtc.TrackRemote) {
 
 func (c *client) resetWindow() {
 	c.sent.Store(0)
+	c.sendFailed.Store(0)
 	c.recvBytes.Store(0)
 	c.window.reset()
 	c.pubsMu.Lock()
@@ -678,7 +684,7 @@ func main() {
 	measuring.Store(false)
 
 	// --- report ---
-	var totalSent, totalRecv, totalBytes, totalExpected int64
+	var totalSent, totalRecv, totalBytes, totalExpected, totalSendFailed int64
 	type row struct {
 		c        *client
 		expected int64
@@ -695,6 +701,7 @@ func main() {
 		c.firstPktMu.Unlock()
 		rows = append(rows, row{c, exp})
 		totalSent += c.sent.Load()
+		totalSendFailed += c.sendFailed.Load()
 		totalBytes += c.recvBytes.Load()
 		totalExpected += exp
 		inWindow, _, _, _, _, _ := c.totals()
@@ -779,6 +786,7 @@ func main() {
 	fmt.Printf("measurement window: %.1fs\n", *dur)
 	fmt.Printf("subscription mesh:  %d/%d pairs (complete: %v)\n", established, totalPairs, meshComplete)
 	fmt.Printf("total sent:         %d\n", totalSent)
+	fmt.Printf("send failures:      %d (in-window writes that returned an error)\n", totalSendFailed)
 	fmt.Printf("total recv:         %d (distinct packets sent inside the window)\n", totalRecv)
 	fmt.Printf("total expected:     %d (= sum over pairs of publisher sent)\n", totalExpected)
 	fmt.Printf("excluded pre-window:%d\n", preWindow)
@@ -804,12 +812,12 @@ func main() {
 	}
 
 	pass := failed == 0 && meshComplete && deliveryBounded && delivery >= 99.0 && delivery <= 100.0 &&
-		measurementIsTrustworthy(tooLate, corrupt, misattributed, 0)
+		measurementIsTrustworthy(tooLate, corrupt, misattributed, totalSendFailed)
 	if pass {
 		fmt.Println("result:             PASS (in-window delivery >= 99% and <= 100%)")
 	} else {
-		if !measurementIsTrustworthy(tooLate, corrupt, misattributed, 0) {
-			fmt.Println("result:             FAIL (a packet could not be classified; the rate above is not trustworthy)")
+		if !measurementIsTrustworthy(tooLate, corrupt, misattributed, totalSendFailed) {
+			fmt.Println("result:             FAIL (the measurement is not trustworthy: a packet could not be classified, or an in-window write failed)")
 		} else {
 			fmt.Println("result:             FAIL (see counters above)")
 		}
