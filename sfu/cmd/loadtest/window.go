@@ -78,12 +78,18 @@ func dedupeWords(size uint64) uint64 { return (size + 63) / 64 }
 // it is rounded up to whole words.
 func dedupeBits(size uint64) uint64 { return dedupeWords(size) * 64 }
 
-// dedupeBytes is the memory one pair occupies for a requested span, as the
-// report quotes it.
-func dedupeBytes(size uint64) uint64 { return size / 8 }
+// dedupeBytes is the memory one pair occupies for a requested span. A span
+// that is not a multiple of 64 rounds up to a whole word, so this is what the
+// report must quote rather than size/8.
+func dedupeBytes(size uint64) uint64 { return dedupeWords(size) * 8 }
 
-// validDedupeSpan reports whether a requested span is usable.
-func validDedupeSpan(span uint64) bool { return span >= minDedupeSpan }
+// validDedupeSpan reports whether a requested span can be allocated and
+// classified safely. The upper bound exists because dedupeWords wraps to zero
+// near 2^64, and because a span far beyond any plausible late arrival is
+// memory with no measurement value.
+func validDedupeSpan(span uint64) bool {
+	return span >= minDedupeSpan && span <= maxDedupeSpan
+}
 
 func (b *slidingBitmap) size() uint64 { return uint64(len(b.bits)) * 64 }
 

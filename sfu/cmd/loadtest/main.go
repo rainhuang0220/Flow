@@ -529,7 +529,7 @@ func main() {
 	flag.Parse()
 
 	if !validDedupeSpan(*span) {
-		fmt.Fprintln(os.Stderr, "-dedupe must be at least 64 packets")
+		fmt.Fprintf(os.Stderr, "-dedupe must be between %d and %d packets\n", minDedupeSpan, maxDedupeSpan)
 		os.Exit(2)
 	}
 	dedupeSpan = *span
@@ -793,8 +793,8 @@ func main() {
 			totalRecv, totalExpected, delivery)
 	}
 	fmt.Printf("total recv bytes:   %d\n", totalBytes)
-	fmt.Printf("dedupe span:        %d packets/pair (%.0fs of history at %v), %d bytes/pair, ~%d bytes total\n",
-		dedupeSpan, float64(dedupeSpan)*packetInterval.Seconds(), packetInterval,
+	fmt.Printf("dedupe span:        %d packets/pair requested, %d allocated (%.0fs of history at %v), %d bytes/pair, ~%d bytes total\n",
+		dedupeSpan, dedupeBits(dedupeSpan), float64(dedupeSpan)*packetInterval.Seconds(), packetInterval,
 		dedupeBytes(dedupeSpan), dedupeBytes(dedupeSpan)*uint64(len(active)*(len(active)-1)))
 	fmt.Printf("jitter RMS vs 20ms: mean=%.3fms max=%.3fms (sampled %d clients, %d tracks, %d intervals)\n",
 		jMean, jMax, min(jitterSampleN, len(active)), jTracks, jSamples)
