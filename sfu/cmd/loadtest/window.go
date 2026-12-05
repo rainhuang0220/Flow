@@ -58,10 +58,29 @@ type slidingBitmap struct {
 }
 
 func newSlidingBitmap(size uint64) *slidingBitmap {
-	return &slidingBitmap{bits: make([]uint64, (size+63)/64)}
+	return &slidingBitmap{bits: make([]uint64, dedupeWords(size))}
 }
 
+// dedupeWords is how many 64-bit words a span of size packets occupies.
+func dedupeWords(size uint64) uint64 { return (size + 63) / 64 }
+
 func (b *slidingBitmap) size() uint64 { return uint64(len(b.bits)) * 64 }
+
+// bytes is the memory this bitmap occupies, which is what the report must
+// quote: a requested span that is not a multiple of 64 is rounded up.
+func (b *slidingBitmap) bytes() uint64 { return uint64(len(b.bits)) * 8 }
+
+// initialBase is the lowest index the bitmap can still classify when ext is
+// the first index it ever sees. The first packet to arrive is not necessarily
+// the lowest one the subscriber will ever receive, so the whole span below it
+// has to be made available; anchoring at ext itself would call every earlier
+// packet too late. It clamps at zero rather than wrapping around.
+func initialBase(ext, size uint64) uint64 {
+	if size == 0 || ext < size-1 {
+		return 0
+	}
+	return ext - (size - 1)
+}
 
 // mark records ext. seen reports that ext was already counted; tooLate
 // reports that ext fell behind the span and could not be classified.
@@ -71,7 +90,7 @@ func (b *slidingBitmap) mark(ext uint64) (seen, tooLate bool) {
 	}
 	if !b.set {
 		b.set = true
-		b.base = ext
+		b.base = initialBase(ext, b.size())
 		clear(b.bits)
 	} else if off := ext - b.base; off >= b.size() {
 		b.advance(off - (b.size() - 1))
