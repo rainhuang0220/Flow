@@ -52,6 +52,46 @@ Need:
 
 Files: `deploy/Caddyfile.lan`, `deploy/Caddyfile.public`, `deploy/docker-compose.yml` (the web command sets `FLOW_SITE_HOST`).
 
+## 2026-12-05 — principal — member broadcast is canonical; meeting-ended is only from the SFU
+
+Need:
+Qwen should treat a meeting end as real only when the SFU itself sent it. Do not change `frontend/` on this branch. The server change is on `feat/capstone-control-plane`.
+
+Why the current contract is not enough:
+A member could send `{"type":"broadcast","data":{"type":"meeting-ended","Type":"chat"}}`. Go's `encoding/json` matched `Type` to the allowlist and the SFU forwarded the original object. The browser reads `data.type` with case-sensitive keys and took the path that stops reconnect, calls `cleanup()`, and leaves. The page still does that for any broadcast whose `data.type` is `meeting-ended`. The server fix stops the relay. The client check below is the second line, so a later relay bug cannot revive it.
+
+What the SFU does now:
+
+- A member `broadcast` is parsed as one JSON object. Duplicate keys are rejected. Two keys that differ only by case are rejected. Unknown fields are rejected. The original object is not forwarded.
+- The relayed envelope is `{"type":"broadcast","from":"<admitted peer id>","data":<canonical object>}`. `from` is the SFU peer id. A `from` the client put on the message is discarded.
+- Allowed `data` shapes, and nothing else:
+  - `mute`, `unmute`, `screen-share-start`, `screen-share-stop`: `{"type":"<that exact string>"}`.
+  - `chat`: `type` plus optional `message` and optional `text`, each a string of at most 2000 characters. The current page reads `message`. The signaling test also sends `text`. Both are kept when present.
+  - `anno-start`: `type`, `id` (string, 1–80), optional `color` (string, at most 32).
+  - `anno-points`: `type`, `id`, `points` (array of `[x, y]` finite numbers, at most 256 points).
+  - `anno-end`: `type`, `id`.
+  - `anno-clear`: `type` only.
+- Anything else, including `meeting-ended`, a different `anno-*`, a raw body over 16 KiB, or a non-object, is not relayed. The sender gets `broadcast type is not allowed`.
+- When Spring closes the room, the SFU emits one broadcast with no `from`:
+
+```json
+{"type":"broadcast","data":{"type":"meeting-ended","source":"sfu"}}
+```
+
+`source` is exactly `sfu`. Members cannot set it: it is not on the member allowlist, and the SFU writes this object itself.
+
+What Qwen should do in `frontend/`:
+
+- Keep handling chat, mute, unmute, screen share, and the four `anno-*` messages as today.
+- Run the meeting-end path only when all of these hold: the envelope type is `broadcast`, `from` is missing or empty, `data.type` is exactly `meeting-ended`, `data.source` is exactly `sfu`, and `data` has no other fields. A broadcast that has a peer `from`, or that lacks `source`, is not a meeting end. Do not `cleanup()`, do not navigate home, and do not call leave because of it.
+- `POST /api/auth/register` and `POST /api/auth/login` may now answer `429` with `{"code":429,"message":"尝试过多，请稍后再试","data":null}`. Closed registration is still `403` and `注册已关闭`, including when the caller is also over the limit. No new client field.
+
+Files that would change on the client branch: `frontend/src/utils/sfu-client.js` and `frontend/src/views/MeetingPage.vue` only for the meeting-end check, and the register/login error text if it does not already show `message`. This branch does not edit those files.
+
+## 2026-12-05 — principal — login and registration limits key off a trusted client address
+
+The rate-limit source is not the raw `X-Forwarded-For` header. It is the immediate TCP peer, unless that peer is in `FLOW_TRUSTED_PROXIES` (default `127.0.0.1/32,::1/128,172.16.0.0/12`). Only then is the header walked from the right, skipping trusted hops. A direct client cannot choose another bucket by sending the header. `SERVER_FORWARD_HEADERS_STRATEGY=native` may already have replaced the peer address; the application then uses that address and does not read the header again. No deploy file has to change for the default Compose network. Narrow the valve's `internal-proxies` only if Spring is reachable from a private address that is not Caddy.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:
