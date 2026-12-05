@@ -1,0 +1,90 @@
+A dump of the deployment's database with a view in it, then one with a trigger: ./flow restore
+
+Project flow-rc2 (database flow_rc2) on this Mac, 2026-12-05, run from deploy-rc2-scratch/. A view was
+made in the database of the project, then a trigger; each dump was made by mysqldump with the options
+the helper uses (--single-transaction --routines --triggers --no-tablespaces), outside backups/, so
+it has no manifest. The database was empty apart from its seven tables: what is looked at is whether
+such a dump is refused before anything is loaded.
+
+Before: the helper under test: deploy/flow of the worktree as it is (1717 lines), 400416055457f273 SHA-256 of the file
+
+== BEFORE THE FIX, 19:04 to 19:06: the structure check refused a procedure, a function or an event only.
+   The two dumps went on to the load.
+=== view and trigger baseline 20261205-190450 (before the fix): project flow-rc2, database flow_rc2
+--- views and triggers in flow_rc2 as the schema patch leaves it: 0 view(s), 0 trigger(s)
+rows at the start: 0 in 7 tables
+
+--- a dump of flow_rc2 with a view (rc2_v1), made the way the helper makes a dump: bad/view.sql.gz, 1957 bytes; its lines with a view:
+    196:/*!50001 CREATE VIEW `rc2_v1` AS SELECT 
+    280:/*!50001 VIEW `rc2_v1` AS select 1 AS `x` */;
+--- ./flow restore bad/view.sql.gz --yes
+no manifest next to it (bad/view.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+the dump: 7 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 19:05:19
+loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+ERROR 1227 (42000) at line 278: Access denied; you need (at least one of) the SUPER or SET_ANY_DEFINER privilege(s) for this operation
+error: the dump does not load into a fresh database (the error is above): it is damaged, or holds what this server does not take. Database flow_rc2 was not touched. flow_rc2_restore_incoming is left as it is for a look; the next restore replaces it
+exit code: 1
+--- views in flow_rc2 after the command: 1; the temporary database flow_rc2_restore_incoming: 1
+--- the services afterwards:
+mysql running healthy
+sfu running healthy
+spring running healthy
+web running healthy
+the rows are as they were before the command
+
+--- a dump of flow_rc2 with a trigger (rc2_t1) and the view, made the same way: bad/trigger.sql.gz; its lines with a trigger:
+    88:/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `rc2_t1` BEFORE INSERT ON `audit_e
+views and triggers in flow_rc2 before the command: 1 view(s), 1 trigger(s)
+--- ./flow restore bad/trigger.sql.gz --yes
+no manifest next to it (bad/trigger.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+the dump: 7 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 19:05:22
+loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+ERROR 1419 (HY000) at line 88: You do not have the SUPER privilege and binary logging is enabled (you *might* want to use the less safe log_bin_trust_function_creators variable)
+error: the dump does not load into a fresh database (the error is above): it is damaged, or holds what this server does not take. Database flow_rc2 was not touched. flow_rc2_restore_incoming is left as it is for a look; the next restore replaces it
+exit code: 1
+--- views in flow_rc2 after the command: 1; triggers: 1; the temporary database flow_rc2_restore_incoming: 1
+--- the services afterwards:
+mysql running healthy
+sfu running healthy
+spring running healthy
+web running healthy
+the rows are as they were before the command
+
+After: the helper under test: deploy/flow of the worktree as it is (1721 lines), 0c7e52daa3b6fbeb SHA-256 of the file
+
+== AFTER THE FIX, 19:06 to 19:08: the same two dumps, the same helper otherwise.
+=== view and trigger baseline 20261205-190638 (after the fix): project flow-rc2, database flow_rc2
+--- views and triggers in flow_rc2 as the schema patch leaves it: 0 view(s), 0 trigger(s)
+rows at the start: 0 in 7 tables
+
+--- a dump of flow_rc2 with a view (rc2_v1), made the way the helper makes a dump: bad/view.sql.gz, 1955 bytes; its lines with a view:
+    196:/*!50001 CREATE VIEW `rc2_v1` AS SELECT 
+    280:/*!50001 VIEW `rc2_v1` AS select 1 AS `x` */;
+--- ./flow restore bad/view.sql.gz --yes
+no manifest next to it (bad/view.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+error: the dump holds objects that are not tables (view(s)): this version restores tables only, and they would be lost. Restore such a dump by hand. Nothing was restored
+error: nothing was restored
+exit code: 1
+--- views in flow_rc2 after the command: 1; the temporary database flow_rc2_restore_incoming: 0
+--- the services afterwards:
+mysql running healthy
+sfu running healthy
+spring running healthy
+web running healthy
+the rows are as they were before the command
+
+--- a dump of flow_rc2 with a trigger (rc2_t1) and the view, made the same way: bad/trigger.sql.gz; its lines with a trigger:
+    88:/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `rc2_t1` BEFORE INSERT ON `audit_e
+views and triggers in flow_rc2 before the command: 1 view(s), 1 trigger(s)
+--- ./flow restore bad/trigger.sql.gz --yes
+no manifest next to it (bad/trigger.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+error: the dump holds objects that are not tables (view(s), trigger(s)): this version restores tables only, and they would be lost. Restore such a dump by hand. Nothing was restored
+error: nothing was restored
+exit code: 1
+--- views in flow_rc2 after the command: 1; triggers: 1; the temporary database flow_rc2_restore_incoming: 0
+--- the services afterwards:
+mysql running healthy
+sfu running healthy
+spring running healthy
+web running healthy
+the rows are as they were before the command

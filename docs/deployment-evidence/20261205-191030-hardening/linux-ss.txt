@@ -1,0 +1,15 @@
+uname: Linux 6.12.76-linuxkit   ss utility, iproute2-6.1.0   lsof: not installed   docker: not installed
+--- ss -nu -l (listening only): 0.0.0.0:52215 0.0.0.0:52230 127.0.0.1:52212 
+--- ss -nu -a (all): 0.0.0.0:52215 0.0.0.0:52230 127.0.0.1:52212 172.17.0.6:52217 
+--- ss_ports udp: 52212 52215 52217 52230 
+--- port_who 52215 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+--- port_who 52217 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+--- port_who 52214 udp: []
+--- range_holders 52210 52220: 52212	a program lsof does not name for this user (sudo ss -anup names it);52215	a program lsof does not name for this user (sudo ss -anup names it);52217	a program lsof does not name for this user (sudo ss -anup names it);
+--- port_in_use 52215 udp TEST (strict):
+error: port 52215/udp (TEST) is in use by: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or change the port in .env. Nothing was stopped.
+--- range_in_use 52210 52220:
+error: port 52212/udp is inside the SFU UDP range 52210-52220 and is in use by: a program lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+error: port 52215/udp is inside the SFU UDP range 52210-52220 and is in use by: a program lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+error: port 52217/udp is inside the SFU UDP range 52210-52220 and is in use by: a program lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+FAILURES=4 WARNINGS=0

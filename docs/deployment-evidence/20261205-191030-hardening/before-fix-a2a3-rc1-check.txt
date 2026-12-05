@@ -1,0 +1,45 @@
+# Baselines on the helper of a6e8389 (RC1), 2026-12-05 19:23, with ./flow check only: nothing was started.
+# The same .env (project flow-rc2, the ports of deploy/test/hardening.sh, site address 172.26.57.232) was read by deploy/flow of a6e8389 (this file) and by deploy/flow as it is now (after-fix-a2a3-check.txt), one after the other, with the same sockets held.
+# The UDP sockets are node processes of the script, stopped by their process ids. Other lines name containers of other projects and programs of this computer as they were at this hour. rc2test-holder is a container of the script, removed after its scenario.
+
+== A2, first part: SFU_UDP range 50000-59999, as this computer was at this hour
+--- the UDP ports of the range that are taken, by lsof by hand (local port), and by docker ps:
+  com.docker.backend 51028 50000
+  com.docker.backend 51028 50100
+  Google\x20Chrome\x20Helper\x20(Aperitif) 646 5353
+  peer-transport 47467 53882
+  peer-transport 47467 57844
+  flow-accept-sfu-1 0.0.0.0:50100->50100/udp, [::]:50100->50100/udp, 127.0.0.1:17301->7100/tcp
+  flow-deploy-sfu-1 0.0.0.0:50000->50000/udp, [::]:50000->50000/udp, 127.0.0.1:7300->7100/tcp
+--- deploy/flow of a6e8389: check
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 0 warning(s))
+rc=0
+
+== A2, second part: range 52231-52260, a socket bound on 52236 (the first port of the range, 52231, is free)
+--- deploy/flow of a6e8389: check
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 0 warning(s))
+rc=0
+
+== A3, first part: one UDP port (SFU_UDP_MUX_PORT 52299, no range): a socket that only has 52299 as its REMOTE port; nothing is bound on 52299
+--- lsof of the socket: node 85758 172.26.57.232:58529->192.0.2.1:52299
+--- deploy/flow of a6e8389: check
+warning: port 52299/udp (SFU_UDP_MUX_PORT) is in use by: node 85758. Stop it yourself, or change the port in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 1 warning(s))
+rc=0
+
+== A3, control: the same port, a socket bound on 52299 (a real conflict: both helpers must warn)
+--- deploy/flow of a6e8389: check
+warning: port 52299/udp (SFU_UDP_MUX_PORT) is in use by: node 86450. Stop it yourself, or change the port in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 1 warning(s))
+rc=0
+
+== A3, second part: one UDP port (SFU_UDP_MUX_PORT 52280), published by a container of another project (rc2test-holder, 52280:9/udp); both helpers must warn
+--- deploy/flow of a6e8389: check
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232, UDP to 172.26.57.232, 0 warning(s))
+rc=0
+
+== A3, networks: FLOW_REGISTER_CIDRS with four broken entries: 999.999.999.999/24, 192.168.001.5/24, 10.0.0.0/33, 192.168.1.300
+--- deploy/flow of a6e8389: check
+error: FLOW_REGISTER_CIDRS has '10.0.0.0/33': it is a list of IP addresses or CIDR blocks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+error: 1 problem(s) in .env (see above). Nothing was started.
+rc=1

@@ -1,0 +1,62 @@
+after the fix: deploy/flow as it is in RC2, the same file on the same database, right after the command above
+the lines below are the output of the baseline script, as it was printed
+
+=== AFTER THE FIX (deploy/flow as it is now), the same file on the same database
+no manifest next to it (backups/flow-cut.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+error: backups/flow-cut.sql.gz is not a gzip file that ends well: it is corrupt or cut off, or not a dump. Nothing was restored
+error: nothing was restored
+exit code: 1
+--- rows after the refused restore:
+admission_ticket       0
+audit_event            42694
+media_revoke           0
+meeting_participant    0
+meeting_room           0
+transcription          0
+user                   5
+the rows are as they were before this command: nothing was loaded
+
+=== the good backup, with the helper as it is now: ./flow restore backups/flow-20261205-190715.sql.gz --yes
+the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-190715.sha256
+the dump: 7 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 19:07:41
+loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+ Container flow-rc2-web-1 Stopping 
+ Container flow-rc2-web-1 Stopped 
+ Container flow-rc2-spring-1 Stopping 
+ Container flow-rc2-sfu-1 Stopping 
+ Container flow-rc2-spring-1 Stopped 
+ Container flow-rc2-sfu-1 Stopped 
+ Container flow-rc2-mysql-1 Running 
+ Container flow-rc2-sfu-1 Starting 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-sfu-1 Started 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Starting 
+ Container flow-rc2-spring-1 Started 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-web-1 Starting 
+ Container flow-rc2-web-1 Started 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-web-1 Waiting 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-web-1 Healthy 
+restored backups/flow-20261205-190715.sql.gz into flow_rc2: 7 table(s)
+the tables as they were before are kept in database flow_rc2_before_restore until the next restore. To look into them: docker compose exec mysql mysql -uroot -p flow_rc2_before_restore
+is this the backup of a version older than the one installed, the server adds what its schema needs when it starts
+exit code: 0
+admission_ticket       0
+audit_event            100000
+media_revoke           0
+meeting_participant    0
+meeting_room           0
+transcription          0
+user                   3
+the two accounts registered after the backup: 0 of 2 (0 is the dump)
+

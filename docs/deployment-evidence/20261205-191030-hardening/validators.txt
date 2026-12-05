@@ -1,0 +1,44 @@
+is_cidr, is_ipv4, is_ipv6 and cidr_reason as deploy/flow has them, under bash 3.2.57(1)-release
+valid   0.0.0.0
+valid   192.168.1.50
+valid   10.0.0.1
+valid   255.255.255.255
+valid   192.168.1.0/24
+valid   10.0.0.0/8
+valid   0.0.0.0/0
+valid   192.168.1.5/32
+valid   2001:db8::/32
+valid   ::/0
+valid   2001:db8::/128
+valid   ::1
+valid   2001:db8::1
+valid   ::ffff:10.0.0.1
+valid   fe80::1
+valid   1:2:3:4:5:6:7:8
+valid   1:2:3:4:5:6:1.2.3.4
+refused '192.168.1'            "192.168.1" has 3 numbers: an IPv4 address has four
+refused '192.168.001.001'      "192.168.001.001" has a leading zero: write it as 1
+refused '256.1.1.1'            "256.1.1.1" has a number above 255
+refused '192.168.1.0/33'       a prefix length of 33 is above 32, the longest there is for IPv4
+refused '2001:db8::/129'       a prefix length of 129 is above 128, the longest there is for IPv6
+refused '10.0.0.0/024'         the prefix length has a leading zero
+refused '10.0.0.0/'            nothing after the /
+refused '192.168.1.0/ 24'      it has a space in it: the list has no spaces
+refused '1.2.3.4:443'          "1.2.3.4:443" has a port, or is not an address: write the address alone, without a port
+refused '1.2.3.4.5'            "1.2.3.4.5" has 5 numbers: an IPv4 address has four
+refused '1..2.3'               "1..2.3" has an empty number
+refused '.1.2.3'               ".1.2.3" starts or ends with a dot
+refused '2001:db8:::1'         "2001:db8:::1" is not an IPv6 address: groups of up to four hex digits, one :: at most
+refused '::ffff:10.0.0.1.2'    "::ffff:10.0.0.1.2" has a port, or is not an address: write the address alone, without a port
+refused 'fe80::1%eth0'         "fe80::1%eth0" is not an IPv6 address: groups of up to four hex digits, one :: at most
+refused '1:2:3:4:5:6:7'        "1:2:3:4:5:6:7" is not an IPv6 address: groups of up to four hex digits, one :: at most
+refused 'abcdabcd1::'          "abcdabcd1::" is not an IPv6 address: groups of up to four hex digits, one :: at most
+refused '010.1.1.1'            "010.1.1.1" has a leading zero: write it as 10
+refused '0x0a.1.1.1'           "0x0a.1.1.1" is neither an address nor a network
+refused '192.168.1.0/-1'       "-1" is not a prefix length: write a number after the /
+refused '192.168.1.0/8x'       "8x" is not a prefix length: write a number after the /
+refused '0.0.0.0/00'           the prefix length has a leading zero
+refused '192.168.1.5/08'       the prefix length has a leading zero
+refused '1:2:3:4:5:6:7:8:9'    "1:2:3:4:5:6:7:8:9" is not an IPv6 address: groups of up to four hex digits, one :: at most
+refused '1:2:3:4:5:6:7:8::'    "1:2:3:4:5:6:7:8::" is not an IPv6 address: groups of up to four hex digits, one :: at most
+refused '192.168.1.0/1x'       "1x" is not a prefix length: write a number after the /

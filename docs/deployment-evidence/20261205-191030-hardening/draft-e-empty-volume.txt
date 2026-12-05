@@ -1,0 +1,15 @@
+baseline (deploy/flow before the fix, hardening run 20261205-172757 step 8, second recovery: certificates first on an empty volume after down -v)
+command: ./flow restore backups/flow-20261205-172807.caddy-data.tar.gz --yes   (exit 0)
+output lines:
+restored the certificate volume from backups/flow-20261205-172807.caddy-data.tar.gz
+were there certificates before, they are kept in the volume as caddy.before-20261205-172842. When web is fine with the restored ones, delete them: docker compose exec web rm -rf /data/caddy.before-20261205-172842
+SHA-256 fingerprint of the root certificate this deployment serves now:
+  2F:45:55:9B:EC:76:45:E6:A6:05:F7:06:05:D1:87:D3:2A:CD:CD:CE:AA:93:0B:DC:DE:93:B0:7C:58:04:4A:A3
+phones that installed this root before need nothing; after another root they install flow-root.crt again (./flow ca).
+
+what the volume held afterwards (docker exec flow-rc2-web-1):
+drwxrwxrwt    5 root     root          4096 Dec  5 09:28 caddy
+drwxrwxrwt    2 root     root          4096 Nov  5 19:40 caddy.before-20261205-172842   <- empty: no file inside
+cause: the web image has an empty /data/caddy directory, and Docker copies it into a new named volume, so the restore takes it for certificates that were there
+expected: nothing kept, no line about caddy.before
+harness: FAIL: there were no certificates to keep, and the restore does not speak of any: the output says 'caddy.before-'

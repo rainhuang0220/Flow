@@ -1,0 +1,68 @@
+before the fix: deploy/flow of a6e8389 (RC1), run as flow-old in the compose project flow-rc2 on 2026-12-05, 19:07
+the file: backups/flow-cut.sql.gz, the first 268021 of 536042 bytes of a good dump of flow_rc2 (100000 rows of audit_event, 3 accounts; 2 more accounts registered after the backup)
+the lines below are the output of the baseline script, as it was printed
+
+=== A1 baseline 20261205-190715: project flow-rc2, database flow_rc2
+register a1one: 200
+register a1two: 200
+register a1three: 200
+wrote backups/flow-20261205-190715.sql.gz (524K): database flow_rc2, 7 table(s), 6 foreign key(s)
+the archive: the LAN root certificate and its key, SHA-256 fingerprint CB:34:47:A5:6F:33:A3:33:16:C2:52:48:38:C7:B2:AE:FB:A9:73:8F:DB:F7:44:59:5D:9A:44:CD:B4:8A:60:22, expires Oct 13 11:07:31 2036 GMT
+wrote backups/flow-20261205-190715.caddy-data.tar.gz (4.0K)
+wrote backups/flow-20261205-190715.env, the configuration of this deployment
+wrote backups/flow-20261205-190715.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+restore: ./flow restore backups/flow-20261205-190715.sql.gz, then ./flow restore backups/flow-20261205-190715.caddy-data.tar.gz. With --check first, each only checks its file
+on another machine: copy backups/flow-20261205-190715.env to deploy/.env (chmod 600) before
+
+--- rows right after the backup flow-20261205-190715 (what the dump holds):
+admission_ticket       0
+audit_event            100000
+media_revoke           0
+meeting_participant    0
+meeting_room           0
+transcription          0
+user                   3
+dump: 536042 bytes compressed, 7287827 bytes decompressed
+register after the backup, a1four: 200
+register after the backup, a1five: 200
+
+--- rows before the restore (two accounts were registered after the backup):
+admission_ticket       0
+audit_event            100000
+media_revoke           0
+meeting_participant    0
+meeting_room           0
+transcription          0
+user                   5
+
+--- the cut-off file backups/flow-cut.sql.gz: the first 268021 of 536042 bytes of the dump
+gzip says: gzip: backups/flow-cut.sql.gz: unexpected end of file
+what it still yields: 3604480 bytes, ending with:
+    EST','rc2','baseline row 65969','2026-12-05 19:07:40'),(49610,NULL,'RC2_TEST','rc2','baseline row 65970','2026-12-05 19:07:40'),(49611,NULL,'RC2_TEST'
+  (the dump's tables in their order: admission_ticket audit_event media_revoke meeting_participant meeting_room transcription user )
+
+=== BEFORE THE FIX: flow-old (deploy/flow of a6e8389): ./flow-old restore backups/flow-cut.sql.gz --yes
+ Container flow-rc2-web-1 Stopping 
+ Container flow-rc2-web-1 Stopped 
+ Container flow-rc2-sfu-1 Stopping 
+ Container flow-rc2-spring-1 Stopping 
+ Container flow-rc2-sfu-1 Stopped 
+ Container flow-rc2-spring-1 Stopped 
+gzip: backups/flow-cut.sql.gz: unexpected end of file
+gzip: backups/flow-cut.sql.gz: uncompress failed
+ERROR 1064 (42000) at line 80: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''ba' at line 1
+error: restore failed; the database may be partial. ./flow up to start again
+exit code: 1
+--- the services afterwards:
+mysql running healthy
+--- rows after the restore with the helper of a6e8389:
+admission_ticket       0
+audit_event            42694
+media_revoke           0
+meeting_participant    0
+meeting_room           0
+transcription          0
+user                   5
+--- the two accounts registered after the backup are still there: 2 of 2
+

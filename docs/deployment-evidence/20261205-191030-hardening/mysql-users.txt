@@ -1,0 +1,5 @@
+mysql.infoschema	localhost	caching_sha2_password	Y
+mysql.session	localhost	caching_sha2_password	Y
+mysql.sys	localhost	caching_sha2_password	Y
+root	%	caching_sha2_password	N
+root	localhost	caching_sha2_password	N

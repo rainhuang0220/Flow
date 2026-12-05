@@ -1,0 +1,56 @@
+ok   01 init chose 172.26.57.232: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+ok   01 the scratch .env names project flow-rc2, database flow_rc2, ports 41080/41443/41317/41281/41301, UDP 52210-52220 (env.txt has it without the secrets)
+ok   01 mysql, spring, sfu and web are healthy after 27s of ./flow up --build (boot-build.log)
+ok   01 root SHA-256 2A:10:9C:E2:37:1E:4A:97:08:DB:C3:3C:7E:9A:57:08:AC:3B:63:72:FA:5F:EF:87:FD:C3:D6:38:54:FC:1C:DF; https://172.26.57.232:41443/api/health is 200 for a client that trusts flow-root.crt
+ok   01 ./flow lan: devices reach this computer at 172.26.57.232, and the site answers from this computer
+ok   02 the validators: 17 valid entries taken, 26 invalid entries refused with their reason (validators.txt)
+ok   02 20 values are refused at the command line with the reason of what is wrong with them; ./flow up with the last one starts nothing and recreates nothing
+ok   02 the gate the edge makes of the list: a listed client registers (200), one outside gets 403 and no account; an IPv6 network is accepted by Caddy
+ok   02 account rc2allow28092 stays in flow_rc2 for the restore checks
+ok   03 a program on port 52236/udp: check warns, up refuses before any container is made, and names the program
+ok   03 a socket that is bound and connected holds its local port: it is named like a bound one
+ok   03 both ends of the range are inside it, the ports next to them are not
+ok   03 a range from four digits to five covers both kinds of port; every line is a port an independent reading finds taken
+ok   03 a container of another project is named; a range of 10000 ports is checked whole, five lines at most, then the count of the rest
+ok   03 a single port: a bound socket is named, a container of another project that publishes the port is named, and a socket that has it only as its remote port is nothing
+ok   03 without lsof and ss the check says what it could not check
+ok   04 the backup is four files for this user only, and the manifest verifies with shasum (backup-manifest-check.txt)
+ok   04 the database moved on since the backup: a table it does not hold, and an account it does not hold
+ok   04 refused: a dump with one byte flipped, under the manifest of its backup
+ok   04 refused: a dump cut off, with no manifest
+ok   04 refused: a complete gzip file whose dump has no last line
+ok   04 refused: a dump with a USE statement, with no manifest
+ok   04 refused: a dump with broken SQL, under a manifest that matches it
+ok   04 refused: a dump with a stored procedure, with no manifest
+ok   04 refused: a dump of flow_rc2 with a view, with no manifest
+ok   04 refused: a dump of flow_rc2 with a trigger, with no manifest
+ok   04 refused: a file that is not a dump
+ok   04 a .part file is refused as not a backup
+ok   04 the dump of another database loads under --check, with a warning that names both databases
+ok   04 --check: manifest, structure, and a load into a temporary database that is removed; no container touched
+ok   04 a backup interrupted after its dump has no manifest: it is a backup of an earlier version, as far as restore is concerned
+ok   04 restored: 7 tables, 6 enforced foreign keys, the account made after the backup is gone, and the tables as they were are kept in flow_rc2_before_restore
+ok   04 a backup without a manifest (an earlier version, or interrupted) restores through the same structure and load checks
+ok   05 --check of the archive: root and key are a pair, and the root is the one this deployment has; web never stopped
+ok   05 four archives are refused before the volume is touched: not an archive, no LAN root, a key that is not the root's, and one that is not what its manifest says
+ok   05 restored the archive: the root is the same, the certificates as they were are kept as caddy.before-20261205-191302
+ok   06 upgrade --build: record backups/upgrade-20261205-191312.txt (images, IDs, commit), backup flow-20261205-191312 with manifest, 4 prev tags; containers on: sha256:2644642f73d0d412288cf72d03d957b799dd6bc2cd880973a6372e7cae82e7fb sha256:563f6e6ae23ae8b4782f3bc4a66766c81c787e4dfb2be1e575b652effb571953 sha256:d0af613f06e24fdb8c867a8317dd11a0c79c9a26ef857bd08a020a0077c3745d sha256:d8ecf4613c4be2c12f5e59d580258d2abe09ad418709e142bc49180934b6f8ed 
+ok   06 a second healthy upgrade forgets the kept images of the first (one version back is kept)
+ok   06 rollback: every service runs the recorded image ID again, and is healthy
+ok   06 a record whose image is gone is refused before anything is tagged, and says what to do
+ok   07 four images were pulled from the local registry by ./flow up, and the stack is healthy
+ok   07 a failed upgrade: the record is written, its path printed, the unhealthy service shown with its log, all without jq; rollback restores tag and images
+ok   07 a tag that moved under the same name: the old image was kept under a prev tag, and rollback runs it again
+ok   07 a good release: pulled, healthy, the rc1 images kept under one prev tag; the registry is stopped for the rollback
+ok   07 rollback needs no registry: the kept images are on this machine
+ok   07 back on the local images for the steps that follow
+ok   08 down -v on flow-rc2: 3 volumes and every container are gone (down-v-1.log)
+ok   08 database, then certificates: the account is back, and a client that trusted the old root trusts the site again
+ok   08 certificates first, on a volume that lost everything: the stack came up around the restored root, then the database; the account logs in
+ok   09 the statements of a start and of five requests are in app-statements.txt; the accounts of the server are in mysql-users.txt
+ok   10 six Linux layouts choose as intended (lan-fixtures.txt), and an explicit address is taken as given or refused with its reason
+ok   10 in an Ubuntu 24.04 container (a real Linux kernel and the ss of iproute2, on this computer's Docker): the port functions read ss and name the ports, the port of a connected socket included. Not a test on a Linux host
+ok   10 in an Ubuntu 24.04 container with lsof and ss: as root, its own sockets are named with their process, and a socket of another user is found by ss, because this container's root has no CAP_SYS_PTRACE and cannot read where the descriptors of another user's process point (the root of a host has it, which was not run); as a user who is not root, the sockets of others are found by ss and the line says so. Not a test on a Linux host
+ok   11 deploy/flow runs under /bin/bash 3.2
+ok   11 a missing gzip, tar or openssl is named with its package before anything changes; deploy/flow does not use jq
+ok   11 project flow-rc2 is up with images of its own prefix

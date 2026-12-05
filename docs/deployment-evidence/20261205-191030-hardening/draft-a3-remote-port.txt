@@ -1,0 +1,4 @@
+# A draft of this round (2026-12-05, 16:36), neither RC1 nor RC2 as delivered: ./flow check with SFU_UDP_MUX_PORT=52299 and no range, and one UDP socket whose remote port is 52299 and whose local port is another (a throwaway process, stopped by its own process id after). Nothing is bound on 52299. check starts nothing.
+warning: port 52299/udp (SFU_UDP_MUX_PORT) is in use by: node 47783. Stop it yourself, or change the port in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+rc=0

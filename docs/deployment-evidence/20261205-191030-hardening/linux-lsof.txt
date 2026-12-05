@@ -1,0 +1,13 @@
+uname: Linux 6.12.76-linuxkit   ss utility, iproute2-6.1.0    revision: 4.95.0
+=== root: lsof names the sockets of root
+--- root's capabilities here: CapEff 00000000a80425fb; CAP_SYS_PTRACE (bit 19): 0
+--- descriptors of the tester's process that root can read: 0 of 4; refused with Permission denied: 4
+--- the refusals, one: ls: cannot read symbolic link '/proc/PID/fd/0': Permission denied
+--- lsof -nP -Fpcn -iUDP: p497 cpython3 n*:52215 p498 cpython3 n172.17.0.6:52217->192.0.2.1:9 
+--- port_who 52215 udp: python3 497
+--- range_holders 52210 52220: 52212	a program lsof does not name for this user (sudo ss -anup names it);52215	python3 497;52217	python3 498;
+=== tester: lsof names the sockets of tester alone
+--- port_who 52212 udp: python3 502
+--- port_who 52215 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+--- port_who 52217 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+--- range_holders 52210 52220: 52212	python3 502;52215	a program lsof does not name for this user (sudo ss -anup names it);52217	a program lsof does not name for this user (sudo ss -anup names it);

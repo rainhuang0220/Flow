@@ -1,0 +1,45 @@
+The baseline files of this directory (2026-12-05)
+
+Each is output of the helper on one Mac, with the ports that other programs
+held at that hour. before-fix-* and after-fix-* belong to one run: RC1's
+helper (deploy/flow of a6e8389) first, then the helper of RC2 on the same
+state. draft-* show what a draft of this round did: neither RC1 nor RC2 as
+delivered behaves that way. docs/deployment.md says what each one shows.
+
+before-fix-a1-restore-cut-dump.txt
+    19:07, project flow-rc2. RC1's helper restoring a good dump of which the
+    first half of the bytes was kept.
+after-fix-a1-restore-cut-dump.txt
+    The same file on the same database with the helper of RC2, then the good
+    backup restored.
+before-fix-a2a3-rc1-check.txt
+    19:23. ./flow check of RC1's helper only; nothing was started. The range
+    50000-59999; the range 52231-52260 with a socket bound on 52236; the
+    single port 52299 with a socket that has it as its remote port only, then
+    with one bound on it; a container of another project on 52280/udp; four
+    networks written wrong.
+after-fix-a2a3-check.txt
+    The same five with the helper of RC2, run right after.
+before-fix-a4-linux-lan-address.txt
+    19:24. A fixture on this Mac, not a Linux host: RC1's ./flow init on three
+    layouts of a Linux computer.
+after-fix-a4-linux-lan-address.txt
+    RC2's ./flow init on six layouts, with the same fixture.
+draft-a2-range.txt
+    16:34. A draft of the range check: ports compared as text.
+draft-a2-connected.txt
+    16:34. A draft that did not name a socket bound and connected.
+draft-a3-remote-port.txt
+    16:36. A draft of the single-port check: a remote port matched.
+draft-a6-rollback-registry.txt
+    About 17:17. A draft of the rollback of a registry upgrade.
+draft-e-empty-volume.txt
+    17:28. A draft of the restore of the certificates on an empty volume.
+draft-a1-view-trigger-dump.txt
+    19:04 and 19:06. A dump with a view and one with a trigger, before and
+    after the last fix of RC2.
+
+The four baseline-*.sh files are the scripts that made the before-fix and
+after-fix files, kept as a record. They read the two helpers and their
+scratch directories under /tmp/flow-rc2-dev, which no longer exists: they are
+not part of deploy/test/hardening.sh and do not run as they are.

@@ -1,0 +1,31 @@
+before the fix: ./flow init of a6e8389 (RC1), its Linux branch, on three layouts of a Linux machine.
+Run on this Mac on 2026-12-05 with ipconfig out of the PATH and a hostname -I that answers as the layout does. A fixture, not a Linux host.
+That version takes the first address of hostname -I, whatever interface it is on, and warns of nothing.
+
+layout docker-first: docker0 (172.17.0.1) has an address before the network card eth0 (192.168.1.50); the default route is on eth0
+  hostname -I answers: 172.17.0.1 192.168.1.50
+    wrote .env (mode 600) with generated secrets.
+    FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.17.0.1. Change both if phones should use another address.
+    next: ./flow check && ./flow up --build
+    exit code: 0
+    FLOW_SITE_ADDRESS=172.17.0.1
+    SFU_NAT_IPS=172.17.0.1
+
+layout bridge-default: the default route is on docker0 (172.17.0.1); another network card eth1 has an address (10.1.2.3)
+  hostname -I answers: 172.17.0.1 10.1.2.3
+    wrote .env (mode 600) with generated secrets.
+    FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.17.0.1. Change both if phones should use another address.
+    next: ./flow check && ./flow up --build
+    exit code: 0
+    FLOW_SITE_ADDRESS=172.17.0.1
+    SFU_NAT_IPS=172.17.0.1
+
+layout only-virtual: only bridges have an address: docker0 (172.17.0.1) and br-1a2b3c4d5e6f (172.18.0.1); the default route is on docker0
+  hostname -I answers: 172.17.0.1 172.18.0.1
+    wrote .env (mode 600) with generated secrets.
+    FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.17.0.1. Change both if phones should use another address.
+    next: ./flow check && ./flow up --build
+    exit code: 0
+    FLOW_SITE_ADDRESS=172.17.0.1
+    SFU_NAT_IPS=172.17.0.1
+

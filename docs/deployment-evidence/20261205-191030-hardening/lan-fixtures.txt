@@ -1,0 +1,20 @@
+# ./flow init on layouts of a Linux machine, with a fake ip. Not a test on a Linux host.
+docker-first: docker0 is listed first; the default route is on the network card
+    FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 192.168.1.50 (the interface of the default route, eth0). Change both if phones should use another address: ./flow init ADDRESS takes it
+    written: FLOW_SITE_ADDRESS=192.168.1.50 SFU_NAT_IPS=192.168.1.50
+bridge-default: the default route is on docker0; another network card has an address
+    FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 10.1.2.3 (the first interface that is not a bridge or a tunnel, eth1 (the default route is on docker0)). Change both if phones should use another address: ./flow init ADDRESS takes it
+    written: FLOW_SITE_ADDRESS=10.1.2.3 SFU_NAT_IPS=10.1.2.3
+only-virtual: only bridges have an address: a warning
+    warning: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to 172.17.0.1, because the default route is on docker0, a virtual interface: devices on the network do not reach this computer there. Put the address of the network card in use there by hand: ./flow lan lists the addresses
+    written: FLOW_SITE_ADDRESS=172.17.0.1 SFU_NAT_IPS=172.17.0.1
+no-route: no default route, and docker0 only: a warning, not a silent choice
+    warning: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to 172.17.0.1, because only virtual interfaces have an address here (docker0). Put the address of the network card in use there by hand: ./flow lan lists the addresses
+    written: FLOW_SITE_ADDRESS=172.17.0.1 SFU_NAT_IPS=172.17.0.1
+vpn-route: the default route is on a VPN tunnel: the network card is chosen, with a reason
+    FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 192.168.1.50 (the first interface that is not a bridge or a tunnel, eth0 (the default route is on tun0)). Change both if phones should use another address: ./flow init ADDRESS takes it
+    written: FLOW_SITE_ADDRESS=192.168.1.50 SFU_NAT_IPS=192.168.1.50
+link-local: only a link-local address: nothing is chosen
+    Set FLOW_SITE_ADDRESS and SFU_NAT_IPS to the IPv4 address phones reach this computer on (./flow lan lists this computer's addresses).
+    written: FLOW_SITE_ADDRESS= SFU_NAT_IPS=
+explicit: ./flow init ADDRESS takes a valid address as given; one with a leading zero, one above 255 and one with a port are refused with the reason; a second init refuses

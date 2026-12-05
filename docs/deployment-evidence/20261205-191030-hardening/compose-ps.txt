@@ -1,0 +1,5 @@
+NAME                IMAGE                 COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+flow-rc2-mysql-1    flow-rc2/mysql:rc2    "docker-entrypoint.s…"   mysql     25 seconds ago   Up 24 seconds (healthy)   127.0.0.1:41317->3306/tcp
+flow-rc2-sfu-1      flow-rc2/sfu:rc2      "/flow-sfu"              sfu       25 seconds ago   Up 24 seconds (healthy)   0.0.0.0:52210-52220->52210-52220/udp, [::]:52210-52220->52210-52220/udp, 127.0.0.1:41301->7100/tcp
+flow-rc2-spring-1   flow-rc2/spring:rc2   "java -jar /app/app.…"   spring    25 seconds ago   Up 14 seconds (healthy)   127.0.0.1:41281->8080/tcp
+flow-rc2-web-1      flow-rc2/web:rc2      "sh -c 'export FLOW_…"   web       25 seconds ago   Up 8 seconds (healthy)    0.0.0.0:41080->80/tcp, [::]:41080->80/tcp, 0.0.0.0:41443->443/tcp, [::]:41443->443/tcp

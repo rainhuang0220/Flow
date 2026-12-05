@@ -1,0 +1,66 @@
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+the images before are recorded in backups/upgrade-20261205-191742.txt
+4 image(s) before the upgrade are kept under :prev-rc1-20261205-191742 until the next upgrade
+wrote backups/flow-20261205-191742.sql.gz (4.0K): database flow_rc2, 7 table(s), 6 foreign key(s)
+the archive: the LAN root certificate and its key, SHA-256 fingerprint 2A:10:9C:E2:37:1E:4A:97:08:DB:C3:3C:7E:9A:57:08:AC:3B:63:72:FA:5F:EF:87:FD:C3:D6:38:54:FC:1C:DF, expires Oct 13 11:10:52 2036 GMT
+wrote backups/flow-20261205-191742.caddy-data.tar.gz (4.0K)
+wrote backups/flow-20261205-191742.env, the configuration of this deployment
+wrote backups/flow-20261205-191742.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+restore: ./flow restore backups/flow-20261205-191742.sql.gz, then ./flow restore backups/flow-20261205-191742.caddy-data.tar.gz. With --check first, each only checks its file
+on another machine: copy backups/flow-20261205-191742.env to deploy/.env (chmod 600) before
+ Image localhost:5155/flow-rc2/spring:rc3 Pulling 
+ Image localhost:5155/flow-rc2/sfu:rc3 Pulling 
+ Image localhost:5155/flow-rc2/web:rc3 Pulling 
+ Image localhost:5155/flow-rc2/mysql:rc3 Pulling 
+ Image localhost:5155/flow-rc2/web:rc3 Pulled 
+ Image localhost:5155/flow-rc2/mysql:rc3 Pulled 
+ Image localhost:5155/flow-rc2/sfu:rc3 Pulled 
+ Image localhost:5155/flow-rc2/spring:rc3 Pulled 
+ Container flow-rc2-mysql-1 Recreate 
+ Container flow-rc2-sfu-1 Recreate 
+ Container flow-rc2-sfu-1 Recreated 
+ Container flow-rc2-mysql-1 Recreated 
+ Container flow-rc2-spring-1 Recreate 
+ Container flow-rc2-spring-1 Recreated 
+ Container flow-rc2-web-1 Recreate 
+ Container flow-rc2-web-1 Recreated 
+ Container flow-rc2-sfu-1 Starting 
+ Container flow-rc2-mysql-1 Starting 
+ Container flow-rc2-sfu-1 Started 
+ Container flow-rc2-mysql-1 Started 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Starting 
+ Container flow-rc2-spring-1 Started 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-web-1 Starting 
+ Container flow-rc2-web-1 Started 
+ Container flow-rc2-web-1 Waiting 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-web-1 Healthy 
+project: flow-rc2
+  flow-rc2-mysql-1 running healthy
+  flow-rc2-sfu-1 running healthy
+  flow-rc2-spring-1 running healthy
+  flow-rc2-web-1 running healthy
+flow-rc2-mysql-1: cpu 0.32%, memory 438MiB / 7.653GiB
+flow-rc2-sfu-1: cpu 0.00%, memory 2.98MiB / 7.653GiB
+flow-rc2-spring-1: cpu 0.10%, memory 221.2MiB / 7.653GiB
+flow-rc2-web-1: cpu 0.00%, memory 18.3MiB / 7.653GiB
+  edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+Images: 104 total, 34 in use, 65.33GB on disk, 42.89GB (65%) reclaimable
+Containers: 31 total, 20 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 190 total, 23 in use, 14.23GB on disk, 11.55GB (81%) reclaimable
+Build Cache: 440 total, 0 in use, 39.64GB on disk, 11.07GB reclaimable
+  disk of /System/Volumes/Data: 271Gi free of 926Gi
+not healthy, or a problem with this version: ./flow rollback backups/upgrade-20261205-191742.txt
+  that puts the images before the upgrade back; data stays. ./flow restore backups/flow-20261205-191742.sql.gz only when the old version cannot read the newer database
