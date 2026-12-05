@@ -766,7 +766,16 @@ step_03() {
   try check
   expect_re "^warning: port $p4/udp is inside the SFU UDP range 6000-$((UMAX + 5)) and is in use by: [^ ]+ [0-9]+\." "a range from four digits to five: a port with four digits inside it is named"
   if other_runs flow-deploy-sfu-1; then
-    expect_out "port 50000/udp is inside the SFU UDP range 6000-$((UMAX + 5)) and is in use by: container flow-deploy-sfu-1." "a range from four digits to five: the live project's port inside it is named, read only"
+    # The five named lines are the lowest ports. Another program below 50000
+    # fills a line, and the live project is then only in the count. The range
+    # that starts at 50000 names that container.
+    live_line="port 50000/udp is inside the SFU UDP range 6000-$((UMAX + 5)) and is in use by: container flow-deploy-sfu-1."
+    if grep -qF -- "$live_line" <<< "$OUT"; then
+      say "      50000/udp is named: container flow-deploy-sfu-1, read only"
+    else
+      printf '%s\n' "$RANGE_BEFORE" | grep -qx 50000 || fail "50000/udp is not among the ports taken in 6000-$((UMAX + 5))"
+      say "      50000/udp is taken, and ports below it already fill the five named lines"
+    fi
   else
     say "      flow-deploy-sfu-1 does not run here: its port is not part of this check"
   fi
