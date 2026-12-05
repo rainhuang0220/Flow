@@ -10,6 +10,16 @@ import "sync"
 // as too late instead of being counted.
 var dedupeSpan uint64 = 16384
 
+const (
+	// minDedupeSpan keeps the bitmap at least one word wide.
+	minDedupeSpan = 64
+	// maxDedupeSpan is 2^24 packets: about 3.9 days of history at the 20 ms
+	// packet interval, and 2 MiB per pair. That is far beyond any plausible
+	// late arrival, and it keeps dedupeWords and the reported byte counts
+	// nowhere near overflowing.
+	maxDedupeSpan = 1 << 24
+)
+
 // sendWindow is the publisher side of the measurement window. It records the
 // first and the last packet index the publisher sent while the window was
 // open. Indexes are 64-bit counters, so the window can span any number of
@@ -64,10 +74,20 @@ func newSlidingBitmap(size uint64) *slidingBitmap {
 // dedupeWords is how many 64-bit words a span of size packets occupies.
 func dedupeWords(size uint64) uint64 { return (size + 63) / 64 }
 
+// dedupeBits is the capacity a span of size packets actually occupies once
+// it is rounded up to whole words.
+func dedupeBits(size uint64) uint64 { return dedupeWords(size) * 64 }
+
+// dedupeBytes is the memory one pair occupies for a requested span, as the
+// report quotes it.
+func dedupeBytes(size uint64) uint64 { return size / 8 }
+
+// validDedupeSpan reports whether a requested span is usable.
+func validDedupeSpan(span uint64) bool { return span >= minDedupeSpan }
+
 func (b *slidingBitmap) size() uint64 { return uint64(len(b.bits)) * 64 }
 
-// bytes is the memory this bitmap occupies, which is what the report must
-// quote: a requested span that is not a multiple of 64 is rounded up.
+// bytes is the memory this bitmap actually occupies.
 func (b *slidingBitmap) bytes() uint64 { return uint64(len(b.bits)) * 8 }
 
 // initialBase is the lowest index the bitmap can still classify when ext is

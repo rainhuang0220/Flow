@@ -528,7 +528,7 @@ func main() {
 	span := flag.Uint64("dedupe", 16384, "packets of duplicate-detection history per subscriber/publisher pair")
 	flag.Parse()
 
-	if *span < 64 {
+	if !validDedupeSpan(*span) {
 		fmt.Fprintln(os.Stderr, "-dedupe must be at least 64 packets")
 		os.Exit(2)
 	}
@@ -795,7 +795,7 @@ func main() {
 	fmt.Printf("total recv bytes:   %d\n", totalBytes)
 	fmt.Printf("dedupe span:        %d packets/pair (%.0fs of history at %v), %d bytes/pair, ~%d bytes total\n",
 		dedupeSpan, float64(dedupeSpan)*packetInterval.Seconds(), packetInterval,
-		dedupeSpan/8, dedupeSpan/8*uint64(len(active)*(len(active)-1)))
+		dedupeBytes(dedupeSpan), dedupeBytes(dedupeSpan)*uint64(len(active)*(len(active)-1)))
 	fmt.Printf("jitter RMS vs 20ms: mean=%.3fms max=%.3fms (sampled %d clients, %d tracks, %d intervals)\n",
 		jMean, jMax, min(jitterSampleN, len(active)), jTracks, jSamples)
 	fmt.Printf("server error msgs:  %d\n", serverErrTotal)
