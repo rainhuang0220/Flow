@@ -5,10 +5,16 @@
 // server-initiated renegotiation offers and trickle ICE. Each client receives
 // every other client's track. Measurement starts only after a full
 // subscription mesh is established (every client got at least one packet from
-// every other client). The delivery rate counts a packet only when its RTP
-// sequence was sent inside the window, once. Packets still in flight from
-// before the window, and duplicates, are reported separately and are not the
-// success rate. Metrics: per-client / per-publisher packet counts, delivery rate,
+// every other client).
+//
+// A packet is identified by a measurement tag stamped into its synthetic
+// payload, not by its 16-bit RTP sequence number, which repeats every 65536
+// packets and cannot tell a long measurement apart from a duplicate. The
+// delivery rate counts a packet only when it was sent inside the window, and
+// only once. Packets still in flight from before the window, duplicates,
+// packets that arrive behind the duplicate-detection span, and packets whose
+// tag does not describe them are reported separately and are not the success
+// rate. Metrics: per-client / per-publisher packet counts, delivery rate,
 // receive-side jitter (RMS deviation from the 20 ms packet interval, sampled
 // on a few clients) and, in in-process mode, goroutine counts as a coarse
 // leak check.
@@ -134,22 +140,16 @@ type client struct {
 	serverErrs atomic.Int64
 
 	// measurement-window counters
-	sent      atomic.Int64
-	recv      atomic.Int64 // distinct in-window packets
-	recvBytes atomic.Int64
-	preWindow atomic.Int64 // arrived during the window but sent before it
-	dupes     atomic.Int64
+	sent       atomic.Int64
+	sendFailed atomic.Int64
+	recvBytes  atomic.Int64
 
-	sendMu      sync.Mutex
-	windowLo    uint16
-	windowHi    uint16
-	inWindowSet bool
+	window sendWindow
 
 	peers map[string]*client // publisher stream id -> client, set before the window
 
 	pubsMu sync.Mutex
-	pubs   map[string]int64               // publisher stream id -> distinct in-window packets
-	seen   map[string]map[uint16]struct{} // publisher -> sequences already counted
+	meters map[string]*pairMeter // publisher stream id -> per-pair counters
 
 	firstPktMu sync.Mutex
 	firstPkt   map[string]bool // publisher stream id -> >=1 packet ever received
@@ -199,8 +199,7 @@ func newClient(wsBase, room, name, secret string, idx int, measuring *atomic.Boo
 		measuring: measuring,
 		done:      make(chan struct{}),
 		stopPub:   make(chan struct{}),
-		pubs:      make(map[string]int64),
-		seen:      make(map[string]map[uint16]struct{}),
+		meters:    make(map[string]*pairMeter),
 		firstPkt:  make(map[string]bool),
 		joined:    make(chan struct{}),
 		jitter:    newJitterSampler(),
@@ -372,7 +371,7 @@ func (c *client) readLoop() {
 func (c *client) publishLoop() {
 	ticker := time.NewTicker(packetInterval)
 	defer ticker.Stop()
-	var seq uint16
+	var ext uint64
 	var ts uint32
 	for {
 		select {
@@ -382,25 +381,31 @@ func (c *client) publishLoop() {
 			return
 		case <-ticker.C:
 		}
+		payload := make([]byte, payloadBytes)
+		encodeTag(payload, uint32(c.idx), ext)
 		pkt := &rtp.Packet{
 			Header: rtp.Header{
 				Version:        2,
 				PayloadType:    0, // PCMU static PT; rewritten per binding anyway
-				SequenceNumber: seq,
+				SequenceNumber: uint16(ext),
 				Timestamp:      ts,
 				SSRC:           c.ssrc,
 			},
-			Payload: make([]byte, payloadBytes),
+			Payload: payload,
 		}
-		this := seq
-		seq++
+		this := ext
+		ext++
 		ts += payloadBytes
-		// Publish the sequence bound before WriteRTP. In-process forwarding can
-		// deliver the packet before WriteRTP returns; the receiver would otherwise
-		// see a sequence that is not in the window yet and drop it.
+		// Publish the index bound before WriteRTP. In-process forwarding can
+		// deliver the packet before WriteRTP returns; the receiver would
+		// otherwise see an index that is not in the window yet and drop it.
 		if c.armWindow(this) {
 			if err := c.track.WriteRTP(pkt); err == nil {
 				c.sent.Add(1)
+			} else {
+				// The index is already inside the window and is not in the
+				// denominator; the run can no longer be read as a rate.
+				c.sendFailed.Add(1)
 			}
 			continue
 		}
@@ -408,29 +413,40 @@ func (c *client) publishLoop() {
 	}
 }
 
-// armWindow includes seq in the measurement window when the window is open.
-// The sequence is visible to receivers before the packet is written.
-func (c *client) armWindow(seq uint16) bool {
+// armWindow includes ext in the measurement window when the window is open.
+// The index is visible to receivers before the packet is written.
+func (c *client) armWindow(ext uint64) bool {
 	if !c.measuring.Load() {
 		return false
 	}
-	c.sendMu.Lock()
-	defer c.sendMu.Unlock()
-	if !c.measuring.Load() {
-		return false
-	}
-	if !c.inWindowSet {
-		c.windowLo = seq
-		c.inWindowSet = true
-	}
-	c.windowHi = seq
+	c.window.arm(ext)
 	return true
 }
 
-func (c *client) seqAccepted(seq uint16) bool {
-	c.sendMu.Lock()
-	defer c.sendMu.Unlock()
-	return seqInWindow(c.inWindowSet, c.windowLo, c.windowHi, seq)
+// totals sums this subscriber's per-publisher meters.
+func (c *client) totals() (inWindow, preWindow, dupes, tooLate, corrupt, misattributed int64) {
+	c.pubsMu.Lock()
+	defer c.pubsMu.Unlock()
+	for _, m := range c.meters {
+		inWindow += m.inWindow
+		preWindow += m.preWindow
+		dupes += m.dupes
+		tooLate += m.tooLate
+		corrupt += m.corrupt
+		misattributed += m.misattributed
+	}
+	return
+}
+
+// deliveredFrom is the number of distinct in-window packets this subscriber
+// received from pub.
+func (c *client) deliveredFrom(pub string) int64 {
+	c.pubsMu.Lock()
+	defer c.pubsMu.Unlock()
+	if m := c.meters[pub]; m != nil {
+		return m.inWindow
+	}
+	return 0
 }
 
 // readTrack counts packets/bytes per publisher and feeds the jitter sampler.
@@ -448,24 +464,25 @@ func (c *client) readTrack(track *webrtc.TrackRemote) {
 		if !c.measuring.Load() {
 			continue
 		}
-		pubClient := c.peers[pub]
-		if pubClient == nil || !pubClient.seqAccepted(pkt.SequenceNumber) {
-			c.preWindow.Add(1)
-			continue
-		}
+		// Looked up per packet: resetWindow replaces the map, so a meter
+		// captured once would be orphaned and its counts lost.
 		c.pubsMu.Lock()
-		if c.seen[pub] == nil {
-			c.seen[pub] = make(map[uint16]struct{})
+		m := c.meters[pub]
+		if m == nil {
+			m = newPairMeter(dedupeSpan)
+			c.meters[pub] = m
 		}
-		if _, dup := c.seen[pub][pkt.SequenceNumber]; dup {
-			c.dupes.Add(1)
+		pubClient := c.peers[pub]
+		if pubClient == nil {
+			m.preWindow++
 			c.pubsMu.Unlock()
 			continue
 		}
-		c.seen[pub][pkt.SequenceNumber] = struct{}{}
-		c.pubs[pub]++
+		class := m.observe(&pubClient.window, uint32(pubClient.idx), pkt.SequenceNumber, pkt.Payload)
 		c.pubsMu.Unlock()
-		c.recv.Add(1)
+		if class != classInWindow {
+			continue
+		}
 		c.recvBytes.Add(int64(len(pkt.Payload)))
 		c.jitter.add(pub, time.Now())
 	}
@@ -473,18 +490,11 @@ func (c *client) readTrack(track *webrtc.TrackRemote) {
 
 func (c *client) resetWindow() {
 	c.sent.Store(0)
-	c.recv.Store(0)
+	c.sendFailed.Store(0)
 	c.recvBytes.Store(0)
-	c.preWindow.Store(0)
-	c.dupes.Store(0)
-	c.sendMu.Lock()
-	c.inWindowSet = false
-	c.windowLo = 0
-	c.windowHi = 0
-	c.sendMu.Unlock()
+	c.window.reset()
 	c.pubsMu.Lock()
-	c.pubs = make(map[string]int64)
-	c.seen = make(map[string]map[uint16]struct{})
+	c.meters = make(map[string]*pairMeter)
 	c.pubsMu.Unlock()
 	c.jitter.reset()
 }
@@ -521,7 +531,14 @@ func main() {
 	dur := flag.Float64("dur", 15, "measurement duration in seconds")
 	port := flag.String("port", "", "external SFU host:port (e.g. localhost:7100); empty = run an in-process SFU")
 	room := flag.String("room", "loadtest", "room id")
+	span := flag.Uint64("dedupe", 16384, "packets of duplicate-detection history per subscriber/publisher pair")
 	flag.Parse()
+
+	if !validDedupeSpan(*span) {
+		fmt.Fprintf(os.Stderr, "-dedupe must be between %d and %d packets\n", minDedupeSpan, maxDedupeSpan)
+		os.Exit(2)
+	}
+	dedupeSpan = *span
 
 	switch strings.ToLower(os.Getenv("SFU_LOG_LEVEL")) {
 	case "debug":
@@ -667,7 +684,7 @@ func main() {
 	measuring.Store(false)
 
 	// --- report ---
-	var totalSent, totalRecv, totalBytes, totalExpected int64
+	var totalSent, totalRecv, totalBytes, totalExpected, totalSendFailed int64
 	type row struct {
 		c        *client
 		expected int64
@@ -684,17 +701,20 @@ func main() {
 		c.firstPktMu.Unlock()
 		rows = append(rows, row{c, exp})
 		totalSent += c.sent.Load()
-		totalRecv += c.recv.Load()
+		totalSendFailed += c.sendFailed.Load()
 		totalBytes += c.recvBytes.Load()
 		totalExpected += exp
+		inWindow, _, _, _, _, _ := c.totals()
+		totalRecv += inWindow
 	}
 
 	fmt.Println("\n--- per-client ------------------------------------------------")
 	fmt.Printf("%-8s %8s %8s %9s %10s %12s\n", "client", "sent", "recv", "expected", "delivery%", "recv_bytes")
 	for _, r := range rows {
+		inWindow, _, _, _, _, _ := r.c.totals()
 		fmt.Printf("%-8s %8d %8d %9d %10s %12d\n",
-			r.c.name, r.c.sent.Load(), r.c.recv.Load(), r.expected,
-			formatDelivery(r.c.recv.Load(), r.expected), r.c.recvBytes.Load())
+			r.c.name, r.c.sent.Load(), inWindow, r.expected,
+			formatDelivery(inWindow, r.expected), r.c.recvBytes.Load())
 	}
 
 	fmt.Println("\n--- per-publisher ---------------------------------------------")
@@ -705,9 +725,7 @@ func main() {
 			if c == p {
 				continue
 			}
-			c.pubsMu.Lock()
-			delivered += c.pubs[p.id]
-			c.pubsMu.Unlock()
+			delivered += c.deliveredFrom(p.id)
 			c.firstPktMu.Lock()
 			if c.firstPkt[p.id] {
 				expected += p.sent.Load()
@@ -734,10 +752,14 @@ func main() {
 	}
 
 	delivery, deliveryBounded := deliveryRate(totalRecv, totalExpected)
-	var preWindow, dupes int64
+	var preWindow, dupes, tooLate, corrupt, misattributed int64
 	for _, c := range active {
-		preWindow += c.preWindow.Load()
-		dupes += c.dupes.Load()
+		_, pre, dup, late, bad, wrong := c.totals()
+		preWindow += pre
+		dupes += dup
+		tooLate += late
+		corrupt += bad
+		misattributed += wrong
 	}
 
 	var serverErrTotal int64
@@ -764,10 +786,14 @@ func main() {
 	fmt.Printf("measurement window: %.1fs\n", *dur)
 	fmt.Printf("subscription mesh:  %d/%d pairs (complete: %v)\n", established, totalPairs, meshComplete)
 	fmt.Printf("total sent:         %d\n", totalSent)
-	fmt.Printf("total recv:         %d (distinct RTP sequences sent inside the window)\n", totalRecv)
+	fmt.Printf("send failures:      %d (in-window writes that returned an error)\n", totalSendFailed)
+	fmt.Printf("total recv:         %d (distinct packets sent inside the window)\n", totalRecv)
 	fmt.Printf("total expected:     %d (= sum over pairs of publisher sent)\n", totalExpected)
 	fmt.Printf("excluded pre-window:%d\n", preWindow)
 	fmt.Printf("excluded duplicates:%d\n", dupes)
+	fmt.Printf("excluded too late:  %d\n", tooLate)
+	fmt.Printf("rejected corrupt:   %d\n", corrupt)
+	fmt.Printf("rejected wrong pub: %d\n", misattributed)
 	if deliveryBounded {
 		fmt.Printf("delivery rate:      %.2f%%\n", delivery)
 	} else {
@@ -775,6 +801,9 @@ func main() {
 			totalRecv, totalExpected, delivery)
 	}
 	fmt.Printf("total recv bytes:   %d\n", totalBytes)
+	fmt.Printf("dedupe span:        %d packets/pair requested, %d allocated (%.0fs of history at %v), %d bytes/pair, ~%d bytes total\n",
+		dedupeSpan, dedupeBits(dedupeSpan), float64(dedupeSpan)*packetInterval.Seconds(), packetInterval,
+		dedupeBytes(dedupeSpan), dedupeBytes(dedupeSpan)*uint64(len(active)*(len(active)-1)))
 	fmt.Printf("jitter RMS vs 20ms: mean=%.3fms max=%.3fms (sampled %d clients, %d tracks, %d intervals)\n",
 		jMean, jMax, min(jitterSampleN, len(active)), jTracks, jSamples)
 	fmt.Printf("server error msgs:  %d\n", serverErrTotal)
@@ -782,11 +811,16 @@ func main() {
 		fmt.Printf("goroutines:         baseline=%d steady=%d final=%d\n", gorBaseline, gorSteady, gorFinal)
 	}
 
-	pass := failed == 0 && meshComplete && deliveryBounded && delivery >= 99.0 && delivery <= 100.0
+	pass := failed == 0 && meshComplete && deliveryBounded && delivery >= 99.0 && delivery <= 100.0 &&
+		measurementIsTrustworthy(tooLate, corrupt, misattributed, totalSendFailed)
 	if pass {
 		fmt.Println("result:             PASS (in-window delivery >= 99% and <= 100%)")
 	} else {
-		fmt.Println("result:             FAIL (see counters above)")
+		if !measurementIsTrustworthy(tooLate, corrupt, misattributed, totalSendFailed) {
+			fmt.Println("result:             FAIL (the measurement is not trustworthy: a packet could not be classified, or an in-window write failed)")
+		} else {
+			fmt.Println("result:             FAIL (see counters above)")
+		}
 		os.Exit(1)
 	}
 }
