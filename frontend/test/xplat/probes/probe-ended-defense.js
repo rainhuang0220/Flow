@@ -1,16 +1,14 @@
-/* RC2 F1 regression: participant broadcasts must not end the meeting (isolated stack).
- * Trust contract (read-only verified against sfu source):
- *  - server room-close notification: closeRoomHTTP -> Router.BroadcastExcept("", "broadcast",
- *    {"type":"meeting-ended"}) -> peer.SendJSON -> envelope has NO `from`
- *  - participant broadcast: handleBroadcast -> envelope From = sender peerID (always non-empty),
- *    raw payload forwarded as-is (the casing bypass {"type":"meeting-ended","Type":"chat"}
- *    passes the Go whitelist today; the SFU-side normalization is Grok's primary fix)
- * Client defense: act on meeting-ended ONLY when `from` is absent.
- * Scenarios: forged casing bypass / plain forged / from-spoof must NOT tear down the victim
- * (server-rejected forgeries run first; the casing bypass last so a baseline teardown
- * cannot contaminate the rest). Real host end runs in a FRESH room: server-originated
- * notification (from absent) must still reach every client.
- * Evidence: evidence/ended-defense.json (+ rc2-baseline/ before the fix). */
+/* RC2 F1 regression: only a server meeting-ended tears the meeting down.
+ * The SFU relays a member broadcast only after re-encoding an allowlist, so a
+ * participant cannot send meeting-ended. The control plane close is one
+ * broadcast with no from and data exactly {type:meeting-ended, source:sfu}.
+ * The page takes the leave path only when all three hold. A missing source,
+ * an extra field, or a peer from is not a meeting end, including when the
+ * page is handed the object directly (a later relay bug must not revive it).
+ * WebSocket forgeries run first. Direct injections follow, in the same room.
+ * The real host end uses a fresh room and must still carry source sfu.
+ * Evidence: evidence/ended-defense.json. The pre-fix baseline stays in
+ * evidence/rc2-baseline/ended-defense.json. */
 const path = require("path");
 const fs = require("fs");
 const X = path.resolve(__dirname, "..");
@@ -64,12 +62,17 @@ async function main() {
     await a.evaluate(() => {
       const s = window.__sfu; const orig = s.onMessage;
       window.__endedFrom = "none";
-      s.onMessage = (from, data) => { if (data?.type === "meeting-ended") window.__endedFrom = from === undefined || from === null || from === "" ? "absent" : String(from); return orig(from, data); };
+      s.onMessage = (from, data) => {
+        if (data?.type === "meeting-ended") {
+          window.__endedFrom = from === undefined || from === null || from === "" ? "absent" : String(from);
+          window.__endedSource = data.source === undefined ? "absent" : String(data.source);
+          window.__endedKeys = Object.keys(data).sort().join(",");
+        }
+        return orig(from, data);
+      };
     });
 
-    // --- forged broadcasts from an ordinary participant must not tear down the victim ---
-    // Order: server-rejected forgeries first; the casing bypass (which the Go whitelist
-    // lets through today) last, so a baseline teardown cannot contaminate the others.
+    // WebSocket forgeries are rejected by the SFU and never reach the page.
     const forgeries = [
       ["plain-forged", { type: "broadcast", data: { type: "meeting-ended" } }],
       ["from-spoof", { type: "broadcast", from: "", data: { type: "meeting-ended" } }],
@@ -81,6 +84,21 @@ async function main() {
       const s = await victimState(a);
       report[name] = s;
       check(`forged-${name}-ignored`, stillInMeeting(s), JSON.stringify(s));
+    }
+
+    // Direct deliveries the server does not forward. from empty is not enough.
+    const injections = [
+      ["no-source", "", { type: "meeting-ended" }],
+      ["wrong-source", "", { type: "meeting-ended", source: "member" }],
+      ["extra-field", "", { type: "meeting-ended", source: "sfu", text: "x" }],
+      ["from-and-source", "peer-x", { type: "meeting-ended", source: "sfu" }]
+    ];
+    for (const [name, from, data] of injections) {
+      await a.evaluate((payload) => window.__sfu.onMessage(payload.from, payload.data), { from, data });
+      await sleep(400);
+      const s = await victimState(a);
+      report[name] = s;
+      check(`inject-${name}-ignored`, stillInMeeting(s), JSON.stringify(s));
     }
 
     // --- real host end: fresh room (the forgery room may be torn down on unfixed code) ---
@@ -97,18 +115,25 @@ async function main() {
     await c.evaluate(() => {
       const s = window.__sfu; const orig = s.onMessage;
       window.__endedFrom = "none";
-      s.onMessage = (from, data) => { if (data?.type === "meeting-ended") window.__endedFrom = from === undefined || from === null || from === "" ? "absent" : String(from); return orig(from, data); };
+      s.onMessage = (from, data) => {
+        if (data?.type === "meeting-ended") {
+          window.__endedFrom = from === undefined || from === null || from === "" ? "absent" : String(from);
+          window.__endedSource = data.source === undefined ? "absent" : String(data.source);
+          window.__endedKeys = Object.keys(data).sort().join(",");
+        }
+        return orig(from, data);
+      };
     });
     const endResp = await fetch(BACKEND + "/api/meeting/end/" + roomId2, { method: "POST", headers: { Authorization: "Bearer " + host2.token } });
     const endJson = await endResp.json().catch(() => ({}));
     await d.waitForFunction(() => location.pathname === "/" || document.body.innerText.includes("会议已结束"), null, { timeout: 15000 });
     await c.waitForFunction(() => location.pathname === "/" || document.body.innerText.includes("会议已结束"), null, { timeout: 15000 });
     await sleep(500);
-    const endedFrom = await c.evaluate(() => window.__endedFrom);
+    const ended = await c.evaluate(() => ({ from: window.__endedFrom, source: window.__endedSource, keys: window.__endedKeys }));
     const dAfter = await victimState(d);
-    report.realEnd = { endCode: endJson.code, endedFrom, dAfter };
+    report.realEnd = { endCode: endJson.code, ended, dAfter };
     check("real-end-code", endJson.code === 200, `code=${endJson.code}`);
-    check("real-end-server-origin", endedFrom === "absent", `from=${endedFrom}`);
+    check("real-end-server-origin", ended.from === "absent" && ended.source === "sfu" && ended.keys === "source,type", JSON.stringify(ended));
     check("real-end-guest-left", dAfter.path === "/" || !dAfter.wsOpen, JSON.stringify(dAfter));
 
     const allOk = Object.values(results).every(Boolean);

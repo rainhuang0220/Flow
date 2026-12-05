@@ -145,11 +145,10 @@
 - **修复**：见 D14（`sfu-client.retryMic()`：有 sender 走 replaceTrack 零协商，无 sender 才 publish 一次；旧轨 stop+移除；失败释放新轨）。
 - **回归门禁**：gate/mic-retry **10/10**（拒绝入会重试 + 两轮设备丢失：senders=1、旧轨 ended、offers 1→1、对端音频字节持续增长）。基线归档 `evidence/rc2-baseline/mic-retry.json`。
 
-### 3.9 伪造 meeting-ended 拆会（RC2 F1 客户端面）— 客户端防御已落 `17b4d0f`
-- **根因**：页面 `onMessage` 不区分通知来源。SFU `allowedBroadcast` 用 Go `encoding/json`（大小写不敏感 + 后键覆盖）→ `{"type":"meeting-ended","Type":"chat"}` 过白名单（读 "chat"），浏览器读 `data.type="meeting-ended"` → 受害者拆会。
-- **实证（基线）**：casing-bypass 拆掉受害者（path=/、endedToast=true）；plain-forged / from-spoof 被白名单拒绝（只回发送者 error，受害者无感）；真实主持人结束的信封 **from 缺失**（`peer.SendJSON` 无 From），REST end 200、全员退出。
-- **修复（客户端防御）**：见 D15——`meeting-ended` 带 from 一律忽略。gate/ended-defense **6/6**（三种伪造 + 真实结束 from=absent 契约，独立房间防级联污染）。
-- **未解决（服务端主修，已走协作契约反馈）**：SFU 广播**载荷归一化**（按解析结果重 marshal 或拒绝重复/变体键）。在服务端修复落地前，客户端防御是 casing-bypass 的唯一屏障；**其他消费同一广播的未来客户端仍会暴露**。SFU 仍是主要权限边界，本分支未改 `sfu/**`。
+### 3.9 伪造 meeting-ended 拆会（RC2 F1）— 服务端 `ba63da7`，客户端补上 `source`
+- **根因**：页面原先只看 `data.type`。Go `encoding/json` 大小写不敏感，`{"type":"meeting-ended","Type":"chat"}` 能过旧白名单，浏览器读到 `meeting-ended` 后拆会。基线在 `evidence/rc2-baseline/ended-defense.json`。
+- **服务端**：成员广播按白名单重新编码。重复键和仅大小写不同的键被拒绝。`meeting-ended` 不在成员白名单里。关房广播没有 `from`，`data` 是 `{"type":"meeting-ended","source":"sfu"}`。
+- **客户端**：`17b4d0f` 在 `from` 非空时忽略。集成后又要求 `source` 恰好是 `sfu` 且没有其他字段。门禁是 `gate/ended-defense`。
 
 ---
 

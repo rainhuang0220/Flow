@@ -88,10 +88,10 @@
 - **理由**：旧实现 `initLocalStream + publish` 会覆盖 localStream 不停旧轨（采集泄漏），且 publish 的 `senders.some(s=>s.track===track)` 去重对新轨失效 → 第二个 audio m-line + 重复 offer。基线实证：重试后 2 sender/2 transceiver、旧轨 live、offers 1→2。修复后 1 sender、旧轨 ended、offers 1→1、对端音频字节持续增长。
 - **落点**：与 `switchMic`（设备选择）同一 replaceTrack 模型；回归门禁 gate/mic-retry（拒绝入会重试 + 两轮设备丢失重试）。
 
-## D15. 终止通知信任边界：from 缺失才是服务端（RC2 F1，客户端防御）
-- **决策**：页面 `onMessage` 的 `meeting-ended` 分支 **先判 `if (from) return`**：带 from 的一律视为参会者伪造，不驱动拆会。真实主持人结束（REST → SFU 关房广播）不受影响。
-- **理由（源码 + 实证双重确认）**：SFU `closeRoomHTTP → Router.BroadcastExcept → peer.SendJSON` 的信封 **不含 from**（`json:"from,omitempty"`）；`handleBroadcast` 对参会者广播 **强制覆写 `From=p.ID`**（非空），参会者无法伪造 from 缺失。Go `encoding/json` 大小写不敏感 + 后键覆盖 → `{"type":"meeting-ended","Type":"chat"}` 能过 `allowedBroadcast` 白名单而浏览器读到 `data.type="meeting-ended"`——基线探针实证该 casing-bypass 拆掉了受害者会议。plain/from-spoof 伪造被白名单拒绝（只回发送者 error）。
-- **落点**：**SFU 仍是主要权限边界**；载荷归一化（按解析结果重marshal 或拒绝重复/变体键）是服务端主修，已走协作契约反馈 Grok，本分支未改 `sfu/**`。回归门禁 gate/ended-defense（三种伪造 + 真实结束 from=absent 契约断言，独立房间防级联污染）。
+## D15. 终止通知信任边界：from 为空且 source 为 sfu（RC2 F1）
+- **决策**：拆会只在三件同时成立时发生：`from` 缺失或为空，`data.type` 恰好是 `meeting-ended`，`data.source` 恰好是 `sfu`，且 `data` 没有其他字段。缺 `source`、多一个字段、或带 peer id，都不拆会。
+- **理由**：`17b4d0f` 只看 `from`。服务端 `ba63da7` 不再转发成员的 `meeting-ended`，关房广播是 `{"type":"meeting-ended","source":"sfu"}` 且信封没有 `from`。只看 `from` 时，一条没有 `from` 也没有 `source` 的消息仍会拆会。基线探针见 `evidence/rc2-baseline/ended-defense.json`。
+- **落点**：`MeetingPage.vue` 的 `isServerMeetingEnded`。门禁 `gate/ended-defense` 覆盖三种 WebSocket 伪造、四条直接注入，以及真实结束时 `from` 缺失、`source` 为 `sfu`、键只有 `source,type`。
 
 ---
 

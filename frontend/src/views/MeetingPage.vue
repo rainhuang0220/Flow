@@ -656,6 +656,15 @@ async function joinAndConnect(password) {
   }
 }
 
+// 服务端关房是唯一的拆会广播：没有 from，data 只有 type 与 source=sfu。
+// 缺 source、多字段、或带 peer id，都当普通消息留下。
+function isServerMeetingEnded(from, data) {
+  if (from) return false
+  if (!data || typeof data !== 'object') return false
+  if (data.type !== 'meeting-ended' || data.source !== 'sfu') return false
+  return Object.keys(data).length === 2
+}
+
 async function initSFUClient() {
   sfuClient = new SFUClient({
     roomId: roomId.value,
@@ -773,11 +782,7 @@ async function initSFUClient() {
           annoEnabled.value = false // 共享结束，批注随之退出
         }
       } else if (data.type === 'meeting-ended') {
-        // 信任边界：服务端关房通知不带 from（peer.SendJSON 只填 Type/Data）；
-        // 参会者 broadcast 一律被 handleBroadcast 覆写 From=发送者 peerID。
-        // 带 from 的「meeting-ended」是伪造（如大小写绕过白名单），不得驱动拆会。
-        // SFU 侧载荷归一化是服务端主修（协作契约已反馈），此处为客户端防御。
-        if (from) return
+        if (!isServerMeetingEnded(from, data)) return
         // 主持人结束了会议：先停掉重连，再拆连接。否则服务端关插座会触发重连。
         sfuClient?.suppressReconnect()
         toast.info('主持人已结束会议')
