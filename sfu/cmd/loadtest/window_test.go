@@ -114,6 +114,45 @@ func TestSlidingBitmapIsBounded(t *testing.T) {
 	}
 }
 
+// TestSlidingBitmapKeepsRecentHistory pins the shift arithmetic: the bitmap
+// must keep exactly the last span indexes, whether it advances one index at a
+// time or jumps by a whole-word plus partial-bit shift.
+func TestSlidingBitmapKeepsRecentHistory(t *testing.T) {
+	b := newSlidingBitmap(256)
+	for i := uint64(0); i < 300; i++ {
+		if seen, late := b.mark(i); seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v, want a new index", i, seen, late)
+		}
+	}
+	for i := uint64(44); i <= 299; i++ {
+		if seen, late := b.mark(i); !seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v, want a duplicate", i, seen, late)
+		}
+	}
+	if _, late := b.mark(43); !late {
+		t.Error("mark(43) should have fallen behind the span")
+	}
+
+	j := newSlidingBitmap(256)
+	for i := uint64(0); i < 256; i++ {
+		if seen, late := j.mark(i); seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v, want a new index", i, seen, late)
+		}
+	}
+	// Drops 245 indexes: 3 whole words plus 53 bits.
+	if seen, late := j.mark(500); seen || late {
+		t.Fatalf("mark(500) = seen %v late %v, want a new index", seen, late)
+	}
+	for i := uint64(245); i <= 255; i++ {
+		if seen, late := j.mark(i); !seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v, want a duplicate", i, seen, late)
+		}
+	}
+	if _, late := j.mark(244); !late {
+		t.Error("mark(244) should have fallen behind the span")
+	}
+}
+
 // A packet behind the span cannot be told from a duplicate, so it is counted
 // as too late rather than guessed at.
 func TestPacketsBehindTheSpanAreNotCounted(t *testing.T) {
