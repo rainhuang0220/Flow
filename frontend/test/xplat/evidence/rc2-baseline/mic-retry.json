@@ -1,0 +1,73 @@
+{
+  "at": "2026-12-05T06:48:47.582Z",
+  "results": {
+    "denied-retry-single-audio": true,
+    "denied-retry-published": true,
+    "loss-retry1-single-audio": false,
+    "loss-retry1-old-stopped": false,
+    "loss-retry1-no-renegotiation": false,
+    "loss-retry1-audio-continues": true,
+    "loss-retry2-single-audio": false,
+    "loss-retry2-old-stopped": false,
+    "loss-retry2-no-renegotiation": false,
+    "loss-retry2-audio-continues": true
+  },
+  "report": {
+    "room": "544470540",
+    "afterFirst": {
+      "audioSenders": 1,
+      "audioTransceivers": 1,
+      "localTrack": "live",
+      "offers": 1,
+      "pc": "connected",
+      "banner": null
+    },
+    "round1": {
+      "before": {
+        "audioSenders": 1,
+        "audioTransceivers": 1,
+        "localTrack": "live",
+        "offers": 1,
+        "pc": "connected",
+        "banner": null
+      },
+      "after": {
+        "audioSenders": 2,
+        "audioTransceivers": 2,
+        "localTrack": "live",
+        "offers": 2,
+        "pc": "connected",
+        "banner": null
+      },
+      "oldState": "live",
+      "audioIn": [
+        4212,
+        12323
+      ]
+    },
+    "round2": {
+      "before": {
+        "audioSenders": 2,
+        "audioTransceivers": 2,
+        "localTrack": "live",
+        "offers": 2,
+        "pc": "connected",
+        "banner": null
+      },
+      "after": {
+        "audioSenders": 3,
+        "audioTransceivers": 3,
+        "localTrack": "live",
+        "offers": 3,
+        "pc": "connected",
+        "banner": null
+      },
+      "oldState": "live",
+      "audioIn": [
+        12323,
+        24525
+      ]
+    },
+    "ok": false
+  }
+}

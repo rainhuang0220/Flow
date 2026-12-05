@@ -17,7 +17,10 @@
     "probe:share": "node probes/probe-share-audio.js",
     "probe:share-stop": "node probes/probe-share-stop.js",
     "probe:autoplay": "node probes/probe-autoplay-block.js",
-    "probe:device": "node probes/probe-device.js"
+    "probe:device": "node probes/probe-device.js",
+    "probe:share-lifecycle": "node probes/probe-share-lifecycle.js",
+    "probe:mic-retry": "node probes/probe-mic-retry.js",
+    "probe:ended-defense": "node probes/probe-ended-defense.js"
   },
   "keywords": [],
   "type": "commonjs",

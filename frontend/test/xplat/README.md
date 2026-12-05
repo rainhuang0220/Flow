@@ -58,7 +58,7 @@ SFU 与 Spring 必须共享密钥：`startStack` 从 `.env.local` 取 `SFU_ADMIS
 
 ```bash
 npm test            # 跨浏览器×跨尺寸布局矩阵(8) + 双引擎媒体门禁(2)
-npm run test:full   # 追加 10 项 Chromium 专项门禁（共 20 格）
+npm run test:full   # 追加 13 项 Chromium 专项门禁（共 23 格）
 npm run media       # 仅 Chromium 媒体门禁
 npm run media:webkit# 仅 WebKit 媒体门禁
 npm run probe:touch # 单项专项（其余见 package.json scripts）
@@ -84,6 +84,9 @@ watchdog，挂死不会拖垮矩阵。退出码 0 = 全过。
 - `verify-media.js` — Chromium 媒体门禁（含可听输出断言）。
 - `verify-matrix.js` — 矩阵编排器，逐格 spawn、收集证据、打印结果表。
 - `probes/probe-*.js` — 专项门禁（多数 Chromium 专用：CDP 触控 / 安装提示 / 自动播放绕过）。
+- RC2 回归：`probe-share-lifecycle.js`（共享生命周期：原生 ended / 重复停止 / 快速启停 / 启动失败释放）、
+  `probe-mic-retry.js`（麦克风重试单发送轨）、`probe-ended-defense.js`（终止通知信任边界）。
+  修复前基线证据在 `evidence/rc2-baseline/`。
 - `evidence/*.json` — 文本证据（入库）；`matrix.json` 为汇总。截图等二进制已 gitignore。
 
 ## 音频采集 shim（为何需要）

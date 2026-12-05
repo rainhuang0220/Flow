@@ -4,7 +4,8 @@
  * 默认：布局矩阵 {chromium, webkit} × {desktop 1280×900, mobile 390×844,
  *       tablet 820×1180, landscape 844×390} + 双引擎媒体门禁（真 WebRTC/SFU）。
  * --full：追加 Chromium 专项门禁（触控批注 / 诊断 / PWA / 离开 / 重连 /
- *       共享音频 / 共享停止定格 / 自动播放拦截 / 设备切换）。
+ *       共享音频 / 共享停止定格 / 自动播放拦截 / 设备切换 /
+ *       RC2：共享生命周期 / 麦克风重试单轨 / 终止通知信任边界）。
  *
  * 栈只起一次，各 probe 复用 :7200/:3100（隔离 backend :8180 需已启动，见 start-backend.sh）。
  * 证据：evidence/matrix.json（逐格 pass/exit/token/耗时/输出尾）。exit 0 = 全过。
@@ -59,6 +60,9 @@ const FULL_CELLS = [
   ["share-stop", "probes/probe-share-stop.js", "SHARE_STOP_PASS", "1280x900"],
   ["autoplay-block", "probes/probe-autoplay-block.js", "AUTOPLAY_BLOCK_PASS", "1280x900"],
   ["device", "probes/probe-device.js", "DEVICE_PASS", "1280x900"],
+  ["share-lifecycle", "probes/probe-share-lifecycle.js", "SHARE_LIFECYCLE_PASS", "1280x900"],
+  ["mic-retry", "probes/probe-mic-retry.js", "MIC_RETRY_PASS", "1280x900"],
+  ["ended-defense", "probes/probe-ended-defense.js", "ENDED_DEFENSE_PASS", "1280x900"],
 ].map(([name, script, token, size]) => ({ name: `gate/${name}`, engine: "chromium", size, kind: "gate", script, args: [], token }));
 
 async function stackUp() {
@@ -94,7 +98,7 @@ async function main() {
   let cleanup = () => {};
   if (await stackUp()) log("reusing running SFU+vite"); else ({ cleanup } = await startStack());
   const cells = [...layoutCells(), ...MEDIA_CELLS, ...(full ? FULL_CELLS : [])];
-  const budget = (full ? 900 : 420) * 1000;
+  const budget = (full ? 1200 : 420) * 1000;
   const watchdog = setTimeout(() => { console.error("[matrix] WATCHDOG", budget / 1000 + "s"); cleanup(); process.exit(2); }, budget); watchdog.unref?.();
   const results = [];
   try {
