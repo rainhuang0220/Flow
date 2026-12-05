@@ -33,6 +33,10 @@ Frontend/node_modules
 deploy/.env.acceptance
 deploy/.env.acceptance.saved
 deploy/.env.acceptance.local
+deploy/.env.joint
+deploy/.env.joint.saved
+/deploy-joint-scratch/
+/deploy-rc2-scratch/
 
 # Logs
 *.log

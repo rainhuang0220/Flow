@@ -8,8 +8,9 @@
  *   cd deploy && ./flow up && ./flow ca && node test/e2e-https.js
  *
  * The default env file is deploy/.env, the live deployment. An acceptance or
- * candidate run sets FLOW_ENV_FILE=.env.acceptance so this call does not
- * write accounts into the live database or talk to project flow-deploy.
+ * candidate run sets FLOW_ENV_FILE so this call does not write accounts into
+ * the live database or talk to project flow-deploy. FLOW_ROOT_CRT is that
+ * run's exported root when it is not deploy/flow-root.crt.
  *
  * Needs frontend/test/e2e/node_modules (cd frontend/test/e2e && npm ci) for
  * puppeteer-core, Google Chrome, openssl and docker. Evidence goes to
@@ -92,7 +93,9 @@ function servedLeafSpki() {
   if (chain.length < 2) throw new Error("the edge served " + chain.length + " certificate(s); Caddy's CA serves a leaf and its intermediate");
   // The leaf is issued by Caddy's intermediate: the root verifies it only with
   // that intermediate passed as untrusted.
-  const root = path.join(deploy, "flow-root.crt");
+  const root = process.env.FLOW_ROOT_CRT
+    ? path.resolve(process.env.FLOW_ROOT_CRT)
+    : path.join(deploy, "flow-root.crt");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flow-chain-"));
   try {
     const leafFile = path.join(dir, "leaf.pem");
