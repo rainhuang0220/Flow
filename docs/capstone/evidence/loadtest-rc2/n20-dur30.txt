@@ -1,0 +1,85 @@
+=== SFU load test ===
+mode=in-process SFU ws://127.0.0.1:50132 room=loadtest n=20 dur=30.0s
+[setup] 20/20 clients joined in 533ms (failed: 0)
+[connect] 20/20 PeerConnections connected
+[mesh] 380/380 subscriber-publisher pairs established (complete: true)
+[measure] window open, running 30.0s...
+
+--- per-client ------------------------------------------------
+client       sent     recv  expected  delivery%   recv_bytes
+lt-000       1500    28500     28500    100.00%      4560000
+lt-001       1500    28500     28500    100.00%      4560000
+lt-002       1500    28500     28500    100.00%      4560000
+lt-003       1500    28500     28500    100.00%      4560000
+lt-004       1500    28500     28500    100.00%      4560000
+lt-005       1500    28500     28500    100.00%      4560000
+lt-006       1500    28500     28500    100.00%      4560000
+lt-007       1500    28500     28500    100.00%      4560000
+lt-008       1500    28500     28500    100.00%      4560000
+lt-009       1500    28500     28500    100.00%      4560000
+lt-010       1500    28500     28500    100.00%      4560000
+lt-011       1500    28500     28500    100.00%      4560000
+lt-012       1500    28500     28500    100.00%      4560000
+lt-013       1500    28500     28500    100.00%      4560000
+lt-014       1500    28500     28500    100.00%      4560000
+lt-015       1500    28500     28500    100.00%      4560000
+lt-016       1500    28500     28500    100.00%      4560000
+lt-017       1500    28500     28500    100.00%      4560000
+lt-018       1500    28500     28500    100.00%      4560000
+lt-019       1500    28500     28500    100.00%      4560000
+
+--- per-publisher ---------------------------------------------
+publisher                  sent  delivered  expected  delivery%
+lt-000(peer-b2ce3201)      1500      28500     28500    100.00%
+lt-001(peer-52feafa7)      1500      28500     28500    100.00%
+lt-002(peer-29eea36b)      1500      28500     28500    100.00%
+lt-003(peer-07ef89f5)      1500      28500     28500    100.00%
+lt-004(peer-2a16d626)      1500      28500     28500    100.00%
+lt-005(peer-6ef18828)      1500      28500     28500    100.00%
+lt-006(peer-11a43869)      1500      28500     28500    100.00%
+lt-007(peer-ae631fc0)      1500      28500     28500    100.00%
+lt-008(peer-c692c6b9)      1500      28500     28500    100.00%
+lt-009(peer-dc20b9eb)      1500      28500     28500    100.00%
+lt-010(peer-9c487fdb)      1500      28500     28500    100.00%
+lt-011(peer-7bd34546)      1500      28500     28500    100.00%
+lt-012(peer-f3758f2f)      1500      28500     28500    100.00%
+lt-013(peer-1049bd67)      1500      28500     28500    100.00%
+lt-014(peer-e1c1972a)      1500      28500     28500    100.00%
+lt-015(peer-630aec44)      1500      28500     28500    100.00%
+lt-016(peer-ce5ce64c)      1500      28500     28500    100.00%
+lt-017(peer-5305cf2a)      1500      28500     28500    100.00%
+lt-018(peer-a1d1b6a3)      1500      28500     28500    100.00%
+lt-019(peer-85961c25)      1500      28500     28500    100.00%
+[2026-12-06 01:19:30.410] [WARN] Peer peer-6ef18828: failed to send renegotiation offer: peer is closed
+[2026-12-06 01:19:30.412] [ERROR] Peer peer-630aec44: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 01:19:30.412] [ERROR] Peer peer-ce5ce64c: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 01:19:30.412] [ERROR] Peer peer-a1d1b6a3: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 01:19:30.412] [ERROR] Peer peer-85961c25: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 01:19:30.413] [ERROR] Peer peer-9c487fdb: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 01:19:30.413] [ERROR] Peer peer-ae631fc0: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 01:19:30.413] [ERROR] Peer peer-11a43869: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 01:19:30.413] [ERROR] Peer peer-f3758f2f: ProcessAnswer failed: InvalidStateError: connection closed
+
+================= summary =================
+mode:               in-process SFU ws://127.0.0.1:50132
+clients:            target=20 joined=20 active=20 failed=0
+room:               loadtest
+measurement window: 30.0s
+subscription mesh:  380/380 pairs (complete: true)
+total sent:         30000
+send failures:      0 (in-window writes that returned an error)
+total recv:         570000 (distinct packets sent inside the window)
+total expected:     570000 (= sum over pairs of publisher sent)
+excluded pre-window:19
+excluded duplicates:0
+excluded too late:  0
+rejected corrupt:   0
+rejected wrong pub: 0
+delivery rate:      100.00%
+total recv bytes:   91200000
+dedupe span:        16384 packets/pair requested, 16384 allocated (328s of history at 20ms), 2048 bytes/pair, ~778240 bytes total
+jitter RMS vs 20ms: mean=0.946ms max=1.270ms (sampled 3 clients, 57 tracks, 85443 intervals)
+server error msgs:  0
+goroutines:         baseline=1 steady=2005 final=2
+result:             PASS (in-window delivery >= 99% and <= 100%)
+EXIT:0

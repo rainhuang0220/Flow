@@ -1,0 +1,60 @@
+=== SFU load test ===
+mode=in-process SFU ws://127.0.0.1:50047 room=loadtest n=12 dur=30.0s
+[setup] 12/12 clients joined in 318ms (failed: 0)
+[connect] 12/12 PeerConnections connected
+[mesh] 132/132 subscriber-publisher pairs established (complete: true)
+[measure] window open, running 30.0s...
+
+--- per-client ------------------------------------------------
+client       sent     recv  expected  delivery%   recv_bytes
+lt-000       1500    16500     16500    100.00%      2640000
+lt-001       1500    16500     16500    100.00%      2640000
+lt-002       1500    16500     16500    100.00%      2640000
+lt-003       1500    16500     16500    100.00%      2640000
+lt-004       1500    16500     16500    100.00%      2640000
+lt-005       1500    16500     16500    100.00%      2640000
+lt-006       1500    16500     16500    100.00%      2640000
+lt-007       1500    16500     16500    100.00%      2640000
+lt-008       1500    16500     16500    100.00%      2640000
+lt-009       1500    16500     16500    100.00%      2640000
+lt-010       1500    16500     16500    100.00%      2640000
+lt-011       1500    16500     16500    100.00%      2640000
+
+--- per-publisher ---------------------------------------------
+publisher                  sent  delivered  expected  delivery%
+lt-000(peer-4037e77b)      1500      16500     16500    100.00%
+lt-001(peer-0a392cad)      1500      16500     16500    100.00%
+lt-002(peer-e5a2bb7a)      1500      16500     16500    100.00%
+lt-003(peer-c2a67cf3)      1500      16500     16500    100.00%
+lt-004(peer-8362beb9)      1500      16500     16500    100.00%
+lt-005(peer-da128b31)      1500      16500     16500    100.00%
+lt-006(peer-3a059ce1)      1500      16500     16500    100.00%
+lt-007(peer-89111ad0)      1500      16500     16500    100.00%
+lt-008(peer-ad1a9336)      1500      16500     16500    100.00%
+lt-009(peer-924e8b47)      1500      16500     16500    100.00%
+lt-010(peer-3a508a67)      1500      16500     16500    100.00%
+lt-011(peer-00e10cac)      1500      16500     16500    100.00%
+
+================= summary =================
+mode:               in-process SFU ws://127.0.0.1:50047
+clients:            target=12 joined=12 active=12 failed=0
+room:               loadtest
+measurement window: 30.0s
+subscription mesh:  132/132 pairs (complete: true)
+total sent:         18000
+send failures:      0 (in-window writes that returned an error)
+total recv:         198000 (distinct packets sent inside the window)
+total expected:     198000 (= sum over pairs of publisher sent)
+excluded pre-window:0
+excluded duplicates:0
+excluded too late:  0
+rejected corrupt:   0
+rejected wrong pub: 0
+delivery rate:      100.00%
+total recv bytes:   31680000
+dedupe span:        16384 packets/pair requested, 16384 allocated (328s of history at 20ms), 2048 bytes/pair, ~270336 bytes total
+jitter RMS vs 20ms: mean=0.474ms max=0.688ms (sampled 3 clients, 33 tracks, 49467 intervals)
+server error msgs:  0
+goroutines:         baseline=1 steady=1013 final=2
+result:             PASS (in-window delivery >= 99% and <= 100%)
+EXIT:0

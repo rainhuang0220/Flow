@@ -1,0 +1,42 @@
+=== SFU load test ===
+mode=in-process SFU ws://127.0.0.1:49855 room=loadtest n=3 dur=30.0s
+[setup] 3/3 clients joined in 85ms (failed: 0)
+[connect] 3/3 PeerConnections connected
+[mesh] 6/6 subscriber-publisher pairs established (complete: true)
+[measure] window open, running 30.0s...
+
+--- per-client ------------------------------------------------
+client       sent     recv  expected  delivery%   recv_bytes
+lt-000       1500     3000      3000    100.00%       480000
+lt-001       1500     3000      3000    100.00%       480000
+lt-002       1500     3000      3000    100.00%       480000
+
+--- per-publisher ---------------------------------------------
+publisher                  sent  delivered  expected  delivery%
+lt-000(peer-011538e9)      1500       3000      3000    100.00%
+lt-001(peer-07299820)      1500       3000      3000    100.00%
+lt-002(peer-07b68e20)      1500       3000      3000    100.00%
+
+================= summary =================
+mode:               in-process SFU ws://127.0.0.1:49855
+clients:            target=3 joined=3 active=3 failed=0
+room:               loadtest
+measurement window: 30.0s
+subscription mesh:  6/6 pairs (complete: true)
+total sent:         4500
+send failures:      0 (in-window writes that returned an error)
+total recv:         9000 (distinct packets sent inside the window)
+total expected:     9000 (= sum over pairs of publisher sent)
+excluded pre-window:0
+excluded duplicates:0
+excluded too late:  0
+rejected corrupt:   0
+rejected wrong pub: 0
+delivery rate:      100.00%
+total recv bytes:   1440000
+dedupe span:        16384 packets/pair requested, 16384 allocated (328s of history at 20ms), 2048 bytes/pair, ~12288 bytes total
+jitter RMS vs 20ms: mean=0.623ms max=0.772ms (sampled 3 clients, 6 tracks, 8994 intervals)
+server error msgs:  0
+goroutines:         baseline=1 steady=203 final=2
+result:             PASS (in-window delivery >= 99% and <= 100%)
+EXIT:0
