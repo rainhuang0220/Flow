@@ -25,7 +25,9 @@ const { execFileSync } = require("child_process");
 const deploy = path.resolve(__dirname, "..");
 const puppeteer = require(require.resolve("puppeteer-core", { paths: [path.resolve(deploy, "../frontend/test/e2e")] }));
 
-const evidence = path.resolve(deploy, "../docs/deployment-evidence/e2e-https");
+const evidence = process.env.FLOW_E2E_EVIDENCE
+  ? path.resolve(process.env.FLOW_E2E_EVIDENCE)
+  : path.resolve(deploy, "../docs/deployment-evidence/e2e-https");
 const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 // Random for every run. The two accounts stay in the operator's database;
 // a password nobody knows makes them inert.
