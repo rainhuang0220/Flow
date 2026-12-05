@@ -1000,36 +1000,42 @@ function onKeydown(e) {
   }
 }
 
+// 共享启停串行队列：toggle 在执行时（而非点击时）判定状态，ended 回调把停止排队。
+// 消除快速启停并发与协商异步窗口内的竞态；页面是共享结束策略的唯一责任方。
+let shareQueue = Promise.resolve()
+function enqueueShare(op) {
+  const run = shareQueue.then(op, op)
+  shareQueue = run.then(() => {}, () => {})
+  return run
+}
+
 async function toggleScreenShare() {
-  if (isScreenSharing.value) {
-    await stopScreenShare()
-    return
-  }
   // 能力降级：不假设移动浏览器能主动共享（设计文档铁律 2，给出原因而非静默失败）
   if (screenShareBlocked.value) {
     toast.warning(screenBlockText.value)
     return
   }
-  await startScreenShare()
+  await enqueueShare(() => (isScreenSharing.value ? stopScreenShare() : startScreenShare()))
 }
 
 async function startScreenShare() {
   try {
-    screenStream.value = await sfuClient.startScreenShare()
+    const stream = await sfuClient.startScreenShare({
+      // 原生停止栏 / 系统中断：停止排队执行，不与进行中的启动竞态
+      onEnded: () => { enqueueShare(() => stopScreenShare()) }
+    })
+    screenStream.value = stream
 
     // 通知其他人开始屏幕共享
     sfuClient?.broadcast('screen-share-start', {})
 
+    // 先置状态让 v-if 磁贴渲染，下一帧 ref 就绪后再挂预览（否则 srcObject 永远挂不上）
+    currentScreenShare.value = stream
+    isScreenSharing.value = true
+    await nextTick()
     // 本地显示屏幕共享（静音防回授；本地声音不经扬声器回放）
     if (screenVideoRef.value) {
-      attachPlayback('local-screen', screenVideoRef.value, screenStream.value, { muted: true })
-    }
-    currentScreenShare.value = screenStream.value
-    isScreenSharing.value = true
-
-    // 监听用户停止共享
-    screenStream.value.getVideoTracks()[0].onended = () => {
-      stopScreenShare()
+      attachPlayback('local-screen', screenVideoRef.value, stream, { muted: true })
     }
   } catch (e) {
     const info = mediaErrorInfo(e, 'screen')
@@ -1043,9 +1049,9 @@ async function startScreenShare() {
 }
 
 async function stopScreenShare() {
-  if (screenStream.value) {
-    screenStream.value.getTracks().forEach(track => track.stop())
-  }
+  // 幂等：重复 ended / 快速启停只释放与通知一次
+  if (!screenStream.value) return
+  screenStream.value.getTracks().forEach(track => track.stop())
   detachPlayback('local-screen')
   if (screenVideoRef.value) screenVideoRef.value.srcObject = null
   screenStream.value = null
@@ -1058,7 +1064,7 @@ async function stopScreenShare() {
 
   // 无摄像头（§1 决策）：共享结束即回到无视频发布状态
   try {
-    await sfuClient.stopScreenShare(false)
+    await sfuClient.stopScreenShare()
   } catch (e) {
     console.error('Failed to stop screen share:', e)
   }
