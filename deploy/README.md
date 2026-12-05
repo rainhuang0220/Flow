@@ -117,6 +117,12 @@ the public mode below.
 
 Guests behind a strict NAT need a TURN relay: see TURN below.
 
+On a host that already runs nginx and MySQL for other sites, the same three
+artifacts can run under systemd instead, each behind what is already there:
+`deploy/native/README.md` is that layout, with its own verification from
+outside. Nothing in this page below applies to it; the compose project and
+the native services are two ways to run one build.
+
 ## Configuration
 
 All settings live in `deploy/.env`. `deploy/.env.example` explains every key.
@@ -506,6 +512,9 @@ The client connection codes are listed in `docs/product/acceptance-matrix.md`.
 | `deploy/test/device-checklist.md` | the procedure for real devices: the address, the certificate, a call, and what the symptoms mean |
 | `deploy/test/e2e-https.js` | two Chrome windows in a real call over HTTPS |
 | `deploy/test/turn-check.js` | a TURN allocation with a credential Spring minted, and whether the relay is reachable |
+| `deploy/native/` | the same build without Docker on a host of its own: two systemd units, the environment files without their secrets, the database and the account, the nginx servers, the certificate hook, log rotation, and a README that is the record of one such host |
+| `deploy/test/public-accept.sh` | a public site from outside, without a browser: certificate, redirect, headers, REST, the signaling WebSocket, the password policy. 48 checks against a stand-in; it stops with exit 3 while the site is in maintenance |
+| `deploy/test/e2e-public.js` | two Chrome windows in a real call through a public domain, and whether the media went to the site's UDP port |
 | `.github/workflows/ci.yml`, `release.yml` | tests, an image build on amd64, release images for amd64 and arm64 |
 
 The test scripts register accounts in the deployment's database and leave
@@ -559,7 +568,14 @@ commands, numbers and evidence files are in `docs/deployment.md`:
 
 Not verified:
 
-- A public certificate on a real host, and Let's Encrypt.
+- A public certificate from Caddy on a real host. Let's Encrypt was run on
+  one real host, with certbot and that host's own nginx, for the native
+  layout (`deploy/native/README.md`), not with Caddy.
+- The native layout end to end: its host is still in maintenance, behind
+  a database that is not made yet. What ran there and what did not is in
+  `deploy/native/README.md`.
+- `deploy/test/public-accept.sh` and `deploy/test/e2e-public.js` against a
+  live site.
 - A Linux host. The address choice and the port functions ran on fixtures
   and in Ubuntu containers here; `./flow` as root on a Linux host, and what
   `lsof` names there, were not run.
