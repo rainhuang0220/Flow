@@ -1,0 +1,285 @@
+Flow RC2 hardening 20261205-223348
+project flow-rc2 in /Users/rainhuang/Desktop/Flow/deploy-rc2-scratch (live flow-deploy and candidate flow-accept are not this run)
+docker: 29.3.0 / 5.1.0
+git: 2c9ad02, bash 3.2.57(1)-release on Darwin 25.5.0 arm64
+
+[01] boot: ./flow init on this computer, its own ports and project, ./flow up --build
+      | wrote .env (mode 600) with generated secrets.
+      | FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+      | next: ./flow check && ./flow up --build
+  ok: init chose 172.26.57.232: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+  ok: the scratch .env names project flow-rc2, database flow_rc2, ports 41080/41443/41317/41281/41301, UDP 52210-52220 (env.txt has it without the secrets)
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+  ok: mysql, spring, sfu and web are healthy after 23s of ./flow up --build (boot-build.log)
+      | flow-rc2/spring:rc2 6ca52c67ec77 453MB
+      | flow-rc2/sfu:rc2 7c94b58993c8 29.3MB
+      | flow-rc2/web:rc2 835993fbd2b0 98.9MB
+      | flow-rc2/mysql:rc2 e1d335492d29 1.08GB
+      | wrote flow-root.crt. SHA-256 fingerprint of the certificate:
+      |   DE:C7:23:39:4A:BB:C4:B0:8A:9B:FC:BB:86:BF:FF:CB:BC:94:F6:3E:DA:84:B5:C9:42:41:52:31:CE:95:04:71
+      | SHA-256 of the file flow-root.crt, which is what the download below contains:
+      |   affa9b32a2addc400338e72d7db4c91d86407bcc1ed2dfab83a88670899d287d
+      | phones and other computers on this network download it from
+      |   http://172.26.57.232:41080/flow-root.crt
+      | That goes over plain HTTP. Whoever controls the network in between could hand out a different root. Read one of the two values above from this screen, and compare it with the file on the device before installing it:
+      |   Windows   certutil -hashfile flow-root.crt SHA256
+      |   macOS     shasum -a 256 flow-root.crt
+      |   Linux     sha256sum flow-root.crt
+      | A phone without a hash tool: transfer the file over USB from this computer, or check it there and run ./flow ca --verify FILE here. If the values differ, do not install.
+      | Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate
+      | iPhone: open the download, Settings > Profile Downloaded > Install, then Settings > General > About > Certificate Trust Settings > enable
+  ok: root SHA-256 DE:C7:23:39:4A:BB:C4:B0:8A:9B:FC:BB:86:BF:FF:CB:BC:94:F6:3E:DA:84:B5:C9:42:41:52:31:CE:95:04:71; https://172.26.57.232:41443/api/health is 200 for a client that trusts flow-root.crt
+      | addresses of this computer:
+      |   172.26.57.232   en0 (Wi-Fi), a DHCP lease that ends 12/09/2026 12:39:59
+      |      ^ FLOW_SITE_ADDRESS, and SFU_NAT_IPS if it is 172.26.57.232
+      | devices on the network reach this computer at 172.26.57.232: the interface of the default route, en0
+      |   ./flow init ADDRESS takes that address; ./flow check says which one it would write now
+      | the site address 172.26.57.232 is an address of this computer.
+      | macOS application firewall: Firewall is disabled. When it is on, Docker must be allowed to accept incoming connections.
+      | devices on this network open
+      |   http://172.26.57.232:41080/flow-root.crt   the certificate for lan mode: compare its SHA-256 with ./flow ca, then install it
+      |   https://172.26.57.232:41443   the site itself
+      | the site answers from this computer. That is not a test from another device: deploy/test/device-checklist.md is.
+  ok: ./flow lan: devices reach this computer at 172.26.57.232, and the site answers from this computer
+
+[02] validators: the function table, the command line, and the registration gate
+      | is_cidr, is_ipv4, is_ipv6 and cidr_reason as deploy/flow has them, under bash 3.2.57(1)-release
+      | valid   0.0.0.0
+      | valid   192.168.1.50
+      | valid   10.0.0.1
+      | valid   255.255.255.255
+      | valid   192.168.1.0/24
+      | valid   10.0.0.0/8
+      | valid   0.0.0.0/0
+      | valid   192.168.1.5/32
+      | valid   2001:db8::/32
+      | valid   ::/0
+      | valid   2001:db8::/128
+      | valid   ::1
+      | valid   2001:db8::1
+      | valid   ::ffff:10.0.0.1
+      | valid   fe80::1
+      | valid   1:2:3:4:5:6:7:8
+      | valid   1:2:3:4:5:6:1.2.3.4
+      | refused '192.168.1'            "192.168.1" has 3 numbers: an IPv4 address has four
+      | refused '192.168.001.001'      "192.168.001.001" has a leading zero: write it as 1
+      | refused '256.1.1.1'            "256.1.1.1" has a number above 255
+      | refused '192.168.1.0/33'       a prefix length of 33 is above 32, the longest there is for IPv4
+      | refused '2001:db8::/129'       a prefix length of 129 is above 128, the longest there is for IPv6
+      | refused '10.0.0.0/024'         the prefix length has a leading zero
+      | refused '10.0.0.0/'            nothing after the /
+      | refused '192.168.1.0/ 24'      it has a space in it: the list has no spaces
+      | refused '1.2.3.4:443'          "1.2.3.4:443" has a port, or is not an address: write the address alone, without a port
+      | refused '1.2.3.4.5'            "1.2.3.4.5" has 5 numbers: an IPv4 address has four
+      | refused '1..2.3'               "1..2.3" has an empty number
+      | refused '.1.2.3'               ".1.2.3" starts or ends with a dot
+      | refused '2001:db8:::1'         "2001:db8:::1" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '::ffff:10.0.0.1.2'    "::ffff:10.0.0.1.2" has a port, or is not an address: write the address alone, without a port
+      | refused 'fe80::1%eth0'         "fe80::1%eth0" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '1:2:3:4:5:6:7'        "1:2:3:4:5:6:7" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused 'abcdabcd1::'          "abcdabcd1::" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '010.1.1.1'            "010.1.1.1" has a leading zero: write it as 10
+      | refused '0x0a.1.1.1'           "0x0a.1.1.1" is neither an address nor a network
+      | refused '192.168.1.0/-1'       "-1" is not a prefix length: write a number after the /
+      | refused '192.168.1.0/8x'       "8x" is not a prefix length: write a number after the /
+      | refused '0.0.0.0/00'           the prefix length has a leading zero
+      | refused '192.168.1.5/08'       the prefix length has a leading zero
+      | refused '1:2:3:4:5:6:7:8:9'    "1:2:3:4:5:6:7:8:9" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '1:2:3:4:5:6:7:8::'    "1:2:3:4:5:6:7:8::" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '192.168.1.0/1x'       "1x" is not a prefix length: write a number after the /
+  ok: the validators: 17 valid entries taken, 26 invalid entries refused with their reason (validators.txt)
+      | error: FLOW_REGISTER_CIDRS has '300.1.1.1': "300.1.1.1" has a number above 255. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '192.168.001.0/24': "192.168.001.0" has a leading zero: write it as 1. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '10.0.0.0/33': a prefix length of 33 is above 32, the longest there is for IPv4. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '2001:db8::/129': a prefix length of 129 is above 128, the longest there is for IPv6. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '10.0.0.0/': nothing after the /. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '10.0.0.0/024': the prefix length has a leading zero. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '1.2.3.4:443': "1.2.3.4:443" has a port, or is not an address: write the address alone, without a port. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '2001:db8:::1': "2001:db8:::1" is not an IPv6 address: groups of up to four hex digits, one :: at most. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has ' 10.0.0.2': it has a space in it: the list has no spaces. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '': an empty entry: a doubled comma, or one at the start or the end. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS ends with a comma: 10.0.0.1,
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '010.1.1.1': "010.1.1.1" has a leading zero: write it as 10. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has 'fe80::1%eth0': "fe80::1%eth0" is not an IPv6 address: groups of up to four hex digits, one :: at most. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '192.168.1': "192.168.1" has 3 numbers: an IPv4 address has four. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: SFU_NAT_IPS must be an IPv4 address: 2001:db8::1 is IPv6, which this version does not announce to browsers
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: SFU_NAT_IPS must be one IPv4 address, got '192.168.300.1': "192.168.300.1" has a number above 255. It is the address browsers send audio to: no port, no prefix length
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: SFU_NAT_IPS must be one IPv4 address, got '192.168.1.1/24': it has a prefix length. It is the address browsers send audio to: no port, no prefix length
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS looks like an address but is not one: 192.168.1. ("192.168.1" has 3 numbers: an IPv4 address has four). Use four numbers up to 255 without leading zeros, or a DNS name
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS looks like an address but is not one: 192.168.001.5:41443. ("192.168.001.5" has a leading zero: write it as 1). Use four numbers up to 255 without leading zeros, or a DNS name
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS cannot be an IPv6 address in this version: use an IPv4 address or a DNS name, with its HTTPS port after a colon (got [::1]:41443)
+      | error: FLOW_SITE_ADDRESS has characters a browser cannot use: [::1]:41443
+      | error: 2 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS cannot be an IPv6 address in this version: use an IPv4 address or a DNS name, with its HTTPS port after a colon (got [::1]:41443)
+      | error: FLOW_SITE_ADDRESS has characters a browser cannot use: [::1]:41443
+      | error: 2 problem(s) in .env (see above). Nothing was started.
+  ok: 20 values are refused at the command line with the reason of what is wrong with them; ./flow up with the last one starts nothing and recreates nothing
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 2.71%, memory 442.2MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 2.961MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.19%, memory 235.2MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 18.28MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 100 total, 37 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.82%, memory 442.2MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 2.961MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.84%, memory 235.4MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 15.89MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 100 total, 37 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.50%, memory 442.2MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 4.965MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.21%, memory 245.4MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 15.21MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 100 total, 37 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+  ok: the gate the edge makes of the list: a listed client registers (200), one outside gets 403 and no account; an IPv6 network is accepted by Caddy
+  ok: account rc2allow16717 stays in flow_rc2 for the restore checks
+
+[03] the UDP port range: a program inside it and at both ends, a connected socket, a container of another project, four and five digits, 10000 ports, a single port
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      | warning: port 52236/udp is inside the SFU UDP range 52231-52260 and is in use by: node 49833. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      the range 52231-52260: 1 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+      | error: port 52236/udp is inside the SFU UDP range 52231-52260 and is in use by: node 49833. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: 1 port conflict(s) (see above). Nothing was started.
+  ok: a program on port 52236/udp: check warns, up refuses before any container is made, and names the program
+      | warning: port 52237/udp is inside the SFU UDP range 52231-52260 and is in use by: node 50743. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      the range 52231-52260: 1 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+  ok: a socket that is bound and connected holds its local port: it is named like a bound one
+      | warning: port 52231/udp is inside the SFU UDP range 52231-52260 and is in use by: node 51288. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 52260/udp is inside the SFU UDP range 52231-52260 and is in use by: node 51294. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 2 warning(s))
+      the range 52231-52260: 2 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+  ok: both ends of the range are inside it, the ports next to them are not
+      | warning: port 52233/udp is inside the SFU UDP range 52231-52260 and is in use by: container rc2test-holder. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      the range 52231-52260: 1 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+      | warning: port 6100/udp is inside the SFU UDP range 6000-52225 and is in use by: node 52384. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 7890/udp is inside the SFU UDP range 6000-52225 and is in use by: ClashX Pro 76435. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 49253/udp is inside the SFU UDP range 6000-52225 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 49393/udp is inside the SFU UDP range 6000-52225 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 49414/udp is inside the SFU UDP range 6000-52225 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: 7 more UDP port(s) of the range 6000-52225 are in use. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 6 warning(s))
+  FAIL: a range from four digits to five: the live project's port inside it is named, read only: the output does not say 'port 50000/udp is inside the SFU UDP range 6000-52225 and is in use by: container flow-deploy-sfu-1.'
+
+the run stopped in step 3 (status 1)
+  ok: flow-deploy and flow-accept are as they were: containers, started-at times, volumes, image tags
+
+teardown: project flow-rc2 (containers, network, volumes), its images, the scratch
+  ok: nothing of flow-rc2 is left
+
+evidence: /Users/rainhuang/Desktop/Flow/docs/deployment-evidence/20261205-223348-hardening

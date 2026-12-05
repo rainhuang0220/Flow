@@ -1,0 +1,1204 @@
+Flow RC2 hardening 20261205-223616
+project flow-rc2 in /Users/rainhuang/Desktop/Flow/deploy-rc2-scratch (live flow-deploy and candidate flow-accept are not this run)
+docker: 29.3.0 / 5.1.0
+git: bbf783c, bash 3.2.57(1)-release on Darwin 25.5.0 arm64
+
+[01] boot: ./flow init on this computer, its own ports and project, ./flow up --build
+      | wrote .env (mode 600) with generated secrets.
+      | FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+      | next: ./flow check && ./flow up --build
+  ok: init chose 172.26.57.232: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 172.26.57.232 (the interface of the default route, en0). Change both if phones should use another address: ./flow init ADDRESS takes it
+  ok: the scratch .env names project flow-rc2, database flow_rc2, ports 41080/41443/41317/41281/41301, UDP 52210-52220 (env.txt has it without the secrets)
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+  ok: mysql, spring, sfu and web are healthy after 23s of ./flow up --build (boot-build.log)
+      | flow-rc2/spring:rc2 062f47c2a3e9 453MB
+      | flow-rc2/sfu:rc2 a8d13176f345 29.3MB
+      | flow-rc2/web:rc2 f4c38a495be4 98.9MB
+      | flow-rc2/mysql:rc2 e63efb112677 1.08GB
+      | wrote flow-root.crt. SHA-256 fingerprint of the certificate:
+      |   21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A
+      | SHA-256 of the file flow-root.crt, which is what the download below contains:
+      |   081a1073d52ad5c823353706623faac409e53ec1cc1d69736f67b4eb4f07fdfc
+      | phones and other computers on this network download it from
+      |   http://172.26.57.232:41080/flow-root.crt
+      | That goes over plain HTTP. Whoever controls the network in between could hand out a different root. Read one of the two values above from this screen, and compare it with the file on the device before installing it:
+      |   Windows   certutil -hashfile flow-root.crt SHA256
+      |   macOS     shasum -a 256 flow-root.crt
+      |   Linux     sha256sum flow-root.crt
+      | A phone without a hash tool: transfer the file over USB from this computer, or check it there and run ./flow ca --verify FILE here. If the values differ, do not install.
+      | Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate
+      | iPhone: open the download, Settings > Profile Downloaded > Install, then Settings > General > About > Certificate Trust Settings > enable
+  ok: root SHA-256 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A; https://172.26.57.232:41443/api/health is 200 for a client that trusts flow-root.crt
+      | addresses of this computer:
+      |   172.26.57.232   en0 (Wi-Fi), a DHCP lease that ends 12/09/2026 12:39:59
+      |      ^ FLOW_SITE_ADDRESS, and SFU_NAT_IPS if it is 172.26.57.232
+      | devices on the network reach this computer at 172.26.57.232: the interface of the default route, en0
+      |   ./flow init ADDRESS takes that address; ./flow check says which one it would write now
+      | the site address 172.26.57.232 is an address of this computer.
+      | macOS application firewall: Firewall is disabled. When it is on, Docker must be allowed to accept incoming connections.
+      | devices on this network open
+      |   http://172.26.57.232:41080/flow-root.crt   the certificate for lan mode: compare its SHA-256 with ./flow ca, then install it
+      |   https://172.26.57.232:41443   the site itself
+      | the site answers from this computer. That is not a test from another device: deploy/test/device-checklist.md is.
+  ok: ./flow lan: devices reach this computer at 172.26.57.232, and the site answers from this computer
+
+[02] validators: the function table, the command line, and the registration gate
+      | is_cidr, is_ipv4, is_ipv6 and cidr_reason as deploy/flow has them, under bash 3.2.57(1)-release
+      | valid   0.0.0.0
+      | valid   192.168.1.50
+      | valid   10.0.0.1
+      | valid   255.255.255.255
+      | valid   192.168.1.0/24
+      | valid   10.0.0.0/8
+      | valid   0.0.0.0/0
+      | valid   192.168.1.5/32
+      | valid   2001:db8::/32
+      | valid   ::/0
+      | valid   2001:db8::/128
+      | valid   ::1
+      | valid   2001:db8::1
+      | valid   ::ffff:10.0.0.1
+      | valid   fe80::1
+      | valid   1:2:3:4:5:6:7:8
+      | valid   1:2:3:4:5:6:1.2.3.4
+      | refused '192.168.1'            "192.168.1" has 3 numbers: an IPv4 address has four
+      | refused '192.168.001.001'      "192.168.001.001" has a leading zero: write it as 1
+      | refused '256.1.1.1'            "256.1.1.1" has a number above 255
+      | refused '192.168.1.0/33'       a prefix length of 33 is above 32, the longest there is for IPv4
+      | refused '2001:db8::/129'       a prefix length of 129 is above 128, the longest there is for IPv6
+      | refused '10.0.0.0/024'         the prefix length has a leading zero
+      | refused '10.0.0.0/'            nothing after the /
+      | refused '192.168.1.0/ 24'      it has a space in it: the list has no spaces
+      | refused '1.2.3.4:443'          "1.2.3.4:443" has a port, or is not an address: write the address alone, without a port
+      | refused '1.2.3.4.5'            "1.2.3.4.5" has 5 numbers: an IPv4 address has four
+      | refused '1..2.3'               "1..2.3" has an empty number
+      | refused '.1.2.3'               ".1.2.3" starts or ends with a dot
+      | refused '2001:db8:::1'         "2001:db8:::1" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '::ffff:10.0.0.1.2'    "::ffff:10.0.0.1.2" has a port, or is not an address: write the address alone, without a port
+      | refused 'fe80::1%eth0'         "fe80::1%eth0" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '1:2:3:4:5:6:7'        "1:2:3:4:5:6:7" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused 'abcdabcd1::'          "abcdabcd1::" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '010.1.1.1'            "010.1.1.1" has a leading zero: write it as 10
+      | refused '0x0a.1.1.1'           "0x0a.1.1.1" is neither an address nor a network
+      | refused '192.168.1.0/-1'       "-1" is not a prefix length: write a number after the /
+      | refused '192.168.1.0/8x'       "8x" is not a prefix length: write a number after the /
+      | refused '0.0.0.0/00'           the prefix length has a leading zero
+      | refused '192.168.1.5/08'       the prefix length has a leading zero
+      | refused '1:2:3:4:5:6:7:8:9'    "1:2:3:4:5:6:7:8:9" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '1:2:3:4:5:6:7:8::'    "1:2:3:4:5:6:7:8::" is not an IPv6 address: groups of up to four hex digits, one :: at most
+      | refused '192.168.1.0/1x'       "1x" is not a prefix length: write a number after the /
+  ok: the validators: 17 valid entries taken, 26 invalid entries refused with their reason (validators.txt)
+      | error: FLOW_REGISTER_CIDRS has '300.1.1.1': "300.1.1.1" has a number above 255. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '192.168.001.0/24': "192.168.001.0" has a leading zero: write it as 1. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '10.0.0.0/33': a prefix length of 33 is above 32, the longest there is for IPv4. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '2001:db8::/129': a prefix length of 129 is above 128, the longest there is for IPv6. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '10.0.0.0/': nothing after the /. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '10.0.0.0/024': the prefix length has a leading zero. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '1.2.3.4:443': "1.2.3.4:443" has a port, or is not an address: write the address alone, without a port. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '2001:db8:::1': "2001:db8:::1" is not an IPv6 address: groups of up to four hex digits, one :: at most. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has ' 10.0.0.2': it has a space in it: the list has no spaces. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '': an empty entry: a doubled comma, or one at the start or the end. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS ends with a comma: 10.0.0.1,
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '010.1.1.1': "010.1.1.1" has a leading zero: write it as 10. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has 'fe80::1%eth0': "fe80::1%eth0" is not an IPv6 address: groups of up to four hex digits, one :: at most. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_REGISTER_CIDRS has '192.168.1': "192.168.1" has 3 numbers: an IPv4 address has four. It is a list of addresses or networks, comma separated without spaces, for example 192.168.1.0/24,10.0.0.0/8
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: SFU_NAT_IPS must be an IPv4 address: 2001:db8::1 is IPv6, which this version does not announce to browsers
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: SFU_NAT_IPS must be one IPv4 address, got '192.168.300.1': "192.168.300.1" has a number above 255. It is the address browsers send audio to: no port, no prefix length
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: SFU_NAT_IPS must be one IPv4 address, got '192.168.1.1/24': it has a prefix length. It is the address browsers send audio to: no port, no prefix length
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS looks like an address but is not one: 192.168.1. ("192.168.1" has 3 numbers: an IPv4 address has four). Use four numbers up to 255 without leading zeros, or a DNS name
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS looks like an address but is not one: 192.168.001.5:41443. ("192.168.001.5" has a leading zero: write it as 1). Use four numbers up to 255 without leading zeros, or a DNS name
+      | error: 1 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS cannot be an IPv6 address in this version: use an IPv4 address or a DNS name, with its HTTPS port after a colon (got [::1]:41443)
+      | error: FLOW_SITE_ADDRESS has characters a browser cannot use: [::1]:41443
+      | error: 2 problem(s) in .env (see above). Nothing was started.
+      | error: FLOW_SITE_ADDRESS cannot be an IPv6 address in this version: use an IPv4 address or a DNS name, with its HTTPS port after a colon (got [::1]:41443)
+      | error: FLOW_SITE_ADDRESS has characters a browser cannot use: [::1]:41443
+      | error: 2 problem(s) in .env (see above). Nothing was started.
+  ok: 20 values are refused at the command line with the reason of what is wrong with them; ./flow up with the last one starts nothing and recreates nothing
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.67%, memory 442.1MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 2.965MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.19%, memory 238.6MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 16.25MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 100 total, 37 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.77%, memory 442.1MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 2.953MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.58%, memory 238.7MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 16.11MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 100 total, 37 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.66%, memory 442.2MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 2.953MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.18%, memory 240.3MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 14.73MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 100 total, 37 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+  ok: the gate the edge makes of the list: a listed client registers (200), one outside gets 403 and no account; an IPv6 network is accepted by Caddy
+  ok: account rc2allow8001 stays in flow_rc2 for the restore checks
+
+[03] the UDP port range: a program inside it and at both ends, a connected socket, a container of another project, four and five digits, 10000 ports, a single port
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      | warning: port 52236/udp is inside the SFU UDP range 52231-52260 and is in use by: node 61161. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      the range 52231-52260: 1 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+      | error: port 52236/udp is inside the SFU UDP range 52231-52260 and is in use by: node 61161. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: 1 port conflict(s) (see above). Nothing was started.
+  ok: a program on port 52236/udp: check warns, up refuses before any container is made, and names the program
+      | warning: port 52237/udp is inside the SFU UDP range 52231-52260 and is in use by: node 62080. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      the range 52231-52260: 1 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+  ok: a socket that is bound and connected holds its local port: it is named like a bound one
+      | warning: port 52231/udp is inside the SFU UDP range 52231-52260 and is in use by: node 62611. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 52260/udp is inside the SFU UDP range 52231-52260 and is in use by: node 62618. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 2 warning(s))
+      the range 52231-52260: 2 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+  ok: both ends of the range are inside it, the ports next to them are not
+      | warning: port 52233/udp is inside the SFU UDP range 52231-52260 and is in use by: container rc2test-holder. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      the range 52231-52260: 1 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+      | warning: port 6100/udp is inside the SFU UDP range 6000-52225 and is in use by: node 63707. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 7890/udp is inside the SFU UDP range 6000-52225 and is in use by: ClashX Pro 76435. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 49253/udp is inside the SFU UDP range 6000-52225 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 49393/udp is inside the SFU UDP range 6000-52225 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 49414/udp is inside the SFU UDP range 6000-52225 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: 7 more UDP port(s) of the range 6000-52225 are in use. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 6 warning(s))
+      50000/udp is taken, and ports below it already fill the five named lines
+      the range 6000-52225: 12 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+  ok: a range from four digits to five covers both kinds of port; every line is a port an independent reading finds taken
+      | warning: neither lsof nor ss is installed: ports held by this computer's own programs were not checked, only those other projects' containers publish. Install lsof (apt install lsof), or Docker refuses a taken port after some containers were made
+      | warning: port 50000/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-deploy-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50001/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50002/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50003/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50004/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: 4 more UDP port(s) of the range 50000-59999 are in use. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 7 warning(s))
+      one check of the 10000 ports took 1s (without lsof and ss: containers only)
+      the range 50000-59999: 9 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+      | warning: neither lsof nor ss is installed: ports held by this computer's own programs were not checked, only those other projects' containers publish. Install lsof (apt install lsof), or Docker refuses a taken port after some containers were made
+      | warning: port 50000/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-deploy-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50003/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50100/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-accept-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 52233/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-holder. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 5 warning(s))
+      the range 50000-59999: 4 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+      | warning: neither lsof nor ss is installed: ports held by this computer's own programs were not checked, only those other projects' containers publish. Install lsof (apt install lsof), or Docker refuses a taken port after some containers were made
+      | error: port 50000/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-deploy-sfu-1. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: port 50003/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: port 50100/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-accept-sfu-1. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: port 52233/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-holder. Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: 4 port conflict(s) (see above). Nothing was started.
+      | warning: port 50000/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-deploy-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50003/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 50100/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-accept-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 51189/udp is inside the SFU UDP range 50000-59999 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: port 51305/udp is inside the SFU UDP range 50000-59999 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | warning: 37 more UDP port(s) of the range 50000-59999 are in use. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 6 warning(s))
+      the range 50000-59999: 42 UDP port(s) taken, read by lsof and docker inspect, separately from deploy/flow
+  ok: a container of another project is named; a range of 10000 ports is checked whole, five lines at most, then the count of the rest
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      | warning: port 52280/udp (SFU_UDP_MUX_PORT) is in use by: node 68752. Stop it yourself, or change the port in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+      | warning: port 52280/udp (SFU_UDP_MUX_PORT) is in use by: container(s): rc2test-holder . Stop it yourself, or change the port in .env. Nothing was stopped.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+  ok: a single port: a bound socket is named, a container of another project that publishes the port is named, and a socket that has it only as its remote port is nothing
+      | warning: neither lsof nor ss is installed: ports held by this computer's own programs were not checked, only those other projects' containers publish. Install lsof (apt install lsof), or Docker refuses a taken port after some containers were made
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 1 warning(s))
+  ok: without lsof and ss the check says what it could not check
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+
+[04] backup with its manifest, and restore: a damaged dump never touches the database
+      | wrote backups/flow-20261205-223753.sql.gz (4.0K): database flow_rc2, 7 table(s), 6 foreign key(s)
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A, expires Oct 13 14:36:35 2036 GMT
+      | wrote backups/flow-20261205-223753.caddy-data.tar.gz (4.0K)
+      | wrote backups/flow-20261205-223753.env, the configuration of this deployment
+      | wrote backups/flow-20261205-223753.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+      | the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+      | restore: ./flow restore backups/flow-20261205-223753.sql.gz, then ./flow restore backups/flow-20261205-223753.caddy-data.tar.gz. With --check first, each only checks its file
+      | on another machine: copy backups/flow-20261205-223753.env to deploy/.env (chmod 600) before
+      | flow-20261205-223753.sql.gz: OK
+      | flow-20261205-223753.caddy-data.tar.gz: OK
+      | flow-20261205-223753.env: OK
+  ok: the backup is four files for this user only, and the manifest verifies with shasum (backup-manifest-check.txt)
+  ok: the database moved on since the backup: a table it does not hold, and an account it does not hold
+      | warning: flipped.sql.gz of this backup does not match its manifest (DIFFERS): restore that file only after checking it
+      | error: bad/flipped.sql.gz is not what the backup wrote: its SHA-256 is not the one in bad/flipped.sha256, or it is not listed there. Copy it again from where it was kept, or run ./flow backup for a new one. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a dump with one byte flipped, under the manifest of its backup
+      | no manifest next to it (bad/cutoff.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: bad/cutoff.sql.gz is not a gzip file that ends well: it is corrupt or cut off, or not a dump. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a dump cut off, with no manifest
+      | no manifest next to it (bad/notrailer.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: the last line of the dump is not the one mysqldump writes when it is done ('-- Dump completed on'): the file is cut off, or was not made by mysqldump. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a complete gzip file whose dump has no last line
+      | no manifest next to it (bad/use.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: the dump has 1 line(s) that name or change a database (USE, CREATE DATABASE, ...): the dump of one database has none. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a dump with a USE statement, with no manifest
+      | the file is what the backup wrote: its SHA-256 matches bad/broken.sha256
+      | the dump: 6 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 22:37:53
+      | loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+      | ERROR 1064 (42000) at line 225: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'TABLX `user` (
+      |   `id` bigint NOT NULL AUTO_INCREMENT,
+      |   `username` varchar(50) N' at line 1
+      | error: the dump does not load into a fresh database (the error is above): it is damaged, or holds what this server does not take. Database flow_rc2 was not touched. flow_rc2_restore_incoming is left as it is for a look; the next restore replaces it
+  ok: refused, the database and the containers untouched: a dump with broken SQL, under a manifest that matches it
+      | no manifest next to it (bad/procedure.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: the dump holds objects that are not tables (procedure(s), function(s) or event(s)): this version restores tables only, and they would be lost. Restore such a dump by hand. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a dump with a stored procedure, with no manifest
+      | no manifest next to it (bad/view.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: the dump holds objects that are not tables (view(s)): this version restores tables only, and they would be lost. Restore such a dump by hand. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a dump of flow_rc2 with a view, with no manifest
+      | no manifest next to it (bad/trigger.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: the dump holds objects that are not tables (trigger(s)): this version restores tables only, and they would be lost. Restore such a dump by hand. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a dump of flow_rc2 with a trigger, with no manifest
+      | no manifest next to it (bad/plain.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: bad/plain.sql.gz is not a gzip file that ends well: it is corrupt or cut off, or not a dump. Nothing was restored
+      | error: nothing was restored
+  ok: refused, the database and the containers untouched: a file that is not a dump
+      | error: bad/part.sql.gz.part was still being written when a backup was interrupted (.part): it is not a backup. ./flow backup makes a new one
+  ok: a .part file is refused as not a backup
+      | no manifest next to it (bad/other.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | the dump: 1 table(s), 0 foreign key(s), from database flow_rc2_other, made on 2026-12-05 22:37:59
+      | warning: the dump was made from database flow_rc2_other and goes into flow_rc2: make sure it is the backup of this deployment
+      | loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+      | checked only: the dump loads into a temporary database, which is removed again. Nothing was restored
+  ok: the dump of another database loads under --check, with a warning that names both databases
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-223753.sha256
+      | the dump: 7 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 22:37:53
+      | loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+      | checked only: the dump loads into a temporary database, which is removed again. Nothing was restored
+  ok: --check: manifest, structure, and a load into a temporary database that is removed; no container touched
+      | wrote backups/flow-20261205-223802.sql.gz (4.0K): database flow_rc2, 8 table(s), 6 foreign key(s)
+      | error: the dump is there, the certificate volume could not be archived (is web running?). Nothing else was written.
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.76%, memory 466.5MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 2.953MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.27%, memory 240.7MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 14.52MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 100 total, 37 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+  ok: a backup interrupted after its dump has no manifest: it is a backup of an earlier version, as far as restore is concerned
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-223753.sha256
+      | the dump: 7 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 22:37:53
+      | loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+      |  Container flow-rc2-web-1 Stopping 
+      |  Container flow-rc2-web-1 Stopped 
+      |  Container flow-rc2-sfu-1 Stopping 
+      |  Container flow-rc2-spring-1 Stopping 
+      |  Container flow-rc2-sfu-1 Stopped 
+      |  Container flow-rc2-spring-1 Stopped 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | restored backups/flow-20261205-223753.sql.gz into flow_rc2: 7 table(s)
+      | the tables as they were before are kept in database flow_rc2_before_restore until the next restore. To look into them: docker compose exec mysql mysql -uroot -p flow_rc2_before_restore
+      | is this the backup of a version older than the one installed, the server adds what its schema needs when it starts
+      | ERROR 1452 (23000) at line 1: Cannot add or update a child row: a foreign key constraint fails (`flow_rc2`.`meeting_room`, CONSTRAINT `fk_ro
+  ok: restored: 7 tables, 6 enforced foreign keys, the account made after the backup is gone, and the tables as they were are kept in flow_rc2_before_restore
+      | no manifest next to it (backups/flow-20261205-223802.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | the dump: 8 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 22:38:02
+      | loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+      | database flow_rc2_before_restore held the 8 table(s) of the restore before: they give way to the tables as they are now
+      |  Container flow-rc2-web-1 Stopping 
+      |  Container flow-rc2-web-1 Stopped 
+      |  Container flow-rc2-spring-1 Stopping 
+      |  Container flow-rc2-sfu-1 Stopping 
+      |  Container flow-rc2-sfu-1 Stopped 
+      |  Container flow-rc2-spring-1 Stopped 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | restored backups/flow-20261205-223802.sql.gz into flow_rc2: 8 table(s)
+      | the tables as they were before are kept in database flow_rc2_before_restore until the next restore. To look into them: docker compose exec mysql mysql -uroot -p flow_rc2_before_restore
+      | is this the backup of a version older than the one installed, the server adds what its schema needs when it starts
+  ok: a backup without a manifest (an earlier version, or interrupted) restores through the same structure and load checks
+
+[05] the certificate archive: checked before anything is restored
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-223753.sha256
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A, expires Oct 13 14:36:35 2036 GMT
+      | it is the root this deployment has now (flow-root.crt): phones need nothing
+      | checked only: nothing was restored
+  ok: --check of the archive: root and key are a pair, and the root is the one this deployment has; web never stopped
+      | no manifest next to it (bad/plain-certs.sha256): the backup was made by an earlier version of this tool, or was interrupted after this file was made. Nothing proves its bytes: the checks that follow are all there are
+      | error: bad/plain-certs.caddy-data.tar.gz is not a readable tar.gz archive. Nothing was restored
+      | error: nothing was restored
+      | the file is what the backup wrote: its SHA-256 matches bad/no-root.sha256
+      | error: LAN mode, and the archive holds no LAN root certificate and key (caddy/pki/authorities/local/root.crt and root.key): phones would not trust the site after it. Nothing was restored
+      | error: nothing was restored
+      | the file is what the backup wrote: its SHA-256 matches bad/other-key.sha256
+      | error: the root key in bad/other-key.caddy-data.tar.gz is not the one of its root certificate. Nothing was restored
+      | error: nothing was restored
+      | warning: flipped-cert.caddy-data.tar.gz of this backup does not match its manifest (DIFFERS): restore that file only after checking it
+      | error: bad/flipped-cert.caddy-data.tar.gz is not what the backup wrote: its SHA-256 is not the one in bad/flipped-cert.sha256, or it is not listed there. Copy it again from where it was kept, or run ./flow backup for a new one. Nothing was restored
+      | error: nothing was restored
+  ok: four archives are refused before the volume is touched: not an archive, no LAN root, a key that is not the root's, and one that is not what its manifest says
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-223753.sha256
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A, expires Oct 13 14:36:35 2036 GMT
+      | it is the root this deployment has now (flow-root.crt): phones need nothing
+      |  Container flow-rc2-web-1 Stopping 
+      |  Container flow-rc2-web-1 Stopped 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | restored the certificate volume from backups/flow-20261205-223753.caddy-data.tar.gz
+      | were there certificates before, they are kept in the volume as caddy.before-20261205-223846. When web is fine with the restored ones, delete them: docker compose exec web rm -rf /data/caddy.before-20261205-223846
+      | SHA-256 fingerprint of the root certificate this deployment serves now:
+      |   21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A
+      | phones that installed this root before need nothing; after another root they install flow-root.crt again (./flow ca).
+      | caddy
+      | caddy.before-20261205-223846
+  ok: restored the archive: the root is the same, the certificates as they were are kept as caddy.before-20261205-223846
+
+[06] upgrade --build: the images before are recorded and kept; twice; and rollback
+      | error: --build and --pull are alternatives
+  ok: upgrade --build: record backups/upgrade-20261205-223855.txt (images, IDs, commit), backup flow-20261205-223855 with manifest, 4 prev tags; containers on: sha256:40f1c6560d3f788f959274220b8ca0d8a1c2322c2c9467325f4597b0b55ce46b sha256:5ef2fd2961b32487076f870f8bdb7df4057ffa7102a0bda2d869a88e1f9893de sha256:939ad8ccb4c08570aca09ef3ca215711dd4fd6e089e7e98b8b464151b9fd79d3 sha256:e5c265e8a4960b9639c5a66e04b8391472715bfcc12c42063a7f93efe55a7bf0 
+  ok: a second healthy upgrade forgets the kept images of the first (one version back is kept)
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-mysql-1 Recreate 
+      |  Container flow-rc2-sfu-1 Recreate 
+      |  Container flow-rc2-sfu-1 Recreated 
+      |  Container flow-rc2-mysql-1 Recreated 
+      |  Container flow-rc2-spring-1 Recreate 
+      |  Container flow-rc2-spring-1 Recreated 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Starting 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.50%, memory 442.2MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 4.98MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.12%, memory 231.8MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 14.88MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 104 total, 41 in use, 65.81GB on disk, 44.63GB (67%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | the database is as the new version left it. ./flow restore backups/flow-20261205-223923.sql.gz from before the upgrade only if this version cannot read it; everything written since is lost.
+  ok: rollback: every service runs the recorded image ID again, and is healthy
+      | error: usage: ./flow rollback backups/upgrade-<stamp>.txt (a record ./flow upgrade wrote)
+      |   flow-rc2/web:rc2 (sha256:0000000000000000000000000000000000000000000000000000000000000000) is no longer on this machine
+      | error: 1 image(s) of that version were removed from this machine. Check out the earlier commit and run ./flow up --build instead.
+  ok: a record whose image is gone is refused before anything is tagged, and says what to do
+
+[07] the registry path on a local registry (localhost:5155/flow-rc2): pull, a failed upgrade, rollback, a tag that moved, a good release
+  a plain HTTP registry runs as container rc2test-registry on 127.0.0.1:5155 (it is removed at the end)
+      |  Container flow-rc2-web-1 Stopping 
+      |  Container flow-rc2-web-1 Stopped 
+      |  Container flow-rc2-web-1 Removing 
+      |  Container flow-rc2-web-1 Removed 
+      |  Container flow-rc2-sfu-1 Stopping 
+      |  Container flow-rc2-spring-1 Stopping 
+      |  Container flow-rc2-sfu-1 Stopped 
+      |  Container flow-rc2-sfu-1 Removing 
+      |  Container flow-rc2-sfu-1 Removed 
+      |  Container flow-rc2-spring-1 Stopped 
+      |  Container flow-rc2-spring-1 Removing 
+      |  Container flow-rc2-spring-1 Removed 
+      |  Container flow-rc2-mysql-1 Stopping 
+      |  Container flow-rc2-mysql-1 Stopped 
+      |  Container flow-rc2-mysql-1 Removing 
+      |  Container flow-rc2-mysql-1 Removed 
+      |  Network flow-rc2_default Removing 
+      |  Network flow-rc2_default Removed 
+      | {"repositories":["flow-rc2/mysql","flow-rc2/sfu","flow-rc2/spring","flow-rc2/web"]}
+  ok: four images were pulled from the local registry by ./flow up, and the stack is healthy
+  pushed localhost:5155/flow-rc2/<service>:rc2: three images with another label, and a web that sleeps instead of serving (healthy never)
+      |  Image localhost:5155/flow-rc2/mysql:rc2 Pulling 
+      |  Image localhost:5155/flow-rc2/sfu:rc2 Pulling 
+      |  Image localhost:5155/flow-rc2/spring:rc2 Pulling 
+      |  Image localhost:5155/flow-rc2/spring:rc2 Pulled 
+      |  Image localhost:5155/flow-rc2/web:rc2 Pulled 
+      |  Image localhost:5155/flow-rc2/mysql:rc2 Pulled 
+      |  Image localhost:5155/flow-rc2/sfu:rc2 Pulled 
+      |  Container flow-rc2-mysql-1 Recreate 
+      |  Container flow-rc2-sfu-1 Recreate 
+      |  Container flow-rc2-sfu-1 Recreated 
+      |  Container flow-rc2-mysql-1 Recreated 
+      |  Container flow-rc2-spring-1 Recreate 
+      |  Container flow-rc2-spring-1 Recreated 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Starting 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      | container flow-rc2-web-1 is unhealthy
+      | some services did not become healthy:
+      | --- web is running, health unhealthy (last 40 log lines) ---
+      | what now: back to the version before the upgrade: ./flow rollback backups/upgrade-20261205-224056.txt. The images of that version are kept under :prev-rc1-20261205-224056; data stays. ./flow restore backups/flow-20261205-224056.sql.gz only when the old version cannot read the newer database
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      | FLOW_IMAGE_TAG in .env is rc1 again
+      |  Container flow-rc2-sfu-1 Recreate 
+      |  Container flow-rc2-mysql-1 Recreate 
+      |  Container flow-rc2-sfu-1 Recreated 
+      |  Container flow-rc2-mysql-1 Recreated 
+      |  Container flow-rc2-spring-1 Recreate 
+      |  Container flow-rc2-spring-1 Recreated 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Starting 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.43%, memory 437.9MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 2.98MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.13%, memory 219.9MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 14.64MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 108 total, 42 in use, 65.81GB on disk, 44.28GB (67%) reclaimable
+      | Containers: 31 total, 20 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 191 total, 23 in use, 14.23GB on disk, 11.55GB (81%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | the database is as the new version left it. ./flow restore backups/flow-20261205-224056.sql.gz from before the upgrade only if this version cannot read it; everything written since is lost.
+  ok: a failed upgrade: the record is written, its path printed, the unhealthy service shown with its log, all without jq; rollback restores tag and images
+  the registry's web:rc1 now holds the sleeping web: the same tag, moved (docker push over it)
+      | wrote backups/flow-20261205-224223.sql.gz (4.0K): database flow_rc2, 7 table(s), 6 foreign key(s)
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A, expires Oct 13 14:36:35 2036 GMT
+      | wrote backups/flow-20261205-224223.caddy-data.tar.gz (4.0K)
+      | wrote backups/flow-20261205-224223.env, the configuration of this deployment
+      | wrote backups/flow-20261205-224223.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+      | the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+      | restore: ./flow restore backups/flow-20261205-224223.sql.gz, then ./flow restore backups/flow-20261205-224223.caddy-data.tar.gz. With --check first, each only checks its file
+      | on another machine: copy backups/flow-20261205-224223.env to deploy/.env (chmod 600) before
+      |  Image localhost:5155/flow-rc2/spring:rc1 Pulling 
+      |  Image localhost:5155/flow-rc2/web:rc1 Pulling 
+      |  Image localhost:5155/flow-rc2/sfu:rc1 Pulling 
+      |  Image localhost:5155/flow-rc2/mysql:rc1 Pulling 
+      |  Image localhost:5155/flow-rc2/spring:rc1 Pulled 
+      |  Image localhost:5155/flow-rc2/web:rc1 Pulled 
+      |  Image localhost:5155/flow-rc2/mysql:rc1 Pulled 
+      |  Image localhost:5155/flow-rc2/sfu:rc1 Pulled 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      | container flow-rc2-web-1 is unhealthy
+      | some services did not become healthy:
+      | --- web is running, health unhealthy (last 40 log lines) ---
+      | what now: back to the version before the upgrade: ./flow rollback backups/upgrade-20261205-224223.txt. The images of that version are kept under :prev-rc1-20261205-224223; data stays. ./flow restore backups/flow-20261205-224223.sql.gz only when the old version cannot read the newer database
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.50%, memory 442.9MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.75%, memory 3.105MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.14%, memory 220.2MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 16.94MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 108 total, 42 in use, 65.81GB on disk, 44.28GB (67%) reclaimable
+      | Containers: 31 total, 20 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 191 total, 23 in use, 14.23GB on disk, 11.55GB (81%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | the database is as the new version left it. ./flow restore backups/flow-20261205-224223.sql.gz from before the upgrade only if this version cannot read it; everything written since is lost.
+  ok: a tag that moved under the same name: the old image was kept under a prev tag, and rollback runs it again
+  ok: a good release: pulled, healthy, the rc1 images kept under one prev tag; the registry is stopped for the rollback
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      | FLOW_IMAGE_TAG in .env is rc1 again
+      |  Container flow-rc2-mysql-1 Recreate 
+      |  Container flow-rc2-sfu-1 Recreate 
+      |  Container flow-rc2-sfu-1 Recreated 
+      |  Container flow-rc2-mysql-1 Recreated 
+      |  Container flow-rc2-spring-1 Recreate 
+      |  Container flow-rc2-spring-1 Recreated 
+      |  Container flow-rc2-web-1 Recreate 
+      |  Container flow-rc2-web-1 Recreated 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-mysql-1 Starting 
+      |  Container flow-rc2-mysql-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.31%, memory 438MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 4.98MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.09%, memory 255.3MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 14.89MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 112 total, 41 in use, 65.81GB on disk, 43.85GB (66%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+      | the database is as the new version left it. ./flow restore backups/flow-20261205-224328.sql.gz from before the upgrade only if this version cannot read it; everything written since is lost.
+  ok: rollback needs no registry: the kept images are on this machine
+      | error: FLOW_IMAGE_PREFIX is a local name (flow-rc2). Set it to ghcr.io/<owner>/flow and FLOW_IMAGE_TAG to pull release images.
+  ok: back on the local images for the steps that follow
+
+[08] recovery after down -v of flow-rc2: database then certificates, then the other way round
+      | wrote backups/flow-20261205-224446.sql.gz (4.0K): database flow_rc2, 7 table(s), 6 foreign key(s)
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A, expires Oct 13 14:36:35 2036 GMT
+      | wrote backups/flow-20261205-224446.caddy-data.tar.gz (4.0K)
+      | wrote backups/flow-20261205-224446.env, the configuration of this deployment
+      | wrote backups/flow-20261205-224446.sha256, the SHA-256 of the three files, written last: it says the backup is complete
+      | the files are readable by this user only. The archive holds the CA's private key and .env every secret: whoever has them is this deployment.
+      | restore: ./flow restore backups/flow-20261205-224446.sql.gz, then ./flow restore backups/flow-20261205-224446.caddy-data.tar.gz. With --check first, each only checks its file
+      | on another machine: copy backups/flow-20261205-224446.env to deploy/.env (chmod 600) before
+  ok: down -v on flow-rc2: 3 volumes and every container are gone (down-v-1.log)
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-224446.sha256
+      | the dump: 7 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 22:44:46
+      | mysql is not running: starting it
+      |  Network flow-rc2_default Creating 
+      |  Network flow-rc2_default Created 
+      |  Volume flow-rc2_mysql-data Creating 
+      |  Volume flow-rc2_mysql-data Created 
+      |  Container flow-rc2-mysql-1 Creating 
+      |  Container flow-rc2-mysql-1 Created 
+      |  Container flow-rc2-mysql-1 Starting 
+      |  Container flow-rc2-mysql-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      | loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+      |  Volume flow-rc2_caddy-data Creating 
+      |  Volume flow-rc2_caddy-data Created 
+      |  Volume flow-rc2_caddy-config Creating 
+      |  Volume flow-rc2_caddy-config Created 
+      |  Container flow-rc2-sfu-1 Creating 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-spring-1 Creating 
+      |  Container flow-rc2-spring-1 Created 
+      |  Container flow-rc2-sfu-1 Created 
+      |  Container flow-rc2-web-1 Creating 
+      |  Container flow-rc2-web-1 Created 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | restored backups/flow-20261205-224446.sql.gz into flow_rc2: 7 table(s)
+      | the tables as they were before are kept in database flow_rc2_before_restore until the next restore. To look into them: docker compose exec mysql mysql -uroot -p flow_rc2_before_restore
+      | is this the backup of a version older than the one installed, the server adds what its schema needs when it starts
+      the new volume made another root: a client with the old flow-root.crt is refused until the certificates are restored
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-224446.sha256
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A, expires Oct 13 14:36:35 2036 GMT
+      | it is the root this deployment has now (flow-root.crt): phones need nothing
+      |  Container flow-rc2-web-1 Stopping 
+      |  Container flow-rc2-web-1 Stopped 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | restored the certificate volume from backups/flow-20261205-224446.caddy-data.tar.gz
+      | were there certificates before, they are kept in the volume as caddy.before-20261205-224510. When web is fine with the restored ones, delete them: docker compose exec web rm -rf /data/caddy.before-20261205-224510
+      | SHA-256 fingerprint of the root certificate this deployment serves now:
+      |   21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A
+      | phones that installed this root before need nothing; after another root they install flow-root.crt again (./flow ca).
+  ok: database, then certificates: the account is back, and a client that trusted the old root trusts the site again
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-224446.sha256
+      | the archive: the LAN root certificate and its key, SHA-256 fingerprint 21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A, expires Oct 13 14:36:35 2036 GMT
+      | it is the root this deployment has now (flow-root.crt): phones need nothing
+      |  Container flow-rc2-mysql-1 Creating 
+      |  Container flow-rc2-sfu-1 Creating 
+      |  Container flow-rc2-mysql-1 Created 
+      |  Container flow-rc2-spring-1 Creating 
+      |  Container flow-rc2-sfu-1 Created 
+      |  Container flow-rc2-spring-1 Created 
+      |  Container flow-rc2-web-1 Creating 
+      |  Container flow-rc2-web-1 Created 
+      |  Container flow-rc2-mysql-1 Starting 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Started 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | restored the certificate volume from backups/flow-20261205-224446.caddy-data.tar.gz
+      | SHA-256 fingerprint of the root certificate this deployment serves now:
+      |   21:47:6E:E8:A3:23:34:77:F1:62:3C:B3:3E:D0:91:61:5D:CF:F5:2F:AD:B2:32:0F:10:2A:8B:C8:B4:67:87:7A
+      | phones that installed this root before need nothing; after another root they install flow-root.crt again (./flow ca).
+      | the file is what the backup wrote: its SHA-256 matches backups/flow-20261205-224446.sha256
+      | the dump: 7 table(s), 6 foreign key(s), from database flow_rc2, made on 2026-12-05 22:44:46
+      | loading the dump into flow_rc2_restore_incoming, with an account that may write nowhere else
+      |  Container flow-rc2-web-1 Stopping 
+      |  Container flow-rc2-web-1 Stopped 
+      |  Container flow-rc2-spring-1 Stopping 
+      |  Container flow-rc2-sfu-1 Stopping 
+      |  Container flow-rc2-sfu-1 Stopped 
+      |  Container flow-rc2-spring-1 Stopped 
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Starting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-sfu-1 Started 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Starting 
+      |  Container flow-rc2-spring-1 Started 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-web-1 Starting 
+      |  Container flow-rc2-web-1 Started 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      | restored backups/flow-20261205-224446.sql.gz into flow_rc2: 7 table(s)
+      | the tables as they were before are kept in database flow_rc2_before_restore until the next restore. To look into them: docker compose exec mysql mysql -uroot -p flow_rc2_before_restore
+      | is this the backup of a version older than the one installed, the server adds what its schema needs when it starts
+  ok: certificates first, on a volume that lost everything: the stack came up around the restored root, then the database; the account logs in
+      the application made 68 statements while it was logged
+
+[09] what the application sends to MySQL (for the question of its own account; nothing is changed here)
+      | mysql.infoschema	localhost	caching_sha2_password	Y
+      | mysql.session	localhost	caching_sha2_password	Y
+      | mysql.sys	localhost	caching_sha2_password	Y
+      | root	%	caching_sha2_password	N
+      | root	localhost	caching_sha2_password	N
+      | # The general log of MySQL while the application started and served five requests,
+      | # for the project flow-rc2 of deploy/test/hardening.sh. Only connections that are not
+      | @localhost (root, the statements of this script) are listed. Statement heads are the
+      | # first three words: no row of any table is in this file.
+      | 
+      | ## connections (the user of the application, and from where it connects)
+      | [root] @  [127.0.0.1]
+      | root[root] @  [127.0.0.1]
+      | [root] @  [10.221.0.4]
+      | 
+      | ## command types
+      | Query	68
+      | Connect	12
+      | Quit	10
+      | 
+      | ## statements that are not SELECT or SET: count and first three words
+      | 10	SELECT  @@session.auto_increment_increment
+      | 3	INSERT INTO audit_event(actor_id,
+      | 1	DELETE FROM media_revoke\nWHERE
+      | 1	CREATE TABLE IF
+      | 1	INSERT INTO user(username,
+      | 1	INSERT INTO meeting_room(room_id,
+      | 
+      | ## SET statements: count and first four words
+      | 10	SET character_set_results = NULL
+      | 10	SET autocommit=1
+      | 
+      | ## tables named after FROM, JOIN, INTO, UPDATE or TABLE
+      | NULL
+      | from information_schema
+      | from media_revoke
+      | from meeting_room
+      | from user
+      | from `user`
+      | into audit_event
+      | into meeting_room
+      | into user
+      | table if
+      | 
+      | ## DDL and grant statements, whole (a password is not printed)
+      | CREATE TABLE IF NOT EXISTS media_revoke (\n    id BIGINT PRIMARY KEY AUTO_INCREMENT,\n    room_code VARCHAR(32) NOT NULL,\n    participant_id BIGINT DEFAULT NULL,\n    conn_gen BIGINT DEFAULT NULL,\n    attempts INT NOT NULL DEFAULT 0,\n    done_at DATETIME DEFAULT NULL,\n    failed_at DATETIME DEFAULT NULL,\n    created_at DATETIME DEFAULT CURRENT_TIMESTAMP\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  ok: the statements of a start and of five requests are in app-statements.txt; the accounts of the server are in mysql-users.txt
+
+[10] the LAN address choice on Linux layouts: fixtures with a fake ip (not a Linux host), and the real ss of an Ubuntu container
+      | wrote .env (mode 600) with generated secrets.
+      | FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 192.168.1.50 (the interface of the default route, eth0). Change both if phones should use another address: ./flow init ADDRESS takes it
+      | next: ./flow check && ./flow up --build
+      | docker-first: docker0 is listed first; the default route is on the network card
+      |     FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 192.168.1.50 (the interface of the default route, eth0). Change both if phones should use another address: ./flow init ADDRESS takes it
+      |     written: FLOW_SITE_ADDRESS=192.168.1.50 SFU_NAT_IPS=192.168.1.50
+      | wrote .env (mode 600) with generated secrets.
+      | FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 10.1.2.3 (the first interface that is not a bridge or a tunnel, eth1 (the default route is on docker0)). Change both if phones should use another address: ./flow init ADDRESS takes it
+      | next: ./flow check && ./flow up --build
+      | bridge-default: the default route is on docker0; another network card has an address
+      |     FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 10.1.2.3 (the first interface that is not a bridge or a tunnel, eth1 (the default route is on docker0)). Change both if phones should use another address: ./flow init ADDRESS takes it
+      |     written: FLOW_SITE_ADDRESS=10.1.2.3 SFU_NAT_IPS=10.1.2.3
+      | wrote .env (mode 600) with generated secrets.
+      | warning: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to 172.17.0.1, because the default route is on docker0, a virtual interface: devices on the network do not reach this computer there. Put the address of the network card in use there by hand: ./flow lan lists the addresses
+      | next: ./flow check && ./flow up --build
+      | only-virtual: only bridges have an address: a warning
+      |     warning: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to 172.17.0.1, because the default route is on docker0, a virtual interface: devices on the network do not reach this computer there. Put the address of the network card in use there by hand: ./flow lan lists the addresses
+      |     written: FLOW_SITE_ADDRESS=172.17.0.1 SFU_NAT_IPS=172.17.0.1
+      | wrote .env (mode 600) with generated secrets.
+      | warning: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to 172.17.0.1, because only virtual interfaces have an address here (docker0). Put the address of the network card in use there by hand: ./flow lan lists the addresses
+      | next: ./flow check && ./flow up --build
+      | no-route: no default route, and docker0 only: a warning, not a silent choice
+      |     warning: FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to 172.17.0.1, because only virtual interfaces have an address here (docker0). Put the address of the network card in use there by hand: ./flow lan lists the addresses
+      |     written: FLOW_SITE_ADDRESS=172.17.0.1 SFU_NAT_IPS=172.17.0.1
+      | wrote .env (mode 600) with generated secrets.
+      | FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 192.168.1.50 (the first interface that is not a bridge or a tunnel, eth0 (the default route is on tun0)). Change both if phones should use another address: ./flow init ADDRESS takes it
+      | next: ./flow check && ./flow up --build
+      | vpn-route: the default route is on a VPN tunnel: the network card is chosen, with a reason
+      |     FLOW_SITE_ADDRESS and SFU_NAT_IPS are set to this computer's address 192.168.1.50 (the first interface that is not a bridge or a tunnel, eth0 (the default route is on tun0)). Change both if phones should use another address: ./flow init ADDRESS takes it
+      |     written: FLOW_SITE_ADDRESS=192.168.1.50 SFU_NAT_IPS=192.168.1.50
+      | wrote .env (mode 600) with generated secrets.
+      | Set FLOW_SITE_ADDRESS and SFU_NAT_IPS to the IPv4 address phones reach this computer on (./flow lan lists this computer's addresses).
+      | next: ./flow check && ./flow up --build
+      | link-local: only a link-local address: nothing is chosen
+      |     Set FLOW_SITE_ADDRESS and SFU_NAT_IPS to the IPv4 address phones reach this computer on (./flow lan lists this computer's addresses).
+      |     written: FLOW_SITE_ADDRESS= SFU_NAT_IPS=
+      | wrote .env (mode 600) with generated secrets.
+      | FLOW_SITE_ADDRESS and SFU_NAT_IPS are 192.0.2.10, as given. ./flow check says whether it is an address of this computer
+      | next: ./flow check && ./flow up --build
+      | error: .env already exists. Edit it by hand; nothing was changed.
+      | error: '192.168.001.001' is not an IPv4 address: "192.168.001.001" has a leading zero: write it as 1. ./flow init ADDRESS takes one IPv4 address, the one phones reach this computer on; ./flow init without one takes this computer's
+      | error: '300.1.1.1' is not an IPv4 address: "300.1.1.1" has a number above 255. ./flow init ADDRESS takes one IPv4 address, the one phones reach this computer on; ./flow init without one takes this computer's
+      | error: '192.168.1.1:443' is not an IPv4 address: "192.168.1.1:443" has a port, or is not an address: write the address alone, without a port. ./flow init ADDRESS takes one IPv4 address, the one phones reach this computer on; ./flow init without one takes this computer's
+      | explicit: ./flow init ADDRESS takes a valid address as given; one with a leading zero, one above 255 and one with a port are refused with the reason; a second init refuses
+  ok: six Linux layouts choose as intended (lan-fixtures.txt), and an explicit address is taken as given or refused with its reason
+      | uname: Linux 6.12.76-linuxkit   ss utility, iproute2-6.1.0   lsof: not installed   docker: not installed
+      | --- ss -nu -l (listening only): 0.0.0.0:52215 0.0.0.0:52230 127.0.0.1:52212 
+      | --- ss -nu -a (all): 0.0.0.0:52215 0.0.0.0:52230 127.0.0.1:52212 172.17.0.6:52217 
+      | --- ss_ports udp: 52212 52215 52217 52230 
+      | --- port_who 52215 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+      | --- port_who 52217 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+      | --- port_who 52214 udp: []
+      | --- range_holders 52210 52220: 52212	a program lsof does not name for this user (sudo ss -anup names it);52215	a program lsof does not name for this user (sudo ss -anup names it);52217	a program lsof does not name for this user (sudo ss -anup names it);
+      | --- port_in_use 52215 udp TEST (strict):
+      | error: port 52215/udp (TEST) is in use by: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or change the port in .env. Nothing was stopped.
+      | --- range_in_use 52210 52220:
+      | error: port 52212/udp is inside the SFU UDP range 52210-52220 and is in use by: a program lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: port 52215/udp is inside the SFU UDP range 52210-52220 and is in use by: a program lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | error: port 52217/udp is inside the SFU UDP range 52210-52220 and is in use by: a program lsof does not name for this user (sudo ss -anup names it). Nothing was started. Stop that program or container yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+      | FAILURES=4 WARNINGS=0
+  ok: in an Ubuntu 24.04 container (a real Linux kernel and the ss of iproute2, on this computer's Docker): the port functions read ss and name the ports, the port of a connected socket included. Not a test on a Linux host
+      | uname: Linux 6.12.76-linuxkit   ss utility, iproute2-6.1.0    revision: 4.95.0
+      | === root: lsof names the sockets of root
+      | --- root's capabilities here: CapEff 00000000a80425fb; CAP_SYS_PTRACE (bit 19): 0
+      | --- descriptors of the tester's process that root can read: 0 of 4; refused with Permission denied: 4
+      | --- the refusals, one: ls: cannot read symbolic link '/proc/PID/fd/0': Permission denied
+      | --- lsof -nP -Fpcn -iUDP: p497 cpython3 n*:52215 p498 cpython3 n172.17.0.6:52217->192.0.2.1:9 
+      | --- port_who 52215 udp: python3 497
+      | --- range_holders 52210 52220: 52212	a program lsof does not name for this user (sudo ss -anup names it);52215	python3 497;52217	python3 498;
+      | === tester: lsof names the sockets of tester alone
+      | --- port_who 52212 udp: python3 502
+      | --- port_who 52215 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+      | --- port_who 52217 udp: a program of another user or a system service, which lsof does not name for this user (sudo ss -anup names it)
+      | --- range_holders 52210 52220: 52212	python3 502;52215	a program lsof does not name for this user (sudo ss -anup names it);52217	a program lsof does not name for this user (sudo ss -anup names it);
+  ok: in an Ubuntu 24.04 container with lsof and ss: as root, its own sockets are named with their process, and a socket of another user is found by ss, because this container's root has no CAP_SYS_PTRACE and cannot read where the descriptors of another user's process point (the root of a host has it, which was not run); as a user who is not root, the sockets of others are found by ss and the line says so. Not a test on a Linux host
+
+[11] bash 3.2, and what a missing program says
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.67%, memory 459.9MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 3.215MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.17%, memory 259.8MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 14.9MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 112 total, 41 in use, 65.81GB on disk, 43.85GB (66%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+  ok: deploy/flow runs under /bin/bash 3.2
+      | error: gzip is not installed (it is in every base system; on Debian and Ubuntu: apt install gzip). Nothing was changed.
+      | error: tar is not installed (it is in every base system; on Debian and Ubuntu: apt install tar). Nothing was changed.
+      | error: openssl is not installed (it ships with macOS; on Linux it is in the openssl package). Nothing was changed.
+  ok: a missing gzip, tar or openssl is named with its package before anything changes; deploy/flow does not use jq
+      | check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+      |  Container flow-rc2-mysql-1 Running 
+      |  Container flow-rc2-sfu-1 Running 
+      |  Container flow-rc2-spring-1 Running 
+      |  Container flow-rc2-web-1 Running 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      |  Container flow-rc2-sfu-1 Waiting 
+      |  Container flow-rc2-web-1 Waiting 
+      |  Container flow-rc2-mysql-1 Waiting 
+      |  Container flow-rc2-spring-1 Waiting 
+      |  Container flow-rc2-spring-1 Healthy 
+      |  Container flow-rc2-mysql-1 Healthy 
+      |  Container flow-rc2-web-1 Healthy 
+      |  Container flow-rc2-sfu-1 Healthy 
+      | project: flow-rc2
+      |   flow-rc2-mysql-1 running healthy
+      |   flow-rc2-sfu-1 running healthy
+      |   flow-rc2-spring-1 running healthy
+      |   flow-rc2-web-1 running healthy
+      | flow-rc2-mysql-1: cpu 0.63%, memory 459.9MiB / 7.653GiB
+      | flow-rc2-sfu-1: cpu 0.00%, memory 3.289MiB / 7.653GiB
+      | flow-rc2-spring-1: cpu 0.40%, memory 260.1MiB / 7.653GiB
+      | flow-rc2-web-1: cpu 0.00%, memory 14.93MiB / 7.653GiB
+      |   edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+      | Images: 112 total, 41 in use, 65.81GB on disk, 43.85GB (66%) reclaimable
+      | Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+      | Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+      | Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+      |   disk of /System/Volumes/Data: 270Gi free of 926Gi
+  ok: project flow-rc2 is up with images of its own prefix
+
+all 11 step(s) of the run are through
+  ok: flow-deploy and flow-accept are as they were: containers, started-at times, volumes, image tags
+
+teardown: project flow-rc2 (containers, network, volumes), its images, the scratch
+  ok: nothing of flow-rc2 is left
+
+evidence: /Users/rainhuang/Desktop/Flow/docs/deployment-evidence/20261205-223616-hardening

@@ -1,0 +1,7 @@
+Flow upgrade record 20261205-223855
+image prefix: flow-rc2, tag: rc2
+git commit: bbf783c
+flow-rc2/mysql:rc2 sha256:e63efb11267743c53f0699e58b088eb60d8383b2318c1725152f4abf686a2b92
+flow-rc2/sfu:rc2 sha256:a8d13176f3458b5076bb6a45e89f84dd009f64ac6674eb563dc43cdfc6878e41
+flow-rc2/spring:rc2 sha256:062f47c2a3e9deab73b82eb9ca85a5696a487205fd8977fd4c0be7b668ae7c13
+flow-rc2/web:rc2 sha256:f4c38a495be4d1cc073c066477dec146ed5ddd26e96c5d5a1e884ea6bfee71b4

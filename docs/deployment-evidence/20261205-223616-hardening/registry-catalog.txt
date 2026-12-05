@@ -1,0 +1,5 @@
+{"repositories":["flow-rc2/mysql","flow-rc2/sfu","flow-rc2/spring","flow-rc2/web"]}
+mysql: {"name":"flow-rc2/mysql","tags":["rc1"]}
+spring: {"name":"flow-rc2/spring","tags":["rc1"]}
+sfu: {"name":"flow-rc2/sfu","tags":["rc1"]}
+web: {"name":"flow-rc2/web","tags":["rc1"]}

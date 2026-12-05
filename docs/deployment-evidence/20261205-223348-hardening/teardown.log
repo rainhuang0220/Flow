@@ -1,0 +1,36 @@
+ Container flow-rc2-web-1 Stopping 
+ Container flow-rc2-web-1 Stopped 
+ Container flow-rc2-web-1 Removing 
+ Container flow-rc2-web-1 Removed 
+ Container flow-rc2-sfu-1 Stopping 
+ Container flow-rc2-spring-1 Stopping 
+ Container flow-rc2-sfu-1 Stopped 
+ Container flow-rc2-sfu-1 Removing 
+ Container flow-rc2-sfu-1 Removed 
+ Container flow-rc2-spring-1 Stopped 
+ Container flow-rc2-spring-1 Removing 
+ Container flow-rc2-spring-1 Removed 
+ Container flow-rc2-mysql-1 Stopping 
+ Container flow-rc2-mysql-1 Stopped 
+ Container flow-rc2-mysql-1 Removing 
+ Container flow-rc2-mysql-1 Removed 
+ Volume flow-rc2_caddy-data Removing 
+ Volume flow-rc2_mysql-data Removing 
+ Network flow-rc2_default Removing 
+ Volume flow-rc2_caddy-config Removing 
+ Volume flow-rc2_mysql-data Removed 
+ Volume flow-rc2_caddy-config Removed 
+ Volume flow-rc2_caddy-data Removed 
+ Network flow-rc2_default Removed 
+docker rmi flow-rc2/spring:rc2
+Untagged: flow-rc2/spring:rc2
+Deleted: sha256:6ca52c67ec77183d97731d0f476d365ea8b6fd5755613e6c0a5c10f248f698c6
+docker rmi flow-rc2/sfu:rc2
+Untagged: flow-rc2/sfu:rc2
+Deleted: sha256:7c94b58993c846b6faee102bbee7b40fc714cc136f12075ffcdcda2523977490
+docker rmi flow-rc2/web:rc2
+Untagged: flow-rc2/web:rc2
+Deleted: sha256:835993fbd2b0487272bc7dd328a402508a221fd349878addc2debd2199d5ad5f
+docker rmi flow-rc2/mysql:rc2
+Untagged: flow-rc2/mysql:rc2
+Deleted: sha256:e1d335492d29bd39370d8f168f11c843ab0067b22e722a791d214e224719b319

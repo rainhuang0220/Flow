@@ -1,0 +1,4 @@
+flow-rc2/spring:rc2 6ca52c67ec77 453MB
+flow-rc2/sfu:rc2 7c94b58993c8 29.3MB
+flow-rc2/web:rc2 835993fbd2b0 98.9MB
+flow-rc2/mysql:rc2 e1d335492d29 1.08GB

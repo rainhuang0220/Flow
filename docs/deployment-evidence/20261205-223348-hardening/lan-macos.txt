@@ -1,0 +1,11 @@
+addresses of this computer:
+  172.26.57.232   en0 (Wi-Fi), a DHCP lease that ends 12/09/2026 12:39:59
+     ^ FLOW_SITE_ADDRESS, and SFU_NAT_IPS if it is 172.26.57.232
+devices on the network reach this computer at 172.26.57.232: the interface of the default route, en0
+  ./flow init ADDRESS takes that address; ./flow check says which one it would write now
+the site address 172.26.57.232 is an address of this computer.
+macOS application firewall: Firewall is disabled. When it is on, Docker must be allowed to accept incoming connections.
+devices on this network open
+  http://172.26.57.232:41080/flow-root.crt   the certificate for lan mode: compare its SHA-256 with ./flow ca, then install it
+  https://172.26.57.232:41443   the site itself
+the site answers from this computer. That is not a test from another device: deploy/test/device-checklist.md is.

@@ -1,0 +1,46 @@
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 0 warning(s))
+ Container flow-rc2-mysql-1 Recreate 
+ Container flow-rc2-sfu-1 Recreate 
+ Container flow-rc2-sfu-1 Recreated 
+ Container flow-rc2-mysql-1 Recreated 
+ Container flow-rc2-spring-1 Recreate 
+ Container flow-rc2-spring-1 Recreated 
+ Container flow-rc2-web-1 Recreate 
+ Container flow-rc2-web-1 Recreated 
+ Container flow-rc2-sfu-1 Starting 
+ Container flow-rc2-mysql-1 Starting 
+ Container flow-rc2-sfu-1 Started 
+ Container flow-rc2-mysql-1 Started 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Starting 
+ Container flow-rc2-spring-1 Started 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-web-1 Starting 
+ Container flow-rc2-web-1 Started 
+ Container flow-rc2-spring-1 Waiting 
+ Container flow-rc2-sfu-1 Waiting 
+ Container flow-rc2-web-1 Waiting 
+ Container flow-rc2-mysql-1 Waiting 
+ Container flow-rc2-mysql-1 Healthy 
+ Container flow-rc2-spring-1 Healthy 
+ Container flow-rc2-sfu-1 Healthy 
+ Container flow-rc2-web-1 Healthy 
+project: flow-rc2
+  flow-rc2-mysql-1 running healthy
+  flow-rc2-sfu-1 running healthy
+  flow-rc2-spring-1 running healthy
+  flow-rc2-web-1 running healthy
+flow-rc2-mysql-1: cpu 0.61%, memory 438.1MiB / 7.653GiB
+flow-rc2-sfu-1: cpu 0.00%, memory 4.98MiB / 7.653GiB
+flow-rc2-spring-1: cpu 0.20%, memory 242.6MiB / 7.653GiB
+flow-rc2-web-1: cpu 0.00%, memory 13.82MiB / 7.653GiB
+  edge: https://172.26.57.232:41443 answers with a certificate from flow-root.crt
+Images: 112 total, 41 in use, 65.81GB on disk, 43.85GB (66%) reclaimable
+Containers: 30 total, 19 in use, 135.2MB on disk, 5.112MB (3%) reclaimable
+Local Volumes: 190 total, 22 in use, 13.84GB on disk, 11.55GB (83%) reclaimable
+Build Cache: 453 total, 0 in use, 40.06GB on disk, 11.14GB reclaimable
+  disk of /System/Volumes/Data: 270Gi free of 926Gi

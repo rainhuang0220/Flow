@@ -1,0 +1,41 @@
+# The general log of MySQL while the application started and served five requests,
+# for the project flow-rc2 of deploy/test/hardening.sh. Only connections that are not
+@localhost (root, the statements of this script) are listed. Statement heads are the
+# first three words: no row of any table is in this file.
+
+## connections (the user of the application, and from where it connects)
+[root] @  [127.0.0.1]
+root[root] @  [127.0.0.1]
+[root] @  [10.221.0.4]
+
+## command types
+Query	68
+Connect	12
+Quit	10
+
+## statements that are not SELECT or SET: count and first three words
+10	SELECT  @@session.auto_increment_increment
+3	INSERT INTO audit_event(actor_id,
+1	DELETE FROM media_revoke\nWHERE
+1	CREATE TABLE IF
+1	INSERT INTO user(username,
+1	INSERT INTO meeting_room(room_id,
+
+## SET statements: count and first four words
+10	SET character_set_results = NULL
+10	SET autocommit=1
+
+## tables named after FROM, JOIN, INTO, UPDATE or TABLE
+NULL
+from information_schema
+from media_revoke
+from meeting_room
+from user
+from `user`
+into audit_event
+into meeting_room
+into user
+table if
+
+## DDL and grant statements, whole (a password is not printed)
+CREATE TABLE IF NOT EXISTS media_revoke (\n    id BIGINT PRIMARY KEY AUTO_INCREMENT,\n    room_code VARCHAR(32) NOT NULL,\n    participant_id BIGINT DEFAULT NULL,\n    conn_gen BIGINT DEFAULT NULL,\n    attempts INT NOT NULL DEFAULT 0,\n    done_at DATETIME DEFAULT NULL,\n    failed_at DATETIME DEFAULT NULL,\n    created_at DATETIME DEFAULT CURRENT_TIMESTAMP\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4

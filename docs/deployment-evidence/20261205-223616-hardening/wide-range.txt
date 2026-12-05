@@ -1,0 +1,7 @@
+warning: port 50000/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-deploy-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: port 50003/udp is inside the SFU UDP range 50000-59999 and is in use by: container rc2test-range. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: port 50100/udp is inside the SFU UDP range 50000-59999 and is in use by: container flow-accept-sfu-1. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: port 51189/udp is inside the SFU UDP range 50000-59999 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: port 51305/udp is inside the SFU UDP range 50000-59999 and is in use by: loadtest 37174. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+warning: 37 more UDP port(s) of the range 50000-59999 are in use. Stop it yourself, or move SFU_UDP_PORT_MIN and SFU_UDP_PORT_MAX in .env. Nothing was stopped.
+check ok (LAN certificate, 172.26.57.232 https://172.26.57.232:41443, UDP to 172.26.57.232, 6 warning(s))
