@@ -296,3 +296,33 @@ func TestPacketsBehindTheSpanAreNotCounted(t *testing.T) {
 		t.Errorf("dupes = %d, want 0: an unclassifiable packet was booked as a duplicate", sub.m.dupes)
 	}
 }
+
+// A write that returned an error may or may not have reached some
+// subscribers, so the numerator and the denominator stop describing the same
+// set of packets and the rate cannot be read as a delivery rate.
+func TestSendFailureInvalidatesTheRun(t *testing.T) {
+	if measurementIsTrustworthy(0, 0, 0, 1) {
+		t.Fatal("a run with a failed in-window write was called trustworthy")
+	}
+	if !measurementIsTrustworthy(0, 0, 0, 0) {
+		t.Fatal("a clean run was called untrustworthy")
+	}
+	for _, c := range []struct{ late, bad, wrong int64 }{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {
+		if measurementIsTrustworthy(c.late, c.bad, c.wrong, 0) {
+			t.Errorf("an unclassifiable packet (%d/%d/%d) was called trustworthy", c.late, c.bad, c.wrong)
+		}
+	}
+}
+
+// The window is armed before the packet is written, so an index whose write
+// failed is still inside [lo, hi]: a packet claiming it is counted in the
+// numerator while the denominator only counts successful writes.
+func TestArmedButUnwrittenIndexStaysInsideTheWindow(t *testing.T) {
+	pub := &simPub{idx: 1}
+	pub.win.arm(10)
+	pub.win.arm(11) // the write of 11 failed
+	sub := newSimSub(pub)
+	if got := sub.deliver(newWirePkt(1, 11)); got != classInWindow {
+		t.Fatalf("index 11 = %v, want classInWindow: the window cannot tell it was never written", got)
+	}
+}

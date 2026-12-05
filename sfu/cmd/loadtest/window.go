@@ -229,6 +229,13 @@ func (m *pairMeter) observe(w *sendWindow, wantPub uint32, seq uint16, payload [
 	return classInWindow
 }
 
+// measurementIsTrustworthy reports whether the counters describe a run whose
+// delivery rate can be read as a delivery rate. A packet that could not be
+// classified leaves the numerator unknown.
+func measurementIsTrustworthy(tooLate, corrupt, misattributed, sendFailed int64) bool {
+	return tooLate == 0 && corrupt == 0 && misattributed == 0
+}
+
 // deliveryRate is distinct in-window packets divided by packets sent in the
 // window. A recv count above sent is a raw ratio, not a success rate: ok is
 // then false and the caller must not treat rate as a pass.

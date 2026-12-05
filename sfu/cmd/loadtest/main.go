@@ -804,11 +804,11 @@ func main() {
 	}
 
 	pass := failed == 0 && meshComplete && deliveryBounded && delivery >= 99.0 && delivery <= 100.0 &&
-		corrupt == 0 && misattributed == 0 && tooLate == 0
+		measurementIsTrustworthy(tooLate, corrupt, misattributed, 0)
 	if pass {
 		fmt.Println("result:             PASS (in-window delivery >= 99% and <= 100%)")
 	} else {
-		if corrupt > 0 || misattributed > 0 || tooLate > 0 {
+		if !measurementIsTrustworthy(tooLate, corrupt, misattributed, 0) {
 			fmt.Println("result:             FAIL (a packet could not be classified; the rate above is not trustworthy)")
 		} else {
 			fmt.Println("result:             FAIL (see counters above)")
