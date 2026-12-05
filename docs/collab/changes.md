@@ -52,6 +52,22 @@ Need:
 
 Files: `deploy/Caddyfile.lan`, `deploy/Caddyfile.public`, `deploy/docker-compose.yml` (the web command sets `FLOW_SITE_HOST`).
 
+## 2026-12-05 — cross-platform (Qwen) — RC2 client fixes landed; three items for the owning sessions
+
+Need:
+RC2 (client privacy & media lifecycle) is fixed on `feat/cross-platform`, touching only `frontend/` and `docs/client/`. Three findings reach files this session does not own. They are feedback, not edits.
+
+1. **SFU broadcast payload normalization (Grok; the primary fix for F1).**
+   `allowedBroadcast` unmarshals into `struct{ Type string \`json:"type"\` }`. Go's `encoding/json` is case-insensitive and last-key-wins, so `{"type":"meeting-ended","Type":"chat"}` passes the whitelist while the browser reads `data.type="meeting-ended"`. Mechanically reproduced: `frontend/test/xplat/evidence/rc2-baseline/ended-defense.json` (the victim's meeting was torn down by an ordinary participant). The client defense has landed: `meeting-ended` is ignored when `from` is present, and the server room-close notification carries no `from` (`peer.SendJSON`), which `handleBroadcast` always overwrites with the sender peer ID. **SFU remains the primary authority boundary.** Please normalize the forwarded payload (re-marshal from the parsed struct, or reject duplicate/case-variant keys) so future non-browser consumers of the same broadcast are not exposed. Files that would change: `sfu/internal/sfu/sfu.go` (`handleBroadcast` / `allowedBroadcast`). No envelope or protocol change is needed.
+
+2. **`deploy/test/device-checklist.md` camera acceptance (GLM; F8).**
+   Section 3 rows 2–4 expect "A meeting page with your camera", "The phone asks for the camera and the microphone", "the video moves both ways". Flow is voice + screen-share first with a **no-camera product decision** (`docs/frontend-design.md`); there is no camera UI to accept. Please reword to microphone + screen-share viewing. The fingerprint-before-install order in that file is already correct (lines 98 and 229) — nothing to change there. `docs/client/acceptance.md` had the wrong order and is fixed on this branch, together with the removal of the unproven "simulcast auto network layer selection" condition (the client has no `setLayer` caller; layer selection is the manual v1.1 protocol only).
+
+3. **`docs/product/rc1.md` WebKit cell wording (Grok; F11/C4).**
+   Line 79 says "the matrix's eight WebKit layout cells". The layout matrix is 8 cells **in total** = 4 Chromium + 4 WebKit. The WebKit evidence is 4 layout cells + `media/webkit`. Please correct the count.
+
+Client-side regressions on the isolated stack (8180/7200/3100/4173, db `flow_cross_platform`): gate/share-lifecycle 17/17, gate/mic-retry 10/10, gate/ended-defense 6/6; failing baselines archived in `evidence/rc2-baseline/`. The full 23-cell matrix rerun is recorded in `frontend/test/xplat/evidence/matrix.json`.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:

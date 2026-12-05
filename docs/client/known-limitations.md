@@ -55,6 +55,11 @@
   13 个历史 gate probe 仍把 `{timeout}` 误置第二参——**良性**：默认 30s 超时比各 probe 预期（5–25s）更宽松、
   raf 轮询比 300ms 更快，故所有 PASS 结果不变，仅失败路径延迟受影响（cell watchdog 仍兜底）。
   为避免无意义 churn 未逐一改历史文件，如实记录为已知 harness nit。
+- **newPage 的 `shim` 参数语义（RC2 发现，harness nit）**：`lib/page.js` 的 `newPage({shim})` 只做真值判断——
+  传函数（如 probe-share-stop 的 `shim: DISPLAY_SHIM`）**不会安装该函数**，安装的仍是 AUDIO_SHIM；
+  probe-share-stop 的屏幕画面实际来自 `--use-fake-device-for-media-stream` 的 fake 采集，门禁语义不受影响。
+  RC2 新探针一律在 `newPage` 之后 **显式 `addInitScript(SHIM)`**，保证包装链在 AUDIO_SHIM 之上。
+  历史文件未改（避免 churn），如实记录。
 
 ---
 
@@ -123,6 +128,29 @@
 - **根因**：Chrome 对 MediaStream(srcObject) 自动播放豁免（授麦克风后），直接断言 element.paused 测不到拦截路径。
 - **修复**：mock `HTMLMediaElement.prototype.play` 拒 NotAllowedError 直到可信手势，**断言应用横幅**（非 element.paused）。gate/autoplay-block。
 
+### 3.7 屏幕共享生命周期缺陷组（RC2 F6）— 已修复 `e7b4f24`
+- **根因（逐项实证，修正评审「两个 onended 都触发」的表述）**：`onended` 是**属性赋值**，正常成功路径里页面赋值在同一微任务 drain 内覆盖 sfu-client 赋值，**不是双监听器必然同时触发**。真实暴露面：
+  ① ended 在启动协商**异步窗口**内触发（`replaceVideoTrack → renegotiate → createOffer` 的 await 期间）时两边都未接线 → 共享态卡死（基线：sharing=true、轨道 live）；
+  ② 启动失败只 log+rethrow → **已采集 live 轨泄漏**（基线：第 9 条 display 轨仍 live）；
+  ③ 停止无幂等守卫、广播无条件 → 重复 ended 产生**重复 screen-share-stop 广播**（基线：2 次）；
+  ④ 本地预览在 v-if 磁贴渲染**前** attach（ref 为 null）→ **srcObject 从未挂上**（基线：hasSrc=false）；
+  ⑤ `restoreCamera=true` 默认分支会请求摄像头——页面虽传 false 避开，分支存在本身违反无摄像头决策。
+- **修复**：见 design-decisions D13（单一结束责任方 + 立即接线 + 失败释放 + 串行队列 + 幂等停止 + nextTick 预览 + 删除摄像头分支/enableVideo）。
+- **回归门禁**：gate/share-lifecycle **17/17**（原生 ended 合成、重复停止、快速启停、同 tick 双击、窗口 ended、启动失败、无摄像头调用、音频连续）。基线 5 FAIL 归档 `evidence/rc2-baseline/share-lifecycle.json`。
+- **诚实边界**：合成 ended（`dispatchEvent`）**不改 readyState**，不等价于真实原生停止栏；实体 Chrome/Safari 停止栏行为是 acceptance §1.14 实体项，**未声称已实体验证**。
+
+### 3.8 麦克风重试产生重复音轨（RC2 F10）— 已修复 `952b51b`
+- **根因**：页面 retryMic = `initLocalStream`（覆盖 localStream **不停旧轨**）+ `publish`（新轨绕过 `senders.some(s=>s.track===track)` 去重）→ 第二个 audio m-line + 重复 offer。
+- **实证（基线）**：设备丢失重试后 **2 audio sender / 2 transceiver**、旧轨仍 **live**（采集未释放）、offers **1→2**；对端虽仍能听到声音（audio-continues PASS），但发送面已 duplicated。
+- **修复**：见 D14（`sfu-client.retryMic()`：有 sender 走 replaceTrack 零协商，无 sender 才 publish 一次；旧轨 stop+移除；失败释放新轨）。
+- **回归门禁**：gate/mic-retry **10/10**（拒绝入会重试 + 两轮设备丢失：senders=1、旧轨 ended、offers 1→1、对端音频字节持续增长）。基线归档 `evidence/rc2-baseline/mic-retry.json`。
+
+### 3.9 伪造 meeting-ended 拆会（RC2 F1 客户端面）— 客户端防御已落 `17b4d0f`
+- **根因**：页面 `onMessage` 不区分通知来源。SFU `allowedBroadcast` 用 Go `encoding/json`（大小写不敏感 + 后键覆盖）→ `{"type":"meeting-ended","Type":"chat"}` 过白名单（读 "chat"），浏览器读 `data.type="meeting-ended"` → 受害者拆会。
+- **实证（基线）**：casing-bypass 拆掉受害者（path=/、endedToast=true）；plain-forged / from-spoof 被白名单拒绝（只回发送者 error，受害者无感）；真实主持人结束的信封 **from 缺失**（`peer.SendJSON` 无 From），REST end 200、全员退出。
+- **修复（客户端防御）**：见 D15——`meeting-ended` 带 from 一律忽略。gate/ended-defense **6/6**（三种伪造 + 真实结束 from=absent 契约，独立房间防级联污染）。
+- **未解决（服务端主修，已走协作契约反馈）**：SFU 广播**载荷归一化**（按解析结果重 marshal 或拒绝重复/变体键）。在服务端修复落地前，客户端防御是 casing-bypass 的唯一屏障；**其他消费同一广播的未来客户端仍会暴露**。SFU 仍是主要权限边界，本分支未改 `sfu/**`。
+
 ---
 
 ## 4. 待实体确认项（不声称已修复/已验证）
@@ -133,6 +161,8 @@
 | iOS PWA standalone 媒体权限持久化 | 有 standalone 探测 | 实体添加到主屏幕后权限弹窗 |
 | 真实扬声器/听筒/蓝牙路由切换手感 | 跟随系统默认输出 | 实体设备切换手感 |
 | 共享停止定格修复的实体表现 | 自动化 gate/share-stop 通过（Chromium） | 实体 Safari/Android 上对端磁贴回退 |
+| **浏览器原生停止栏停共享（RC2）** | 合成 ended 门禁 gate/share-lifecycle 通过 | **实体 Chrome/Safari 原生停止栏**：预览消失、对端回头像、无摄像头弹窗、音频不断（acceptance §1.14） |
+| **麦克风拔插重试手感（RC2）** | gate/mic-retry / gate/device 通过（合成 ended） | 实体拔插/系统中断后重试：声音恢复、无双重声音（acceptance §1.15） |
 | SFU ICE 跨设备可达性 | 同机自动化通过 | 实体手机 ↔ 开发机 SFU 的 LAN/隧道媒体通路 |
 
 > 以上回填责任在实体验收人（`acceptance.md` §6 模板）。**通过前不标注「实体通过」。**
