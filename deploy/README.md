@@ -206,6 +206,8 @@ separated, without spaces. While registration is closed, the server refuses
 every registration even if the client is inside the list. `./flow check`
 says so.
 
+Login and registration limits use the client address after that proxy hop, not the raw `X-Forwarded-For` header. Compose trusts only Caddy, on `10.221.0.0/24`. A phone on a private LAN is not a proxy: a header it sends does not choose another bucket. On Docker Desktop for Mac the published port still shows one gateway address for every connection from this computer, so the per-source bucket is that gateway. A second device is a different address on Linux, which was not run here.
+
 Two limits of the edge list:
 
 - It works where the edge sees the real client address, which is a Linux

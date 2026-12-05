@@ -67,8 +67,14 @@ services:
       # network. The routes in are Caddy and the loopback port below.
       # /internal keeps its own token.
       SERVER_ADDRESS: 0.0.0.0
-      # Caddy sets X-Forwarded-For; the login and join rate limits key on it.
+      # Caddy is the only proxy. Tomcat's default internal-proxies regex also
+      # matches private LAN addresses (this computer is 172.26.57.232), so a
+      # client could pick a rate-limit bucket with X-Forwarded-For. Trust
+      # only the pinned compose network below. The valve and ClientAddress
+      # use the same range.
       SERVER_FORWARD_HEADERS_STRATEGY: native
+      FLOW_TRUSTED_PROXIES: 10.221.0.0/24
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: "10\\.221\\.0\\.\\d{1,3}"
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-flow_deploy}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=${FLOW_TZ:-Asia/Shanghai}
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
@@ -223,3 +229,14 @@ volumes:
   # The caddy-data volume holds the internal CA. Back it up with mysql-data.
   caddy-data:
   caddy-config:
+
+# 10.221.0.0/24 is not a private range this deployment's LAN uses. Caddy is
+# the only address Spring treats as a proxy. Changing the subnet means
+# changing FLOW_TRUSTED_PROXIES and SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES
+# to the same range. Running projects keep their current networks until
+# they are recreated.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.221.0.0/24

@@ -90,7 +90,9 @@ Files that would change on the client branch: `frontend/src/utils/sfu-client.js`
 
 ## 2026-12-05 — principal — login and registration limits key off a trusted client address
 
-The rate-limit source is not the raw `X-Forwarded-For` header. It is the immediate TCP peer, unless that peer is in `FLOW_TRUSTED_PROXIES` (default `127.0.0.1/32,::1/128,172.16.0.0/12`). Only then is the header walked from the right, skipping trusted hops. A direct client cannot choose another bucket by sending the header. `SERVER_FORWARD_HEADERS_STRATEGY=native` may already have replaced the peer address; the application then uses that address and does not read the header again. No deploy file has to change for the default Compose network. Narrow the valve's `internal-proxies` only if Spring is reachable from a private address that is not Caddy.
+The rate-limit source is not the raw `X-Forwarded-For` header. It is the immediate TCP peer, unless that peer is in `FLOW_TRUSTED_PROXIES` (the application default is `127.0.0.1/32,::1/128,172.16.0.0/12`). Only then is the header walked from the right, skipping trusted hops. A direct client cannot choose another bucket by sending the header.
+
+On the Compose path that default is not enough. `SERVER_FORWARD_HEADERS_STRATEGY=native` installs Tomcat's `RemoteIpValve`, whose default `internal-proxies` matches every private address, including `172.16.0.0/12`. This computer's LAN address is `172.26.57.232`, so the valve would treat the phone as a proxy and accept an address the phone put on the left of the header. Compose therefore pins the network to `10.221.0.0/24` and sets both `FLOW_TRUSTED_PROXIES` and `server.tomcat.remoteip.internal-proxies` to that range. Caddy is the only trusted hop. A client on the LAN is the rightmost untrusted hop, and a forged hop to its left is ignored. The loopback Spring port is not in that range, so a header sent there is ignored too.
 
 ## 2026-12-05 — cross-platform (Qwen) — RC2 client fixes landed; three items for the owning sessions
 
