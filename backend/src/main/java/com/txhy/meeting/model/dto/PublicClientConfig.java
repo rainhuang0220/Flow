@@ -11,4 +11,5 @@ public class PublicClientConfig {
     private boolean secureContextRequired;
     /** {@code open} or {@code closed}. Closed still allows login and joining. */
     private String registration;
+    private int minimumPasswordLength;
 }

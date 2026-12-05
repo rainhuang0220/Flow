@@ -36,7 +36,7 @@
                 :type="showPassword ? 'text' : 'password'"
                 class="fi has-eye"
                 :class="{ invalid: errors.password }"
-                :placeholder="isRegister ? '至少 6 位' : '请输入密码'"
+                :placeholder="isRegister ? '至少 ' + minimumPasswordLength + ' 位' : '请输入密码'"
                 :autocomplete="isRegister ? 'new-password' : 'current-password'"
                 @blur="validateField('password')"
                 @input="errors.password = ''"
@@ -109,6 +109,7 @@ const authStore = useAuthStore()
 
 const isRegister = ref(false)
 const registrationOpen = ref(true)
+const minimumPasswordLength = ref(6)
 const loading = ref(false)
 const showPassword = ref(false)
 const showConfirm = ref(false)
@@ -129,7 +130,7 @@ const validators = {
   },
   password(v) {
     if (!v) return '请输入密码'
-    if (v.length < 6) return '密码至少 6 位'
+    if (v.length < minimumPasswordLength.value) return '密码至少 ' + minimumPasswordLength.value + ' 位'
     return ''
   },
   confirmPassword(v) {
@@ -153,6 +154,7 @@ function validateAll() {
 
 onMounted(async () => {
   const cfg = await loadPublicConfig()
+  minimumPasswordLength.value = cfg.minimumPasswordLength === 2 ? 2 : 6
   registrationOpen.value = cfg.registration !== 'closed'
   if (!registrationOpen.value) isRegister.value = false
 })

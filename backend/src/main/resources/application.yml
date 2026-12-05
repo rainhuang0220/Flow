@@ -41,6 +41,8 @@ flow:
   # 403; login and joining stay open. An empty database in closed mode needs
   # the bootstrap pair or the process refuses to start.
   registration: ${FLOW_REGISTRATION:open}
+  # Explicit temporary LAN device-test opt-in. Never enable for public deployment.
+  device-test-short-passwords: ${FLOW_DEVICE_TEST_SHORT_PASSWORDS:false}
   bootstrap:
     username: ${FLOW_BOOTSTRAP_USERNAME:}
     password: ${FLOW_BOOTSTRAP_PASSWORD:}

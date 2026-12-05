@@ -11,6 +11,6 @@ public class LoginRequest {
     private String username;
 
     @NotBlank
-    @Size(min = 6, max = 72)
+    @Size(min = 2, max = 72)
     private String password;
 }

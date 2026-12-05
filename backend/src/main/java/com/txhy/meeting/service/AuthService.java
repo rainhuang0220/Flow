@@ -45,6 +45,7 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request, String source) {
+        validatePasswordLength(request.getPassword());
         String username = request.getUsername() == null ? "" : request.getUsername().trim();
         String origin = source == null || source.isBlank() ? "unknown" : source;
         if (!loginSourceLimiter.allow("login-src:" + origin)) {
@@ -83,9 +84,7 @@ public class AuthService {
         if (username == null || username.trim().length() < 2 || username.trim().length() > 20) {
             throw new ApiException(400, "用户名长度需为 2-20 个字符");
         }
-        if (password == null || password.length() < 6 || password.length() > 72) {
-            throw new ApiException(400, "密码长度需为 6-72 个字符");
-        }
+        validatePasswordLength(password);
         String origin = source == null || source.isBlank() ? "unknown" : source;
         if (!registerSourceLimiter.allow("reg-src:" + origin)) {
             throw new ApiException(429, "尝试过多，请稍后再试");
@@ -115,6 +114,13 @@ public class AuthService {
         profile.setRole("USER");
         profile.setStatus(1);
         return profile;
+    }
+
+    private void validatePasswordLength(String password) {
+        int minimum = registrationPolicy.minimumPasswordLength();
+        if (password == null || password.isBlank() || password.length() < minimum || password.length() > 72) {
+            throw new ApiException(400, "密码长度需为 " + minimum + "-72 个字符");
+        }
     }
 
     public UserProfile profile(Long userId) {

@@ -28,10 +28,16 @@ public class ClientNetworkSettings {
     private final String turnSecret;
     private final int ttlSeconds;
     private final String registration;
+    private final int minimumPasswordLength;
 
     public ClientNetworkSettings(String publicBaseUrl, String stunUrls, String turnUrls,
                                  String turnSecret, int ttlSeconds) {
-        this(publicBaseUrl, stunUrls, turnUrls, turnSecret, ttlSeconds, "open");
+        this(publicBaseUrl, stunUrls, turnUrls, turnSecret, ttlSeconds, "open", false);
+    }
+
+    public ClientNetworkSettings(String publicBaseUrl, String stunUrls, String turnUrls,
+                                 String turnSecret, int ttlSeconds, String registration) {
+        this(publicBaseUrl, stunUrls, turnUrls, turnSecret, ttlSeconds, registration, false);
     }
 
     @Autowired
@@ -41,7 +47,8 @@ public class ClientNetworkSettings {
             @Value("${flow.turn-urls:}") String turnUrls,
             @Value("${flow.turn-secret:}") String turnSecret,
             @Value("${flow.turn-ttl-seconds:7200}") int ttlSeconds,
-            @Value("${flow.registration:open}") String registration) {
+            @Value("${flow.registration:open}") String registration,
+            @Value("${flow.device-test-short-passwords:false}") boolean shortPasswords) {
         this.publicBaseUrl = origin(publicBaseUrl);
         this.stunUrls = urls(stunUrls, "FLOW_STUN_URLS", "stun:", "stuns:");
         this.turnUrls = urls(turnUrls, "FLOW_TURN_URLS", "turn:", "turns:");
@@ -61,11 +68,13 @@ public class ClientNetworkSettings {
         if (ttlSeconds < 60 || ttlSeconds > 86400) {
             throw new IllegalStateException("FLOW_TURN_TTL_SECONDS must be between 60 and 86400");
         }
-        this.registration = new RegistrationPolicy(registration).wire();
+        RegistrationPolicy policy = new RegistrationPolicy(registration, shortPasswords);
+        this.registration = policy.wire();
+        this.minimumPasswordLength = policy.minimumPasswordLength();
     }
 
     public PublicClientConfig publicConfig() {
-        return new PublicClientConfig(publicBaseUrl, true, registration);
+        return new PublicClientConfig(publicBaseUrl, true, registration, minimumPasswordLength);
     }
 
     public IceConfigView iceFor(long userId) {
