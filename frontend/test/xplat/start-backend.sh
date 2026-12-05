@@ -52,6 +52,13 @@ export SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL:-jdbc:mysql://127.0.0.1:${
 # 显式声明本进程允许 SchemaPatch 操作的库（9ba8da7 起白名单来自 flow.schema.catalogs / FLOW_SCHEMA_CATALOGS）。
 # 不是删除安全白名单：未列出的库仍被拒绝。默认仅两个 capstone 库，故本会话隔离库必须显式声明。
 export FLOW_SCHEMA_CATALOGS="${FLOW_SCHEMA_CATALOGS:-flow_cross_platform}"
+# The product limits are 8 registrations per source per minute and 30 on the
+# node. This process is the only client, and one matrix registers more than
+# that. The raised numbers apply only to this isolated Spring.
+export FLOW_REGISTER_PER_SOURCE_PER_MINUTE="${FLOW_REGISTER_PER_SOURCE_PER_MINUTE:-1000}"
+export FLOW_REGISTER_GLOBAL_PER_MINUTE="${FLOW_REGISTER_GLOBAL_PER_MINUTE:-1000}"
+export FLOW_LOGIN_PER_SOURCE_PER_MINUTE="${FLOW_LOGIN_PER_SOURCE_PER_MINUTE:-1000}"
+export FLOW_LOGIN_PER_ACCOUNT_PER_MINUTE="${FLOW_LOGIN_PER_ACCOUNT_PER_MINUTE:-1000}"
 
 if lsof -tnP -iTCP:"${SERVER_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
   echo "✗ :${SERVER_PORT} 已被占用。本会话不杀死任意监听者——请确认归属并释放后重试。" >&2

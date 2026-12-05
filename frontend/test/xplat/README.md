@@ -44,6 +44,8 @@ PID——占用者可能是 MySQL(3306)、其他会话的进程或别的项目�
    `JWT_SECRET` / `FLOW_ADMISSION_SECRET` / `FLOW_INTERNAL_TOKEN`，并强制
    `SPRING_DATASOURCE_URL` 指向 `flow_cross_platform`、`SERVER_PORT=8180`、
    `SFU_BASE_URL=http://127.0.0.1:7200`、`FLOW_CORS_ORIGINS=http://localhost:3100,...`。
+   产品注册限额是每来源每分钟 8 次、整机 30 次。矩阵从本机连续建号会超过它，
+   所以这个隔离进程把四项登录/注册限额抬到 1000。产品部署不读这里的值。
    首次需建库（不改 `sql/**`，用隔离库名导入 schema）。测试栈复用此后端，不自起。
 2. Go 工具链（首次 `startStack` 会 `go build` SFU 到 `lib/.sfu-bin`）。
 3. `npm install`（装 `playwright-core`）。
