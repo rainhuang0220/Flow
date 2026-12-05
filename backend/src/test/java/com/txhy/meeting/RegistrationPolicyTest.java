@@ -212,9 +212,19 @@ class RegistrationClosedHttpTest {
         @Test
         void aShortBootstrapPasswordIsRefusedAndCreatesNobody() {
             RegistrationBootstrap bare = new RegistrationBootstrap(
-                    users, passwords, new RegistrationPolicy("closed"), "ab", "nope");
+                    users, passwords, new RegistrationPolicy("closed"), "ab", "x");
             assertThrows(IllegalStateException.class, bare::ensure);
             assertEquals(0, users.count());
+        }
+
+        @Test
+        void twoCharacterBootstrapPasswordCreatesAdmin() {
+            RegistrationBootstrap shortBootstrap = new RegistrationBootstrap(
+                    users, passwords, new RegistrationPolicy("closed"), "ab", "xy");
+            shortBootstrap.ensure();
+            assertEquals(1, users.count());
+            assertEquals("ADMIN", users.findByUsername("ab").getRole());
+            assertTrue(passwords.matches("xy", users.findByUsername("ab").getPassword()));
         }
 
         @Test

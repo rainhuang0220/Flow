@@ -109,7 +109,7 @@ const authStore = useAuthStore()
 
 const isRegister = ref(false)
 const registrationOpen = ref(true)
-const minimumPasswordLength = ref(6)
+const minimumPasswordLength = ref(2)
 const loading = ref(false)
 const showPassword = ref(false)
 const showConfirm = ref(false)
@@ -154,7 +154,7 @@ function validateAll() {
 
 onMounted(async () => {
   const cfg = await loadPublicConfig()
-  minimumPasswordLength.value = cfg.minimumPasswordLength === 2 ? 2 : 6
+  minimumPasswordLength.value = Number.isInteger(cfg.minimumPasswordLength) && cfg.minimumPasswordLength >= 2 ? cfg.minimumPasswordLength : 2
   registrationOpen.value = cfg.registration !== 'closed'
   if (!registrationOpen.value) isRegister.value = false
 })

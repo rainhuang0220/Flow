@@ -32,12 +32,7 @@ public class ClientNetworkSettings {
 
     public ClientNetworkSettings(String publicBaseUrl, String stunUrls, String turnUrls,
                                  String turnSecret, int ttlSeconds) {
-        this(publicBaseUrl, stunUrls, turnUrls, turnSecret, ttlSeconds, "open", false);
-    }
-
-    public ClientNetworkSettings(String publicBaseUrl, String stunUrls, String turnUrls,
-                                 String turnSecret, int ttlSeconds, String registration) {
-        this(publicBaseUrl, stunUrls, turnUrls, turnSecret, ttlSeconds, registration, false);
+        this(publicBaseUrl, stunUrls, turnUrls, turnSecret, ttlSeconds, "open");
     }
 
     @Autowired
@@ -47,8 +42,7 @@ public class ClientNetworkSettings {
             @Value("${flow.turn-urls:}") String turnUrls,
             @Value("${flow.turn-secret:}") String turnSecret,
             @Value("${flow.turn-ttl-seconds:7200}") int ttlSeconds,
-            @Value("${flow.registration:open}") String registration,
-            @Value("${flow.device-test-short-passwords:false}") boolean shortPasswords) {
+            @Value("${flow.registration:open}") String registration) {
         this.publicBaseUrl = origin(publicBaseUrl);
         this.stunUrls = urls(stunUrls, "FLOW_STUN_URLS", "stun:", "stuns:");
         this.turnUrls = urls(turnUrls, "FLOW_TURN_URLS", "turn:", "turns:");
@@ -68,7 +62,7 @@ public class ClientNetworkSettings {
         if (ttlSeconds < 60 || ttlSeconds > 86400) {
             throw new IllegalStateException("FLOW_TURN_TTL_SECONDS must be between 60 and 86400");
         }
-        RegistrationPolicy policy = new RegistrationPolicy(registration, shortPasswords);
+        RegistrationPolicy policy = new RegistrationPolicy(registration);
         this.registration = policy.wire();
         this.minimumPasswordLength = policy.minimumPasswordLength();
     }

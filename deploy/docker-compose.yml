@@ -83,7 +83,6 @@ services:
       # POST /api/auth/register even when the client is inside that list.
       # Bootstrap creates the first admin only when the user table is empty.
       FLOW_REGISTRATION: ${FLOW_REGISTRATION:-open}
-      FLOW_DEVICE_TEST_SHORT_PASSWORDS: ${FLOW_DEVICE_TEST_SHORT_PASSWORDS:-false}
       FLOW_BOOTSTRAP_USERNAME: ${FLOW_BOOTSTRAP_USERNAME:-}
       FLOW_BOOTSTRAP_PASSWORD: ${FLOW_BOOTSTRAP_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/.env}

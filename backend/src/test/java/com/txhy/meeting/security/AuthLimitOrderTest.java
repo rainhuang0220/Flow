@@ -71,26 +71,22 @@ class AuthLimitOrderTest {
     }
 
     @Test
-    void shortPasswordsOnlyWhenDeviceTestOptedIn() {
+    void passwordsHaveTwoCharacterMinimum() {
         CountingPasswords passwords = new CountingPasswords();
         StubUsers users = new StubUsers(null);
-        AuthService defaults = auth(passwords, users, new RegistrationPolicy("open"),
+        AuthService auth = auth(passwords, users, new RegistrationPolicy("open"),
                 new RateLimiter(100, Duration.ofMinutes(1)), new RateLimiter(100, Duration.ofMinutes(1)),
                 new RateLimiter(100, Duration.ofMinutes(1)), new RateLimiter(100, Duration.ofMinutes(1)));
         assertEquals(400, assertThrows(ApiException.class,
-                () -> defaults.register("ada", "12", "Ada", "test")).getStatus());
+                () -> auth.register("ada", "1", "Ada", "test")).getStatus());
+        auth.register("ada", "12", "Ada", "test");
+        assertEquals(1, passwords.hashes);
         LoginRequest request = new LoginRequest();
         request.setUsername("ada");
+        request.setPassword("1");
+        assertEquals(400, assertThrows(ApiException.class, () -> auth.login(request, "test")).getStatus());
         request.setPassword("12");
-        assertEquals(400, assertThrows(ApiException.class, () -> defaults.login(request, "test")).getStatus());
-        AuthService device = auth(passwords, users, new RegistrationPolicy("open", true),
-                new RateLimiter(100, Duration.ofMinutes(1)), new RateLimiter(100, Duration.ofMinutes(1)),
-                new RateLimiter(100, Duration.ofMinutes(1)), new RateLimiter(100, Duration.ofMinutes(1)));
-        assertEquals(400, assertThrows(ApiException.class,
-                () -> device.register("ada", "1", "Ada", "test")).getStatus());
-        device.register("ada", "12", "Ada", "test");
-        assertEquals(1, passwords.hashes);
-        assertEquals(401, assertThrows(ApiException.class, () -> device.login(request, "test")).getStatus());
+        assertEquals(401, assertThrows(ApiException.class, () -> auth.login(request, "test")).getStatus());
     }
 
     private static AuthService auth(Passwords passwords, UserMapper users, RegistrationPolicy policy,

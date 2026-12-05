@@ -1,6 +1,5 @@
 package com.txhy.meeting.security;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -16,16 +15,8 @@ public class RegistrationPolicy {
     public enum Mode { OPEN, CLOSED }
 
     private final Mode mode;
-    private final int minimumPasswordLength;
 
-    public RegistrationPolicy(String raw) {
-        this(raw, false);
-    }
-
-    @Autowired
-    public RegistrationPolicy(@Value("${flow.registration:open}") String raw,
-                              @Value("${flow.device-test-short-passwords:false}") boolean shortPasswords) {
-        this.minimumPasswordLength = shortPasswords ? 2 : 6;
+    public RegistrationPolicy(@Value("${flow.registration:open}") String raw) {
         String value = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
         if (value.isEmpty() || "open".equals(value)) {
             mode = Mode.OPEN;
@@ -41,7 +32,7 @@ public class RegistrationPolicy {
     }
 
     public int minimumPasswordLength() {
-        return minimumPasswordLength;
+        return 2;
     }
 
     public boolean open() {

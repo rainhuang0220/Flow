@@ -573,7 +573,7 @@ check() {
     [ "${#boot_user}" -ge 2 ] && [ "${#boot_user}" -le 20 ] || bad "FLOW_BOOTSTRAP_USERNAME must be 2-20 characters, has ${#boot_user}"
   fi
   if [ -n "$boot_pass" ]; then
-    [ "${#boot_pass}" -ge 6 ] && [ "${#boot_pass}" -le 72 ] || bad "FLOW_BOOTSTRAP_PASSWORD must be 6-72 characters, has ${#boot_pass}"
+    [ "${#boot_pass}" -ge 2 ] && [ "${#boot_pass}" -le 72 ] || bad "FLOW_BOOTSTRAP_PASSWORD must be 2-72 characters, has ${#boot_pass}"
   fi
   if [ "$registration" = closed ]; then
     if [ -n "$register" ]; then

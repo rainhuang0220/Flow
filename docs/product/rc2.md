@@ -143,3 +143,9 @@ When it is done, it is opt-in:
 - Root remains the account for `./flow backup`, `./flow restore`, the restore scratch databases, and `./flow admin`.
 
 Before the helper exists, take the general log of a whole meeting, of the admin page, and of an upgrade that applies a schema patch, with an account that has exactly those grants. The statements recorded so far are a start and five requests (`app-statements.txt` in the hardening evidence). A statement the grant refuses shows up in Spring's log. Do not switch a running database until that log has been read.
+
+## Post-RC2: unified account password length (2026-12-06)
+
+Account registration, login, bootstrap and the deployment preflight use a minimum of two characters and maximum of 72. The public client config reports the same minimum. This replaces the temporary device-test opt-in; existing password hashes, authentication, rate limits, and the registration-closed policy remain intact. Short or reused passwords are not recommended for public administrator accounts.
+
+Evidence: on an isolated MySQL container with catalog `flow_capstone_test` and both MySQL and JVM in Asia/Shanghai, Java 85/85 passed. The first local attempt lacked the host database password; the first isolated run used a mismatched timezone and failed two room-reconciliation tests. The corrected isolated run passed without changing reconciliation. Spring and Web rebuilt; `flow-device` HTTPS returned 400 for one-character registration, 200 for two-character registration and 200 with a login token for the new account. No physical Android or public deployment pass is claimed.

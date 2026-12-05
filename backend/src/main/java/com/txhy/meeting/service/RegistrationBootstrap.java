@@ -69,8 +69,8 @@ public class RegistrationBootstrap implements ApplicationRunner {
         if (username.length() < 2 || username.length() > 20) {
             throw new IllegalStateException("FLOW_BOOTSTRAP_USERNAME must be 2-20 characters");
         }
-        if (password.length() < 6 || password.length() > 72) {
-            throw new IllegalStateException("FLOW_BOOTSTRAP_PASSWORD must be 6-72 characters");
+        if (password.length() < policy.minimumPasswordLength() || password.length() > 72) {
+            throw new IllegalStateException("FLOW_BOOTSTRAP_PASSWORD must be 2-72 characters");
         }
         UserEntity user = new UserEntity();
         user.setUsername(username);
