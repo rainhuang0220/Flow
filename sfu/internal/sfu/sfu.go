@@ -51,13 +51,17 @@ type Server struct {
 	peers map[string]*peer.Peer
 	conns map[string]*websocket.Conn
 
-	// admitMu guards ended, revoked, and byPID together with peer registration.
+	// admitMu guards endedAt, seen, and byPID together with peer registration.
 	// Closing a room and admitting a socket take this lock so a ticket that
 	// was verified before the room ended cannot create the room afterwards.
-	admitMu sync.Mutex
-	ended   map[string]struct{}
-	revoked map[string]int64
-	byPID   map[string]*livePeer
+	// seen is the highest generation admitted or revoked for a participant.
+	// It is not cleared when the live socket goes away.
+	admitMu   sync.Mutex
+	endedAt   map[string]time.Time
+	seen      map[string]map[int64]int64
+	byPID     map[string]*livePeer
+	stopSweep chan struct{}
+	stopOnce  sync.Once
 
 	// beforeAdmit is a test hook. It runs after verify and before admitMu.
 	beforeAdmit func()
@@ -89,9 +93,10 @@ func NewServer(cfg *config.Config) *Server {
 		origins:       parseOrigins(cfg.Admission.AllowedOrigins),
 		peers:         make(map[string]*peer.Peer),
 		conns:         make(map[string]*websocket.Conn),
-		ended:         map[string]struct{}{},
-		revoked:       map[string]int64{},
+		endedAt:       map[string]time.Time{},
+		seen:          map[string]map[int64]int64{},
 		byPID:         map[string]*livePeer{},
+		stopSweep:     make(chan struct{}),
 	}
 	if err := cfg.NetworkError(); err != nil {
 		s.networkErr = err
@@ -114,6 +119,7 @@ func NewServer(cfg *config.Config) *Server {
 		ReadBufferSize:  1024,
 		WriteBufferSize: 1024,
 	}
+	go s.sweepLoop()
 	return s
 }
 
@@ -180,6 +186,7 @@ func (s *Server) removePeer(id string) {
 
 // Close tears down every peer and the room manager.
 func (s *Server) Close() {
+	s.stopOnce.Do(func() { close(s.stopSweep) })
 	s.admitMu.Lock()
 	peers := make([]*peer.Peer, 0, len(s.peers))
 	for _, p := range s.peers {
@@ -188,6 +195,8 @@ func (s *Server) Close() {
 	s.peers = make(map[string]*peer.Peer)
 	s.conns = make(map[string]*websocket.Conn)
 	s.byPID = make(map[string]*livePeer)
+	s.endedAt = map[string]time.Time{}
+	s.seen = map[string]map[int64]int64{}
 	s.admitMu.Unlock()
 
 	for _, p := range peers {
@@ -299,22 +308,22 @@ func pidKey(room string, pid int64) string {
 }
 
 // admit registers the socket only if the room is not ended and this generation
-// is still current. The check and the room create share admitMu.
+// is newer than every generation already admitted or revoked. Disconnecting
+// the live socket does not lower that floor. The check and the room create
+// share admitMu.
 func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websocket.Conn) (*room.Room, []*websocket.Conn, error) {
 	s.admitMu.Lock()
 	defer s.admitMu.Unlock()
-	if _, dead := s.ended[roomID]; dead {
+	s.sweepLocked(time.Now())
+	if _, dead := s.endedAt[roomID]; dead {
+		return nil, nil, errAdmitRejected
+	}
+	if gen <= s.generationSeen(roomID, pid) {
 		return nil, nil, errAdmitRejected
 	}
 	key := pidKey(roomID, pid)
-	if cut, ok := s.revoked[key]; ok && gen <= cut {
-		return nil, nil, errAdmitRejected
-	}
 	var replaced []*websocket.Conn
 	if old, ok := s.byPID[key]; ok {
-		if old.gen > gen {
-			return nil, nil, errAdmitRejected
-		}
 		delete(s.byPID, key)
 		delete(s.peers, old.id)
 		delete(s.conns, old.id)
@@ -323,6 +332,7 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 		}
 		replaced = append(replaced, old.conn)
 	}
+	s.raiseSeen(roomID, pid, gen)
 	rm, err := s.rooms.GetOrCreateRoom(roomID, roomID)
 	if err != nil {
 		return nil, replaced, err
@@ -334,6 +344,53 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 	s.conns[p.ID] = conn
 	s.byPID[key] = &livePeer{id: p.ID, conn: conn, peer: p, room: roomID, pid: pid, gen: gen}
 	return rm, replaced, nil
+}
+
+func (s *Server) generationSeen(roomID string, pid int64) int64 {
+	floor, ok := s.seen[roomID]
+	if !ok {
+		return 0
+	}
+	return floor[pid]
+}
+
+func (s *Server) raiseSeen(roomID string, pid, gen int64) {
+	floor := s.seen[roomID]
+	if floor == nil {
+		floor = map[int64]int64{}
+		s.seen[roomID] = floor
+	}
+	if gen > floor[pid] {
+		floor[pid] = gen
+	}
+}
+
+// tombstoneGrace keeps a closed room rejected for longer than a ticket lives,
+// then drops the room's generation floor so the maps do not grow without bound.
+const tombstoneGrace = 15 * time.Minute
+
+func (s *Server) sweepLocked(now time.Time) {
+	for room, at := range s.endedAt {
+		if now.Sub(at) > tombstoneGrace {
+			delete(s.endedAt, room)
+			delete(s.seen, room)
+		}
+	}
+}
+
+func (s *Server) sweepLoop() {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.stopSweep:
+			return
+		case now := <-ticker.C:
+			s.admitMu.Lock()
+			s.sweepLocked(now)
+			s.admitMu.Unlock()
+		}
+	}
 }
 
 func (s *Server) detach(id, roomID string, pid, gen int64) {
@@ -455,11 +512,12 @@ func (s *Server) handleICECandidate(p *peer.Peer, data json.RawMessage) {
 }
 
 func (s *Server) handleBroadcast(p *peer.Peer, rm *room.Room, data json.RawMessage) {
-	if !allowedBroadcast(data) {
+	canonical, err := canonicalMemberBroadcast(data)
+	if err != nil {
 		p.SendError("broadcast type is not allowed")
 		return
 	}
-	out, err := json.Marshal(peer.Message{Type: "broadcast", From: p.ID, Data: data})
+	out, err := json.Marshal(peer.Message{Type: "broadcast", From: p.ID, Data: canonical})
 	if err != nil {
 		return
 	}
@@ -468,23 +526,6 @@ func (s *Server) handleBroadcast(p *peer.Peer, rm *room.Room, data json.RawMessa
 			continue
 		}
 		_ = other.SendRaw(out)
-	}
-}
-
-// allowedBroadcast is the member control surface. Ending a meeting is not one
-// of these types; the control plane closes the room itself.
-func allowedBroadcast(data json.RawMessage) bool {
-	var body struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &body); err != nil {
-		return false
-	}
-	switch body.Type {
-	case "mute", "unmute", "screen-share-start", "screen-share-stop", "chat":
-		return true
-	default:
-		return strings.HasPrefix(body.Type, "anno-")
 	}
 }
 
@@ -626,7 +667,8 @@ func (s *Server) describeRoom(w http.ResponseWriter, roomID string) {
 
 func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {
 	s.admitMu.Lock()
-	s.ended[roomID] = struct{}{}
+	s.endedAt[roomID] = time.Now()
+	s.sweepLocked(time.Now())
 	if mem, ok := s.verifier.(*admission.Memory); ok {
 		mem.End(roomID)
 	}
@@ -650,7 +692,7 @@ func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {
 	rm, err := s.rooms.GetRoom(roomID)
 	present := err == nil
 	if present {
-		rm.Router.BroadcastExcept("", "broadcast", map[string]any{"type": "meeting-ended"})
+		rm.Router.BroadcastExcept("", "broadcast", serverMeetingEnded())
 		time.Sleep(120 * time.Millisecond)
 	}
 	for _, p := range peers {
@@ -699,10 +741,8 @@ func (s *Server) handleDropPeer(w http.ResponseWriter, r *http.Request) {
 func (s *Server) revokeParticipant(roomID string, pid, gen int64) ([]*websocket.Conn, []*peer.Peer, []string) {
 	s.admitMu.Lock()
 	defer s.admitMu.Unlock()
+	s.raiseSeen(roomID, pid, gen)
 	key := pidKey(roomID, pid)
-	if cur, ok := s.revoked[key]; !ok || gen > cur {
-		s.revoked[key] = gen
-	}
 	live, ok := s.byPID[key]
 	if !ok || live.gen > gen {
 		return nil, nil, nil

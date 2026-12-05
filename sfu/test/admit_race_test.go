@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/txhy/sfu/internal/admission"
 	"github.com/txhy/sfu/internal/config"
+	"github.com/txhy/sfu/internal/sfu"
 )
 
 func TestVerifiedTicketDoesNotRecreateEndedRoom(t *testing.T) {
@@ -137,4 +139,78 @@ func TestDropPeerKeepsANewerGeneration(t *testing.T) {
 	if got := rm.GetParticipantCount(); got != 1 {
 		t.Fatalf("dropping gen 1 removed the gen 2 peer, count = %d", got)
 	}
+}
+
+// A generation that lost the race must not become the live socket after the
+// newer socket has already disconnected. The highest generation seen has to
+// survive that disconnect.
+func TestStaleGenerationCannotJoinAfterNewerLeaves(t *testing.T) {
+	server, httpSrv, _ := startSFU(t, config.DefaultConfig())
+	const roomID = "stale-gen"
+	const pid int64 = 42
+	release := make(chan struct{})
+	entered := make(chan struct{})
+	var first atomic.Bool
+	server.SetBeforeAdmit(func() {
+		if first.CompareAndSwap(false, true) {
+			close(entered)
+			<-release
+		}
+	})
+
+	errCh := make(chan error, 1)
+	go func() {
+		ws := dialTicket(t, httpSrv.URL, roomID, "old", pid, "50000000000000000000000000000001")
+		defer ws.Close()
+		_ = ws.SetReadDeadline(time.Now().Add(4 * time.Second))
+		_, msg, err := ws.ReadMessage()
+		if err != nil {
+			errCh <- err
+			return
+		}
+		errCh <- fmt.Errorf("stale generation joined: %s", msg)
+	}()
+
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("old generation did not reach admit")
+	}
+
+	newer := dialTicket(t, httpSrv.URL, roomID, "new", pid, "50000000000000000000000000000002")
+	defer newer.Close()
+	if !readJoined(t, newer) {
+		t.Fatal("newer generation did not join")
+	}
+	_ = newer.Close()
+	waitUntilEmpty(t, server, roomID)
+
+	close(release)
+	select {
+	case err := <-errCh:
+		if err != nil && strings.Contains(err.Error(), "stale generation joined") {
+			t.Fatal(err)
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatal("stale generation did not finish")
+	}
+
+	third := dialTicket(t, httpSrv.URL, roomID, "again", pid, "50000000000000000000000000000003")
+	defer third.Close()
+	if !readJoined(t, third) {
+		t.Fatal("a later generation was rejected")
+	}
+}
+
+func waitUntilEmpty(t *testing.T, server *sfu.Server, roomID string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		rm, err := server.GetRoomManager().GetRoom(roomID)
+		if err != nil || rm.GetParticipantCount() == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("newer peer did not leave")
 }
