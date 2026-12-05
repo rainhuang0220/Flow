@@ -153,6 +153,126 @@ func TestSlidingBitmapKeepsRecentHistory(t *testing.T) {
 	}
 }
 
+// The first packet a subscriber sees is not necessarily the lowest one it
+// will ever see. Anchoring the bitmap at that packet would make every
+// earlier packet look too late, even when it is only a few indexes behind.
+func TestBitmapInitialOutOfOrder(t *testing.T) {
+	b := newSlidingBitmap(256)
+	if seen, late := b.mark(102); seen || late {
+		t.Fatalf("mark(102) = seen %v late %v, want a new index", seen, late)
+	}
+	for _, ext := range []uint64{100, 101} {
+		if seen, late := b.mark(ext); seen || late {
+			t.Errorf("mark(%d) = seen %v late %v, want a new index", ext, seen, late)
+		}
+	}
+}
+
+// The lower bound is computed by subtracting from the first index seen, so
+// it must clamp at zero instead of wrapping around.
+func TestBitmapLowerBoundNearZero(t *testing.T) {
+	b := newSlidingBitmap(256)
+	if seen, late := b.mark(5); seen || late {
+		t.Fatalf("mark(5) = seen %v late %v, want a new index", seen, late)
+	}
+	if b.base != 0 {
+		t.Fatalf("base = %d, want 0: the lower bound wrapped around", b.base)
+	}
+	for i := uint64(0); i < 5; i++ {
+		if seen, late := b.mark(i); seen || late {
+			t.Errorf("mark(%d) = seen %v late %v, want a new index", i, seen, late)
+		}
+	}
+	if seen, _ := b.mark(5); !seen {
+		t.Error("mark(5) should be a duplicate")
+	}
+}
+
+// Exactly span-1 behind the first index seen is still classifiable; one more
+// than that is not.
+func TestBitmapLateBoundaryFromFirstObservation(t *testing.T) {
+	const span = 256
+	b := newSlidingBitmap(span)
+	if seen, late := b.mark(1000); seen || late {
+		t.Fatalf("mark(1000) = seen %v late %v, want a new index", seen, late)
+	}
+	if seen, late := b.mark(1000 - (span - 1)); seen || late {
+		t.Errorf("mark(%d) = seen %v late %v, want a new index", 1000-(span-1), seen, late)
+	}
+	if _, late := b.mark(1000 - span); !late {
+		t.Errorf("mark(%d) should have fallen behind the span", 1000-span)
+	}
+}
+
+func TestBitmapDuplicatesAfterInitialOutOfOrder(t *testing.T) {
+	b := newSlidingBitmap(256)
+	b.mark(102)
+	b.mark(100)
+	b.mark(101)
+	for _, ext := range []uint64{100, 101, 102} {
+		if seen, late := b.mark(ext); !seen || late {
+			t.Errorf("mark(%d) = seen %v late %v, want a duplicate", ext, seen, late)
+		}
+	}
+}
+
+// After the initial reorder the bitmap must still slide normally and keep
+// exactly the last span indexes.
+func TestBitmapSlidesAfterInitialOutOfOrder(t *testing.T) {
+	const span = 256
+	b := newSlidingBitmap(span)
+	for _, ext := range []uint64{102, 100, 101} {
+		if seen, late := b.mark(ext); seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v, want a new index", ext, seen, late)
+		}
+	}
+	for i := uint64(103); i < 400; i++ {
+		if seen, late := b.mark(i); seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v, want a new index", i, seen, late)
+		}
+	}
+	for i := uint64(400 - span); i < 400; i++ {
+		if seen, late := b.mark(i); !seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v, want a duplicate", i, seen, late)
+		}
+	}
+	if _, late := b.mark(400 - span - 1); !late {
+		t.Error("an index behind the span was not reported as too late")
+	}
+}
+
+// The same boundary through the meter: a packet that left before the first
+// one this subscriber saw is still in-window and still inside the span.
+func TestMeterCountsPacketsArrivingBeforeTheFirstObserved(t *testing.T) {
+	pub := &simPub{ext: 100}
+	sub := newSimSub(pub)
+	pub.armed = true
+	const n = 100
+	pkts := make([]wirePkt, 0, n)
+	for i := 0; i < n; i++ {
+		pkts = append(pkts, pub.publish())
+	}
+
+	// Index 2 (ext 102) lands first; 0 and 1 are still in flight.
+	order := []int{2, 0, 1}
+	for i := 3; i < n; i++ {
+		order = append(order, i)
+	}
+	for _, i := range order {
+		sub.deliver(pkts[i])
+	}
+
+	if sub.m.inWindow != n {
+		t.Errorf("inWindow = %d, want %d", sub.m.inWindow, n)
+	}
+	if sub.m.tooLate != 0 {
+		t.Errorf("tooLate = %d, want 0: an in-window packet was called too late", sub.m.tooLate)
+	}
+	if sub.m.dupes != 0 {
+		t.Errorf("dupes = %d, want 0", sub.m.dupes)
+	}
+}
+
 // A packet behind the span cannot be told from a duplicate, so it is counted
 // as too late rather than guessed at.
 func TestPacketsBehindTheSpanAreNotCounted(t *testing.T) {
