@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-04T17:56:26.977Z",
+  "at": "2026-12-05T06:56:37.182Z",
   "results": {
     "admission-ticket": true,
     "ice-config": true,
@@ -16,7 +16,7 @@
     "ended-room-rejected": true
   },
   "report": {
-    "room": "547564716",
+    "room": "753174642",
     "ice": {
       "spring": [
         [
@@ -32,7 +32,7 @@
     },
     "succession": {
       "leaveCode": 200,
-      "newHost": "cp-guest-agb3"
+      "newHost": "cp-guest-cw2b"
     },
     "end": {
       "endCode": 200,

@@ -1,8 +1,9 @@
 # 交接笔记 · 客户端跨平台分支 → Grok（主工程负责人）
 
-> **当前 HEAD `b697c8f`。** 分支 `feat/cross-platform` ｜ 工作树 `Flow-worktrees/cross-platform`。
+> **当前 HEAD：RC2 修复链 `07117f7` → `e7b4f24` → `952b51b` → `17b4d0f` + 本轮 docs commit。**
+> 分支 `feat/cross-platform` ｜ 工作树 `Flow-worktrees/cross-platform`。
 > 第一轮迁移基线 `8e0f43f`（principal 的控制面 checkpoint，§0.1–§0.5）；第二轮把 self-host 集成检查点
-> `cb07c34` 并入并完成联合验证（§0.6）。
+> `cb07c34` 并入并完成联合验证（§0.6）；第三轮 RC2 客户端隐私与媒体生命周期修复（§0.7，基线 `a6e8389` = RC1）。
 > 下面 §0 是迁移与联合验证记录；§1–§7 是上一轮 `feat/client-crossplatform`（基线 `860bf22`，
 > 工作树 `client-xplatform`）的历史交接，保留作checkpoint，其端口/库名为旧值。
 > **全部本地 commit，未 push，未改 main，未直接集成进主工程分支。**
@@ -93,6 +94,45 @@
 - **集成建议**：本分支可评审合并（方式与时机由 principal 决定，本分支不 push）。合并时取 `frontend/` 客户端改动
   与 `frontend/test/xplat` 隔离 harness；`backend/**` 无需任何客户端侧改动（SchemaPatch 已由 9ba8da7 配置化）。
   自托管/预览部署须把真实访问源加入 `FLOW_CORS_ORIGINS`，并按进程声明 `FLOW_SCHEMA_CATALOGS`。
+
+### 0.7 第三轮：RC2 客户端隐私与媒体生命周期修复（本次，基线 `a6e8389` = RC1）
+
+- **任务来源**：`sonus-review-handoff/client-media-review.md` + `rc1-final-review.md`。本会话负责
+  **F6（共享生命周期）/ F10（麦克风重试）/ F1（客户端防御面）/ F8（客户端验收文档）**。
+  开局确认工作树干净后 `git merge --ff-only a6e8389` 快进到 RC1。
+- **Commit 链（回归先行，逐项修复）**：
+  1. `07117f7` test(xplat)：三个 RC2 回归探针 + **RC1 基线证据**（`evidence/rc2-baseline/`）。
+     基线逐项实证缺陷触发条件：share-lifecycle 5 FAIL（预览未挂 / 双广播 / 同 tick 双击后仍共享 /
+     协商窗口 ended 卡死 / 启动失败泄漏 live 采集轨）；mic-retry 6 FAIL（2 sender / 旧轨 live / offers 1→2）；
+     ended-defense 1 FAIL（casing-bypass 拆会；plain/from-spoof 被服务端白名单拒绝，真实结束 from=absent 契约成立）。
+     三探针挂入 `--full` 矩阵（20→23 格），watchdog 适配 150s 单格上限。
+  2. `e7b4f24` fix(frontend)：**F6** — 页面是共享结束策略唯一责任方；`startScreenShare({onEnded})`
+     采集后立即接线（覆盖协商异步窗口）；启动失败释放采集轨；删除 `restoreCamera` 分支与无调用者的
+     `enableVideo()`（**共享结束绝不请求摄像头**）；页面 promise 串行队列 + 幂等停止 + nextTick 预览。
+     gate/share-lifecycle **17/17**。
+  3. `952b51b` fix(frontend)：**F10** — `sfu-client.retryMic()`：有 audio sender 走 `replaceTrack`
+     （零协商），无 sender（入会被拒）才 publish 一次；旧轨 stop+移除，失败释放新轨。gate/mic-retry **10/10**。
+  4. `17b4d0f` fix(frontend)：**F1** — `meeting-ended` 带 `from` 一律忽略（服务端关房通知无 from，
+     参会者广播被 handleBroadcast 强制覆写 From）。gate/ended-defense **6/6**。
+  5. *(本轮 docs)*：D13–D15、known-limitations §3.7–3.9、acceptance F8 修正 + §1.14/1.15 实体项、协作反馈。
+- **实证修正评审表述（F6）**：两个 `onended` 是**属性赋值**，正常路径页面赋值在同一微任务 drain 内
+  覆盖 sfu-client 赋值，**不是「双监听器必然同时触发」**。真实暴露面是协商异步窗口、启动失败泄漏、
+  快速启停竞态与摄像头分支（详见 design-decisions D13 / known-limitations §3.7）。
+- **联合验证（隔离栈 8180/7200/3100/4173，库 `flow_cross_platform`，JDK17）**：
+  - **完整 23-cell 矩阵 23/23**（8 布局 + 2 双引擎媒体 + 13 Chromium 专项，含三个 RC2 新门禁），
+    证据 `evidence/matrix.json`；RC1 的 20/20 记录不被本轮替代（基线证据在 `evidence/rc2-baseline/`）。
+  - **控制面契约 13/13 重跑**（`evidence/control-plane.json`）：admission/换票/leave/end/主持人顺延/
+    已结束房间拒绝入会等全部保持——F1 客户端防御未触碰服务端契约。
+  - **历史/管理页移动体验 5/5 重跑**（`evidence/history-admin-mobile.json`）。
+  - **生产构建通过**（`vite build`，gate/pwa 另在 preview :4173 验证可安装 + 会中不弹更新横幅）。
+- **模块边界**：仅 `frontend/` + `docs/client/`（+ `docs/collab/changes.md` 反馈通道）。
+  **`sfu/**`、`backend/**`、`deploy/**` 一行未改**。三项他模块反馈已走协作契约：
+  ① SFU 广播载荷归一化（F1 服务端主修，Grok）；② `deploy/test/device-checklist.md` §3 摄像头验收项
+  与无摄像头产品决策冲突（GLM；该文件 CA 指纹顺序已正确，无需改）；③ `docs/product/rc1.md`
+  「eight WebKit layout cells」应为 4 WebKit 布局格（8 格是两引擎合计，Grok）。
+- **诚实边界**：合成 ended（dispatchEvent）≠ 实体原生停止栏；WebKit = 引擎构建非实体 Safari/iOS。
+  原生停止栏与麦克风拔插重试的实体手感列入 acceptance §1.14/§1.15 与 known-limitations §4，
+  **通过前不标注实体通过**。未 push、未改 main、未发布 Release。
 
 ---
 

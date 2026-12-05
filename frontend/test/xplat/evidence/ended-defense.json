@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-05T06:56:20.607Z",
+  "results": {
+    "forged-plain-forged-ignored": true,
+    "forged-from-spoof-ignored": true,
+    "forged-casing-bypass-ignored": true,
+    "real-end-code": true,
+    "real-end-server-origin": true,
+    "real-end-guest-left": true
+  },
+  "report": {
+    "room": "153314718",
+    "plain-forged": {
+      "path": "/meeting/153314718",
+      "pc": "connected",
+      "wsOpen": true,
+      "intentionalClose": false,
+      "endedToast": false,
+      "onAir": false
+    },
+    "from-spoof": {
+      "path": "/meeting/153314718",
+      "pc": "connected",
+      "wsOpen": true,
+      "intentionalClose": false,
+      "endedToast": false,
+      "onAir": false
+    },
+    "casing-bypass": {
+      "path": "/meeting/153314718",
+      "pc": "connected",
+      "wsOpen": true,
+      "intentionalClose": false,
+      "endedToast": false,
+      "onAir": false
+    },
+    "realRoom": "715769728",
+    "realEnd": {
+      "endCode": 200,
+      "endedFrom": "absent",
+      "dAfter": {
+        "path": "/",
+        "pc": null,
+        "wsOpen": false,
+        "intentionalClose": true,
+        "endedToast": true,
+        "onAir": false
+      }
+    },
+    "ok": true
+  }
+}

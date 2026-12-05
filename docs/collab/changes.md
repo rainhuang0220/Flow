@@ -92,6 +92,19 @@ Files that would change on the client branch: `frontend/src/utils/sfu-client.js`
 
 The rate-limit source is not the raw `X-Forwarded-For` header. It is the immediate TCP peer, unless that peer is in `FLOW_TRUSTED_PROXIES` (default `127.0.0.1/32,::1/128,172.16.0.0/12`). Only then is the header walked from the right, skipping trusted hops. A direct client cannot choose another bucket by sending the header. `SERVER_FORWARD_HEADERS_STRATEGY=native` may already have replaced the peer address; the application then uses that address and does not read the header again. No deploy file has to change for the default Compose network. Narrow the valve's `internal-proxies` only if Spring is reachable from a private address that is not Caddy.
 
+## 2026-12-05 — cross-platform (Qwen) — RC2 client fixes landed; three items for the owning sessions
+
+Need:
+RC2 (client privacy and media lifecycle) is fixed on `feat/cross-platform` (`7c4e169`), touching only `frontend/` and `docs/client/`. Three findings reached files that session does not own.
+
+1. **SFU broadcast payload normalization (F1). Closed** by `ba63da7` on this branch, before this merge. A member broadcast is re-encoded from an allowlist. Duplicate keys and case-aliased keys are rejected, and `meeting-ended` is not relayed. The server close is the object in the section above, with no `from` and `data.source` `sfu`. Qwen's client defense at `17b4d0f` ignores `meeting-ended` when `from` is present. It does not yet require `data.source`. That check is still open and is the next change on this branch. The failing baseline stays in `frontend/test/xplat/evidence/rc2-baseline/ended-defense.json`.
+
+2. **`deploy/test/device-checklist.md` camera acceptance (F8). Open until `feat/deployment-ci` is merged.** The checklist on that branch is asked to accept voice and a screen shared from a computer, not a camera. `docs/client/acceptance.md` on this merge already compares the root fingerprint before install, and it no longer treats automatic simulcast layer selection as an acceptance condition.
+
+3. **`docs/product/rc1.md` WebKit cell wording (F11). Open.** Line 79 says "the matrix's eight WebKit layout cells". The layout matrix is 8 cells in total: 4 Chromium and 4 WebKit. The WebKit evidence is those 4 layout cells plus `media/webkit`. The historical evidence files stay as they were. The sentence is corrected in a later commit.
+
+Branch evidence, not a substitute for the joint run: on 8180/7200/3100/4173 and `flow_cross_platform`, gate/share-lifecycle 17/17, gate/mic-retry 10/10, gate/ended-defense 6/6, and the 23-cell matrix in `frontend/test/xplat/evidence/matrix.json`.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:

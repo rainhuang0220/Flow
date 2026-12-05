@@ -28,7 +28,7 @@ export class SFUClient {
     this.localStream = null
     this.localPeerId = null
     this.remoteStreams = new Map()
-    this.videoSender = null // 视频轨 sender（摄像头/屏幕共享共用）
+    this.videoSender = null // 视频轨 sender（屏幕共享）
     // 远端 description 设置之前收到的下行 ICE 候选先排队
     this.pendingCandidates = []
 
@@ -232,6 +232,53 @@ export class SFUClient {
     return this.localStream
   }
 
+  // 麦克风重试：维护唯一发送音轨。已有 audio sender → replaceTrack（不重协商）；
+  // 尚无 sender（入会时麦克风被拒）→ 换轨后 publish 一次。旧采集必须停止释放。
+  async retryMic() {
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: false
+      })
+    } catch (error) {
+      error.diagnostic = classifyPermission(error)
+      throw error
+    }
+    const newTrack = stream.getAudioTracks()[0]
+    if (!newTrack) {
+      stream.getTracks().forEach(t => t.stop())
+      throw new Error('该输入设备没有音频轨道')
+    }
+    const oldTrack = this.localStream?.getAudioTracks?.()[0]
+    if (oldTrack) newTrack.enabled = oldTrack.enabled // 静音态随旧轨继承
+
+    const sender = this.pc?.getSenders().find(s => s.track?.kind === 'audio')
+    try {
+      if (sender) {
+        await sender.replaceTrack(newTrack)
+      }
+      if (this.localStream) {
+        if (oldTrack) {
+          this.localStream.removeTrack(oldTrack)
+          oldTrack.stop()
+        }
+        this.localStream.addTrack(newTrack)
+      } else {
+        this.localStream = stream
+      }
+      if (!sender) await this.publish()
+    } catch (error) {
+      newTrack.stop()
+      throw error
+    }
+    return this.localStream
+  }
+
   createPeerConnection() {
     if (this.pc) {
       return this.pc
@@ -393,19 +440,6 @@ export class SFUClient {
     }
   }
 
-  // 摄像头：首次开启需 addTrack + 客户端重协商；之后 replaceTrack 开关即可
-  async enableVideo() {
-    if (!this.localStream) {
-      await this.initLocalStream(false, true)
-    }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
-    })
-    const track = stream.getVideoTracks()[0]
-    await this.replaceVideoTrack(track)
-    return track
-  }
-
   async disableVideo() {
     if (this.videoSender) {
       await this.videoSender.replaceTrack(null) // 保留 m-line，不再发帧
@@ -465,7 +499,8 @@ export class SFUClient {
     }
   }
 
-  async startScreenShare() {
+  async startScreenShare({ onEnded } = {}) {
+    let screenTrack = null
     try {
       const screenStream = await navigator.mediaDevices.getDisplayMedia({
         video: {
@@ -475,35 +510,33 @@ export class SFUClient {
         audio: false
       })
 
-      const screenTrack = screenStream.getVideoTracks()[0]
+      screenTrack = screenStream.getVideoTracks()[0]
+      // 采集一成功立即接线：原生停止栏可能在下方协商的异步窗口内触发 ended，
+      // 晚接线会漏掉停止信号。结束策略由调用方（页面）唯一持有。
+      if (onEnded) screenTrack.onended = () => onEnded()
       await this.replaceVideoTrack(screenTrack)
-
-      screenTrack.onended = () => {
-        this.stopScreenShare()
-      }
 
       return screenStream
     } catch (error) {
+      // 启动失败必须释放已采集的轨道：不留 live 采集，不恢复摄像头（无摄像头产品决策）
+      if (screenTrack) {
+        screenTrack.onended = null
+        if (this.localStream?.getVideoTracks().includes(screenTrack)) {
+          this.localStream.removeTrack(screenTrack)
+        }
+        if (this.videoSender?.track === screenTrack) {
+          try { await this.videoSender.replaceTrack(null) } catch (_) {}
+        }
+        screenTrack.stop()
+      }
       console.error('Screen share failed:', error)
       throw error
     }
   }
 
-  async stopScreenShare(restoreCamera = true) {
-    if (!restoreCamera) {
-      // 共享前摄像头是关的：回到无视频状态，而不是替用户开摄像头
-      await this.disableVideo()
-      return
-    }
-    const cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
-      }
-    })
-
-    const cameraTrack = cameraStream.getVideoTracks()[0]
-    await this.replaceVideoTrack(cameraTrack)
+  async stopScreenShare() {
+    // 无摄像头（产品决策）：共享结束即回到无视频发布状态，绝不请求摄像头
+    await this.disableVideo()
   }
 
   // 意外断线 → 指数退避重连（重进房 = 新 peer，信令与媒体面随之重建）

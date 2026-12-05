@@ -1,0 +1,164 @@
+{
+  "at": "2026-12-05T06:55:55.669Z",
+  "results": {
+    "local-preview-live": true,
+    "share-no-camera": true,
+    "remote-sees-share": true,
+    "native-ended-releases-video": true,
+    "native-ended-no-camera": true,
+    "native-ended-track-stopped": true,
+    "native-ended-remote-clean": true,
+    "native-ended-audio-continues": true,
+    "repeat-stop-idempotent": true,
+    "cycles-no-leak": true,
+    "cycles-single-audio": true,
+    "cycles-remote-clean-audio-live": true,
+    "rapid-toggle-deterministic": true,
+    "early-ended-no-stuck-share": true,
+    "early-ended-no-camera": true,
+    "start-failure-releases-track": true,
+    "final-audio-healthy": true
+  },
+  "report": {
+    "room": "425615898",
+    "during": {
+      "sharing": true,
+      "videoSenderTrack": "live",
+      "audioSenders": 1,
+      "videoSenders": 1,
+      "gumVideoCalls": 0,
+      "displayTracks": [
+        "live"
+      ],
+      "localPreview": {
+        "hasSrc": true,
+        "live": true
+      },
+      "stopBroadcasts": 0
+    },
+    "native": {
+      "afterNative": {
+        "sharing": false,
+        "videoSenderTrack": null,
+        "audioSenders": 1,
+        "videoSenders": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended"
+        ],
+        "localPreview": null,
+        "stopBroadcasts": 1
+      },
+      "bAfter": {
+        "videos": 0,
+        "badge": false,
+        "path": "/meeting/425615898"
+      },
+      "audioIn": [
+        6001,
+        10942
+      ]
+    },
+    "repeat": {
+      "stopsBefore": 1,
+      "stopsAfter": 2
+    },
+    "cycles": {
+      "afterCycles": {
+        "sharing": false,
+        "videoSenderTrack": null,
+        "audioSenders": 1,
+        "videoSenders": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended",
+          "ended",
+          "ended",
+          "ended",
+          "ended"
+        ],
+        "localPreview": null,
+        "stopBroadcasts": 5
+      },
+      "bCycles": {
+        "videos": 0,
+        "badge": false,
+        "path": "/meeting/425615898"
+      }
+    },
+    "rapidToggle": {
+      "sharing": false,
+      "videoSenderTrack": null,
+      "audioSenders": 1,
+      "videoSenders": 0,
+      "gumVideoCalls": 0,
+      "displayTracks": [
+        "ended",
+        "ended",
+        "ended",
+        "ended",
+        "ended",
+        "ended"
+      ],
+      "localPreview": null,
+      "stopBroadcasts": 6
+    },
+    "earlyEnded": {
+      "afterEarly": {
+        "sharing": false,
+        "videoSenderTrack": null,
+        "audioSenders": 1,
+        "videoSenders": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended",
+          "ended",
+          "ended",
+          "ended",
+          "ended",
+          "ended",
+          "ended"
+        ],
+        "localPreview": null,
+        "stopBroadcasts": 7
+      },
+      "bEarly": {
+        "videos": 0,
+        "badge": false,
+        "path": "/meeting/425615898"
+      }
+    },
+    "startFailure": {
+      "sharing": false,
+      "videoSenderTrack": null,
+      "audioSenders": 1,
+      "videoSenders": 0,
+      "gumVideoCalls": 0,
+      "displayTracks": [
+        "ended",
+        "ended",
+        "ended",
+        "ended",
+        "ended",
+        "ended",
+        "ended",
+        "ended"
+      ],
+      "localPreview": null,
+      "stopBroadcasts": 7
+    },
+    "final": {
+      "a": {
+        "state": "connected",
+        "audioIn": 43711,
+        "out": 56180
+      },
+      "b": {
+        "state": "connected",
+        "audioIn": 43747,
+        "out": 43829
+      }
+    },
+    "ok": true
+  }
+}

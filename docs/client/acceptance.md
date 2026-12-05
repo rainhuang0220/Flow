@@ -22,7 +22,7 @@ cd deploy
 ./flow lan         # 这台电脑现在的地址
 ```
 
-手机打开 `./flow status` 打印的 `https://` 地址。先安装 `flow-root.crt`，再对照指纹。步骤在 `deploy/README.md`。注册策略见同一篇的 “Who may register”：`closed` 时已有账号仍可登录并入会。
+手机打开 `./flow status` 打印的 `https://` 地址。**先核验根证书 SHA-256 指纹**（与 `./flow ca` 的输出逐字对照），**确认一致后再安装/信任** `flow-root.crt`——顺序不可颠倒：先安装再对照等于把信任交给了未核验的证书。步骤在 `deploy/README.md`。注册策略见同一篇的 “Who may register”：`closed` 时已有账号仍可登录并入会。
 
 自动化矩阵仍用隔离栈，不占用上面的部署：Spring 8180、SFU 7200、Vite 3100，库 `flow_cross_platform`。见 `frontend/test/xplat/README.md`。
 
@@ -36,7 +36,7 @@ cd deploy
 实体手机验收必须二选一：
 
 - **局域网 HTTPS**：`npm run dev -- --host`，并为 vite 配置 TLS 证书
-  （推荐 `mkcert` 签发开发机 LAN-IP 证书，并在手机上安装/信任该 CA）。
+  （推荐 `mkcert` 签发开发机 LAN-IP 证书；**先核验该 CA 的 SHA-256 指纹与 mkcert 输出一致，再在手机上安装/信任**）。
 - **可信隧道**：用 `cloudflared` / `ngrok` 把 :3000 暴露为公网 HTTPS 域名，手机直接访问该域名。
   隧道方式最省事，且天然满足安全上下文。
 
@@ -70,6 +70,8 @@ cd deploy
 | 1.11 | 点「离开」 | 干净退出；后端 recent 清空（keepalive 携带 Authorization） | gate/leave |
 | 1.12 | 会中断网 5s 再恢复 | 进入 reconnecting（amber），自动重连恢复 connected，媒体自愈 | gate/reconnect |
 | 1.13 | 地址栏安装图标 / 菜单「安装 Flow」 | 可安装为 PWA；独立窗口打开；会中不弹更新横幅 | gate/pwa |
+| 1.14 | 共享中点 **浏览器原生停止栏**（Chrome「停止共享」/ Safari 系统停止） | 本地预览消失、对端磁贴回到头像、**不弹摄像头权限请求**、说话声音不断；应用内共享按钮回到未按下态 | gate/share-lifecycle（合成 ended；**原生停止栏须实体确认**） |
+| 1.15 | 会中拔掉麦克风（或系统中断采集）→ 点横幅「重试」 | 「麦克风已断开」横幅出现；重试后声音恢复，**对端不出现第二个声音/回声**（单发送轨替换，无重复协商） | gate/mic-retry · gate/device |
 
 **macOS 26 特别注意**：Chrome `--use-fake-device-for-media-stream` 的 **音频** 采集在本机挂死
 （video fake 正常）。这是自动化用 WebAudio shim 的原因，**与实体硬件无关**——实体 Chrome 用真实麦克风不受影响。
@@ -132,7 +134,7 @@ Edge 与 Chrome 同为 Blink 引擎，行为一致；逐项在 **两个浏览器
 | 4.11 | 切到别的 App / 锁屏再回来 | 采集可能中断 → 回到前台 retryAll 自愈；必要时「设备启动被系统中止」+重试 | useMediaPlayback · mediaErrors |
 | 4.12 | 移动网络 ↔ WiFi 切换 | 触发重连，媒体自愈 | gate/reconnect |
 | 4.13 | Chrome 菜单「添加到主屏幕」 | 可安装 PWA；standalone 打开；会中不弹更新横幅 | gate/pwa |
-| 4.14 | 低电量/发热降频 | 渲染不卡死；simulcast 按网络选层（见 simulcast-design.md） | — |
+| 4.14 | 低电量/发热降频 | 渲染不卡死；音频连续；共享画面允许降帧但不定格。**无自动网络选层**（simulcast 选层是手动协议 v1.1，客户端未接自动选层，勿以此验收） | — |
 
 ---
 

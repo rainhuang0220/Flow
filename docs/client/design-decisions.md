@@ -73,6 +73,26 @@
 - **理由**：brief 明令保持浅色 ON AIR 与语音+屏幕共享优先定位。会议工具的视觉应 **克制、技术化、状态可读**，不是装饰性仪表盘。新增的诊断/设备/PWA UI 一律沿用浅色 pill + mono 技术读数 + **单一质量 pill**，不引入与产品无关的多色/动效/声音。
 - **落点**：所有新增组件复用 global.css 设计令牌；反馈层自建（`utils/feedback.js` toast/confirmBox），**禁用 ElMessage/ElMessageBox**，Element Plus 精简到 ElIcon + 9 图标。
 
+## D13. 共享生命周期：页面是唯一结束策略责任方（RC2 F6，`e7b4f24`）
+- **决策**：
+  - `sfu-client.startScreenShare({onEnded})` 在 **采集成功后立即** 接线 `track.onended`（先于 `replaceVideoTrack` 协商），结束回调由页面注入；sfu-client **不再自行决定结束后做什么**。页面删除对 `onended` 的二次赋值。
+  - `stopScreenShare()` 删除 `restoreCamera` 参数与摄像头分支；无调用者的 `enableVideo()` 一并删除。**共享结束绝不请求摄像头**（无摄像头产品决策）。
+  - 启动失败（协商抛错）在 catch 中 **释放已采集轨道**：解绑 ended、从 localStream 移除、sender 若持有则置 null、stop。
+  - 页面用 **promise 串行队列**（`enqueueShare`）编排启停：toggle 在 **执行时** 判定状态，ended 回调把停止排队。重复停止幂等（`!screenStream.value` 早退，只广播一次）。
+  - 本地预览：先置 `currentScreenShare/isScreenSharing` 让 v-if 磁贴渲染，`await nextTick()` 后 ref 就绪再 `attachPlayback`。
+- **理由（实证修正评审表述）**：两个 `onended` 是 **属性赋值**，正常成功路径里页面赋值在同一微任务 drain 内覆盖 sfu-client 赋值，**并非双监听器必然同时触发**。真实暴露面是：① ended 在启动协商 **异步窗口** 内触发时两边都未接线 → 共享态卡死；② 启动失败泄漏 live 采集轨；③ 快速启停并发可致状态与轨道不一致；④ `restoreCamera=true` 分支本身违反无摄像头决策。基线探针逐项实证（`evidence/rc2-baseline/share-lifecycle.json`：预览未挂、双广播、双击后仍共享、窗口 ended 卡死、失败泄漏第 9 条 live 轨）。
+- **落点**：`sfu-client.js` startScreenShare/stopScreenShare；`MeetingPage.vue` shareQueue/toggle/start/stop。回归门禁 gate/share-lifecycle（17 断言：原生 ended 合成、重复停止、快速启停、同 tick 双击、窗口 ended、启动失败、音频连续、无摄像头调用）。**合成 ended ≠ 实体原生停止栏**，后者列入 acceptance §1.14 实体项。
+
+## D14. 麦克风重试：单发送轨替换，不重复协商（RC2 F10，`952b51b`）
+- **决策**：新增 `sfu-client.retryMic()`：采集一条新音轨（失败给 `classifyPermission` 诊断）→ 继承旧轨静音态 → **已有 audio sender 走 `replaceTrack`（零协商）**；尚无 sender（入会时被拒）才换轨后 `publish()` 一次 → 旧轨 `stop()` + 从 localStream 移除。失败路径释放新轨。页面 `retryMic` 只调它，保留横幅/诊断清理与电平重挂。
+- **理由**：旧实现 `initLocalStream + publish` 会覆盖 localStream 不停旧轨（采集泄漏），且 publish 的 `senders.some(s=>s.track===track)` 去重对新轨失效 → 第二个 audio m-line + 重复 offer。基线实证：重试后 2 sender/2 transceiver、旧轨 live、offers 1→2。修复后 1 sender、旧轨 ended、offers 1→1、对端音频字节持续增长。
+- **落点**：与 `switchMic`（设备选择）同一 replaceTrack 模型；回归门禁 gate/mic-retry（拒绝入会重试 + 两轮设备丢失重试）。
+
+## D15. 终止通知信任边界：from 缺失才是服务端（RC2 F1，客户端防御）
+- **决策**：页面 `onMessage` 的 `meeting-ended` 分支 **先判 `if (from) return`**：带 from 的一律视为参会者伪造，不驱动拆会。真实主持人结束（REST → SFU 关房广播）不受影响。
+- **理由（源码 + 实证双重确认）**：SFU `closeRoomHTTP → Router.BroadcastExcept → peer.SendJSON` 的信封 **不含 from**（`json:"from,omitempty"`）；`handleBroadcast` 对参会者广播 **强制覆写 `From=p.ID`**（非空），参会者无法伪造 from 缺失。Go `encoding/json` 大小写不敏感 + 后键覆盖 → `{"type":"meeting-ended","Type":"chat"}` 能过 `allowedBroadcast` 白名单而浏览器读到 `data.type="meeting-ended"`——基线探针实证该 casing-bypass 拆掉了受害者会议。plain/from-spoof 伪造被白名单拒绝（只回发送者 error）。
+- **落点**：**SFU 仍是主要权限边界**；载荷归一化（按解析结果重marshal 或拒绝重复/变体键）是服务端主修，已走协作契约反馈 Grok，本分支未改 `sfu/**`。回归门禁 gate/ended-defense（三种伪造 + 真实结束 from=absent 契约断言，独立房间防级联污染）。
+
 ---
 
 ## 模块边界
