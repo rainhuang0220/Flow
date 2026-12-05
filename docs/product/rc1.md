@@ -76,4 +76,4 @@ On the candidate (`:19443`), register a new account. On the live site, after the
 | Lock the phone, return, say whether audio is still there | do this | do this | not passed |
 | Switch speaker / earpiece / Bluetooth and write what happened | output follows the system; the app does not route it | same | not passed |
 
-WebKit evidence is the matrix's eight WebKit layout cells plus `media/webkit` on `6cdf483`. That is an engine build. It is not an iPhone.
+WebKit evidence is four WebKit layout cells in the eight-cell matrix (four Chromium and four WebKit) plus `media/webkit` on `6cdf483`. That is an engine build. It is not an iPhone.

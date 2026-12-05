@@ -97,11 +97,11 @@ The rate-limit source is not the raw `X-Forwarded-For` header. It is the immedia
 Need:
 RC2 (client privacy and media lifecycle) is fixed on `feat/cross-platform` (`7c4e169`), touching only `frontend/` and `docs/client/`. Three findings reached files that session does not own.
 
-1. **SFU broadcast payload normalization (F1). Closed** by `ba63da7` on this branch, before this merge. A member broadcast is re-encoded from an allowlist. Duplicate keys and case-aliased keys are rejected, and `meeting-ended` is not relayed. The server close is the object in the section above, with no `from` and `data.source` `sfu`. Qwen's client defense at `17b4d0f` ignores `meeting-ended` when `from` is present. It does not yet require `data.source`. That check is still open and is the next change on this branch. The failing baseline stays in `frontend/test/xplat/evidence/rc2-baseline/ended-defense.json`.
+1. **SFU broadcast payload normalization (F1). Closed.** The server side is `ba63da7`: a member broadcast is re-encoded from an allowlist, duplicate keys and case-aliased keys are rejected, and `meeting-ended` is not relayed. The server close is the object in the section above. Qwen's `17b4d0f` ignored the message when `from` was present. The integration adds the rest of the client check: `data.source` is `sfu` and `data` has no other field. The failing baseline stays in `frontend/test/xplat/evidence/rc2-baseline/ended-defense.json`.
 
 2. **`deploy/test/device-checklist.md` camera acceptance (F8). Closed** by `fee2846` on `feat/deployment-ci`, merged here. The checklist accepts voice and a screen shared from a computer. It does not require a camera. `docs/client/acceptance.md` on this branch already compares the root fingerprint before install, and it no longer treats automatic simulcast layer selection as an acceptance condition.
 
-3. **`docs/product/rc1.md` WebKit cell wording (F11). Open.** Line 79 says "the matrix's eight WebKit layout cells". The layout matrix is 8 cells in total: 4 Chromium and 4 WebKit. The WebKit evidence is those 4 layout cells plus `media/webkit`. The historical evidence files stay as they were. The sentence is corrected in a later commit.
+3. **`docs/product/rc1.md` WebKit cell wording (F11). Closed.** The sentence now says four WebKit layout cells in the eight-cell matrix (four Chromium and four WebKit), plus `media/webkit` on `6cdf483`. The evidence files from that run are unchanged.
 
 Branch evidence, not a substitute for the joint run: on 8180/7200/3100/4173 and `flow_cross_platform`, gate/share-lifecycle 17/17, gate/mic-retry 10/10, gate/ended-defense 6/6, and the 23-cell matrix in `frontend/test/xplat/evidence/matrix.json`.
 
