@@ -2,31 +2,6 @@ package main
 
 import "testing"
 
-func TestSeqInWindow(t *testing.T) {
-	if seqInWindow(false, 0, 0, 0) {
-		t.Fatal("an unset window accepted a packet")
-	}
-	cases := []struct {
-		lo, hi, seq uint16
-		want        bool
-	}{
-		{10, 20, 9, false},
-		{10, 20, 10, true},
-		{10, 20, 20, true},
-		{10, 20, 21, false},
-		{65530, 5, 65535, true},
-		{65530, 5, 3, true},
-		{65530, 5, 6, false},
-		{65530, 5, 100, false},
-	}
-	for _, tc := range cases {
-		got := seqInWindow(true, tc.lo, tc.hi, tc.seq)
-		if got != tc.want {
-			t.Errorf("seq %d in [%d,%d] = %v, want %v", tc.seq, tc.lo, tc.hi, got, tc.want)
-		}
-	}
-}
-
 func TestDeliveryRateDoesNotTreatSurplusAsSuccess(t *testing.T) {
 	rate, ok := deliveryRate(10003, 10000)
 	if ok {
@@ -43,5 +18,122 @@ func TestDeliveryRateDoesNotTreatSurplusAsSuccess(t *testing.T) {
 
 	if _, ok := deliveryRate(0, 0); ok {
 		t.Fatal("empty window reported a success rate")
+	}
+}
+
+func TestTagRoundTrip(t *testing.T) {
+	payload := make([]byte, payloadBytes)
+	encodeTag(payload, 7, 1<<40+12345)
+	pub, ext, ok := decodeTag(payload)
+	if !ok || pub != 7 || ext != 1<<40+12345 {
+		t.Fatalf("decodeTag = %d/%d/%v", pub, ext, ok)
+	}
+
+	if _, _, ok := decodeTag(payload[:tagLen-1]); ok {
+		t.Error("a short payload was accepted as tagged")
+	}
+	plain := make([]byte, payloadBytes)
+	if _, _, ok := decodeTag(plain); ok {
+		t.Error("an untagged payload was accepted as tagged")
+	}
+}
+
+// A packet is only trusted when its tag, its sequence number and the
+// publisher it arrived from all agree.
+func TestUntrustedPacketsAreRejected(t *testing.T) {
+	pub := &simPub{idx: 3}
+	sub := newSimSub(pub)
+	pub.armed = true
+	for i := 0; i < 100; i++ {
+		sub.deliver(pub.publish())
+	}
+	const inWindow = 100
+
+	untagged := wirePkt{seq: 100, payload: make([]byte, payloadBytes)}
+	if got := sub.deliver(untagged); got != classCorrupt {
+		t.Errorf("untagged payload = %v, want classCorrupt", got)
+	}
+
+	// The tag claims index 200 but the packet arrived as sequence 101.
+	forged := newWirePkt(3, 200)
+	forged.seq = 101
+	if got := sub.deliver(forged); got != classCorrupt {
+		t.Errorf("tag/sequence mismatch = %v, want classCorrupt", got)
+	}
+
+	// The tag claims an index this publisher has not reached yet.
+	future := newWirePkt(3, 5000)
+	if got := sub.deliver(future); got != classCorrupt {
+		t.Errorf("index above the window = %v, want classCorrupt", got)
+	}
+
+	foreign := newWirePkt(4, 101)
+	if got := sub.deliver(foreign); got != classMisattributed {
+		t.Errorf("packet from another publisher = %v, want classMisattributed", got)
+	}
+
+	if sub.m.inWindow != inWindow {
+		t.Errorf("inWindow = %d, want %d: a rejected packet was counted", sub.m.inWindow, inWindow)
+	}
+	if sub.m.corrupt != 3 || sub.m.misattributed != 1 {
+		t.Errorf("corrupt=%d misattributed=%d, want 3/1", sub.m.corrupt, sub.m.misattributed)
+	}
+}
+
+// The duplicate detector keeps a fixed amount of memory, so a measurement of
+// any length costs the same.
+func TestSlidingBitmapIsBounded(t *testing.T) {
+	const span = 1024
+	b := newSlidingBitmap(span)
+	if got := len(b.bits) * 8; got != span/8 {
+		t.Fatalf("bitmap uses %d bytes, want %d", got, span/8)
+	}
+
+	for i := uint64(0); i < 10; i++ {
+		if seen, late := b.mark(i); seen || late {
+			t.Fatalf("mark(%d) = seen %v late %v", i, seen, late)
+		}
+	}
+	if seen, _ := b.mark(5); !seen {
+		t.Error("a repeated index was not seen as a duplicate")
+	}
+
+	// Jump far ahead: memory must not grow and the old history is dropped.
+	before := len(b.bits)
+	if seen, late := b.mark(1 << 20); seen || late {
+		t.Fatalf("far jump = seen %v late %v", seen, late)
+	}
+	if len(b.bits) != before {
+		t.Errorf("bitmap grew from %d to %d words", before, len(b.bits))
+	}
+	if _, late := b.mark(1<<20 - span - 1); !late {
+		t.Error("an index behind the span was not reported as too late")
+	}
+	if seen, _ := b.mark(1 << 20); !seen {
+		t.Error("the newest index was not remembered after a jump")
+	}
+}
+
+// A packet behind the span cannot be told from a duplicate, so it is counted
+// as too late rather than guessed at.
+func TestPacketsBehindTheSpanAreNotCounted(t *testing.T) {
+	pub := &simPub{}
+	sub := &simSub{pub: pub, m: newPairMeter(64)}
+	pub.armed = true
+	for i := 0; i < 1000; i++ {
+		sub.deliver(pub.publish())
+	}
+	const inWindow = 1000
+
+	sub.deliver(newWirePkt(pub.idx, 1)) // 999 packets behind the newest seen
+
+	if sub.m.inWindow != inWindow {
+		t.Errorf("inWindow = %d, want %d", sub.m.inWindow, inWindow)
+	}
+	if sub.m.tooLate != 1 {
+		t.Errorf("tooLate = %d, want 1", sub.m.tooLate)
+	}
+	if sub.m.dupes != 0 {
+		t.Errorf("dupes = %d, want 0: an unclassifiable packet was booked as a duplicate", sub.m.dupes)
 	}
 }

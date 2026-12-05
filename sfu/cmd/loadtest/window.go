@@ -2,35 +2,44 @@ package main
 
 import "sync"
 
+// dedupeSpan is how many packets back the duplicate detector can see. It
+// bounds memory: every (subscriber, publisher) pair owns one bitmap of
+// dedupeSpan bits, and that cost does not grow with the length of the
+// measurement. A packet that arrives more than dedupeSpan packets behind the
+// newest one seen cannot be told apart from a duplicate, so it is reported
+// as too late instead of being counted.
+var dedupeSpan uint64 = 16384
+
 // sendWindow is the publisher side of the measurement window. It records the
-// first and the last RTP sequence number the publisher sent while the window
-// was open, and answers whether a sequence belongs to that span.
+// first and the last packet index the publisher sent while the window was
+// open. Indexes are 64-bit counters, so the window can span any number of
+// 16-bit sequence rollovers.
 type sendWindow struct {
 	mu  sync.Mutex
 	set bool
-	lo  uint16
-	hi  uint16
+	lo  uint64
+	hi  uint64
 }
 
-// arm records seq as sent inside the window. The caller must arm before it
+// arm records ext as sent inside the window. The caller must arm before it
 // writes the packet: in-process forwarding can deliver a packet before
-// WriteRTP returns, and the receiver would otherwise see a sequence that is
-// not in the window yet and drop it.
-func (w *sendWindow) arm(seq uint16) {
+// WriteRTP returns, and the receiver would otherwise see an index that is not
+// in the window yet and drop it.
+func (w *sendWindow) arm(ext uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if !w.set {
-		w.lo = seq
+		w.lo = ext
 		w.set = true
 	}
-	w.hi = seq
+	w.hi = ext
 }
 
-// contains reports whether seq was sent inside the window.
-func (w *sendWindow) contains(seq uint16) bool {
+// bounds returns the window as [lo, hi], both inclusive.
+func (w *sendWindow) bounds() (set bool, lo, hi uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return seqInWindow(w.set, w.lo, w.hi, seq)
+	return w.set, w.lo, w.hi
 }
 
 func (w *sendWindow) reset() {
@@ -39,53 +48,140 @@ func (w *sendWindow) reset() {
 	w.mu.Unlock()
 }
 
+// slidingBitmap remembers which packet indexes were already counted, over a
+// fixed span ending at the newest index seen. Memory is size/8 bytes and is
+// allocated once.
+type slidingBitmap struct {
+	bits []uint64
+	base uint64 // packet index of bit 0
+	set  bool
+}
+
+func newSlidingBitmap(size uint64) *slidingBitmap {
+	return &slidingBitmap{bits: make([]uint64, (size+63)/64)}
+}
+
+func (b *slidingBitmap) size() uint64 { return uint64(len(b.bits)) * 64 }
+
+// mark records ext. seen reports that ext was already counted; tooLate
+// reports that ext fell behind the span and could not be classified.
+func (b *slidingBitmap) mark(ext uint64) (seen, tooLate bool) {
+	if b.set && ext < b.base {
+		return false, true
+	}
+	if !b.set {
+		b.set = true
+		b.base = ext
+		clear(b.bits)
+	} else if off := ext - b.base; off >= b.size() {
+		b.advance(off - (b.size() - 1))
+	}
+	off := ext - b.base
+	word, bit := off/64, off%64
+	mask := uint64(1) << bit
+	if b.bits[word]&mask != 0 {
+		return true, false
+	}
+	b.bits[word] |= mask
+	return false, false
+}
+
+// advance drops the oldest shift indexes so the bitmap ends at the newest
+// index seen.
+func (b *slidingBitmap) advance(shift uint64) {
+	if shift >= b.size() {
+		clear(b.bits)
+		b.base += shift
+		return
+	}
+	words := uint64(len(b.bits))
+	wordShift, bitShift := shift/64, shift%64
+	if wordShift > 0 {
+		copy(b.bits, b.bits[wordShift:])
+		for i := words - wordShift; i < words; i++ {
+			b.bits[i] = 0
+		}
+	}
+	if bitShift > 0 {
+		for i := uint64(0); i < words-1; i++ {
+			b.bits[i] = b.bits[i]>>bitShift | b.bits[i+1]<<(64-bitShift)
+		}
+		b.bits[words-1] >>= bitShift
+	}
+	b.base += shift
+}
+
 // packetClass is how one received packet relates to the measurement window.
 type packetClass int
 
 const (
-	classPreWindow packetClass = iota // sent before the window opened
-	classDuplicate                    // already counted
-	classInWindow                     // counted
+	classPreWindow     packetClass = iota // sent before the window opened
+	classDuplicate                        // already counted
+	classTooLate                          // behind the dedupe span, unclassifiable
+	classCorrupt                          // the tag does not describe this packet
+	classMisattributed                    // the tag names another publisher
+	classInWindow                         // counted
 )
 
 // pairMeter counts what one subscriber received from one publisher. Every
 // publisher has its own meter, so identical sequence numbers coming from
 // different publishers stay independent.
 type pairMeter struct {
-	seen      map[uint16]struct{}
-	inWindow  int64
-	dupes     int64
-	preWindow int64
+	dedupe *slidingBitmap
+
+	inWindow      int64
+	dupes         int64
+	tooLate       int64
+	preWindow     int64
+	corrupt       int64
+	misattributed int64
 }
 
-func (m *pairMeter) observe(w *sendWindow, seq uint16) packetClass {
-	if !w.contains(seq) {
+func newPairMeter(span uint64) *pairMeter {
+	return &pairMeter{dedupe: newSlidingBitmap(span)}
+}
+
+// observe classifies one received packet. wantPub is the publisher this
+// subscriber believes the track belongs to, and seq is the RTP sequence
+// number the packet arrived with.
+func (m *pairMeter) observe(w *sendWindow, wantPub uint32, seq uint16, payload []byte) packetClass {
+	pubIdx, ext, ok := decodeTag(payload)
+	if !ok {
+		m.corrupt++
+		return classCorrupt
+	}
+	if pubIdx != wantPub {
+		m.misattributed++
+		return classMisattributed
+	}
+	// The publisher derives both the sequence number and the tag from the
+	// same counter, so a mismatch means the payload is not this packet.
+	if uint16(ext) != seq {
+		m.corrupt++
+		return classCorrupt
+	}
+	set, lo, hi := w.bounds()
+	if !set || ext < lo {
 		m.preWindow++
 		return classPreWindow
 	}
-	if m.seen == nil {
-		m.seen = make(map[uint16]struct{})
+	// The window is armed before a packet is written, so an index above hi
+	// cannot have been sent by this publisher.
+	if ext > hi {
+		m.corrupt++
+		return classCorrupt
 	}
-	if _, dup := m.seen[seq]; dup {
+	seen, tooLate := m.dedupe.mark(ext)
+	if tooLate {
+		m.tooLate++
+		return classTooLate
+	}
+	if seen {
 		m.dupes++
 		return classDuplicate
 	}
-	m.seen[seq] = struct{}{}
 	m.inWindow++
 	return classInWindow
-}
-
-// seqInWindow reports whether seq was sent inside the publisher's measurement
-// window. lo and hi are inclusive. An unset window accepts nothing, so a
-// packet that left before the window opened cannot raise the delivery rate.
-func seqInWindow(set bool, lo, hi, seq uint16) bool {
-	if !set {
-		return false
-	}
-	if lo <= hi {
-		return seq >= lo && seq <= hi
-	}
-	return seq >= lo || seq <= hi
 }
 
 // deliveryRate is distinct in-window packets divided by packets sent in the

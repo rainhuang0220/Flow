@@ -13,7 +13,9 @@ type wirePkt struct {
 
 // newWirePkt builds the packet the publisher emits for its ext-th packet.
 func newWirePkt(pubIdx uint32, ext uint64) wirePkt {
-	return wirePkt{seq: uint16(ext)}
+	payload := make([]byte, payloadBytes)
+	encodeTag(payload, pubIdx, ext)
+	return wirePkt{seq: uint16(ext), payload: payload}
 }
 
 // simPub is a publisher: it hands out packets and records which ones fall
@@ -28,7 +30,7 @@ type simPub struct {
 func (p *simPub) publish() wirePkt {
 	pk := newWirePkt(p.idx, p.ext)
 	if p.armed {
-		p.win.arm(uint16(p.ext))
+		p.win.arm(p.ext)
 	}
 	p.ext++
 	return pk
@@ -40,8 +42,12 @@ type simSub struct {
 	m   *pairMeter
 }
 
+func newSimSub(pub *simPub) *simSub {
+	return &simSub{pub: pub, m: newPairMeter(dedupeSpan)}
+}
+
 func (s *simSub) deliver(pk wirePkt) packetClass {
-	return s.m.observe(&s.pub.win, pk.seq)
+	return s.m.observe(&s.pub.win, s.pub.idx, pk.seq, pk.payload)
 }
 
 // deliverAll publishes n packets and hands each to the subscriber right after
@@ -68,7 +74,7 @@ func check(t *testing.T, name string, m *pairMeter, inWindow, dupes, preWindow i
 
 func TestShortWindowNoRollover(t *testing.T) {
 	pub := &simPub{}
-	sub := &simSub{pub: pub, m: &pairMeter{}}
+	sub := newSimSub(pub)
 
 	var inFlight []wirePkt
 	for i := 0; i < 10; i++ {
@@ -89,7 +95,7 @@ func TestShortWindowNoRollover(t *testing.T) {
 
 func TestWindowSpanningOneRollover(t *testing.T) {
 	pub := &simPub{ext: 65000}
-	sub := &simSub{pub: pub, m: &pairMeter{}}
+	sub := newSimSub(pub)
 	pub.armed = true
 	sub.deliverAll(5001, nil) // seq 65000..65535, then 0..4464
 
@@ -100,7 +106,7 @@ func TestWindowSpanningOneRollover(t *testing.T) {
 // with no loss at all must count as 70,000, not as one 16-bit cycle.
 func TestWindowLongerThanOneSequenceCycle(t *testing.T) {
 	pub := &simPub{}
-	sub := &simSub{pub: pub, m: &pairMeter{}}
+	sub := newSimSub(pub)
 	pub.armed = true
 	const sent = 70000
 	sub.deliverAll(sent, nil)
@@ -114,7 +120,7 @@ func TestWindowLongerThanOneSequenceCycle(t *testing.T) {
 
 func TestWindowSpanningManySequenceCycles(t *testing.T) {
 	pub := &simPub{}
-	sub := &simSub{pub: pub, m: &pairMeter{}}
+	sub := newSimSub(pub)
 	pub.armed = true
 	const sent = 200000 // just over three 16-bit cycles
 	sub.deliverAll(sent, nil)
@@ -124,7 +130,7 @@ func TestWindowSpanningManySequenceCycles(t *testing.T) {
 
 func TestReorderAndDuplicatesAroundRollover(t *testing.T) {
 	pub := &simPub{ext: 65000}
-	sub := &simSub{pub: pub, m: &pairMeter{}}
+	sub := newSimSub(pub)
 	pub.armed = true
 	const n = 5001
 	pkts := make([]wirePkt, 0, n)
@@ -154,7 +160,7 @@ func TestReorderAndDuplicatesAroundRollover(t *testing.T) {
 
 func TestPreWindowPacketsAreNotCounted(t *testing.T) {
 	pub := &simPub{}
-	sub := &simSub{pub: pub, m: &pairMeter{}}
+	sub := newSimSub(pub)
 
 	for i := 0; i < 65000; i++ {
 		pub.publish() // leaves before the window opens
@@ -171,7 +177,7 @@ func TestPreWindowPacketsAreNotCounted(t *testing.T) {
 
 func TestDeterministicLossOverManyCycles(t *testing.T) {
 	pub := &simPub{}
-	sub := &simSub{pub: pub, m: &pairMeter{}}
+	sub := newSimSub(pub)
 	pub.armed = true
 	const sent = 70000
 	sub.deliverAll(sent, func(ext uint64) bool { return ext%7 == 3 })
@@ -183,8 +189,8 @@ func TestDeterministicLossOverManyCycles(t *testing.T) {
 func TestPublishersWithIdenticalSequencesStayIndependent(t *testing.T) {
 	pubA := &simPub{idx: 0}
 	pubB := &simPub{idx: 1}
-	subA := &simSub{pub: pubA, m: &pairMeter{}}
-	subB := &simSub{pub: pubB, m: &pairMeter{}}
+	subA := newSimSub(pubA)
+	subB := newSimSub(pubB)
 	pubA.armed, pubB.armed = true, true
 
 	// Both publishers start at sequence 0, so every packet pair is identical
@@ -202,7 +208,7 @@ func TestPublishersWithIdenticalSequencesStayIndependent(t *testing.T) {
 // two others observe the same meter, which is what -race needs to see.
 func TestConcurrentPublishAndReceive(t *testing.T) {
 	pub := &simPub{}
-	m := &pairMeter{}
+	m := newPairMeter(dedupeSpan)
 	const n = 50000
 
 	ch := make(chan wirePkt, 1024)
@@ -222,7 +228,7 @@ func TestConcurrentPublishAndReceive(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for pk := range ch {
-			m.observe(&pub.win, pk.seq)
+			m.observe(&pub.win, pub.idx, pk.seq, pk.payload)
 		}
 	}()
 
