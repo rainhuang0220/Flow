@@ -44,6 +44,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -85,11 +86,15 @@ class ControlPlaneTest {
     @Autowired MeetingService meetings;
     @Autowired RoomReconciler reconciler;
     @Autowired com.txhy.meeting.service.MediaRevoker revoker;
+    @Autowired com.txhy.meeting.service.AuditService auditService;
 
     @BeforeEach
     void reset() {
         SFU.reset();
         meetings.setBeforeLeaveLock(null);
+        meetings.setAfterRevokeEnqueue(null);
+        meetings.setSkipMediaDispatch(false);
+        revoker.setDropAck(false);
         String catalog = jdbc.queryForObject("SELECT DATABASE()", String.class);
         if (!"flow_capstone_test".equals(catalog)) {
             throw new IllegalStateException("refusing to delete rows in catalog " + catalog);
@@ -802,6 +807,268 @@ class ControlPlaneTest {
         assertTrue(migrations <= 1);
     }
 
+    @Test
+    void sameGenerationDisconnectIsTerminal() throws Exception {
+        Session host = session("ord");
+        String room = create(host, "乱序", null, 4);
+        JsonNode joined = join(host, room, null);
+        long pid = joined.path("participantId").asLong();
+        long gen = verifyTicket(joined.path("joinToken").asText());
+        postPresence("/internal/sfu/peers/connected", room, pid, gen);
+        assertEquals("CONNECTED", stateOf(pid));
+        postPresence("/internal/sfu/peers/disconnected", room, pid, gen);
+        assertEquals("DISCONNECTED", stateOf(pid));
+        postPresence("/internal/sfu/peers/connected", room, pid, gen);
+        assertEquals("DISCONNECTED", stateOf(pid));
+
+        postPresence("/internal/sfu/peers/disconnected", room, pid, gen);
+        postPresence("/internal/sfu/peers/connected", room, pid, gen);
+        assertEquals("DISCONNECTED", stateOf(pid));
+
+        MvcResult again = mvc.perform(post("/api/meeting/ticket").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + room + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long gen2 = verifyTicket(json.readTree(again.getResponse().getContentAsString()).path("data").path("joinToken").asText());
+        assertTrue(gen2 > gen);
+        postPresence("/internal/sfu/peers/connected", room, pid, gen2);
+        assertEquals("CONNECTED", stateOf(pid));
+        postPresence("/internal/sfu/peers/disconnected", room, pid, gen);
+        assertEquals("CONNECTED", stateOf(pid));
+        postPresence("/internal/sfu/peers/disconnected", room, pid, gen2);
+        assertEquals("DISCONNECTED", stateOf(pid));
+        postPresence("/internal/sfu/peers/connected", room, pid, gen2);
+        assertEquals("DISCONNECTED", stateOf(pid));
+    }
+
+    @Test
+    void disconnectBeforeConnectIsTerminalForThatGeneration() throws Exception {
+        Session host = session("early");
+        String room = create(host, "先断", null, 4);
+        JsonNode joined = join(host, room, null);
+        long pid = joined.path("participantId").asLong();
+        long gen = verifyTicket(joined.path("joinToken").asText());
+        assertEquals("AUTHORIZED", stateOf(pid));
+        postPresence("/internal/sfu/peers/disconnected", room, pid, gen);
+        postPresence("/internal/sfu/peers/connected", room, pid, gen);
+        assertEquals("DISCONNECTED", stateOf(pid));
+
+        MvcResult again = mvc.perform(post("/api/meeting/ticket").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + room + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long gen2 = verifyTicket(json.readTree(again.getResponse().getContentAsString()).path("data").path("joinToken").asText());
+        postPresence("/internal/sfu/peers/connected", room, pid, gen2);
+        assertEquals("CONNECTED", stateOf(pid));
+    }
+
+    @Test
+    void revokeRowIsDurableBeforeTheSfuCallReturns() throws Exception {
+        Session host = session("outbox");
+        String room = create(host, "outbox", null, 4);
+        SFU.closeEntered = new CountDownLatch(1);
+        SFU.closeRelease = new CountDownLatch(1);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        Future<MvcResult> pending = pool.submit(() -> mvc.perform(post("/api/meeting/end/" + room)
+                        .header("Authorization", bearer(host)))
+                .andReturn());
+        assertTrue(SFU.closeEntered.await(5, TimeUnit.SECONDS));
+        Integer status = jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id = ?", Integer.class, room);
+        assertEquals(0, status);
+        Integer rows = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM media_revoke WHERE room_code = ?", Integer.class, room);
+        assertTrue(rows >= 1, "the revoke row must exist before the SFU call finishes");
+        SFU.closeRelease.countDown();
+        pending.get(5, TimeUnit.SECONDS);
+        pool.shutdown();
+    }
+
+    @Test
+    void revokeRowRollsBackWithTheBusinessTransaction() {
+        Session host = sessionQuiet("rb");
+        String room = createQuiet(host, "回滚");
+        meetings.setAfterRevokeEnqueue(() -> {
+            throw new IllegalStateException("boom");
+        });
+        assertThrows(IllegalStateException.class, () -> meetings.end(room, host.userId));
+        assertEquals(1, jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id = ?", Integer.class, room));
+        assertEquals(0, revokeCount(room));
+        assertFalse(SFU.closed.contains(room));
+    }
+
+    @Test
+    void committedRevokeIsClosedByARebuiltWorker() {
+        Session host = sessionQuiet("gap");
+        String room = createQuiet(host, "窗口");
+        meetings.setSkipMediaDispatch(true);
+        meetings.end(room, host.userId);
+        assertEquals(0, jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id = ?", Integer.class, room));
+        assertEquals(1, revokeCount(room));
+        assertFalse(SFU.closed.contains(room));
+        com.txhy.meeting.service.MediaRevoker rebuilt = new com.txhy.meeting.service.MediaRevoker(jdbc, SFU, auditService, true, 600);
+        assertEquals(1, rebuilt.retryOnce());
+        assertTrue(SFU.closed.contains(room));
+        assertEquals(1, doneCount(room));
+    }
+
+    @Test
+    void lostAckIsRetriedAndRemainsIdempotent() {
+        Session host = sessionQuiet("ack");
+        String room = createQuiet(host, "确认");
+        revoker.setDropAck(true);
+        meetings.end(room, host.userId);
+        assertEquals(1, revokeCount(room));
+        assertEquals(1, SFU.closed.size());
+        revoker.setDropAck(false);
+        assertEquals(1, revoker.retryOnce());
+        assertEquals(1, doneCount(room));
+        assertEquals(2, SFU.closed.size());
+        assertEquals(0, revoker.retryOnce());
+        assertEquals(2, SFU.closed.size());
+    }
+
+    @Test
+    void twoWorkersCanSettleTheSameRevoke() throws Exception {
+        Session host = sessionQuiet("dup");
+        String room = createQuiet(host, "重复");
+        meetings.setSkipMediaDispatch(true);
+        meetings.end(room, host.userId);
+        SFU.closeEntered = new CountDownLatch(2);
+        SFU.closeRelease = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        Future<Integer> first = pool.submit(revoker::retryOnce);
+        Future<Integer> second = pool.submit(revoker::retryOnce);
+        assertTrue(SFU.closeEntered.await(5, TimeUnit.SECONDS));
+        SFU.closeRelease.countDown();
+        assertEquals(1, first.get(5, TimeUnit.SECONDS) + second.get(5, TimeUnit.SECONDS));
+        pool.shutdown();
+        assertEquals(1, doneCount(room));
+        assertEquals(2, SFU.closed.size());
+    }
+
+    @Test
+    void memberLeaveAndLastLeaveAndReconcileAllQueueRevokes() {
+        Session host = sessionQuiet("hostq");
+        Session guest = sessionQuiet("guestq");
+        String room = createQuiet(host, "离开");
+        long hostPid = joinQuiet(host, room);
+        long guestPid = joinQuiet(guest, room);
+        meetings.setSkipMediaDispatch(true);
+        meetings.leave(guestPid, guest.userId);
+        assertEquals(1, jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id = ?", Integer.class, room));
+        Long queuedGuest = jdbc.queryForObject(
+                "SELECT participant_id FROM media_revoke WHERE room_code = ? AND done_at IS NULL", Long.class, room);
+        assertEquals(guestPid, queuedGuest);
+        assertTrue(SFU.dropped.isEmpty());
+        assertEquals(1, revoker.retryOnce());
+        assertEquals(1, SFU.dropped.size());
+
+        meetings.leave(hostPid, host.userId);
+        assertEquals(0, jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id = ?", Integer.class, room));
+        Integer roomRows = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM media_revoke WHERE room_code = ? AND participant_id IS NULL AND done_at IS NULL",
+                Integer.class, room);
+        assertEquals(1, roomRows);
+        assertFalse(SFU.closed.contains(room));
+        assertEquals(1, revoker.retryOnce());
+        assertTrue(SFU.closed.contains(room));
+
+        Session idle = sessionQuiet("idleq");
+        String quiet = createQuiet(idle, "对账");
+        joinQuiet(idle, quiet);
+        age(quiet);
+        SFU.peers.put(quiet, 0);
+        assertEquals(0, reconciler.reconcileOnce().getEnded());
+        assertEquals(1, reconciler.reconcileOnce().getEnded());
+        assertEquals(0, jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id = ?", Integer.class, quiet));
+        assertFalse(SFU.closed.contains(quiet));
+        assertEquals(1, revokeCount(quiet));
+        assertEquals(1, revoker.retryOnce());
+        assertTrue(SFU.closed.contains(quiet));
+    }
+
+    @Test
+    void failedCloseStaysPendingUntilRetry() throws Exception {
+        Session host = sessionQuiet("failq");
+        String room = createQuiet(host, "失败");
+        SFU.closeOk = false;
+        meetings.end(room, host.userId);
+        assertEquals(1, revokeCount(room));
+        assertEquals(0, doneCount(room));
+        SFU.closeOk = true;
+        assertEquals(1, revoker.retryOnce());
+        assertEquals(1, doneCount(room));
+    }
+
+    @Test
+    void oldDoneRevokesArePurged() {
+        jdbc.update("INSERT INTO media_revoke(room_code, done_at) VALUES ('aged-revoke', DATE_SUB(NOW(), INTERVAL 8 DAY))");
+        jdbc.update("INSERT INTO media_revoke(room_code, done_at) VALUES ('fresh-revoke', NOW())");
+        revoker.compensateAged(0);
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM media_revoke WHERE room_code = 'aged-revoke'", Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM media_revoke WHERE room_code = 'fresh-revoke'", Integer.class));
+    }
+
+    private Session sessionQuiet(String username) {
+        try {
+            return session(username);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String createQuiet(Session host, String name) {
+        try {
+            return create(host, name, null, 4);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private long joinQuiet(Session user, String room) {
+        try {
+            return join(user, room, null).path("participantId").asLong();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private int revokeCount(String room) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM media_revoke WHERE room_code = ? AND done_at IS NULL", Integer.class, room);
+        return count == null ? 0 : count;
+    }
+
+    private int doneCount(String room) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM media_revoke WHERE room_code = ? AND done_at IS NOT NULL", Integer.class, room);
+        return count == null ? 0 : count;
+    }
+
+    private long verifyTicket(String ticket) throws Exception {
+        MvcResult verified = mvc.perform(post("/internal/sfu/admissions/verify").header("X-Flow-Internal", INTERNAL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticket\":\"" + ticket + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return json.readTree(verified.getResponse().getContentAsString()).path("gen").asLong();
+    }
+
+    private void postPresence(String path, String room, long pid, long gen) throws Exception {
+        mvc.perform(post(path).header("X-Flow-Internal", INTERNAL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"room\":\"" + room + "\",\"pid\":" + pid + ",\"gen\":" + gen + "}"))
+                .andExpect(status().isOk());
+    }
+
+    private String stateOf(long pid) {
+        return jdbc.queryForObject("SELECT state FROM meeting_participant WHERE id = ?", String.class, pid);
+    }
+
     private void age(String room) {
         jdbc.update("UPDATE meeting_room SET start_time = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE room_id = ?", room);
         jdbc.update("""
@@ -891,6 +1158,9 @@ class ControlPlaneTest {
         final List<String> closed = new ArrayList<>();
         final List<String> dropped = new ArrayList<>();
 
+        volatile CountDownLatch closeEntered;
+        volatile CountDownLatch closeRelease;
+
         void reset() {
             reachable = true;
             closeOk = true;
@@ -901,6 +1171,8 @@ class ControlPlaneTest {
             pingPeers = 0;
             probeEntered = null;
             probeRelease = null;
+            closeEntered = null;
+            closeRelease = null;
             peers.clear();
             closed.clear();
             dropped.clear();
@@ -931,8 +1203,25 @@ class ControlPlaneTest {
         }
 
         @Override
-        public synchronized boolean closeRoom(String roomCode) {
-            closed.add(roomCode);
+        public boolean closeRoom(String roomCode) {
+            synchronized (this) {
+                closed.add(roomCode);
+            }
+            CountDownLatch entered = closeEntered;
+            CountDownLatch release = closeRelease;
+            if (entered != null) {
+                entered.countDown();
+                if (release != null) {
+                    try {
+                        if (!release.await(5, TimeUnit.SECONDS)) {
+                            return false;
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return false;
+                    }
+                }
+            }
             return closeOk;
         }
 

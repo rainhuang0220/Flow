@@ -16,6 +16,7 @@ import com.txhy.meeting.security.AdmissionTokens;
 import com.txhy.meeting.security.ApiException;
 import com.txhy.meeting.security.Passwords;
 import com.txhy.meeting.security.RateLimiter;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -41,21 +42,32 @@ public class MeetingService {
     private final RateLimiter rateLimiter;
     private final RateLimiter passwordLimiter;
     private final AuditService auditService;
-    private final SfuGateway sfuGateway;
     private final MediaRevoker mediaRevoker;
     private final TransactionTemplate tx;
     private final TransactionTemplate readCommitted;
     private final String admissionSecret;
     /** Test seam. Null in production. Runs after the ownership read and before the room lock. */
     private volatile Runnable beforeLeaveLock;
+    /** Test seam. Runs inside the business transaction after the revoke row is inserted. */
+    private volatile Runnable afterRevokeEnqueue;
+    /** Test seam. Commit the revoke row and do not call the SFU. */
+    private volatile boolean skipMediaDispatch;
 
     public void setBeforeLeaveLock(Runnable beforeLeaveLock) {
         this.beforeLeaveLock = beforeLeaveLock;
     }
 
+    public void setAfterRevokeEnqueue(Runnable afterRevokeEnqueue) {
+        this.afterRevokeEnqueue = afterRevokeEnqueue;
+    }
+
+    public void setSkipMediaDispatch(boolean skipMediaDispatch) {
+        this.skipMediaDispatch = skipMediaDispatch;
+    }
+
     public MeetingService(MeetingRoomMapper meetingRoomMapper, ParticipantMapper participantMapper,
                           AdmissionTicketMapper ticketMapper, UserMapper userMapper, Passwords passwords,
-                          RateLimiter rateLimiter, AuditService auditService, SfuGateway sfuGateway,
+                          @Qualifier("rateLimiter") RateLimiter rateLimiter, AuditService auditService,
                           MediaRevoker mediaRevoker, PlatformTransactionManager transactionManager,
                           @Value("${flow.admission-secret}") String admissionSecret,
                           @Value("${flow.rate-limit.password-per-minute:5}") int passwordLimit) {
@@ -67,7 +79,6 @@ public class MeetingService {
         this.rateLimiter = rateLimiter;
         this.passwordLimiter = new RateLimiter(passwordLimit, Duration.ofMinutes(1));
         this.auditService = auditService;
-        this.sfuGateway = sfuGateway;
         this.mediaRevoker = mediaRevoker;
         this.tx = new TransactionTemplate(transactionManager);
         this.readCommitted = new TransactionTemplate(transactionManager);
@@ -139,13 +150,10 @@ public class MeetingService {
                 throw new ApiException(403, "只有主持人可以结束会议");
             }
             finishRoom(room, userId, "ROOM_END", "host");
+            enqueueRoom(room.getRoomId());
             return room.getRoomId();
         });
-        boolean closed = sfuGateway.closeRoom(code);
-        if (!closed) {
-            mediaRevoker.revokeRoom(code);
-        }
-        return new EndView(closed);
+        return new EndView(dispatch(code));
     }
 
     /**
@@ -166,13 +174,11 @@ public class MeetingService {
                 return false;
             }
             finishRoom(room, null, "RECONCILE_END", "idle_and_sfu_empty");
+            enqueueRoom(roomCode);
             return true;
         });
         if (Boolean.TRUE.equals(ended)) {
-            boolean closed = sfuGateway.closeRoom(roomCode);
-            if (!closed) {
-                mediaRevoker.revokeRoom(roomCode);
-            }
+            dispatch(roomCode);
             return true;
         }
         return false;
@@ -210,6 +216,7 @@ public class MeetingService {
             }
             if (participantMapper.countActiveFresh(room.getId()) == 0) {
                 finishRoom(room, userId, "ROOM_END", "last_leave");
+                enqueueRoom(room.getRoomId());
                 return new LeaveEffect(room.getRoomId(), participantId, gen, true);
             }
             if (room.getHostId().equals(userId)) {
@@ -220,20 +227,36 @@ public class MeetingService {
                 }
             }
             auditService.record(userId, "ROOM_LEAVE", room.getRoomId(), "gen=" + gen);
+            enqueueParticipant(room.getRoomId(), participantId, gen);
             return new LeaveEffect(room.getRoomId(), participantId, gen, false);
         });
         if (effect == null) {
             return;
         }
-        if (effect.roomEnded) {
-            if (!sfuGateway.closeRoom(effect.roomCode)) {
-                mediaRevoker.revokeRoom(effect.roomCode);
-            }
-            return;
+        dispatch(effect.roomCode);
+    }
+
+    private void enqueueRoom(String roomCode) {
+        mediaRevoker.enqueueRoom(roomCode);
+        Runnable hook = afterRevokeEnqueue;
+        if (hook != null) {
+            hook.run();
         }
-        if (!sfuGateway.dropParticipant(effect.roomCode, effect.participantId, effect.generation)) {
-            mediaRevoker.revokeParticipant(effect.roomCode, effect.participantId, effect.generation);
+    }
+
+    private void enqueueParticipant(String roomCode, long participantId, long generation) {
+        mediaRevoker.enqueueParticipant(roomCode, participantId, generation);
+        Runnable hook = afterRevokeEnqueue;
+        if (hook != null) {
+            hook.run();
         }
+    }
+
+    private boolean dispatch(String roomCode) {
+        if (skipMediaDispatch) {
+            return false;
+        }
+        return mediaRevoker.dispatchRoom(roomCode);
     }
 
     public void markDisconnected(String roomCode, long participantId, long generation) {

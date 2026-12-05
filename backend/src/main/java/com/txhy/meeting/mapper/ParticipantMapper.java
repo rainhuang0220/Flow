@@ -76,14 +76,14 @@ public interface ParticipantMapper {
                 join_latency_ms = IFNULL(join_latency_ms, TIMESTAMPDIFF(MICROSECOND, join_time, NOW()) DIV 1000),
                 state = 'CONNECTED',
                 connected_at = NOW()
-            WHERE id = #{id} AND conn_gen = #{gen} AND leave_time IS NULL AND state <> 'LEFT'
+            WHERE id = #{id} AND conn_gen = #{gen} AND leave_time IS NULL AND state = 'AUTHORIZED'
             """)
     int markConnected(@Param("id") Long id, @Param("gen") long gen);
 
     @Update("""
             UPDATE meeting_participant
             SET state = 'DISCONNECTED', disconnected_at = NOW()
-            WHERE id = #{id} AND conn_gen = #{gen} AND leave_time IS NULL AND state = 'CONNECTED'
+            WHERE id = #{id} AND conn_gen = #{gen} AND leave_time IS NULL AND state IN ('AUTHORIZED', 'CONNECTED')
             """)
     int markDisconnected(@Param("id") Long id, @Param("gen") long gen);
 

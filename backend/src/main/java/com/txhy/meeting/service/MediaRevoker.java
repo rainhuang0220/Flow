@@ -6,8 +6,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /**
- * Retries SFU closes that failed after the database commit.
- * Rows that exhaust the fast retries stay visible and are tried again slowly.
+ * Media closes are written in the same transaction as the membership change,
+ * then executed after that transaction commits. A crash after the commit leaves
+ * a pending row. Repeating a close or a drop is safe: the SFU accepts both
+ * when the room or the generation is already gone.
  */
 @Service
 public class MediaRevoker {
@@ -18,6 +20,8 @@ public class MediaRevoker {
     private final AuditService auditService;
     private final boolean enabled;
     private final int compensateAfterSeconds;
+    /** Test seam. The gateway ran, and the done mark was lost. */
+    private volatile boolean dropAck;
 
     public MediaRevoker(JdbcTemplate jdbc, SfuGateway gateway, AuditService auditService,
                         @Value("${flow.revoke.enabled:true}") boolean enabled,
@@ -29,19 +33,37 @@ public class MediaRevoker {
         this.compensateAfterSeconds = compensateAfterSeconds;
     }
 
-    public void revokeRoom(String roomCode) {
-        if (gateway.closeRoom(roomCode)) {
-            return;
-        }
+    public void setDropAck(boolean dropAck) {
+        this.dropAck = dropAck;
+    }
+
+    /** Insert a pending room close. Call inside the business transaction. */
+    public void enqueueRoom(String roomCode) {
         jdbc.update("INSERT INTO media_revoke(room_code, participant_id, conn_gen) VALUES (?, NULL, NULL)", roomCode);
     }
 
-    public void revokeParticipant(String roomCode, long participantId, long generation) {
-        if (gateway.dropParticipant(roomCode, participantId, generation)) {
-            return;
-        }
+    /** Insert a pending participant drop. Call inside the business transaction. */
+    public void enqueueParticipant(String roomCode, long participantId, long generation) {
         jdbc.update("INSERT INTO media_revoke(room_code, participant_id, conn_gen) VALUES (?,?,?)",
                 roomCode, participantId, generation);
+    }
+
+    /**
+     * Execute the pending rows for one room. True only when each of those rows
+     * was marked done.
+     */
+    public boolean dispatchRoom(String roomCode) {
+        var rows = pendingForRoom(roomCode);
+        if (rows.isEmpty()) {
+            return false;
+        }
+        int done = 0;
+        for (Pending row : rows) {
+            if (settle(row, false)) {
+                done++;
+            }
+        }
+        return done == rows.size();
     }
 
     @Scheduled(fixedDelayString = "${flow.revoke.delay-ms:5000}")
@@ -79,6 +101,9 @@ public class MediaRevoker {
     }
 
     private int attempt(boolean exhausted, int minAgeSeconds) {
+        if (exhausted) {
+            purgeDone();
+        }
         String sql = exhausted
                 ? """
                 SELECT id, room_code, participant_id, conn_gen, attempts
@@ -100,28 +125,61 @@ public class MediaRevoker {
                 : jdbc.query(sql, (rs, n) -> pending(rs), FAST_ATTEMPTS);
         int done = 0;
         for (Pending row : rows) {
-            boolean ok = row.participantId == null
-                    ? gateway.closeRoom(row.roomCode)
-                    : gateway.dropParticipant(row.roomCode, row.participantId, row.generation == null ? 0 : row.generation);
-            if (ok) {
-                jdbc.update("UPDATE media_revoke SET done_at = NOW(), attempts = attempts + 1 WHERE id = ?", row.id);
-                if (exhausted) {
-                    auditService.record(null, "MEDIA_REVOKE_RECOVERED", row.roomCode, "attempts=" + (row.attempts + 1));
-                }
+            if (settle(row, exhausted)) {
                 done++;
-                continue;
-            }
-            int next = row.attempts + 1;
-            if (!exhausted && next >= FAST_ATTEMPTS) {
-                jdbc.update("UPDATE media_revoke SET attempts = ?, failed_at = NOW() WHERE id = ?", next, row.id);
-                auditService.record(null, "MEDIA_REVOKE_FAILED", row.roomCode, "attempts=" + next);
-            } else if (exhausted) {
-                jdbc.update("UPDATE media_revoke SET attempts = ?, failed_at = NOW() WHERE id = ?", next, row.id);
-            } else {
-                jdbc.update("UPDATE media_revoke SET attempts = ? WHERE id = ?", next, row.id);
             }
         }
         return done;
+    }
+
+    private java.util.List<Pending> pendingForRoom(String roomCode) {
+        return jdbc.query("""
+                SELECT id, room_code, participant_id, conn_gen, attempts
+                FROM media_revoke
+                WHERE room_code = ? AND done_at IS NULL AND failed_at IS NULL AND attempts < ?
+                ORDER BY id
+                """, (rs, n) -> pending(rs), roomCode, FAST_ATTEMPTS);
+    }
+
+    private boolean settle(Pending row, boolean exhausted) {
+        boolean ok = invoke(row);
+        if (dropAck) {
+            return false;
+        }
+        if (ok) {
+            int updated = jdbc.update(
+                    "UPDATE media_revoke SET done_at = NOW(), attempts = attempts + 1 WHERE id = ? AND done_at IS NULL",
+                    row.id);
+            if (updated == 1 && exhausted) {
+                auditService.record(null, "MEDIA_REVOKE_RECOVERED", row.roomCode, "attempts=" + (row.attempts + 1));
+            }
+            return updated == 1;
+        }
+        int next = row.attempts + 1;
+        if (!exhausted && next >= FAST_ATTEMPTS) {
+            jdbc.update("UPDATE media_revoke SET attempts = ?, failed_at = NOW() WHERE id = ? AND done_at IS NULL", next, row.id);
+            auditService.record(null, "MEDIA_REVOKE_FAILED", row.roomCode, "attempts=" + next);
+        } else if (exhausted) {
+            jdbc.update("UPDATE media_revoke SET attempts = ?, failed_at = NOW() WHERE id = ? AND done_at IS NULL", next, row.id);
+        } else {
+            jdbc.update("UPDATE media_revoke SET attempts = ? WHERE id = ? AND done_at IS NULL", next, row.id);
+        }
+        return false;
+    }
+
+    private boolean invoke(Pending row) {
+        if (row.participantId == null) {
+            return gateway.closeRoom(row.roomCode);
+        }
+        return gateway.dropParticipant(row.roomCode, row.participantId, row.generation == null ? 0 : row.generation);
+    }
+
+    private void purgeDone() {
+        jdbc.update("""
+                DELETE FROM media_revoke
+                WHERE done_at IS NOT NULL AND done_at < DATE_SUB(NOW(), INTERVAL 7 DAY)
+                LIMIT 200
+                """);
     }
 
     private static Pending pending(java.sql.ResultSet rs) throws java.sql.SQLException {
