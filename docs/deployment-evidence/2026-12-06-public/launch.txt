@@ -1,0 +1,185 @@
+# The launch, 2026-12-06 17:55 to 17:57 CST
+# Output of the read-only preflight and of the three steps that followed:
+# the import of the schema with the application account, the start of
+# flow-public-spring.service and the start of flow-public-sfu.service.
+# Secrets are shown as their length only. No password, key, token or ticket is in the evidence, and no address of a client is.
+#
+# Two places are errors of the scripts, not of the services:
+# - "ERROR 1046 (3D000) at line 6: No database selected" in the preflight:
+#   one query of that section was sent without a database and failed; the
+#   rest of the section ran (the next lines).
+# - the two lines "bash: line 26 ... unexpected EOF" at the end of the Spring
+#   start: a quoting error in the journal part of that script. The journal
+#   was read by the next script instead (after-start.txt).
+# Neither touched a service.
+
+## preflight at 17:55:03, read-only
+## 2026-12-06 17:55:03 CST preflight, read-only
+--- host
+VM-0-8-ubuntu
+5.15.0-171-generic
+ 17:55:03 up 119 days, 17 min,  0 users,  load average: 0.00, 0.01, 0.00
+--- release
+current -> /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4
+REVISION: bb529b84c9c56116d5a252f021169288446826e4
+2af734dfe240b276583c32eeddad99145a8abebd1eb3241c789b8b53f78af47c  app.jar
+7950c07b6e7176014b80253f5826414fd45c4ed4ef23d1dffb4d5965cd032fc9  sfu
+80e382567cab7a6333c900b1c15035e9c08c0cd06ace59664c3e2a9984d3fc19  schema.sql
+3d07f790b2148a704428d44bd3d45c49d33d0236bcbd0579e1d3ef852df3ad85  web/index.html
+bb529b84c9c56116d5a252f021169288446826e4
+--- /etc/flow-public: mode, owner, bytes, name (no content)
+700 root:root 4096 /etc/flow-public
+600 root:root 1067 /etc/flow-public/app.env
+600 root:root 49 /etc/flow-public/db-password
+600 root:root 33 /etc/flow-public/initial-admin-password
+644 root:root 270 /etc/flow-public/nginx-acme.conf
+600 root:root 377 /etc/flow-public/sfu.env
+--- app.env
+  TZ=Asia/Shanghai
+  SERVER_ADDRESS=127.0.0.1
+  SERVER_PORT=18280
+  SERVER_FORWARD_HEADERS_STRATEGY=native
+  SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=127[.]0[.]0[.]1
+  SPRING_DATASOURCE_URL=jdbc:mysql://127.0.0.1:3306/flow_public?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=1
+  DB_USERNAME=flow_public
+  DB_PASSWORD=<hidden, 48 characters>
+  FLOW_SCHEMA_CATALOGS=flow_public
+  FLOW_REGISTRATION=open
+  FLOW_BOOTSTRAP_USERNAME=<hidden, 9 characters>
+  FLOW_BOOTSTRAP_PASSWORD=<hidden, 32 characters>
+  JWT_SECRET=<hidden, 64 characters>
+  FLOW_ADMISSION_SECRET=<hidden, 64 characters>
+  FLOW_INTERNAL_TOKEN=<hidden, 64 characters>
+  FLOW_PUBLIC_BASE_URL=https://flow.plainlist.space
+  FLOW_CORS_ORIGINS=https://flow.plainlist.space
+  FLOW_TRUSTED_PROXIES=127.0.0.1/32,::1/128
+  SFU_BASE_URL=http://127.0.0.1:17300
+--- sfu.env
+  TZ=Asia/Shanghai
+  SFU_BIND=127.0.0.1
+  SFU_PORT=17300
+  SFU_CONTROL_URL=http://127.0.0.1:18280
+  SFU_ADMISSION_SECRET=<hidden, 64 characters>
+  SFU_INTERNAL_TOKEN=<hidden, 64 characters>
+  SFU_ALLOWED_ORIGINS=https://flow.plainlist.space
+  SFU_NAT_IPS=175.24.134.228
+  SFU_UDP_MUX_PORT=54100
+  GOMEMLIMIT=100MiB
+--- equalities (values never printed)
+admission secret: same in the two files
+internal token: same in the two files
+DB_PASSWORD: the content of db-password
+bootstrap password: the content of initial-admin-password
+flow-public-spring: disabled, inactive
+flow-public-sfu: disabled, inactive
+MainPID=0 ExecMainStartTimestamp=n/a MemoryHigh=314572800 MemoryMax=419430400 User=flow-public 
+MainPID=0 ExecMainStartTimestamp=n/a MemoryHigh=134217728 MemoryMax=201326592 User=flow-public 
+java: /usr/lib/jvm/java-17-openjdk-amd64/bin/java; openjdk version "17.0.18" 2026-01-20;OpenJDK Runtime Environment (build 17.0.18+8-Ubuntu-122.04.1);
+uid=998(flow-public) gid=998(flow-public) groups=998(flow-public)
+--- marker
+-rw-r--r-- 1 root root 0 Dec  6 02:51 /var/www/flow-public-acme/maintenance
+--- memory
+MemTotal:        2010712 kB;MemAvailable:     788044 kB;SwapTotal:       1049596 kB;SwapFree:         961556 kB;
+pressure: some avg10=0.00 avg60=0.05 avg300=0.01 total=8183915699
+               total        used        free      shared  buff/cache   available
+Mem:            1963        1013          89           2         860         769
+Swap:           1024          85         939
+--- disk
+/dev/vda2 50G 23G 25G 48% /
+Filesystem Size Used Avail Use% Mounted
+--- listeners of the three ports (none expected)
+none
+--- mysql
+ERROR 1046 (3D000) at line 6: No database selected
+version: 5.7.43-log
+charset of flow_public: utf8mb4 / utf8mb4_general_ci
+tables: 0
+session sql_mode: STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
+--- schema.sql of the release: what names a character set, a collation or an engine
+6:CREATE TABLE IF NOT EXISTS `user` (
+18:) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+20:CREATE TABLE IF NOT EXISTS `meeting_room` (
+36:) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+38:CREATE TABLE IF NOT EXISTS `meeting_participant` (
+59:) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+61:CREATE TABLE IF NOT EXISTS `admission_ticket` (
+74:) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+76:CREATE TABLE IF NOT EXISTS `transcription` (
+86:) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+88:CREATE TABLE IF NOT EXISTS `audit_event` (
+97:) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+99:CREATE TABLE IF NOT EXISTS `media_revoke` (
+108:) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+--- other things that use memory (the five largest resident processes)
+304 MiB mysqld mysql
+112 MiB uvicorn ubuntu
+82 MiB node /home/ubun
+59 MiB YDService root
+44 MiB node /home/ubun
+40 MiB PM2 v6.0.14:
+
+## the import of schema.sql at 17:55:39, with the application account over TCP
+## 2026-12-06 17:55:39 CST import of the schema with the application account, over TCP
+--- before
+tables: 0
+--- import
+mysql exit: 0, 1 seconds
+--- after
+Tables_in_flow_public
+admission_ticket
+audit_event
+media_revoke
+meeting_participant
+meeting_room
+transcription
+user
+admission_ticket  InnoDB  utf8mb4_general_ci  rows 0
+audit_event  InnoDB  utf8mb4_general_ci  rows 0
+media_revoke  InnoDB  utf8mb4_general_ci  rows 0
+meeting_participant  InnoDB  utf8mb4_general_ci  rows 0
+meeting_room  InnoDB  utf8mb4_general_ci  rows 0
+transcription  InnoDB  utf8mb4_general_ci  rows 0
+user  InnoDB  utf8mb4_general_ci  rows 0
+foreign keys: 6
+distinct indexes: 19
+databases this account sees: flow_public,information_schema
+default collation of a new table in this database: utf8mb4_general_ci
+
+## the start of flow-public-spring.service at 17:56:27
+## 2026-12-06 17:56:27 CST start of flow-public-spring.service
+MemAvailable before: MemAvailable:     775284 kB
+health answered 200 after 12 seconds (last http 200)
+health: {"service":"txhy-meeting-server","status":"ok"}
+MemAvailable after: MemAvailable:     621108 kB
+MainPID=2964560 Result=success NRestarts=0 ExecMainStartTimestamp=Sun 2026-12-06 17:56:27 CST MemoryCurrent=217063424 ActiveState=active SubState=running 
+pid 2964560 rss 192 MiB, 35 threads, after 12 s, java
+--- listeners
+tcp LISTEN 0 100 [::ffff:127.0.0.1]:18280 *:* users:(("java",pid=2964560,fd=11)) 
+--- journal of this start
+bash: line 26: unexpected EOF while looking for matching `"'
+bash: line 27: syntax error: unexpected end of file
+
+## the start of flow-public-sfu.service at 17:57:09
+## 2026-12-06 17:57:09 CST start of flow-public-sfu.service
+MemAvailable before: MemAvailable:     627000 kB
+health answered 200 after 2 seconds (last http 200)
+health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+MemAvailable after: MemAvailable:     625460 kB
+MainPID=2964945 Result=success NRestarts=0 ExecMainStartTimestamp=Sun 2026-12-06 17:57:09 CST MemoryCurrent=5283840 ActiveState=active SubState=running 
+pid 2964945 rss 9 MiB, 4 threads, after 3 s, sfu
+--- listeners
+udp UNCONN 0 0 0.0.0.0:54100 0.0.0.0:* users:(("sfu",pid=2964945,fd=5)) 
+tcp LISTEN 0 4096 127.0.0.1:17300 0.0.0.0:* users:(("sfu",pid=2964945,fd=6)) 
+tcp LISTEN 0 100 [::ffff:127.0.0.1]:18280 *:* users:(("java",pid=2964560,fd=11)) 
+--- journal of this start
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu systemd[1]: Started Flow public WebRTC SFU.
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.064] [INFO] Starting Flow SFU Server...
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.065] [INFO] Bind: 127.0.0.1:17300
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.065] [INFO] Max participants per room: 500
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.065] [INFO] Admission control plane: http://127.0.0.1:18280
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.066] [INFO] Advertising NAT IPs: 175.24.134.228
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.066] [INFO] ICE UDP mux port: 54100
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.066] [INFO] ICE servers configured: 2
+2026-12-06T17:57:09+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 17:57:09.067] [INFO] Flow SFU Server listening on 127.0.0.1:17300

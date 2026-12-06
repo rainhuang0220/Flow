@@ -1,0 +1,364 @@
+# The services, the logs and the database after the calls, 2026-12-06 18:47 to 19:21 CST
+# Read-only, from the host. No password, key, token or ticket is in the evidence, and no address of a client is.
+#
+# What the ERROR lines are: the twelve malformed registrations of the
+# acceptance script before its fix (acceptance.txt), three per attempt at
+# 18:02:47, 18:07:39, 18:10:54 and 18:11:56. There is no other ERROR, in
+# either journal, and no WARN in the SFU's.
+#
+# What the WARN lines of Spring are: the refusals the acceptance script and
+# the call script ask for on purpose (a wrong room password, a ticket used
+# twice, an ended meeting, a guest trying to end the meeting, a name of one
+# character, a name taken twice, a password of one character, a wrong
+# password at login).
+#
+# What the six lines "- - 400 0" of the access log are: a TLS handshake with
+# no request (openssl s_client, or curl closing early): one per acceptance
+# run (its certificate check) and two of the diagnostics of this session.
+#
+# What the two other things that are not the site's own are:
+# - ten requests that look for a Vite development server, all within fifteen
+#   seconds at 02:52 on 6 December, before the launch: a scanner. Each line
+#   is about 4200 characters long; they are cut below.
+# - two POST to /wp-json/batch/v1 and one POST to /: a scanner looking for
+#   WordPress, which the site does not have.
+#
+# The room that run 3 of the call script left active (969225159): the
+# SFU had closed its router by its own idle timeout at 18:42:03, and the
+# database still said active. The service reconciles rooms every thirty
+# seconds; a room active for more than ten minutes with no participant and
+# nothing on the SFU gets three strikes, thirty seconds apart, and is then
+# ended: RECONCILE_HOLD absent:1/3 at 18:46:38, 2/3 at 18:47:08, 3/3 at
+# 18:47:38, RECONCILE_END idle_and_sfu_empty at 18:48:08. That is the
+# designed behaviour of RoomReconciler, nothing was done by hand.
+
+## the state at 18:59:39, after the last call
+## 2026-12-06 18:59:39 CST the services since the launch, read-only
+flow-public-spring: NRestarts=0 MemoryCurrent=233304064 MemoryMax=419430400 ActiveState=active SubState=running UnitFileState=enabled ActiveEnterTimestamp=Sun 2026-12-06 17:56:27 CST 
+  pid 2964560, rss 215 MiB, 34 threads, up 3792 s (java)
+flow-public-sfu: NRestarts=0 MemoryCurrent=11964416 MemoryMax=201326592 ActiveState=active SubState=running UnitFileState=enabled ActiveEnterTimestamp=Sun 2026-12-06 17:57:09 CST 
+  pid 2964945, rss 17 MiB, 5 threads, up 3751 s (sfu)
+host memory: MemTotal:        2010712 kB MemAvailable:     558436 kB SwapTotal:       1049596 kB SwapFree:         961556 kB 
+load: 0.10 0.06 0.01
+--- listeners
+udp 0.0.0.0:54100
+tcp 127.0.0.1:17300
+tcp [::ffff:127.0.0.1]:18280
+spring health: {"service":"txhy-meeting-server","status":"ok"}
+sfu health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+--- journal since 2026-12-06 17:56:00
+flow-public-spring: lines 75, ERROR 12, WARN 39, other 16
+flow-public-sfu: lines 281, ERROR 0, WARN 0, other 0
+--- ERROR lines, if any
+2026-12-06T18:02:47+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:02:47.350+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-4] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:02:47+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:02:47.707+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:02:48+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:02:48.077+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-6] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:07:39+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:07:39.949+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-6] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:07:40+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:07:40.271+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-7] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:07:40+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:07:40.610+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-8] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:10:54+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:10:54.203+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-7] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:10:54+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:10:54.534+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-8] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:10:54+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:10:54.863+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-9] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+2026-12-06T18:11:56+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:11:56.484+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at le … [line cut]
+--- WARN lines of Spring, by the line that says what it was
+     11 c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/join ApiException: 会议密码错误
+      4 c.t.m.config.GlobalExceptionHandler      : POST /internal/sfu/admissions/verify ApiException: 入会凭证无效
+      4 c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/join ApiException: 会议已结束
+      4 c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/end/<room> ApiException: 只有主持人可以结束会议
+      4 c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register ApiException: 用户名长度需为 2-20 个字符
+      4 c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register ApiException: 用户名已存在
+      4 c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register ApiException: 密码长度需为 2-72 个字符
+      4 c.t.m.config.GlobalExceptionHandler      : POST /api/auth/login ApiException: 用户名或密码错误
+--- the SFU's last lines
+2026-12-06T18:57:46+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:46.612] [INFO] Router 848511343: track peer-e1678207-2499764855 (audio) published by peer-e1678207, 1 subscriber(s)
+2026-12-06T18:57:48+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:48.536] [INFO] Router 848511343: peer peer-60e605aa removed (1 peers left)
+2026-12-06T18:57:48+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:48.536] [INFO] Room 848511343: participant hmxbq908i (peer-60e605aa) left, total: 1
+2026-12-06T18:57:48+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:48.537] [INFO] Peer peer-60e605aa (hmxbq908i) closed
+2026-12-06T18:57:48+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:48.537] [INFO] Peer peer-60e605aa (hmxbq908i) state: closed
+2026-12-06T18:57:49+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:49.715] [INFO] Peer peer-e1678207 (gmxbq908i) state: closed
+2026-12-06T18:57:49+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:49.719] [INFO] Router 848511343: peer peer-e1678207 removed (0 peers left)
+2026-12-06T18:57:49+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:49.719] [INFO] Room 848511343: participant gmxbq908i (peer-e1678207) left, total: 0
+2026-12-06T18:57:49+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:49.719] [INFO] Peer peer-e1678207 (gmxbq908i) closed
+2026-12-06T18:57:49+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:49.743] [INFO] Router 848511343 closed
+2026-12-06T18:57:49+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:49.743] [INFO] Room 848511343 closed
+2026-12-06T18:57:49+0800 VM-0-8-ubuntu sfu[2964945]: [2026-12-06 18:57:49.743] [INFO] Room 848511343 closed, total rooms: 0
+--- the access log
+lines: 1567; first: [06/Dec/2026:02:51:40 +0800] GET; last: [06/Dec/2026:18:57:50 +0800] GET
+by status:
+    675 503
+    621 200
+    138 301
+     47 304
+     23 403
+     18 400
+     13 404
+     12 500
+     10 z=new
+      8 401
+requests since the launch (18:02:25): 746; 5xx among them: 12; 404 among them: 13
+5xx lines:
+<ip> [06/Dec/2026:18:00:35 +0800] GET / 503 35
+<ip> [06/Dec/2026:18:01:04 +0800] GET / 503 35
+<ip> [06/Dec/2026:18:02:47 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:02:47 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:02:48 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:07:39 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:07:40 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:07:40 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:10:54 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:10:54 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:10:54 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:11:56 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:11:56 +0800] POST /api/auth/register 500 63
+<ip> [06/Dec/2026:18:11:57 +0800] POST /api/auth/register 500 63
+lines whose sixth field is not a status:
+      1 GET /vite/@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`const\x … [line cut]
+      1 GET /ui/@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`const\x5C … [line cut]
+      1 GET /studio/@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`const … [line cut]
+      1 GET /portal/@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`const … [line cut]
+      1 GET /@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`const\x5Cx20 … [line cut]
+      1 GET /dev/@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`const\x5 … [line cut]
+      1 GET /dashboard/@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`co … [line cut]
+      1 GET /console/@id/__vite-browser-external:`);}};import.meta.glob('./*',{[`${{toString/**/:Function`cons … [line cut]
+paths asked since the launch, by count (the site's own and everything else):
+    184 200 GET /assets/…
+    118 200 GET /api/meeting/…
+     70 200 POST /api/meeting/…
+     56 200 GET /index.html
+     46 200 GET /sfu/health
+     26 200 POST /api/auth/register
+     22 200 POST /api/auth/login
+     19 403 POST /api/meeting/…
+     19 304 GET /manifest.webmanifest
+     19 304 GET /icons/icon-192.png
+     18 200 GET /api/config/public
+     15 200 GET /sw.js
+     14 200 GET /manifest.webmanifest
+     14 200 GET /icons/icon-192.png
+     14 200 GET /api/health
+     12 500 POST /api/auth/register
+     11 400 POST /api/auth/register
+      9 304 GET /sw.js
+      6 400 - -
+      5 301 GET /
+      5 200 HEAD /index.html
+      4 404 POST /internal/sfu/admissions/verify
+      4 404 GET /sfu/api/rooms
+      4 404 GET /sfu/
+      4 403 GET /api/admin/health
+      4 401 POST /api/auth/login
+      4 401 GET /api/meeting/…
+      4 301 GET /meeting/…
+      4 200 HEAD /sw.js
+      4 200 HEAD /assets/…
+error log: 0 bytes
+--- the database, with the application account
+admission_ticket: 33
+audit_event: 90
+media_revoke: 21
+meeting_participant: 22
+meeting_room: 11
+transcription: 0
+user: 29
+rooms: active 0, ended 11, with a password 11
+users: ADMIN 1, USER 28; names of 12 characters or less (test accounts): 29
+connections of this account now: 3
+
+## the access log since the launch, 18:47:36
+## 2026-12-06 18:47:36 CST the access log since the launch, read-only
+--- probes for a Vite dev server, by time and status
+06/Dec/2026:02:52:4 503 4238 chars in the line
+06/Dec/2026:02:52:4 503 4246 chars in the line
+06/Dec/2026:02:52:5 503 4242 chars in the line
+06/Dec/2026:02:52:5 503 4245 chars in the line
+06/Dec/2026:02:52:5 503 4248 chars in the line
+06/Dec/2026:02:52:5 503 4242 chars in the line
+06/Dec/2026:02:52:5 503 4245 chars in the line
+06/Dec/2026:02:52:5 503 4244 chars in the line
+06/Dec/2026:02:52:5 503 4243 chars in the line
+06/Dec/2026:02:52:5 503 4241 chars in the line
+--- everything asked since the launch that is not under the site's own paths, by status, method and the start of the path
+      6 400 - -
+      5 301 GET /
+      4 404 POST /internal/sfu/admissions/verify
+      2 301 POST /wp-json/batch/v1
+      1 301 POST /
+--- the requests nginx could not read (method and path are a dash): time and what followed
+06/Dec/2026:18:02:40 - - 400 0
+06/Dec/2026:18:07:33 - - 400 0
+06/Dec/2026:18:13:34 - - 400 0
+06/Dec/2026:18:43:00 - - 400 0
+06/Dec/2026:18:46:39 - - 400 0
+06/Dec/2026:18:47:03 - - 400 0
+--- requests by method and status since the launch
+    297 GET 200
+     85 POST 200
+     26 GET 304
+     16 POST 403
+     13 HEAD 200
+     12 POST 500
+     11 POST 400
+      9 GET 404
+      9 GET 301
+      6 - 400
+--- the rooms still active in the database, with their test hosts
++----+-----------+---------------+---------+------------------+--------------+--------+-----------+---------------------+----------+---------------------+---------------------+
+| id | room_id   | room_name     | host_id | max_participants | is_recording | status | admit_seq | start_time          | end_time | create_time         | update_time         |
++----+-----------+---------------+---------+------------------+--------------+--------+-----------+---------------------+----------+---------------------+---------------------+
+|  6 | 969225159 | hmxbphc5e ??? |      18 |               50 |            0 |      1 |         6 | 2026-12-06 18:36:02 | NULL     | 2026-12-06 18:36:02 | 2026-12-06 18:36:15 |
++----+-----------+---------------+---------+------------------+--------------+--------+-----------+---------------------+----------+---------------------+---------------------+
+
+## the room left active by run 3, and its audit events, 19:00:21
+## 2026-12-06 19:00:21 CST one room and its audit events, read-only
+--- the columns of audit_event
+id, actor_id, action, room_code, detail, created_at
+--- the room
++----+-----------+---------------+--------+---------------------+---------------------+---------------------+---------------------+
+| id | room_id   | room_name     | status | start_time          | end_time            | create_time         | update_time         |
++----+-----------+---------------+--------+---------------------+---------------------+---------------------+---------------------+
+|  6 | 969225159 | hmxbphc5e ??? |      0 | 2026-12-06 18:36:02 | 2026-12-06 18:48:08 | 2026-12-06 18:36:02 | 2026-12-06 18:48:08 |
++----+-----------+---------------+--------+---------------------+---------------------+---------------------+---------------------+
+--- its audit events, in order
++----+----------+----------------+-----------+--------------------+---------------------+
+| id | actor_id | action         | room_code | detail             | created_at          |
++----+----------+----------------+-----------+--------------------+---------------------+
+| 52 |       18 | ROOM_CREATE    | 969225159 | NULL               | 2026-12-06 18:36:02 |
+| 53 |       18 | ROOM_JOIN      | 969225159 | new                | 2026-12-06 18:36:03 |
+| 55 |       19 | ROOM_JOIN      | 969225159 | new                | 2026-12-06 18:36:06 |
+| 65 |     NULL | RECONCILE_HOLD | 969225159 | absent:1/3         | 2026-12-06 18:46:38 |
+| 66 |     NULL | RECONCILE_HOLD | 969225159 | absent:2/3         | 2026-12-06 18:47:08 |
+| 77 |     NULL | RECONCILE_HOLD | 969225159 | absent:3/3         | 2026-12-06 18:47:38 |
+| 78 |     NULL | RECONCILE_END  | 969225159 | idle_and_sfu_empty | 2026-12-06 18:48:08 |
++----+----------+----------------+-----------+--------------------+---------------------+
+--- audit events of the two minutes around the end, all rooms
++----+----------+----------------+-----------+--------------------+---------------------+
+| id | actor_id | action         | room_code | detail             | created_at          |
++----+----------+----------------+-----------+--------------------+---------------------+
+| 66 |     NULL | RECONCILE_HOLD | 969225159 | absent:2/3         | 2026-12-06 18:47:08 |
+| 67 |       22 | LOGIN_FAIL     | NULL      | bad_password       | 2026-12-06 18:47:10 |
+| 68 |       22 | LOGIN_OK       | NULL      | NULL               | 2026-12-06 18:47:11 |
+| 69 |       23 | LOGIN_OK       | NULL      | NULL               | 2026-12-06 18:47:11 |
+| 70 |       22 | ROOM_CREATE    | 371453040 | NULL               | 2026-12-06 18:47:12 |
+| 72 |       23 | ROOM_JOIN      | 371453040 | new                | 2026-12-06 18:47:14 |
+| 73 |       22 | ROOM_JOIN      | 371453040 | new                | 2026-12-06 18:47:14 |
+| 75 |       23 | ROOM_LEAVE     | 371453040 | gen=3              | 2026-12-06 18:47:23 |
+| 76 |       22 | ROOM_END       | 371453040 | host               | 2026-12-06 18:47:23 |
+| 77 |     NULL | RECONCILE_HOLD | 969225159 | absent:3/3         | 2026-12-06 18:47:38 |
+| 78 |     NULL | RECONCILE_END  | 969225159 | idle_and_sfu_empty | 2026-12-06 18:48:08 |
++----+----------+----------------+-----------+--------------------+---------------------+
+--- requests of the two minutes around the end
+[06/Dec/2026:18:47:02 +0800] GET /api/health 200 58
+[06/Dec/2026:18:47:02 +0800] GET / 301 162
+[06/Dec/2026:18:47:02 +0800] GET /meeting/123456789 301 162
+[06/Dec/2026:18:47:02 +0800] GET /index.html 200 1171
+[06/Dec/2026:18:47:03 +0800] - - 400 0
+[06/Dec/2026:18:47:03 +0800] HEAD /index.html 200 0
+[06/Dec/2026:18:47:03 +0800] GET /index.html 200 1171
+[06/Dec/2026:18:47:04 +0800] GET /assets/index-TCYOUKdt.js 200 174774
+[06/Dec/2026:18:47:05 +0800] HEAD /assets/index-TCYOUKdt.js 200 0
+[06/Dec/2026:18:47:06 +0800] HEAD /sw.js 200 0
+[06/Dec/2026:18:47:06 +0800] GET /index.html 200 1171
+[06/Dec/2026:18:47:06 +0800] GET /sfu/health 200 73
+[06/Dec/2026:18:47:07 +0800] GET /sfu/ 404 146
+[06/Dec/2026:18:47:07 +0800] GET /sfu/api/rooms 404 146
+[06/Dec/2026:18:47:07 +0800] POST /internal/sfu/admissions/verify 404 146
+[06/Dec/2026:18:47:08 +0800] GET /api/meeting/mine 401 49
+[06/Dec/2026:18:47:08 +0800] GET /api/config/public 200 176
+[06/Dec/2026:18:47:08 +0800] POST /api/auth/register 400 81
+[06/Dec/2026:18:47:09 +0800] POST /api/auth/register 400 84
+[06/Dec/2026:18:47:09 +0800] POST /api/auth/register 200 149
+[06/Dec/2026:18:47:09 +0800] POST /api/auth/register 400 66
+[06/Dec/2026:18:47:10 +0800] POST /api/auth/register 200 148
+[06/Dec/2026:18:47:10 +0800] POST /api/auth/login 401 72
+[06/Dec/2026:18:47:11 +0800] POST /api/auth/login 200 444
+[06/Dec/2026:18:47:11 +0800] POST /api/auth/login 200 442
+[06/Dec/2026:18:47:11 +0800] GET /api/auth/me 200 144
+[06/Dec/2026:18:47:12 +0800] GET /api/admin/health 403 49
+[06/Dec/2026:18:47:12 +0800] GET /api/meeting/ice 200 176
+[06/Dec/2026:18:47:12 +0800] POST /api/meeting/create 200 247
+[06/Dec/2026:18:47:13 +0800] GET /api/meeting/room/371453040 200 247
+[06/Dec/2026:18:47:13 +0800] POST /api/meeting/end/371453040 403 81
+[06/Dec/2026:18:47:14 +0800] POST /api/meeting/join 403 66
+[06/Dec/2026:18:47:14 +0800] POST /api/meeting/join 200 756
+[06/Dec/2026:18:47:14 +0800] POST /api/meeting/join 200 759
+[06/Dec/2026:18:47:15 +0800] GET /api/meeting/participants/371453040 200 426
+[06/Dec/2026:18:47:16 +0800] POST /api/meeting/ticket 200 756
+[06/Dec/2026:18:47:23 +0800] POST /api/meeting/leave 200 55
+[06/Dec/2026:18:47:23 +0800] POST /api/meeting/end/371453040 200 77
+[06/Dec/2026:18:47:24 +0800] POST /api/meeting/join 403 63
+--- journal of Spring in that minute
+-- No entries --
+--- its participants
+--- what the configuration says of idle rooms
+66:    `expires_at` DATETIME NOT NULL,
+--- journal lines of Spring with this room or 'idle'
+
+## the twelve ERROR lines of Spring, 19:07 and 19:08
+## 2026-12-06 19:07:15 CST the twelve ERROR lines of Spring since the launch: time, exception, and the line after each
+18:02:47.350 2026-12-06T18:02:47.350+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-4] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:02:47.707 2026-12-06T18:02:47.707+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:02:48.077 2026-12-06T18:02:48.077+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-6] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:07:39.949 2026-12-06T18:07:39.949+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-6] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:07:40.271 2026-12-06T18:07:40.271+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-7] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:07:40.610 2026-12-06T18:07:40.610+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-8] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:10:54.203 2026-12-06T18:10:54.203+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-7] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:10:54.534 2026-12-06T18:10:54.534+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-8] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:10:54.863 2026-12-06T18:10:54.863+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-9] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:11:56.484 2026-12-06T18:11:56.484+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:11:56.830 2026-12-06T18:11:56.830+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-2] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+18:11:57.225 2026-12-06T18:11:57.225+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-3] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException:
+--- the exception names, by count
+--- the causes, by count (the first line of each cause)
+--- one of them in full, its line after included
+## 2026-12-06 19:08:59 CST the first ERROR line in full, and the two journal lines that follow it
+2026-12-06T18:02:46.555+08:00  WARN 2964560 --- [txhy-meeting-server] [.1-18280-exec-2] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register ApiException: 用户名长度需为 2-20 个字符
+2026-12-06T18:02:47.350+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-4] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('username')
+2026-12-06T18:02:47.707+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register HttpMessageNotReadableException: JSON parse error: Cannot construct instance of `java.util.LinkedHashMap` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('password')
+--- lines at ... or Caused by in that minute (a count; 0 means no stack trace is logged)
+0
+
+## the state at 19:21:27, at the end of the session
+# Nothing was written to either journal between 18:59:39 and 19:21:27 (the
+# one line of each is journalctl's "No entries"). The three requests more
+# than at 18:59:39 are the checks of this session: two through nginx from the
+# host and one from this computer.
+## 2026-12-06 19:21:27 CST the services, read-only, at the end of the session
+flow-public-spring: NRestarts=0 MemoryCurrent=229924864 MemoryMax=419430400 ActiveState=active SubState=running UnitFileState=enabled 
+  pid 2964560, rss 215 MiB, 34 threads, up 5100 s (java)
+flow-public-sfu: NRestarts=0 MemoryCurrent=8904704 MemoryMax=201326592 ActiveState=active SubState=running UnitFileState=enabled 
+  pid 2964945, rss 14 MiB, 5 threads, up 5059 s (sfu)
+host memory: MemTotal:        2010712 kB MemAvailable:     544584 kB SwapTotal:       1049596 kB SwapFree:         961556 kB 
+load: 0.01 0.02 0.00
+--- listeners
+udp 0.0.0.0:54100
+tcp 127.0.0.1:17300
+tcp [::ffff:127.0.0.1]:18280
+spring health: {"service":"txhy-meeting-server","status":"ok"}
+sfu health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+maintenance marker: absent
+the site through nginx, from the host: 200
+--- the journals since 18:59:39
+flow-public-spring: lines 1, ERROR 0, WARN 0
+flow-public-sfu: lines 1, ERROR 0, WARN 0
+--- the access log since the launch (18:02:25)
+requests: 749; 5xx: 12; the last of them at: [06/Dec/2026:18:11:57
+by status since the launch:
+    617 200
+     47 304
+     23 403
+     17 400
+     13 404
+     12 500
+     12 301
+      8 401
+error log: 0 bytes
+--- the database, with the application account
+admission_ticket: 33
+audit_event: 90
+media_revoke: 21
+meeting_participant: 22
+meeting_room: 11
+transcription: 0
+user: 29
+rooms: active 0, ended 11
+users: ADMIN 1, USER 28

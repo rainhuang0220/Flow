@@ -1,0 +1,316 @@
+# The acceptance script against the public site, 2026-12-06 18:02 to 18:47 CST
+# deploy/test/public-accept.sh https://flow.plainlist.space, run from this
+# computer, four times. Two runs passed 57 of 57 checks: 18:13:32 and 18:47:00.
+# The account names in the output are of throwaway test accounts (registering
+# is one of the checks). No password, key, token or ticket is in the evidence, and no address of a client is.
+#
+# The first two runs failed one check each, and the fault was in the script,
+# not in the site. bash 3.2 of macOS expands the nested "$( ... "$( ... )" ... )"
+# of that one request wrongly, so the body sent was not the JSON object the
+# script meant to send. The service answered 500 to it.
+# - run 1 (18:02:38) and run 2 (18:07:30): passed 56, failed 1:
+#   "registering the same name again: wanted 400, got 500".
+# - what the service does with the same name when the request is well
+#   formed: 400, "用户名已存在". Seen with a python client over the Spring
+#   port (18:05:42) and with the script's own curl call made from this
+#   computer (18:06:46).
+# - the nested form alone (18:10:51 to 18:10:54): the first registration in
+#   the plain form 200, the same name in the nested form 500.
+# - the fix: each request is made on one line, so that nothing is nested.
+# - run 3 (18:13:32) and run 4 (18:47:00): passed 57, failed 0.
+#
+# Each failed attempt left three requests in the access log: at 18:02:47,
+# 18:07:39, 18:10:54 and 18:11:56 (the last one: the nested form again, with
+# curl's trace of what was sent). Those are the twelve 500s of the access
+# log, and the twelve ERROR lines of Spring's journal (after-calls.txt).
+#
+# So a request to /api/auth/register whose body is not JSON costs an ERROR
+# line and a 500 where a 400 would do. It is written down as a request in
+# docs/collab/changes.md; the product is not changed or rebuilt here.
+
+## run 1, 18:02:38: passed 56, failed 1
+site: https://flow.plainlist.space  at 2026-12-06T10:02:38Z
+ok   http:// redirects to https://: 301 https://flow.plainlist.space/
+ok   a deep path keeps its path in the redirect: 301 https://flow.plainlist.space/meeting/123456789
+ok   the certificate verifies against the system roots: 0
+     certificate: subject=CN=flow.plainlist.space issuer=C=US, O=Let's Encrypt, CN=YR1 notAfter=Mar  5 17:50:16 2027 GMT 
+ok   the certificate is for flow.plainlist.space
+ok   strict-transport-security: max-age=31536000
+ok   x-content-type-options: nosniff
+ok   x-frame-options: DENY
+ok   referrer-policy: same-origin
+ok   permissions-policy: camera=(), microphone=(self), display-capture=(self)
+ok   / serves the app's index
+ok   the app's script: 200
+ok   assets are cached for a year: max-age=31536000
+ok   the service worker: 200
+ok   the service worker is not cached
+ok   a client route falls back to the index: 200
+ok   /api/health: 200
+ok   /sfu/health: 200
+ok   /sfu/ is not routed: 404
+ok   /sfu/api/rooms is not routed: 404
+ok   /internal/ is not routed: 404
+ok   an API call without a token: 401
+ok   GET /api/config/public: 200
+ok     the public base URL is the site: https://flow.plainlist.space
+ok     registration is open: open
+ok     the minimum password length is 2
+ok   a password of 1 character(s) is refused: 400
+     message: 密码长度需为 2-72 个字符
+ok   a username of one character is refused: 400
+ok   register: 200
+ok     the new account is a USER: USER
+FAIL registering the same name again: wanted 400, got 500
+ok   a password of 2 characters is accepted: 200
+ok   login with a wrong password: 401
+ok   login: 200
+ok   login with the minimum-length password: 200
+ok   both logins return a token (not printed)
+ok   GET /api/auth/me names the account: acc106cf74d
+ok   the admin API refuses a USER account: 403
+ok   GET /api/meeting/ice: 200
+     ICE servers: stun:stun.l.google.com:19302 stun:stun1.l.google.com:19302  turnEnabled=false
+ok     the ICE answer carries no credentials (no TURN is configured): 0
+ok   the host creates a private room: 200
+ok   room 404950969
+ok     the room is listed with a password: true
+ok     ending the room as a guest: 403
+ok   joining with a wrong room password: 403
+     message: 会议密码错误
+ok   joining with the room password: 200
+ok   the host joins without the password: 200
+ok   two participants are listed: 2
+ok   the signaling socket without a ticket: 401
+ok   the signaling socket with a made-up ticket: 401
+ok   the signaling socket from another origin: 403
+ok   a ticket is reissued after the refused socket: 200
+ok   the guest's signaling socket is upgraded: 101
+ok   the same ticket again: 403
+ok   the host's signaling socket is upgraded: 101
+ok   the guest leaves: 200
+ok   the host ends the meeting: 200
+ok   joining an ended meeting: 403
+     message: 会议已结束
+passed 56, failed 1
+
+## what the service does with the same name, 18:05:42, a python client over the Spring port
+## 2026-12-06 18:05:42 CST
+## registration experiment over the Spring port ; port 18280
+1 fresh name     : http 200 ; body {"code": 200, "message": "注册成功", "data": {"id": 4, "username": "exp9b7de0", "displayName": "experiment one", "role": "USER", "status": 1}} ; sent 90 bytes in 0.101 s
+2 the same name  : http 400 ; body {"code": 400, "message": "用户名已存在", "data": null}
+3 another name   : http 200 ; body {"code": 200, "message": "注册成功", "data": {"id": 5, "username": "exp9b7de0b", "displayName": "experiment two", "role": "USER", "status": 1}}
+--- journal since the start of the experiment (warn and error lines only)
+2026-12-06T18:05:42+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T18:05:42.813+08:00  WARN 2964560 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : POST /api/auth/register ApiException: 用户名已存在
+
+## the script's own curl call, from this computer, 18:06:46
+## 2026-12-06T10:06:46Z from the Mac, through nginx, with the acceptance's own call
+start 18:06:46.856
+1 fresh name: status 200 ; body: {"code":200,"message":"注册成功","role":"USER"}
+2 same name : status 400 ; body: {"code":400,"message":"用户名已存在"}
+3 two chars : status 200 ; body: {"code":200,"message":"注册成功","role":"USER"}
+end 18:06:48.269
+
+## run 2, 18:07:30: passed 56, failed 1
+site: https://flow.plainlist.space  at 2026-12-06T10:07:30Z
+ok   http:// redirects to https://: 301 https://flow.plainlist.space/
+ok   a deep path keeps its path in the redirect: 301 https://flow.plainlist.space/meeting/123456789
+ok   the certificate verifies against the system roots: 0
+     certificate: subject=CN=flow.plainlist.space issuer=C=US, O=Let's Encrypt, CN=YR1 notAfter=Mar  5 17:50:16 2027 GMT 
+ok   the certificate is for flow.plainlist.space
+ok   strict-transport-security: max-age=31536000
+ok   x-content-type-options: nosniff
+ok   x-frame-options: DENY
+ok   referrer-policy: same-origin
+ok   permissions-policy: camera=(), microphone=(self), display-capture=(self)
+ok   / serves the app's index
+ok   the app's script: 200
+ok   assets are cached for a year: max-age=31536000
+ok   the service worker: 200
+ok   the service worker is not cached
+ok   a client route falls back to the index: 200
+ok   /api/health: 200
+ok   /sfu/health: 200
+ok   /sfu/ is not routed: 404
+ok   /sfu/api/rooms is not routed: 404
+ok   /internal/ is not routed: 404
+ok   an API call without a token: 401
+ok   GET /api/config/public: 200
+ok     the public base URL is the site: https://flow.plainlist.space
+ok     registration is open: open
+ok     the minimum password length is 2
+ok   a password of 1 character(s) is refused: 400
+     message: 密码长度需为 2-72 个字符
+ok   a username of one character is refused: 400
+ok   register: 200
+ok     the new account is a USER: USER
+FAIL registering the same name again: wanted 400, got 500
+ok   a password of 2 characters is accepted: 200
+ok   login with a wrong password: 401
+ok   login: 200
+ok   login with the minimum-length password: 200
+ok   both logins return a token (not printed)
+ok   GET /api/auth/me names the account: acc5fd4e8ec
+ok   the admin API refuses a USER account: 403
+ok   GET /api/meeting/ice: 200
+     ICE servers: stun:stun.l.google.com:19302 stun:stun1.l.google.com:19302  turnEnabled=false
+ok     the ICE answer carries no credentials (no TURN is configured): 0
+ok   the host creates a private room: 200
+ok   room 621825592
+ok     the room is listed with a password: true
+ok     ending the room as a guest: 403
+ok   joining with a wrong room password: 403
+     message: 会议密码错误
+ok   joining with the room password: 200
+ok   the host joins without the password: 200
+ok   two participants are listed: 2
+ok   the signaling socket without a ticket: 401
+ok   the signaling socket with a made-up ticket: 401
+ok   the signaling socket from another origin: 403
+ok   a ticket is reissued after the refused socket: 200
+ok   the guest's signaling socket is upgraded: 101
+ok   the same ticket again: 403
+ok   the host's signaling socket is upgraded: 101
+ok   the guest leaves: 200
+ok   the host ends the meeting: 200
+ok   joining an ended meeting: 403
+     message: 会议已结束
+passed 56, failed 1
+
+## the nested form alone, bash 3.2 of this computer, 18:10:51
+first (plain form): 200 at 18:10:51
+nested form starts at 18:10:53
+FAIL registering the same name again: wanted 400, got 500
+ended at 18:10:54
+
+## run 3, with the fix: passed 57, failed 0
+site: https://flow.plainlist.space  at 2026-12-06T10:13:32Z
+ok   http:// redirects to https://: 301 https://flow.plainlist.space/
+ok   a deep path keeps its path in the redirect: 301 https://flow.plainlist.space/meeting/123456789
+ok   the certificate verifies against the system roots: 0
+     certificate: subject=CN=flow.plainlist.space issuer=C=US, O=Let's Encrypt, CN=YR1 notAfter=Mar  5 17:50:16 2027 GMT 
+ok   the certificate is for flow.plainlist.space
+ok   strict-transport-security: max-age=31536000
+ok   x-content-type-options: nosniff
+ok   x-frame-options: DENY
+ok   referrer-policy: same-origin
+ok   permissions-policy: camera=(), microphone=(self), display-capture=(self)
+ok   / serves the app's index
+ok   the app's script: 200
+ok   assets are cached for a year: max-age=31536000
+ok   the service worker: 200
+ok   the service worker is not cached
+ok   a client route falls back to the index: 200
+ok   /api/health: 200
+ok   /sfu/health: 200
+ok   /sfu/ is not routed: 404
+ok   /sfu/api/rooms is not routed: 404
+ok   /internal/ is not routed: 404
+ok   an API call without a token: 401
+ok   GET /api/config/public: 200
+ok     the public base URL is the site: https://flow.plainlist.space
+ok     registration is open: open
+ok     the minimum password length is 2
+ok   a password of 1 character(s) is refused: 400
+     message: 密码长度需为 2-72 个字符
+ok   a username of one character is refused: 400
+ok   register: 200
+ok     the new account is a USER: USER
+ok   registering the same name again: 400
+ok   a password of 2 characters is accepted: 200
+ok   login with a wrong password: 401
+ok   login: 200
+ok   login with the minimum-length password: 200
+ok   both logins return a token (not printed)
+ok   GET /api/auth/me names the account: acc47338882
+ok   the admin API refuses a USER account: 403
+ok   GET /api/meeting/ice: 200
+     ICE servers: stun:stun.l.google.com:19302 stun:stun1.l.google.com:19302  turnEnabled=false
+ok     the ICE answer carries no credentials (no TURN is configured): 0
+ok   the host creates a private room: 200
+ok   room 064823254
+ok     the room is listed with a password: true
+ok     ending the room as a guest: 403
+ok   joining with a wrong room password: 403
+     message: 会议密码错误
+ok   joining with the room password: 200
+ok   the host joins without the password: 200
+ok   two participants are listed: 2
+ok   the signaling socket without a ticket: 401
+ok   the signaling socket with a made-up ticket: 401
+ok   the signaling socket from another origin: 403
+ok   a ticket is reissued after the refused socket: 200
+ok   the guest's signaling socket is upgraded: 101
+ok   the same ticket again: 403
+ok   the host's signaling socket is upgraded: 101
+ok   the guest leaves: 200
+ok   the host ends the meeting: 200
+ok   joining an ended meeting: 403
+     message: 会议已结束
+passed 57, failed 0
+
+## run 4, at the end of the first calls: passed 57, failed 0
+site: https://flow.plainlist.space  at 2026-12-06T10:47:00Z
+ok   http:// redirects to https://: 301 https://flow.plainlist.space/
+ok   a deep path keeps its path in the redirect: 301 https://flow.plainlist.space/meeting/123456789
+ok   the certificate verifies against the system roots: 0
+     certificate: subject=CN=flow.plainlist.space issuer=C=US, O=Let's Encrypt, CN=YR1 notAfter=Mar  5 17:50:16 2027 GMT 
+ok   the certificate is for flow.plainlist.space
+ok   strict-transport-security: max-age=31536000
+ok   x-content-type-options: nosniff
+ok   x-frame-options: DENY
+ok   referrer-policy: same-origin
+ok   permissions-policy: camera=(), microphone=(self), display-capture=(self)
+ok   / serves the app's index
+ok   the app's script: 200
+ok   assets are cached for a year: max-age=31536000
+ok   the service worker: 200
+ok   the service worker is not cached
+ok   a client route falls back to the index: 200
+ok   /api/health: 200
+ok   /sfu/health: 200
+ok   /sfu/ is not routed: 404
+ok   /sfu/api/rooms is not routed: 404
+ok   /internal/ is not routed: 404
+ok   an API call without a token: 401
+ok   GET /api/config/public: 200
+ok     the public base URL is the site: https://flow.plainlist.space
+ok     registration is open: open
+ok     the minimum password length is 2
+ok   a password of 1 character(s) is refused: 400
+     message: 密码长度需为 2-72 个字符
+ok   a username of one character is refused: 400
+ok   register: 200
+ok     the new account is a USER: USER
+ok   registering the same name again: 400
+ok   a password of 2 characters is accepted: 200
+ok   login with a wrong password: 401
+ok   login: 200
+ok   login with the minimum-length password: 200
+ok   both logins return a token (not printed)
+ok   GET /api/auth/me names the account: accdb1c1e90
+ok   the admin API refuses a USER account: 403
+ok   GET /api/meeting/ice: 200
+     ICE servers: stun:stun.l.google.com:19302 stun:stun1.l.google.com:19302  turnEnabled=false
+ok     the ICE answer carries no credentials (no TURN is configured): 0
+ok   the host creates a private room: 200
+ok   room 371453040
+ok     the room is listed with a password: true
+ok     ending the room as a guest: 403
+ok   joining with a wrong room password: 403
+     message: 会议密码错误
+ok   joining with the room password: 200
+ok   the host joins without the password: 200
+ok   two participants are listed: 2
+ok   the signaling socket without a ticket: 401
+ok   the signaling socket with a made-up ticket: 401
+ok   the signaling socket from another origin: 403
+ok   a ticket is reissued after the refused socket: 200
+ok   the guest's signaling socket is upgraded: 101
+ok   the same ticket again: 403
+ok   the host's signaling socket is upgraded: 101
+ok   the guest leaves: 200
+ok   the host ends the meeting: 200
+ok   joining an ended meeting: 403
+     message: 会议已结束
+passed 57, failed 0

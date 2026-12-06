@@ -1,0 +1,243 @@
+# Real calls through the public site, 2026-12-06 18:14 to 18:57 CST
+# node deploy/test/e2e-public.js https://flow.plainlist.space 54100, run from
+# this computer: two browsers (Chromium of Playwright) on this computer, each
+# with a microphone and a screen of its own, both logged in to
+# https://flow.plainlist.space as two accounts. No password, key, token or ticket is in the evidence, and no address of a client is.
+#
+# The numbers are the browsers' own WebRTC statistics, so they are what was
+# decoded, not what a socket accepted: bytes and packets of audio received,
+# and bytes, packets and frames of the screen received.
+#
+# Seven runs. Every step passed in all but run 3. Run 3 stopped at its own
+# check after the reconnect: the check read the statistics before the new
+# pair was nominated (state "in-progress", 0 bytes). The script now waits
+# for the nomination. Run 3 left its room active in the database, and the
+# service ended it by itself twelve minutes later (after-calls.txt). The
+# nine screenshots of run 5 are in docs/deployment-evidence/rc21-e2e-public/.
+#
+# Changes to the script along the way, none to the product:
+# - the certificate is read from the TLS response of the navigation (run 1:
+#   "host.securityDetails is not a function").
+# - the screen is measured over three seconds, in bytes, packets and frames
+#   decoded (run 1: 520 bytes, too little to say anything).
+# - the reconnect waits for a nominated pair, and checks that audio flows
+#   again in the two seconds after.
+# - the candidate types each browser gathered are counted.
+# - the script exits when the evidence is written (before: five minutes
+#   more, until the last socket timed out).
+#
+# How to read a line:
+#   audio-both-ways  bytes and packets of audio that each browser received.
+#   ice-pairs        the pairs of each browser once the call is up. "local"
+#                    is the browser's own address, shown as x.x.x.x.
+#                    "remote" is the SFU.
+#   localCandidates  the candidate types a browser gathered, by count.
+#   screen-video-in-3s  what the host sent and what the guest decoded in
+#                    three seconds of screen.
+#   reconnected     after the host browser went offline for a moment: the new
+#                    socket, its nominated pair, and the audio received in
+#                    the two seconds after.
+#
+# What the runs show of the path:
+# - In every run the nominated pair of each browser is
+#     udp x.x.x.x:port (prflx)  ->  udp 175.24.134.228:54100 (host)
+#   prflx is a peer-reflexive candidate: an address the two ends learnt of
+#   each other from the checks themselves, not from the signaling. The two
+#   server-reflexive candidates the SFU offers (srflx, at other ports) have
+#   pairs in state waiting, with 0 bytes, in every run.
+# - Each browser gathered four host candidates and one prflx, and no srflx:
+#   it learnt no server-reflexive address from the two STUN servers the
+#   site hands out (stun.l.google.com:19302, stun1.l.google.com:19302),
+#   although both answered from this network (certificate.txt).
+# - With FLOW_E2E_NO_STUN=1 the browsers were given no STUN server at all
+#   (the script empties the list before each peer connection is made). The
+#   call still carried audio both ways, the screen, the annotation and the
+#   reconnect, on the same kind of pair (the last run below).
+# So the media path does not depend on STUN. What these runs do not show: a
+# network that blocks UDP to the host, which needs a relay (TURN), and any
+# network other than this computer's. TURN is not deployed
+# (GET /api/meeting/ice: turnEnabled=false).
+#
+# The host saw the same packets on its interface (capture.txt).
+
+## run 1, 18:14: run before the fixes to the script: every step passed
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxbopqm9"}
+[e2e-public] tls-details-unavailable {"message":"host.securityDetails is not a function"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxbopqm9"}
+[e2e-public] host-joined {"room":"921787711","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":5981,"guestReceived":6624}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14607 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":91,"bytesSent":27324,"bytesReceived":12467},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14608 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":97,"bytesSent":12055,"bytesReceived":11828}]}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-received {"bytes":520}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+[e2e-public] reconnected {"sockets":1,"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14609 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":148,"bytesSent":0,"bytesReceived":0}]}
+[e2e-public] host-migrated {"host":"gmxbopqm9"}
+[e2e-public] meeting-ended 
+[e2e-public] room-number-rejected 
+[e2e-public] history-shows-ended 
+
+## run 2, 18:31: every step passed
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxbpbtf5"}
+[e2e-public] tls {"subject":"flow.plainlist.space","issuer":"YR1","protocol":"TLS 1.3","validTo":"2027-03-05T17:50:16.000Z"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxbpbtf5"}
+[e2e-public] host-joined {"room":"722336095","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":{"bytes":5909,"packets":110,"framesDecoded":0},"guestReceived":{"bytes":6996,"packets":113,"framesDecoded":0}}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14624 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":128,"bytesSent":26126,"bytesReceived":12456},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14625 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":149,"bytesSent":12187,"bytesReceived":12348}]}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-in-3s {"hostSent":{"bytes":54711,"packets":122,"framesDecoded":0},"guestReceived":{"bytes":6197,"packets":24,"framesDecoded":24}}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+[e2e-public] reconnected {"sockets":1,"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14626 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":87,"bytesSent":0,"bytesReceived":0}]}
+[e2e-public] host-migrated {"host":"gmxbpbtf5"}
+[e2e-public] meeting-ended 
+[e2e-public] room-number-rejected 
+[e2e-public] history-shows-ended 
+[e2e-public] evidence-written {"file":"<scratch>/e2e-run2/result.json"}
+[e2e-public] host-browser-closed 
+[e2e-public] guest-browser-closed 
+[e2e-public] handles {"handles":["Socket Pipe","Socket Pipe","Socket Pipe","Socket Pipe","Socket Pipe"]}
+e2e exit 0 at 18:36:48
+
+## run 3, 18:35: stopped at the script's own check after the reconnect
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxbphc5e"}
+[e2e-public] tls {"subject":"flow.plainlist.space","issuer":"YR1","protocol":"TLS 1.3","validTo":"2027-03-05T17:50:16.000Z"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxbphc5e"}
+[e2e-public] host-joined {"room":"969225159","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":{"bytes":5309,"packets":109,"framesDecoded":0},"guestReceived":{"bytes":6896,"packets":109,"framesDecoded":0}}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14627 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":104,"bytesSent":26212,"bytesReceived":11765},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14628 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":92,"bytesSent":11787,"bytesReceived":12086}]}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-in-3s {"hostSent":{"bytes":19803,"packets":67,"framesDecoded":0},"guestReceived":{"bytes":18817,"packets":60,"framesDecoded":59}}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+Error: no nominated UDP pair to the published port after reconnecting: [{"nominated":true,"state":"in-progress","local":"udp x.x.x.x:14629 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":103,"bytesSent":0,"bytesReceived":0},{"nominated":false,"state":"waiting","local":"udp x.x.x.x:54774 (host)","remote":"udp 175.24.134.228:32838 (srflx)","roundTripMs":0,"bytesSent":0,"bytesReceived":0}]
+    at main (<worktree>/deploy/test/e2e-public.js:468:30)
+[e2e-public] evidence-written {"file":"<scratch>/e2e-run3/result.json"}
+[e2e-public] host-browser-closed 
+[e2e-public] guest-browser-closed 
+e2e exit 1 at 18:36:16
+
+## run 4, 18:38: with the wait for the nomination: every step passed
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxbpk11e"}
+[e2e-public] tls {"subject":"flow.plainlist.space","issuer":"YR1","protocol":"TLS 1.3","validTo":"2027-03-05T17:50:16.000Z"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxbpk11e"}
+[e2e-public] host-joined {"room":"683490097","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":{"bytes":6042,"packets":112,"framesDecoded":0},"guestReceived":{"bytes":6992,"packets":116,"framesDecoded":0}}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14630 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":93,"bytesSent":26093,"bytesReceived":12767},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:14631 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":96,"bytesSent":12398,"bytesReceived":12585}]}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-in-3s {"hostSent":{"bytes":9227,"packets":57,"framesDecoded":0},"guestReceived":{"bytes":9334,"packets":52,"framesDecoded":47}}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+[e2e-public] reconnected {"sockets":1,"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16590 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":92,"bytesSent":0,"bytesReceived":0}],"audioReceived":{"bytes":4509,"packets":78,"framesDecoded":0}}
+[e2e-public] host-migrated {"host":"gmxbpk11e"}
+[e2e-public] meeting-ended 
+[e2e-public] room-number-rejected 
+[e2e-public] history-shows-ended 
+[e2e-public] evidence-written {"file":"<scratch>/e2e-run4/result.json"}
+[e2e-public] host-browser-closed 
+[e2e-public] guest-browser-closed 
+e2e exit 0 at 18:38:27
+
+## no-STUN run 1, 18:52: first way of removing STUN (a name resolution rule), leaky: the host browser still had one srflx candidate
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] stun-blocked {"servers":["stun.l.google.com","stun1.l.google.com"]}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxbq3o1n"}
+[e2e-public] tls {"subject":"flow.plainlist.space","issuer":"YR1","protocol":"TLS 1.3","validTo":"2027-03-05T17:50:16.000Z"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxbq3o1n"}
+[e2e-public] host-joined {"room":"843350352","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":{"bytes":5246,"packets":95,"framesDecoded":0},"guestReceived":{"bytes":6020,"packets":95,"framesDecoded":0}}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16602 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":159,"bytesSent":27679,"bytesReceived":11346},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16604 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":87,"bytesSent":11729,"bytesReceived":10663}],"localCandidates":{"host":{"host":4,"prflx":1,"srflx":1},"guest":{"host":4,"prflx":1}}}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-in-3s {"hostSent":{"bytes":10077,"packets":49,"framesDecoded":0},"guestReceived":{"bytes":5599,"packets":30,"framesDecoded":24}}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+[e2e-public] reconnected {"sockets":1,"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16605 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":93,"bytesSent":0,"bytesReceived":0}],"localCandidates":{"host":3,"prflx":1},"audioReceived":{"bytes":4653,"packets":77,"framesDecoded":0}}
+[e2e-public] host-migrated {"host":"gmxbq3o1n"}
+[e2e-public] meeting-ended 
+[e2e-public] room-number-rejected 
+[e2e-public] history-shows-ended 
+[e2e-public] evidence-written {"file":"<scratch>/e2e-nostun/result.json"}
+[e2e-public] host-browser-closed 
+[e2e-public] guest-browser-closed 
+
+## no-STUN run 2, 18:55: FLOW_E2E_NO_STUN=1 with the list emptied in the page: every step passed
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] no-stun {"servers":["stun.l.google.com","stun1.l.google.com"],"how":"removed from every peer connection's configuration"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxbq76z1"}
+[e2e-public] tls {"subject":"flow.plainlist.space","issuer":"YR1","protocol":"TLS 1.3","validTo":"2027-03-05T17:50:16.000Z"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxbq76z1"}
+[e2e-public] host-joined {"room":"601463963","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":{"bytes":5666,"packets":115,"framesDecoded":0},"guestReceived":{"bytes":7250,"packets":119,"framesDecoded":0}}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16606 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":153,"bytesSent":27287,"bytesReceived":12626},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16607 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":89,"bytesSent":12370,"bytesReceived":12974}],"localCandidates":{"host":{"prflx":1,"host":4},"guest":{"host":4,"prflx":1}}}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-in-3s {"hostSent":{"bytes":26478,"packets":65,"framesDecoded":0},"guestReceived":{"bytes":26087,"packets":63,"framesDecoded":59}}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+[e2e-public] reconnected {"sockets":1,"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16608 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":81,"bytesSent":2105,"bytesReceived":1442}],"localCandidates":{"prflx":1,"host":4},"audioReceived":{"bytes":5990,"packets":100,"framesDecoded":0}}
+[e2e-public] host-migrated {"host":"gmxbq76z1"}
+[e2e-public] meeting-ended 
+[e2e-public] room-number-rejected 
+[e2e-public] history-shows-ended 
+[e2e-public] evidence-written {"file":"docs/deployment-evidence/rc21-e2e-public/result-no-stun.json"}
+[e2e-public] host-browser-closed 
+[e2e-public] guest-browser-closed 
+
+## run 5, 18:57: the final script, with STUN: every step passed
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxbq908i"}
+[e2e-public] tls {"subject":"flow.plainlist.space","issuer":"YR1","protocol":"TLS 1.3","validTo":"2027-03-05T17:50:16.000Z"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxbq908i"}
+[e2e-public] host-joined {"room":"848511343","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":{"bytes":6087,"packets":112,"framesDecoded":0},"guestReceived":{"bytes":7251,"packets":113,"framesDecoded":0}}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16611 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":92,"bytesSent":25554,"bytesReceived":12639},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16612 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":107,"bytesSent":12383,"bytesReceived":12601}],"localCandidates":{"host":{"host":4,"prflx":1},"guest":{"host":4,"prflx":1}}}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-in-3s {"hostSent":{"bytes":117661,"packets":187,"framesDecoded":0},"guestReceived":{"bytes":52245,"packets":68,"framesDecoded":50}}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+[e2e-public] reconnected {"sockets":1,"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:16613 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":97,"bytesSent":0,"bytesReceived":0}],"localCandidates":{"host":3,"prflx":1},"audioReceived":{"bytes":5106,"packets":79,"framesDecoded":0}}
+[e2e-public] host-migrated {"host":"gmxbq908i"}
+[e2e-public] meeting-ended 
+[e2e-public] room-number-rejected 
+[e2e-public] history-shows-ended 
+[e2e-public] evidence-written {"file":"docs/deployment-evidence/rc21-e2e-public/result.json"}
+[e2e-public] host-browser-closed 
+[e2e-public] guest-browser-closed 

@@ -1,0 +1,95 @@
+# UDP 54100 on the interface of the host, during the calls: counted, not kept
+# tcpdump 4.99.1 on the host, headers of UDP 54100 only, for the length of
+# each call. The datagrams are counted in buckets of ten seconds and written
+# nowhere: no packet content is read, and no address leaves the host.
+# in:  a browser to the SFU (54100 is the destination).
+# out: the SFU to a browser (54100 is the source).
+# udp-bytes: the length tcpdump prints for each datagram, summed: the UDP
+# payload, which is what the browser counts as bytes received.
+# of-1000-or-more: datagrams of about one MTU, as a screen sends.
+#
+# The instrument was checked twice before it was used:
+# - the probe: four datagrams sent from this computer, of 50, 1000, 1200 and
+#   1400 bytes; tcpdump printed exactly those lengths.
+# - the control (18:30:27): thirteen datagrams of known sizes sent from this
+#   computer while the capture ran; thirteen were counted. That first
+#   capture summed the 8-byte UDP header as well (4100 is 3996 + 13 x 8);
+#   the captures of the calls count the payload only.
+#
+# At rest, between the calls, the port carried nothing.
+# The buckets of a call: small packets at the start (handshakes and audio),
+# then in the bucket of the screen the datagrams of about one MTU, from the
+# browser that shares to the SFU ("in"), and what the SFU forwards to the
+# other browser ("out").
+
+## the probe
+ports=.54100:  length 50 word=UDP,
+ports=.54100:  length 1000 word=UDP,
+ports=.54100:  length 1200 word=UDP,
+ports=.54100:  length 1400 word=UDP,
+
+## the control, 18:30:27
+## 2026-12-06 18:30:27 CST capture, udp/54100 only, 14s, counted and not kept
+# bucket(10 s) direction packets udp-bytes (length, with the 8-byte UDP header) packets of 1000 bytes or more
+18:30:30 in packets 13 udp-bytes 4100 of-1000-or-more 3
+## capture ended 2026-12-06 18:30:41 CST
+
+## the call of run 2, 18:31
+## 2026-12-06 18:31:36 CST capture, udp/54100 only, 75s, counted and not kept
+# bucket(10 s) direction packets udp-bytes (the payload length tcpdump prints: what the browser counts as bytes received) packets of 1000 bytes or more
+18:31:40 in packets 101 udp-bytes 9123 of-1000-or-more 0
+18:31:40 out packets 38 udp-bytes 3087 of-1000-or-more 0
+18:31:50 in packets 1355 udp-bytes 242583 of-1000-or-more 22
+18:31:50 out packets 1060 udp-bytes 133094 of-1000-or-more 12
+18:32:00 in packets 83 udp-bytes 13582 of-1000-or-more 2
+18:32:00 out packets 19 udp-bytes 1422 of-1000-or-more 0
+## capture ended 2026-12-06 18:32:51 CST
+
+## the call of run 3, 18:35
+## 2026-12-06 18:35:52 CST capture, udp/54100 only, 75s, counted and not kept
+# bucket(10 s) direction packets udp-bytes (the payload length tcpdump prints: what the browser counts as bytes received) packets of 1000 bytes or more
+18:36:00 in packets 522 udp-bytes 42501 of-1000-or-more 0
+18:36:00 out packets 392 udp-bytes 30569 of-1000-or-more 0
+18:36:10 in packets 824 udp-bytes 111335 of-1000-or-more 0
+18:36:10 out packets 681 udp-bytes 77389 of-1000-or-more 0
+## capture ended 2026-12-06 18:37:07 CST
+
+## the call of run 4, 18:38
+## 2026-12-06 18:37:59 CST capture, udp/54100 only, 75s, counted and not kept
+# bucket(10 s) direction packets udp-bytes (the payload length tcpdump prints: what the browser counts as bytes received) packets of 1000 bytes or more
+18:38:00 in packets 7 udp-bytes 592 of-1000-or-more 0
+18:38:00 out packets 20 udp-bytes 1941 of-1000-or-more 0
+18:38:10 in packets 1118 udp-bytes 106142 of-1000-or-more 0
+18:38:10 out packets 1000 udp-bytes 91201 of-1000-or-more 0
+18:38:20 in packets 619 udp-bytes 93084 of-1000-or-more 1
+18:38:20 out packets 407 udp-bytes 50924 of-1000-or-more 1
+## capture ended 2026-12-06 18:39:14 CST
+
+## the no-STUN run 1, 18:53
+## 2026-12-06 18:53:09 CST capture, udp/54100 only, 70s, counted and not kept
+# bucket(10 s) direction packets udp-bytes (the payload length tcpdump prints: what the browser counts as bytes received) packets of 1000 bytes or more
+18:53:20 in packets 135 udp-bytes 12058 of-1000-or-more 0
+18:53:20 out packets 43 udp-bytes 3366 of-1000-or-more 0
+18:53:30 in packets 1109 udp-bytes 109917 of-1000-or-more 0
+18:53:30 out packets 1051 udp-bytes 93343 of-1000-or-more 0
+18:53:40 in packets 409 udp-bytes 43543 of-1000-or-more 0
+18:53:40 out packets 350 udp-bytes 31185 of-1000-or-more 0
+## capture ended 2026-12-06 18:54:19 CST
+
+## the no-STUN run 2, 18:56
+## 2026-12-06 18:55:53 CST capture, udp/54100 only, 70s, counted and not kept
+# bucket(10 s) direction packets udp-bytes (the payload length tcpdump prints: what the browser counts as bytes received) packets of 1000 bytes or more
+18:56:10 in packets 984 udp-bytes 98248 of-1000-or-more 0
+18:56:10 out packets 818 udp-bytes 81530 of-1000-or-more 0
+18:56:20 in packets 847 udp-bytes 127457 of-1000-or-more 1
+18:56:20 out packets 666 udp-bytes 87476 of-1000-or-more 0
+## capture ended 2026-12-06 18:57:03 CST
+
+## the call of run 5, 18:57
+## 2026-12-06 18:57:16 CST capture, udp/54100 only, 70s, counted and not kept
+# bucket(10 s) direction packets udp-bytes (the payload length tcpdump prints: what the browser counts as bytes received) packets of 1000 bytes or more
+18:57:30 in packets 480 udp-bytes 39591 of-1000-or-more 0
+18:57:30 out packets 357 udp-bytes 28563 of-1000-or-more 0
+18:57:40 in packets 1859 udp-bytes 657312 of-1000-or-more 143
+18:57:40 out packets 1280 udp-bytes 312382 of-1000-or-more 83
+## capture ended 2026-12-06 18:58:26 CST

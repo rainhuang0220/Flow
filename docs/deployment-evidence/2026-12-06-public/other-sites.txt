@@ -1,0 +1,56 @@
+# The other sites on the host: before the start, with Flow running, after the calls, at the end
+# 2026-12-06 17:55:54, 18:00:34, 18:42:59 and 19:21:14 CST. One request to
+# each site from this computer, without a proxy: the status code, the seconds
+# and curl's ssl_verify_result (0: the certificate verified; 000 with tls 1 or
+# 10: the certificate did not verify, so no answer was taken).
+# The four answers are the same for every site but Flow: 503 (the maintenance
+# page) at 17:55, still 503 at 18:00 since the marker went at 18:02:25, and
+# 200 at 18:42 and at 19:21. fire 503 and foreshadow 502 are their known
+# states.
+#
+# The paths of the nginx configuration were not read, no site other than Flow
+# was changed.
+
+## before the start, 17:55:54
+https://fire.plainlist.space/ -> 503 1.524626s tls=0
+https://foreshadow.plainlist.space/ -> 502 0.457921s tls=0
+https://get.plainlist.space/ -> 000 0.352968s tls=1
+https://kiln.plainlist.space/ -> 200 1.234879s tls=0
+https://plainlist.space/ -> 000 2.043999s tls=10
+https://wepaper.plainlist.space/ -> 200 0.504152s tls=0
+https://wepaper.175.24.134.228.sslip.io/ -> 000 0.546830s tls=1
+https://wheretoken.plainlist.space/ -> 200 0.802900s tls=0
+https://flow.plainlist.space/ -> 503 0.413703s tls=0
+
+## both services running, 18:00:34
+https://fire.plainlist.space/ -> 503 0.362751s tls=0
+https://foreshadow.plainlist.space/ -> 502 0.431912s tls=0
+https://get.plainlist.space/ -> 000 0.303586s tls=1
+https://kiln.plainlist.space/ -> 200 0.342085s tls=0
+https://plainlist.space/ -> 000 0.286845s tls=10
+https://wepaper.plainlist.space/ -> 200 0.401377s tls=0
+https://wepaper.175.24.134.228.sslip.io/ -> 000 0.243509s tls=1
+https://wheretoken.plainlist.space/ -> 200 0.522371s tls=0
+https://flow.plainlist.space/ -> 503 0.391600s tls=0
+
+## after the first three calls, 18:42:59
+https://fire.plainlist.space/ -> 503 0.761677s tls=0
+https://foreshadow.plainlist.space/ -> 502 0.358634s tls=0
+https://get.plainlist.space/ -> 000 0.527083s tls=1
+https://kiln.plainlist.space/ -> 200 0.490445s tls=0
+https://plainlist.space/ -> 000 0.359846s tls=10
+https://wepaper.plainlist.space/ -> 200 0.577561s tls=0
+https://wepaper.175.24.134.228.sslip.io/ -> 000 0.253525s tls=1
+https://wheretoken.plainlist.space/ -> 200 0.761406s tls=0
+https://flow.plainlist.space/ -> 200 0.369675s tls=0
+
+## at the end of the session, 19:21:14
+https://fire.plainlist.space/ -> 503 0.635184s tls=0
+https://foreshadow.plainlist.space/ -> 502 0.635816s tls=0
+https://get.plainlist.space/ -> 000 0.301917s tls=1
+https://kiln.plainlist.space/ -> 200 0.642661s tls=0
+https://plainlist.space/ -> 000 1.300468s tls=10
+https://wepaper.plainlist.space/ -> 200 0.444366s tls=0
+https://wepaper.175.24.134.228.sslip.io/ -> 000 0.391230s tls=1
+https://wheretoken.plainlist.space/ -> 200 1.033376s tls=0
+https://flow.plainlist.space/ -> 200 0.378358s tls=0

@@ -1,0 +1,61 @@
+# The certificate as the site serves it, and the STUN servers, 2026-12-06 18:43 and 19:06 CST
+# Read from this computer. No password, key, token or ticket is in the evidence, and no address of a client is.
+
+## the chain the site sends (openssl s_client -showcerts)
+  0 s:CN=flow.plainlist.space          i:C=US, O=Let's Encrypt, CN=YR1
+    notBefore Dec  5 17:50:17 2026 GMT   notAfter Mar  5 17:50:16 2027 GMT
+  1 s:C=US, O=Let's Encrypt, CN=YR1
+                                       i:C=US, O=ISRG, CN=Root YR
+    notBefore Sep  3 00:00:00 2025 GMT   notAfter Sep  2 23:59:59 2028 GMT
+  2 s:C=US, O=ISRG, CN=Root YR
+                                       i:C=US, O=Internet Security Research Group, CN=ISRG Root X1
+    notBefore May 13 00:00:00 2026 GMT   notAfter Sep  2 23:59:59 2032 GMT
+
+openssl verify, the leaf with the two certificates above it as the chain
+(certificates are public; their text is not repeated here):
+  cert-1.pem: OK
+  OpenSSL 4.1.0 on this computer. Verify return code: 0 (ok).
+
+## what follows from it, and what does not
+- The leaf is issued for flow.plainlist.space by Let's Encrypt, and the
+  chain ends at ISRG Root X1, which is in the trust stores of Apple, Google
+  and Microsoft. So no browser is asked to trust a private certificate: no
+  one has to install a certificate to use the site. That is a conclusion
+  from the chain; the browsers tested on this computer are Chromium of
+  Playwright and curl. A physical device is not tested here.
+- The site is reached at https://flow.plainlist.space from any network that
+  lets UDP and TLS out; nothing in the path is private to one Wi-Fi: the
+  browsers talk to 175.24.134.228 only (TLS and WSS on 443, UDP on 54100).
+- The certificate expires on 2027-03-05. On the host it is a certificate of
+  certbot (Let's Encrypt), with a renewal configuration for the site, a
+  timer (certbot.timer; next run 2026-12-07 03:11 CST) and a deploy hook
+  that reloads nginx. The certificate was issued on 2026-12-05; no renewal
+  was seen in this session.
+
+## the certificate on the host, 19:14
+## 2026-12-06 19:15:28 CST the certificate of the site: where it lives and what renews it (read-only: paths, versions and times; no key is read)
+8:    location ^~ /.well-known/acme-challenge/ {
+19:    ssl_certificate /etc/letsencrypt/live/flow.plainlist.space/fullchain.pem;
+31:    # The text of the maintenance answer below. Without this line it is
+35:    if (-f /var/www/flow-public-acme/maintenance) { return 503 "Flow deployment is being prepared.\n"; }
+in that directory: 4 links, dated 2026-12-06 02:48, among them fullchain.pem and privkey.pem (the key is not read)
+certificates in the file served: 3
+certbot: certbot 1.21.0
+Mon 2026-12-07 03:11:59 CST 7h left       Sun 2026-12-06 16:31:00 CST 2h 44min ago certbot.timer              
+renewal configuration of certbot for the site: /etc/letsencrypt/renewal/flow.plainlist.space.conf
+deploy hooks of certbot:
+  fire-nginx-reload
+  flow-public-reload-nginx.sh
+  reload-plainlist-nginx
+
+## STUN binding requests from this computer, 19:06
+## 2026-12-06 19:06:10 CST STUN binding requests from this client, one UDP datagram each to each server, twice; the answer and the address of this client are not printed
+stun.l.google.com:19302 (given to browsers by the site), name: 1 address(es) (not printed): answered (32 bytes); again: answered (32 bytes)
+stun1.l.google.com:19302 (given to browsers by the site), name: 1 address(es) (not printed): answered (32 bytes); again: answered (32 bytes)
+stun.miwifi.com:3478 (control), name: 2 address(es) (not printed): no answer in 3 s; again: no answer in 3 s
+stun.chat.bilibili.com:3478 (control), name: 7 address(es) (not printed): answered (32 bytes); again: answered (32 bytes)
+
+- The two STUN servers the site hands to browsers answered a binding request
+  from this network, both times. The two controls are servers the site does
+  not use: one answered, one did not answer in three seconds at this hour.
+- The answers are not printed (one holds the address of this computer).

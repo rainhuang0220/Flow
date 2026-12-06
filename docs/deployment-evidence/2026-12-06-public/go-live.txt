@@ -1,0 +1,65 @@
+# Going live, 2026-12-06 18:02 CST
+# The last check of the application on its loopback ports (18:02:03), the
+# removal of the maintenance marker and the enabling of the two units for
+# boot (18:02:25), and the site as seen from this computer at once after.
+# No password, key, token or ticket is in the evidence, and no address of a client is.
+#
+# The section from this computer is the output of three curl requests and of
+# one openssl request. curl on this computer does not know the write-out
+# variable ssl_version (three lines removed): the requests completed all the
+# same, and verify=0 is the result of the certificate check. The line of the
+# index is cut.
+
+## the application on its loopback ports, 18:02:03, before the site opens
+## 2026-12-06 18:02:03 CST the application on its loopback ports, before the site opens
+health: {"service":"txhy-meeting-server","status":"ok"}
+config: {"code":200,"message":"success","data":{"publicBaseUrl":"https://flow.plainlist.space","secureContextRequired":true,"registration":"open","minimumPasswordLength":2}}
+index: {"code":401,"message":"请先登录","data":null}
+a client route through Spring: 401 application/json;charset=UTF-8
+sfu health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+--- the admin
+## the first admin, over the loopback; the name is 9 characters long
+login: 200 ; role: ADMIN
+GET /api/auth/me: 200 ; role: ADMIN ; the configured name: True ; token returned again: False
+GET /api/admin/health with the admin: 200 ; {"spring": "ok", "database": "ok", "databaseName": "flow_public", "sfu": "ok", "sfuRooms": 0, "sfuPeers": 0, "lastReconcile": {"ranAt": "2026-12-06T10:01:38.650159654Z", "checked": 0, "ended": 0, "ski
+GET /api/meeting/mine: 200 ; meetings: {'items': [], 'total': 0, 'page': 1, 'size': 10}
+--- memory after both starts
+MemAvailable:     599760 kB;flow-public-spring: rss 202 MiB ; cgroup 216 MiB of 400 MiB
+flow-public-sfu: rss 9 MiB ; cgroup 5 MiB of 192 MiB
+
+## 18:02:25: the marker removed and the two units enabled
+## 2026-12-06 18:02:25 CST going live
+health just before: spring 200 (active), sfu 200 (active)
+nginx -t: nginx: the configuration file /www/server/nginx/conf/nginx.conf syntax is ok;nginx: configuration file /www/server/nginx/conf/nginx.conf test is successful;
+marker removed at 2026-12-06 18:02:25 CST (ls: cannot access '/var/www/flow-public-acme/maintenance': No such file or directory)
+--- enable the two units for boot
+  Created symlink /etc/systemd/system/multi-user.target.wants/flow-public-spring.service → /etc/systemd/system/flow-public-spring.service.
+  Created symlink /etc/systemd/system/multi-user.target.wants/flow-public-sfu.service → /etc/systemd/system/flow-public-sfu.service.
+  flow-public-spring: enabled, active
+  flow-public-sfu: enabled, active
+--- the site through nginx, from the host
+  /              -> 200 text/html
+  /api/health    -> 200 application/json
+  /sfu/health    -> 200 application/json
+  /history       -> 200 text/html
+  /assets/       -> 404 text/html
+  /sw.js         -> 200 application/javascript
+  health body: {"service":"txhy-meeting-server","status":"ok"}
+  sfu health body: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+
+## the site from this computer, right after (18:02)
+/            -> 200 verify=0 tls= ip=175.24.134.228 0.355954s
+/api/health  -> 200 verify=0 tls= ip=175.24.134.228 0.355157s
+/sfu/health  -> 200 verify=0 tls= ip=175.24.134.228 0.279607s
+--- headers of /
+HTTP/1.1 200 OK
+Server: nginx
+Content-Type: text/html
+Cache-Control: no-cache
+Strict-Transport-Security: max-age=31536000
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: same-origin
+Permissions-Policy: camera=(), microphone=(self), display-capture=(self)
+--- the index
+<!DOCTYPE html><html lang="zh-CN"><head>  <meta charset="UTF-8">  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">  <meta name="theme-color" content="#f7f8fa">  <meta name="description" content="Flow ... [line cut]

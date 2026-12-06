@@ -1,0 +1,83 @@
+# After the start, 2026-12-06 17:56:59, 17:58:07 and 19:10 CST
+# Read-only. Spring's journal of its first start, the connections the service
+# holds on MySQL, and the schema as the import and the service left it on
+# MySQL 5.7.43. No password, key, token or ticket is in the evidence, and no address of a client is.
+#
+# The second section shows the connections and the session variables only.
+# The row counts of that script did not run (its first query made the mysql
+# client print its help text). The rows were read at 18:59 (after-calls.txt)
+# and the schema at 19:10, below. In the list of connections the line "NULL"
+# is the connection of the script itself: no database selected, so the
+# concatenation of its fields is NULL. The two before it are JDBC's.
+
+## Spring's journal, 17:56:27 to 17:56:59
+## 2026-12-06 17:56:59 CST journal of flow-public-spring.service since -10min, newest last, at most 120 lines
+MainPID=2964560 NRestarts=0 MemoryCurrent=212434944 ActiveState=active SubState=running 
+2026-12-06T17:56:27+0800 VM-0-8-ubuntu systemd[1]: Started Flow public Spring control plane.
+2026-12-06T17:56:30+0800 VM-0-8-ubuntu java[2964560]:   .   ____          _            __ _ _
+2026-12-06T17:56:30+0800 VM-0-8-ubuntu java[2964560]:  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+2026-12-06T17:56:30+0800 VM-0-8-ubuntu java[2964560]: ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+2026-12-06T17:56:30+0800 VM-0-8-ubuntu java[2964560]:  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+2026-12-06T17:56:30+0800 VM-0-8-ubuntu java[2964560]:   '  |____| .__|_| |_|_| |_\__, | / / / /
+2026-12-06T17:56:30+0800 VM-0-8-ubuntu java[2964560]:  =========|_|==============|___/=/_/_/_/
+2026-12-06T17:56:30+0800 VM-0-8-ubuntu java[2964560]:  :: Spring Boot ::               (v3.5.16)
+2026-12-06T17:56:31+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:31.190+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Starting TxhyMeetingApplication v1.0.0 using Java 17.0.18 with PID 2964560 (/opt/flow-public/releases/<hidden>
+2026-12-06T17:56:31+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:31.199+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : No active profile set, falling back to 1 default profile: "default"
+2026-12-06T17:56:34+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:34.420+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 18280 (http)
+2026-12-06T17:56:34+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:34.449+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-06T17:56:34+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:34.449+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-06T17:56:34+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:34.511+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-06T17:56:34+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:34.514+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 3149 ms
+2026-12-06T17:56:38+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:38.104+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 18280 (http) with context path '/'
+2026-12-06T17:56:38+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:38.140+08:00  INFO 2964560 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T17:56:38+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:38.295+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Started TxhyMeetingApplication in 8.568 seconds (process running for 10.771)
+2026-12-06T17:56:38+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:38.494+08:00  INFO 2964560 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@6ec82519
+2026-12-06T17:56:38+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:38.497+08:00  INFO 2964560 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T17:56:38+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:38.804+08:00  INFO 2964560 --- [txhy-meeting-server] [           main] c.t.m.service.RegistrationBootstrap      : created the initial admin account <the operator name>
+2026-12-06T17:56:39+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:39.722+08:00  INFO 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-06T17:56:39+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:39.722+08:00  INFO 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-06T17:56:39+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:39.740+08:00  INFO 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 17 ms
+
+## the connections of the account at 17:58, and the session of the script's own connection
+--- the connections of this account (what JDBC opened)
+8041  flow_public  localhost:58968  flow_public  Sleep  
+8042  flow_public  localhost:58980  flow_public  Sleep  
+NULL
+--- what the server says of the connection this script has
+Variable_name	Value
+Ssl_cipher	ECDHE-RSA-AES128-GCM-SHA256
+Variable_name	Value
+character_set_client	utf8
+character_set_connection	utf8
+protocol_version	10
+sql_mode	STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
+version	5.7.43-log
+
+## the schema at 19:10, read with the application account
+## 2026-12-06 19:10:32 CST the schema as the service left it, read-only, with the application account
+server: 5.7.43-log; database default: utf8mb4 / utf8mb4_general_ci
+tables: 7; all InnoDB: 7; of the database's collation: 7
+columns: 68
+indexes (distinct): 19; of them unique: 9
+foreign keys: 6
+--- what the service's schema patch would add to an older schema: in the schema file of the release (line numbers)
+29:    `admit_seq` BIGINT NOT NULL DEFAULT 0,
+45:    `conn_gen` BIGINT NOT NULL DEFAULT 0,
+99:CREATE TABLE IF NOT EXISTS `media_revoke` (
+103:    `conn_gen` BIGINT DEFAULT NULL,
+106:    `failed_at` DATETIME DEFAULT NULL,
+--- and on the server
++---------------------+-------------+-------------+-------------+
+| TABLE_NAME          | COLUMN_NAME | COLUMN_TYPE | IS_NULLABLE |
++---------------------+-------------+-------------+-------------+
+| media_revoke        | conn_gen    | bigint(20)  | YES         |
+| media_revoke        | failed_at   | datetime    | YES         |
+| meeting_participant | conn_gen    | bigint(20)  | NO          |
+| meeting_room        | admit_seq   | bigint(20)  | NO          |
++---------------------+-------------+-------------+-------------+
+--- the lines of Spring's journal since the start that contain the word patch (a schema patch logs none: the file above already has them)
+2026-12-06T17:56:39+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:39.722+08:00  INFO 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-06T17:56:39+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:39.722+08:00  INFO 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-06T17:56:39+0800 VM-0-8-ubuntu java[2964560]: 2026-12-06T17:56:39.740+08:00  INFO 2964560 --- [txhy-meeting-server] [.1-18280-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 17 ms
+--- sql_mode of a connection of this account
+STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
