@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-06T12:34:38.142Z",
+  "at": "2026-12-06T13:28:51.041Z",
   "results": {
     "solo-no-silent-banner": true,
     "solo-guide-visible": true,
@@ -64,20 +64,20 @@
     "normal": {
       "cBanner": null,
       "dBanner": null,
-      "cIn": 612,
-      "dIn": 613
+      "cIn": 614,
+      "dIn": 614
     },
     "allMuted": {
       "cBanner": null,
-      "cIn": 628
+      "cIn": 630
     },
     "realSilence": {
       "cBanner": "听不到对方的声音。连接正常，但预期中的声音没有到达。请对方确认麦克风没有静音，或展开「测试 → 连接诊断」查看链路读数。",
-      "cIn": 628
+      "cIn": 630
     },
     "recovery": {
       "cBanner": null,
-      "cIn": 2242
+      "cIn": 2243
     },
     "ok": true
   }
