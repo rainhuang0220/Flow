@@ -1,0 +1,155 @@
+host darwin/arm64 cpus=10 mode=hosted rooms=1 clients_per_room=20 window=8s
+goroutines_before=4 heap_before=0MiB maxrss_before=13MiB
+[2026-12-06 20:49:49.545] [INFO] Room created: cap-0 (cap-0), total rooms: 1
+[2026-12-06 20:49:49.545] [INFO] Room cap-0: participant c7 (peer-a6800dfc) joined, total: 1
+[2026-12-06 20:49:49.546] [INFO] Room cap-0: participant c15 (peer-f5d1cc88) joined, total: 2
+[2026-12-06 20:49:49.546] [INFO] Room cap-0: participant c14 (peer-ce7a4fb5) joined, total: 3
+[2026-12-06 20:49:49.546] [INFO] Room cap-0: participant c8 (peer-0e5b485f) joined, total: 4
+[2026-12-06 20:49:49.546] [INFO] Room cap-0: participant c10 (peer-824b8073) joined, total: 5
+[2026-12-06 20:49:49.547] [INFO] Room cap-0: participant c6 (peer-7725598e) joined, total: 6
+[2026-12-06 20:49:49.547] [INFO] Room cap-0: participant c3 (peer-34134e76) joined, total: 7
+[2026-12-06 20:49:49.547] [INFO] Room cap-0: participant c11 (peer-d109582f) joined, total: 8
+[2026-12-06 20:49:49.547] [INFO] Room cap-0: participant c19 (peer-038ecdc7) joined, total: 9
+[2026-12-06 20:49:49.547] [INFO] Room cap-0: participant c1 (peer-bb285ad0) joined, total: 10
+[2026-12-06 20:49:49.548] [INFO] Room cap-0: participant c5 (peer-0741d191) joined, total: 11
+[2026-12-06 20:49:49.548] [INFO] Room cap-0: participant c12 (peer-069a1796) joined, total: 12
+[2026-12-06 20:49:49.549] [INFO] Room cap-0: participant c4 (peer-cf3411c4) joined, total: 13
+[2026-12-06 20:49:49.551] [INFO] Peer peer-ce7a4fb5 (c14) state: connecting
+[2026-12-06 20:49:49.552] [INFO] Room cap-0: participant c9 (peer-c255181a) joined, total: 14
+[2026-12-06 20:49:49.553] [INFO] Room cap-0: participant c0 (peer-f4dd2eeb) joined, total: 15
+[2026-12-06 20:49:49.553] [INFO] Peer peer-7725598e (c6) state: connecting
+[2026-12-06 20:49:49.554] [INFO] Room cap-0: participant c16 (peer-9d20341e) joined, total: 16
+[2026-12-06 20:49:49.555] [INFO] Room cap-0: participant c13 (peer-e8128116) joined, total: 17
+[2026-12-06 20:49:49.555] [INFO] Room cap-0: participant c17 (peer-509ece32) joined, total: 18
+[2026-12-06 20:49:49.557] [INFO] Peer peer-824b8073 (c10) state: connecting
+[2026-12-06 20:49:49.558] [INFO] Peer peer-bb285ad0 (c1) state: connecting
+[2026-12-06 20:49:49.558] [INFO] Peer peer-038ecdc7 (c19) state: connecting
+[2026-12-06 20:49:49.558] [INFO] Peer peer-cf3411c4 (c4) state: connecting
+[2026-12-06 20:49:49.560] [INFO] Room cap-0: participant c2 (peer-306bdd82) joined, total: 19
+[2026-12-06 20:49:49.561] [INFO] Room cap-0: participant c18 (peer-66e998a0) joined, total: 20
+[2026-12-06 20:49:49.563] [INFO] Peer peer-34134e76 (c3) state: connecting
+[2026-12-06 20:49:49.563] [INFO] Peer peer-069a1796 (c12) state: connecting
+[2026-12-06 20:49:49.563] [INFO] Peer peer-f5d1cc88 (c15) state: connecting
+[2026-12-06 20:49:49.564] [INFO] Peer peer-0741d191 (c5) state: connecting
+[2026-12-06 20:49:49.564] [INFO] Peer peer-f4dd2eeb (c0) state: connecting
+[2026-12-06 20:49:49.564] [INFO] Peer peer-d109582f (c11) state: connecting
+[2026-12-06 20:49:49.565] [INFO] Peer peer-a6800dfc (c7) state: connecting
+[2026-12-06 20:49:49.566] [INFO] Peer peer-c255181a (c9) state: connecting
+[2026-12-06 20:49:49.569] [INFO] Peer peer-66e998a0 (c18) state: connecting
+[2026-12-06 20:49:49.569] [INFO] Peer peer-9d20341e (c16) state: connecting
+[2026-12-06 20:49:49.570] [INFO] Peer peer-509ece32 (c17) state: connecting
+[2026-12-06 20:49:49.570] [INFO] Peer peer-e8128116 (c13) state: connecting
+[2026-12-06 20:49:49.571] [INFO] Peer peer-0e5b485f (c8) state: connecting
+[2026-12-06 20:49:49.571] [INFO] Peer peer-306bdd82 (c2) state: connecting
+[2026-12-06 20:49:49.573] [INFO] Peer peer-cf3411c4 (c4) state: connected
+[2026-12-06 20:49:49.574] [INFO] Peer peer-038ecdc7 (c19) state: connected
+[2026-12-06 20:49:49.574] [INFO] Peer peer-bb285ad0 (c1) state: connected
+[2026-12-06 20:49:49.574] [INFO] Peer peer-824b8073 (c10) state: connected
+[2026-12-06 20:49:49.574] [INFO] Peer peer-7725598e (c6) state: connected
+[2026-12-06 20:49:49.574] [INFO] Peer peer-34134e76 (c3) state: connected
+[2026-12-06 20:49:49.578] [INFO] Peer peer-66e998a0 (c18) state: connected
+[2026-12-06 20:49:49.579] [INFO] Peer peer-0741d191 (c5) state: connected
+[2026-12-06 20:49:49.579] [INFO] Peer peer-d109582f (c11) state: connected
+[2026-12-06 20:49:49.579] [INFO] Peer peer-509ece32 (c17) state: connected
+[2026-12-06 20:49:49.579] [INFO] Peer peer-9d20341e (c16) state: connected
+[2026-12-06 20:49:49.579] [INFO] Peer peer-306bdd82 (c2) state: connected
+[2026-12-06 20:49:49.579] [INFO] Peer peer-069a1796 (c12) state: connected
+[2026-12-06 20:49:49.580] [INFO] Peer peer-a6800dfc (c7) state: connected
+[2026-12-06 20:49:49.580] [INFO] Peer peer-e8128116 (c13) state: connected
+[2026-12-06 20:49:49.580] [INFO] Peer peer-f5d1cc88 (c15) state: connected
+[2026-12-06 20:49:49.580] [INFO] Peer peer-ce7a4fb5 (c14) state: connected
+[2026-12-06 20:49:49.580] [INFO] Peer peer-f4dd2eeb (c0) state: connected
+[2026-12-06 20:49:49.580] [INFO] Peer peer-c255181a (c9) state: connected
+[2026-12-06 20:49:49.580] [INFO] Peer peer-0e5b485f (c8) state: connected
+[2026-12-06 20:49:49.585] [INFO] Router cap-0: track peer-f4dd2eeb-1449268370 (audio) published by peer-f4dd2eeb, 19 subscriber(s)
+connected 20/20 in 58ms p50=38ms p95=51ms p99=51ms
+peers=20 published=1 subscriptions=19 forwarded_writes=7505 dropped_by_grant=0
+goroutines_during=1238 heap_during=27MiB maxrss=88MiB cpu_user=44.6s cpu_sys=5.1s
+[2026-12-06 20:49:57.600] [INFO] Router cap-0: peer peer-cf3411c4 removed (19 peers left)
+[2026-12-06 20:49:57.601] [INFO] Room cap-0: participant c4 (peer-cf3411c4) left, total: 19
+[2026-12-06 20:49:57.601] [INFO] Peer peer-cf3411c4 (c4) closed
+[2026-12-06 20:49:57.602] [INFO] Peer peer-cf3411c4 (c4) state: closed
+[2026-12-06 20:49:57.604] [INFO] Router cap-0: peer peer-bb285ad0 removed (18 peers left)
+[2026-12-06 20:49:57.604] [INFO] Room cap-0: participant c1 (peer-bb285ad0) left, total: 18
+[2026-12-06 20:49:57.605] [INFO] Router cap-0: peer peer-c255181a removed (17 peers left)
+[2026-12-06 20:49:57.605] [INFO] Room cap-0: participant c9 (peer-c255181a) left, total: 17
+[2026-12-06 20:49:57.605] [INFO] Router cap-0: peer peer-069a1796 removed (16 peers left)
+[2026-12-06 20:49:57.605] [INFO] Room cap-0: participant c12 (peer-069a1796) left, total: 16
+[2026-12-06 20:49:57.605] [INFO] Peer peer-069a1796 (c12) closed
+[2026-12-06 20:49:57.605] [INFO] Router cap-0: peer peer-0741d191 removed (15 peers left)
+[2026-12-06 20:49:57.605] [INFO] Room cap-0: participant c5 (peer-0741d191) left, total: 15
+[2026-12-06 20:49:57.605] [INFO] Peer peer-0741d191 (c5) closed
+[2026-12-06 20:49:57.605] [INFO] Peer peer-0741d191 (c5) state: closed
+[2026-12-06 20:49:57.606] [INFO] Peer peer-038ecdc7 (c19) state: closed
+[2026-12-06 20:49:57.606] [INFO] Router cap-0: peer peer-038ecdc7 removed (14 peers left)
+[2026-12-06 20:49:57.606] [INFO] Room cap-0: participant c19 (peer-038ecdc7) left, total: 14
+[2026-12-06 20:49:57.606] [INFO] Peer peer-038ecdc7 (c19) closed
+[2026-12-06 20:49:57.606] [INFO] Peer peer-069a1796 (c12) state: closed
+[2026-12-06 20:49:57.607] [INFO] Peer peer-bb285ad0 (c1) closed
+[2026-12-06 20:49:57.607] [INFO] Peer peer-bb285ad0 (c1) state: closed
+[2026-12-06 20:49:57.607] [INFO] Router cap-0: peer peer-f5d1cc88 removed (13 peers left)
+[2026-12-06 20:49:57.607] [INFO] Room cap-0: participant c15 (peer-f5d1cc88) left, total: 13
+[2026-12-06 20:49:57.608] [INFO] Peer peer-f5d1cc88 (c15) closed
+[2026-12-06 20:49:57.608] [WARN] Peer peer-c255181a: failed to send renegotiation offer: peer is closed
+[2026-12-06 20:49:57.608] [INFO] Peer peer-f5d1cc88 (c15) state: closed
+[2026-12-06 20:49:57.609] [INFO] Peer peer-c255181a (c9) closed
+[2026-12-06 20:49:57.609] [INFO] Router cap-0: peer peer-e8128116 removed (12 peers left)
+[2026-12-06 20:49:57.609] [INFO] Room cap-0: participant c13 (peer-e8128116) left, total: 12
+[2026-12-06 20:49:57.609] [INFO] Peer peer-c255181a (c9) state: closed
+[2026-12-06 20:49:57.610] [INFO] Peer peer-e8128116 (c13) closed
+[2026-12-06 20:49:57.610] [INFO] Peer peer-e8128116 (c13) state: closed
+[2026-12-06 20:49:57.610] [INFO] Peer peer-f4dd2eeb (c0) state: closed
+[2026-12-06 20:49:57.610] [INFO] Peer peer-306bdd82 (c2) state: closed
+[2026-12-06 20:49:57.611] [INFO] Router cap-0: peer peer-f4dd2eeb removed (11 peers left)
+[2026-12-06 20:49:57.611] [INFO] Room cap-0: participant c0 (peer-f4dd2eeb) left, total: 9
+[2026-12-06 20:49:57.611] [INFO] Peer peer-f4dd2eeb (c0) closed
+[2026-12-06 20:49:57.611] [INFO] Router cap-0: peer peer-306bdd82 removed (10 peers left)
+[2026-12-06 20:49:57.611] [INFO] Room cap-0: participant c2 (peer-306bdd82) left, total: 9
+[2026-12-06 20:49:57.611] [INFO] Peer peer-306bdd82 (c2) closed
+[2026-12-06 20:49:57.611] [INFO] Router cap-0: peer peer-0e5b485f removed (9 peers left)
+[2026-12-06 20:49:57.611] [INFO] Room cap-0: participant c8 (peer-0e5b485f) left, total: 8
+[2026-12-06 20:49:57.611] [INFO] Peer peer-0e5b485f (c8) closed
+[2026-12-06 20:49:57.611] [INFO] Router cap-0: peer peer-d109582f removed (8 peers left)
+[2026-12-06 20:49:57.611] [INFO] Room cap-0: participant c11 (peer-d109582f) left, total: 8
+[2026-12-06 20:49:57.611] [WARN] Peer peer-d109582f: failed to send renegotiation offer: peer is closed
+[2026-12-06 20:49:57.611] [INFO] Peer peer-0e5b485f (c8) state: closed
+[2026-12-06 20:49:57.611] [INFO] Peer peer-d109582f (c11) closed
+[2026-12-06 20:49:57.611] [INFO] Peer peer-d109582f (c11) state: closed
+[2026-12-06 20:49:57.611] [INFO] Router cap-0: peer peer-9d20341e removed (7 peers left)
+[2026-12-06 20:49:57.611] [INFO] Room cap-0: participant c16 (peer-9d20341e) left, total: 7
+[2026-12-06 20:49:57.611] [INFO] Peer peer-9d20341e (c16) closed
+[2026-12-06 20:49:57.611] [INFO] Router cap-0: peer peer-66e998a0 removed (6 peers left)
+[2026-12-06 20:49:57.611] [INFO] Room cap-0: participant c18 (peer-66e998a0) left, total: 6
+[2026-12-06 20:49:57.611] [INFO] Peer peer-9d20341e (c16) state: closed
+[2026-12-06 20:49:57.611] [INFO] Peer peer-66e998a0 (c18) state: closed
+[2026-12-06 20:49:57.611] [INFO] Peer peer-66e998a0 (c18) closed
+[2026-12-06 20:49:57.612] [INFO] Router cap-0: peer peer-824b8073 removed (5 peers left)
+[2026-12-06 20:49:57.612] [INFO] Room cap-0: participant c10 (peer-824b8073) left, total: 5
+[2026-12-06 20:49:57.612] [INFO] Peer peer-824b8073 (c10) closed
+[2026-12-06 20:49:57.612] [INFO] Peer peer-824b8073 (c10) state: closed
+[2026-12-06 20:49:57.612] [INFO] Router cap-0: peer peer-ce7a4fb5 removed (4 peers left)
+[2026-12-06 20:49:57.612] [INFO] Room cap-0: participant c14 (peer-ce7a4fb5) left, total: 4
+[2026-12-06 20:49:57.612] [INFO] Router cap-0: peer peer-7725598e removed (3 peers left)
+[2026-12-06 20:49:57.612] [INFO] Room cap-0: participant c6 (peer-7725598e) left, total: 3
+[2026-12-06 20:49:57.612] [INFO] Peer peer-ce7a4fb5 (c14) closed
+[2026-12-06 20:49:57.612] [INFO] Router cap-0: peer peer-34134e76 removed (2 peers left)
+[2026-12-06 20:49:57.612] [INFO] Room cap-0: participant c3 (peer-34134e76) left, total: 2
+[2026-12-06 20:49:57.612] [WARN] Peer peer-7725598e: failed to send renegotiation offer: peer is closed
+[2026-12-06 20:49:57.612] [INFO] Peer peer-ce7a4fb5 (c14) state: closed
+[2026-12-06 20:49:57.612] [INFO] Peer peer-34134e76 (c3) state: closed
+[2026-12-06 20:49:57.612] [INFO] Peer peer-7725598e (c6) state: closed
+[2026-12-06 20:49:57.612] [INFO] Peer peer-7725598e (c6) closed
+[2026-12-06 20:49:57.612] [INFO] Peer peer-34134e76 (c3) closed
+[2026-12-06 20:49:57.612] [INFO] Router cap-0: peer peer-a6800dfc removed (1 peers left)
+[2026-12-06 20:49:57.612] [INFO] Room cap-0: participant c7 (peer-a6800dfc) left, total: 1
+[2026-12-06 20:49:57.613] [INFO] Router cap-0: peer peer-509ece32 removed (0 peers left)
+[2026-12-06 20:49:57.613] [INFO] Room cap-0: participant c17 (peer-509ece32) left, total: 0
+[2026-12-06 20:49:57.613] [INFO] Peer peer-a6800dfc (c7) state: closed
+[2026-12-06 20:49:57.613] [INFO] Peer peer-a6800dfc (c7) closed
+[2026-12-06 20:49:57.613] [INFO] Peer peer-509ece32 (c17) closed
+[2026-12-06 20:49:57.613] [INFO] Peer peer-509ece32 (c17) state: closed
+goroutines_after_close=9 heap_after=6MiB maxrss=88MiB
+[2026-12-06 20:49:59.617] [INFO] Router cap-0 closed
+[2026-12-06 20:49:59.617] [INFO] Room cap-0 closed
+[2026-12-06 20:49:59.617] [INFO] Room manager closed
+[2026-12-06 20:49:59.617] [INFO] SFU server closed
