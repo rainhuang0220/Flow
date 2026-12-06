@@ -9,22 +9,27 @@ published except the site's own 80, 443 and one UDP port.
 The host is a Tencent Cloud CVM with Ubuntu 22.04.5, 2 GiB of memory and a
 50 GiB disk, managed with the BT panel (宝塔): its nginx 1.28.1 serves every
 site, its MySQL 5.7.43 holds the databases of other projects beside Flow's,
-`flow_public`. OpenJDK 17.0.18 is the host's own. The release laid out there
-for `flow.plainlist.space` is `bb529b84c9c56116d5a252f021169288446826e4`
-(RC2.1).
+`flow_public`. OpenJDK 17.0.18 is the host's own. The release serving
+`flow.plainlist.space` is `90f224a77de2fc5569d63075d2c8707916266b84` (RC3.0)
+since 2026-12-07 01:37:25 CST. `bb529b84c9c56116d5a252f021169288446826e4`
+(RC2.1), which it served from 2026-12-06 18:02:25, stays beside it for a
+rollback.
 
 This page is the record of that host: what is where, how to do it again, and
 what was run and what was not. `docs/deployment.md` has the commands and the
 evidence.
 
-**Where it stands on 2026-12-06 (19:21 CST).** **The site is live:
-`https://flow.plainlist.space`, since 18:02:25 CST**, on the release above.
-The owner made the database and its account, and the cloud lets UDP 54100 in.
-The schema was imported with the application account on MySQL 5.7.43, the two
-services run and are enabled for boot, and the maintenance marker is gone.
-The acceptance script passed 57 of 57 checks twice, and a real call ran
-between two browsers through the public domain. What is verified, and what
-still is not, is in the last two sections.
+**Where it stands on 2026-12-07 (02:06 CST).** **The site is live:
+`https://flow.plainlist.space`, on `90f224a` since 01:37:25 CST**, and was on
+`bb529b84` from 18:02:25 the day before. The owner made the database and its
+account, and the cloud lets UDP 54100 in. The first upgrade of the release
+ran behind the maintenance marker from 01:34:04: the schema extended, the
+two services stopped before the link moved, and both healthy nine seconds
+after the start. The acceptance script passed 57 of 57 checks on the new
+release, two calls ran between two browsers through the public domain (the
+second in the hosted meeting), and the administrator's page was opened in a
+browser as an ordinary account. What is verified, and what still is not, is
+in the last two sections.
 
 | File here | On the host |
 | --- | --- |
@@ -38,6 +43,7 @@ still is not, is in the last two sections.
 | `logrotate-flow-public` | `/etc/logrotate.d/flow-public`, installed 2026-12-06 13:27 CST |
 | `../test/public-accept.sh` | the site from outside: certificate, REST, WebSocket, policy |
 | `../test/e2e-public.js` | two Chrome windows in a call through the public domain |
+| `../test/e2e-rc3-public.js` | two Chrome windows in the hosted meeting through the public domain |
 
 ## Requirements
 
@@ -89,7 +95,8 @@ The release directory holds five things, and its name is the commit:
 ```
 
 Record the hashes of the four artifacts with the release. The ones of
-`bb529b84` are in `docs/deployment-evidence/2026-12-06-public/artifacts.txt`.
+`bb529b84` are in `docs/deployment-evidence/2026-12-06-public/artifacts.txt`,
+and those of `90f224a` in `docs/deployment-evidence/2026-12-07-public-rc3/artifacts.txt`.
 
 ## Lay it out on the host
 
@@ -462,13 +469,46 @@ With a dump to put back, the administrator restores it into an empty
 `flow_public`: stop both services first, and drop and recreate the database,
 because a restore over existing tables fails on the first `CREATE TABLE`.
 
+**The first upgrade, as run on 2026-12-07 (`bb529b84` to `90f224a`, 01:34:04
+to 01:37:25 CST).** What it adds to the steps above (`docs/deployment.md`,
+RC3.0):
+
+- A read-only guard comes before the marker: no room in the SFU, no room with
+  status 1 in the database, no participant who has not left, and no request of
+  a meeting in the last three minutes of the access log. A room that a check
+  had left active stopped the first run, and the application's own reconciler
+  ended it (`RECONCILE_END idle_and_sfu_empty`) twelve minutes later. Nothing
+  was ended by hand.
+- A dump of the database and copies of the configuration are taken first, with
+  `SHA256SUMS`: on this host in `/opt/flow-public/backups/20261207-0115-before-90f224a/`.
+- Both services are stopped before the link moves and started after it, and
+  the health of both is read every second. Had it not come, the script would
+  have put the link back and restarted both.
+- The import created `media_grant` only, and `SchemaPatch` added eight columns
+  to two tables at the start, as the application account: no statement was
+  refused, and the rows and the password hashes were the same before and after.
+- The marker stays up until the contract has been checked over the loopback
+  and an account of the time before has logged in. Then it is removed and
+  `public-accept.sh` runs from outside.
+- The Spring unit reads `failed` after a stop that went well: the application
+  shuts down gracefully, and the Java process leaves with status 143 after
+  SIGTERM, which the unit file does not list as a clean exit. Until
+  `SuccessExitStatus=143` is in `flow-public-spring.service`, `systemctl
+  is-failed` says `failed` after every planned stop. The unit on the host was
+  not changed.
+- An archive made on macOS carries `._*` files unless `COPYFILE_DISABLE=1
+  tar` makes it. Thirty-two of them were removed from the host's staging
+  directory before the hashes were compared.
+- The room limit did not change: the SFU answered `max_peers` 500 before and
+  after, and the screen share is one layer of the size asked for.
+
 ## What is verified, and what is not
 
-Verified on the host on 2026-12-06, with the commands and the evidence in
-`docs/deployment.md`:
+Verified on the host on 2026-12-06 and 2026-12-07, with the commands and the
+evidence in `docs/deployment.md`:
 
-- The artifacts on the host are the build of `bb529b84`: five hashes equal to
-  a local build, the page's index included.
+- The artifacts on the host were the build of `bb529b84` at the launch: five
+  hashes equal to a local build, the page's index included.
 - The two env files: every key is one the code reads, no placeholder is left,
   the two shared secrets are equal and the database password is the one in
   `db-password`.
@@ -499,6 +539,26 @@ Verified on the host on 2026-12-06, with the commands and the evidence in
   screen, the annotation, the reconnect, the handover of the host and the
   history, in bytes, packets and frames that the browsers decoded, and the
   same datagrams counted on the host's interface.
+- The first upgrade, on 2026-12-07 (01:34 to 02:06 CST): the 29 files of
+  `90f224a` on the host, 29 of 29 hashes equal; the import and the patch of
+  the schema on the application account; the same rows and password hashes
+  before and after; the contract of the hosted meeting over the loopback, 72
+  checks; an account made before the upgrade logging in on the new release;
+  the index of the new release from outside, with the certificate verified;
+  `public-accept.sh` 57 of 57; `e2e-public.js`, and `e2e-rc3-public.js` with
+  its 27 checks of the hosted meeting, through the public domain.
+- The administrator's page of the public site, as somebody who is not the
+  administrator (`deploy/test/admin-page-public.js`, seven checks): the
+  login page without a login, the page's own refusal for an ordinary
+  account, and 403 from its two APIs. The page as the administrator shows
+  it is in the list of what is not verified.
+- After those checks, at 02:06:24 CST: no restart, Spring at 245 MB and the
+  SFU at 5.5 MB of their ceilings, 0 ERROR lines and 26 WARN lines in
+  Spring's journal (22 of refusals that a check asked for, 4 of register
+  requests whose body does not parse), every room of the checks ended (the
+  four that the first runs of the new call script left were ended by the
+  reconciler, the last at 01:58:14), the SFU holding no room, and the other
+  sites of the host answering as before the upgrade.
 
 Not verified here, each with what it waits for:
 
@@ -508,19 +568,25 @@ Not verified here, each with what it waits for:
 - A physical device: Windows, Android, a Mac other than that computer's
   Chromium, an iPhone. The certificate is from a public CA, so none of them
   has anything to install; that is a conclusion, not a test.
-- The eight privileges on a schema change: the import and a whole meeting ran
-  on them, and no statement was refused. An upgrade that alters existing
-  tables has not. If a statement is refused once, it is an error in the
-  service's log, and the missing privilege is the fix.
+- The eight privileges on a schema change: the import of RC3.0, which creates
+  `media_grant`, and its `SchemaPatch`, which adds eight columns, ran on them,
+  and no statement was refused. A statement that drops or changes a column has
+  not. If a statement is refused once, it is an error in the service's log,
+  and the missing privilege is the fix.
 - A network that blocks UDP, and so TURN. No relay is deployed.
 - A restart of the host: the units are enabled, and a boot was not gone
   through. A meeting with many participants, and a long-running deployment.
-- The dump with the application account, a second release on this host (the
-  upgrade and the rollback above are the compose procedure with systemd in
-  place of `./flow upgrade`), and the deploy hook in a real renewal.
-- A real rotation of the logs. `logrotate-flow-public` is installed; its first
-  run is the daily one of 2026-12-07 00:00 CST, which sends nginx its reopen
-  signal.
+- A rollback on the host: the first upgrade ran as above and never had to go
+  back. The dump was made with the application account and read to its end;
+  putting one back has not run. And the deploy hook in a real renewal.
+- A real rotation of the logs. `logrotate-flow-public` is installed; its
+  first daily run, at 2026-12-07 00:00 CST, wrote its state and rotated no
+  file, and why was not established (`docs/deployment.md`, RC3.0).
+- The administrator's page as the administrator shows it. The admin API was
+  read on the loopback by the smoke script of the upgrade, and the page was
+  opened in a browser as an ordinary account, where it refuses. The
+  administrator of the public site is the owner's account, and no browser
+  was logged in as it (`docs/deployment.md`, RC3.0).
 
 ## The files here and the files on the host, on 2026-12-06 (19:21 CST)
 

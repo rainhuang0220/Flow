@@ -146,7 +146,10 @@ This stays open after the RC2 integration. Do not create the account, and do not
 Status on 2026-12-06, from RC2.1:
 the layout without Docker (`deploy/native/`) runs on such an account from its first day: `flow_public`, the eight privileges above, on MySQL 5.7.43 of the public host. The schema import and a whole meeting ran on it (register, login, a private room, tickets, a call, a reconnect, the handover of the host, the end, the history), and no statement was refused: the only ERROR lines of the day are the malformed registrations of the entry below (`docs/deployment.md`, RC2.1; `after-calls.txt` in its evidence). Still unrun: the admin page in a browser, and an upgrade that brings a schema patch. The compose deployment still connects as root, and the entry stays open until those two are seen.
 
-## 2026-12-06 — deployment and CI — a register request whose body is not JSON is answered 400, not 500 (open)
+Status on 2026-12-07, from RC3.0:
+an upgrade that brings a schema patch has run on the account. On the public host, `schema.sql` of `90f224a` was imported as `flow_public` and created the table `media_grant`; `SchemaPatch` then added eight columns at the start of the new release. No statement was refused: the journal of the new release has 0 ERROR lines after the upgrade and after the checks (`docs/deployment.md`, RC3.0). Still unrun: the admin page in a browser, which the smoke script read on the loopback only. The compose deployment still connects as root, and the entry stays open until that is seen.
+
+## 2026-12-06 — deployment and CI — a register request whose body is not JSON is answered 400, not 500 (resolved at `90f224a`; seen on the public host on 2026-12-07)
 
 Need:
 `POST /api/auth/register` answers a body that is not JSON with 500 "服务器错误" and logs `HttpMessageNotReadableException` at ERROR. On the public host it happened twelve times on 2026-12-06, every one from the acceptance script of the deployment before its own fix (bash 3.2 of macOS sent a body that was not JSON): those are the twelve 500s of the access log and the twelve ERROR lines of the journal, and there is no other error of the day (`docs/deployment-evidence/2026-12-06-public/after-calls.txt`).
@@ -158,7 +161,10 @@ Files that would change:
 `backend/src/main/java/com/txhy/meeting/config/GlobalExceptionHandler.java`: a handler for `HttpMessageNotReadableException` beside the two it has, so that it stops falling through to the one for `Exception`. And a test in `backend/src/test`. No file of `frontend/`, `sfu/` or `deploy/`. The release on the public host (`bb529b84`) was not rebuilt for it.
 
 For whoever cleans the public database, a count and not a change:
-the acceptance and call scripts registered 28 throwaway accounts on 2026-12-06 (`user` has 29 rows: the admin and 28), 11 rooms, 33 tickets and 90 audit events. They are inert. None was deleted: deleting rows of the live database was not asked for.
+the acceptance and call scripts registered 28 throwaway accounts on 2026-12-06 (`user` has 29 rows: the admin and 28), 11 rooms, 33 tickets and 90 audit events. They are inert. None was deleted: deleting rows of the live database was not asked for. On 2026-12-07 the checks of the upgrade to `90f224a` added 21 accounts and 13 rooms (`user` has 52 rows, `meeting_room` 26, `admission_ticket` 60 and `audit_event` 265 at 02:06:24 CST). Four of those rooms were left unended by the first runs of the new call script and were ended by the application's reconciler, not by the script (`docs/deployment.md`, RC3.0).
+
+Status on 2026-12-07:
+on the public host, the release `90f224a` answers 400 "参数不合法" to a body that does not parse and to no body (`docs/deployment-evidence/2026-12-07-public-rc3/register-not-json.txt`). The journal writes one WARN line, `unreadable body`, for each such request, and no ERROR line (`after-calls-5.txt` in the same directory). Nothing waits on this request.
 
 ## 2026-12-06 — principal — hosted floor and screen grants (for Qwen, do not edit frontend here)
 
@@ -241,6 +247,17 @@ What Qwen should do:
 ## 2026-12-06 — principal — simulcast layer switch, what was and was not fixed
 
 The failure Qwen measured is real: one subscriber SSRC, the high layer's bytes arriving, and the decoder stuck on the previous layer's dimensions. Pion already rewrites SSRC and payload type in `TrackLocalStaticRTP.writeRTP`. The SFU was still writing each layer's own sequence, timestamp and VP8 picture id into that one track. A switch now continues those three, and a VP8 packet that has a picture id is not forwarded on the new layer until it is a keyframe. Packets with no picture id, which is what `TestSimulcastLayerForward` sends, still switch immediately so that probe is unchanged. NACK is still not forwarded: a rewritten sequence would have to be mapped back to the publisher's sequence first, and that mapping is not in this change.
+
+## 2026-12-07 — deployment and CI — the Spring unit reads `failed` after a stop that went well (open: one line in a unit file)
+
+Need:
+`deploy/native/flow-public-spring.service` lists no exit status as a clean one. When `systemctl stop` sends SIGTERM, the application shuts down gracefully and the Java process leaves with status 143, so systemd writes `Main process exited, code=exited, status=143/n/a` and `Failed with result 'exit-code'`, and the unit reads `failed` until the next start. It was seen on the public host on 2026-12-07 at 01:34:04 CST, at the first stop of the unit since the host was set up, during the upgrade to `90f224a`: `Graceful shutdown complete` and the closing of the connection pool come before the exit, and the unit was `active` with `Result=success` nine seconds after the start (`docs/deployment-evidence/2026-12-07-public-rc3/stop-look.txt`, and `upgrade.txt` in the same directory). The restart policy plays no part: a stop by `systemctl` does not start the service again.
+
+Why the current contract is not enough:
+`systemctl is-failed flow-public-spring.service` says `failed` after every planned stop, so `systemctl --failed` on the host lists a service that stopped as it was asked to. The check of the upgrade script that asks for `inactive` after the stop fails on it, and the record of the upgrade has to explain a `failed` that is not a failure (`docs/deployment.md`, RC3.0).
+
+Files that would change:
+`deploy/native/flow-public-spring.service`: `SuccessExitStatus=143` under `[Service]`, and a `daemon-reload` on a host that already has the file. Nothing of `backend/`, `frontend/` or `sfu/`. Neither the file in the repository nor the one on the host was changed in the round that found this: the upgrade had just been made, and the unit was not to be reloaded behind it. Until the line is there, a planned stop of the Spring service reads `failed`.
 
 ```
 ## YYYY-MM-DD — author — title

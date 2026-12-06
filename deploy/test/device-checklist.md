@@ -388,9 +388,11 @@ Not run, by anyone, in this round:
 
 ## 8. The public site: macOS, Windows and Android on any network
 
-`https://flow.plainlist.space` is the same product on a public host, live
-since 2026-12-06 18:02:25 CST (`docs/deployment.md`, RC2.1). Three things
-differ from sections 1 to 6:
+`https://flow.plainlist.space` is the same product on a public host, on
+release `90f224a` (RC3.0) since 2026-12-07 01:37:25 CST (`docs/deployment.md`,
+RC3.0; the release `bb529b84` of RC2.1 was live from 2026-12-06 18:02:25 CST
+and stays on the host for a rollback). Three things differ from sections 1
+to 6:
 
 - **Nothing to install.** The certificate is Let's Encrypt's and chains to
   ISRG Root X1, which Apple, Google and Microsoft trust. No root to download
@@ -462,3 +464,50 @@ Record at the end:
   Safari since iOS 11; the microphone after a user gesture.
 - When an iPhone is at hand: the ten steps above, in Safari, recorded as what
   it is, one device, one iOS version, one browser.
+
+### 9. The hosted meeting and the administrator's page, since RC3.0
+
+Since release `90f224a` (2026-12-07) the home page offers two kinds of
+meeting, and the host can change a meeting from one to the other while
+everybody stays in it.
+
+- **自由讨论** (open) is the meeting of steps 1 to 10.
+- **主持会议** (hosted) gives the speaking right and the screen right to one
+  participant each. The others press `举手发言` or `申请共享`; the host opens
+  the `发言权` panel and presses `批准` or `拒绝`; a holder can let a right go
+  (`让出发言权`, `让出共享权`) or give it to somebody; the host presses `撤销`.
+
+Steps 11 to 18 were run between two browsers of one computer through the
+public site (`deploy/test/e2e-rc3-public.js`; `docs/deployment.md`, RC3.0),
+with a drawn picture in place of a monitor. They were not run on a device,
+and a real monitor is the difference: its size is what the device has, and
+the picture that has to leave both screens at step 16 is that monitor's.
+
+| # | Step | Expected | If not |
+| --- | --- | --- | --- |
+| 11 | On a computer, create a meeting with **主持会议** chosen and wait alone | `主持会议` at the top; the `发言权` panel says 收听中; no red banner | A banner while alone and silent: record its text, the browser and the time |
+| 12 | On the other device, join and press `举手发言`. On the host, open `发言权` and press `拒绝`; let the member ask again and press `批准` | After `拒绝` the member is back at 收听中; after `批准` it reads 已获发言权, and its microphone is still closed | Product issue: record which side |
+| 13 | The member presses the microphone button and speaks | It reads 发言中, the host hears it, and the host's own microphone is closed | Product issue |
+| 14 | The host presses `撤销` beside 发言 | Nobody holds it; the member's microphone closes by itself; the host stops hearing the member | Product issue |
+| 15 | The member presses `申请共享`, the host approves, the member presses the screen button and picks a window | The host sees that window, sharp, with one picture; `批注` draws on both | The screen button is marked as not available: a phone, by design |
+| 16 | The member stops sharing; then shares again, and the host presses `撤销` beside 共享 | In both cases the picture leaves both screens at once and nothing of it stays | Product issue: record the time |
+| 17 | The host presses `自由讨论` in the `发言权` panel | `自由讨论` at the top; no microphone opens by itself; each one presses its microphone button to speak | Product issue |
+| 18 | The host leaves the meeting | The other device reads `结束会议` and has the `发言权` panel of a host | Product issue |
+
+One more, which the script recorded and did not try: while holding the floor,
+switch the network off and on, or reload the page. The right stays and the
+microphone is off, as `docs/product/floor-control.md` says. Press the
+microphone button and speak: the other device hears you again.
+
+**The administrator's page.** `/admin` opens for the administrator's
+account only; that account is the owner's. What was run on the public site
+without it (`deploy/test/admin-page-public.js`): not logged in, the address
+goes to the login page; logged in as an ordinary account, the page says
+没有权限 and shows nothing of the service, and its two APIs answer 403. The
+page as the administrator shows it was not rendered by any test. Log in
+with it on a computer: the page opens, its health part says the database and
+the SFU are `ok`, and its audit list names the meetings that changed mode
+(`MODE_SWITCH`) and the rooms the reconciler ended (`RECONCILE_*`).
+
+Record for steps 11 to 18 and the page: device, OS, browser and version, the
+network, date and time, pass, fail or not done.

@@ -4,8 +4,13 @@ This is the record behind `deploy/README.md`: what was run on this machine,
 what came out of it, and what was not run. It covers the self-hosting
 deployment only: Dockerfiles, the compose project, the `deploy/flow` helper,
 its tests, and the CI workflows; since RC2.1 the layout without Docker under
-systemd as well (`deploy/native/`). Four parts:
+systemd as well (`deploy/native/`). Five parts:
 
+- **RC3.0** (2026-12-07, on top of RC2.1, at `90f224a`): the first upgrade of
+  the public host, to the joint checkpoint that brings the hosted meeting.
+  With the maintenance marker up, the schema extended, the two services
+  stopped before the link moved, and the checks of the contract and of two
+  calls through the public site, the site serves `90f224a` since 01:37:25 CST.
 - **RC2.1** (2026-12-06, on top of RC2, at `bb529b8`): one public host,
   without Docker. Its first part took over an instance that was mostly laid
   out already, and stopped at a database the owner makes and a port the cloud
@@ -19,6 +24,327 @@ systemd as well (`deploy/native/`). Four parts:
   `7e6ca52`): operations, the edge, and the preparation for real devices.
 - **Round 1** (the first delivery, baseline `8e0f43f`): further down, as it
   was written then. Where round 2 changed something, a line says so.
+
+## RC3.0: the hosted meeting on the public host
+
+Branch `feat/deployment-ci`, fast-forwarded to `90f224a77de2fc5569d63075d2c8707916266b84`,
+the joint checkpoint that `feat/capstone-control-plane` holds. The release on
+the host is that commit and nothing else: no commit of `feat/rc3-media-engine`
+is in it, and this round changed no business code. The host is the one of
+RC2.1, and this round is the first upgrade of its release, and so the first
+time its rollback is more than a plan.
+
+**The site serves `90f224a` since 2026-12-07 01:37:25 CST:
+`https://flow.plainlist.space`.** From 01:34:04 to 01:37:25 the maintenance
+marker answered 503 to every request, and before that the site served
+`bb529b84`, as the RC2.1 section below describes.
+
+### Where it ran
+
+| | |
+| --- | --- |
+| Host | the VM of RC2.1: Tencent Cloud, Ubuntu 22.04.5, the panel's nginx 1.28.1 and MySQL 5.7.43, OpenJDK 17.0.18 |
+| Release | `/opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84`, linked as `/opt/flow-public/current`: 29 files. `app.jar` `0460a276dc07a4b8cc383c35a5f5e03a439408cb0c10c68cdffd5ddde4ad8ede`; `sfu` `eb47ec6670b2b55413f7a1ee90a5f7b79fac6689cb32ba1b493229e5156d017c`; `schema.sql` `2d56498c804c86b312f9c22e8e443fe2f107a3503968f65198c48755b8b8b5b0`; `REVISION` `8e01a2acaa40ddef2cb27b5da494ea596e7e3004854b535f4ea4800ed26aa38a`, whose text is the commit; `web/index.html` `6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35` |
+| The release before | `/opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4` stays on the host, whole: the rollback is the link and a restart of the two units |
+| Run from | this computer, over SSH as `ubuntu` with sudo and the owner's key. The key, the database password, the two environment files and the tokens were read on the host where they are used and never printed, copied or uploaded. The round left two directories on the host (the backup and the new release) and made the changes of the upgrade's table below (the schema, the link, the two units stopped and started, the marker on and off); no unit file, no nginx file and no password was changed |
+| Evidence | `docs/deployment-evidence/2026-12-07-public-rc3/`: the text files named below. `docs/deployment-evidence/rc30-e2e-public/` and `rc30-e2e-rc3/`: nine and eight screenshots with the results of the two calls. `docs/deployment-evidence/rc30-admin-page/`: one screenshot and the result of the administrator's page as a user account |
+
+No password, key, token or ticket is in the evidence, and no address of a
+client is.
+
+### Before anything was changed, 01:06 to 01:33
+
+1. **What the site was** (`host-preflight.txt`, `host-second-look.txt`,
+   01:06). `current` on the release `bb529b84`; both units `active`; 539548 kB
+   of memory available; 25 G of 50 G free. No meeting was in progress: the
+   last requests of one in the access log are of 20:01 the evening before,
+   and the application's reconciler ended that room at 21:13:39. After that
+   the log has page loads, one request for `/api/.env` answered 401 at
+   23:07:20, and the checks of this round from 01:06. The access log has its
+   own format, `flow_public` (`address, time, method, path, status, bytes`),
+   which the preflight's count of the requests of the last thirty minutes did
+   not take into account (problem 7).
+2. **The release, built from a clean export of the commit** (`build.log`,
+   `install.txt`). The backend with `mvn -DskipTests package` under OpenJDK
+   17, the SFU with `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build
+   -trimpath -ldflags "-s -w"` on `./cmd/server`, the frontend with
+   `npm run build` in a copy of the tree whose `node_modules` is a clone of
+   the main checkout's, `schema.sql` of the commit and a `REVISION` file
+   holding the commit. No test was run for this build; what the release does
+   is what this section checks on the site. The archive went up over SSH, and
+   the 29 files were compared by SHA-256 on the host: 29 of 29 equal
+   (`install-after-clean.txt`).
+3. **The backup** (`backup.txt`, `backup-dump-rows.txt`, 01:09:36), in
+   `/opt/flow-public/backups/20261207-0115-before-90f224a/`: a dump of
+   `flow_public` made as the application account, read to its end and counted
+   tuple by tuple (`user` 31, `meeting_room` 13, `meeting_participant` 26,
+   `admission_ticket` 37, `audit_event` 108, `media_revoke` 25,
+   `transcription` 0); copies of the three files of `/etc/flow-public`, of
+   the two units, of the logrotate file and of the two hook scripts; a copy
+   of the whole release `bb529b84`; and `SHA256SUMS`, verified OK for each of
+   its ten files.
+4. **The other sites of the nginx of the host** (`other-sites-before.txt`,
+   01:13:53), to compare with after the upgrade.
+5. **The RC3 contract on the old release** (`contract-smoke-baseline-bb529b8.txt`):
+   the same smoke script that the upgrade runs afterwards, run on `bb529b8`
+   first: 24 checks passed and 48 failed. Every RC3 endpoint answered 500
+   "服务器错误" there, and the old release accepted a room created with a
+   mode that does not exist. So the script tells the two releases apart.
+6. **logrotate** (`logrotate.txt`): the first daily run of the host, at
+   00:00 that night, rotated nothing (problem 5).
+
+### The upgrade, 2026-12-07 01:34:04 to 01:37:25 CST
+
+One script on the host did the steps in this order and stops at the first
+one that does not hold (`upgrade.txt`).
+
+| Step | When (CST) | What came out |
+| --- | --- | --- |
+| No meeting in progress | 01:34:04 | The SFU has 0 rooms and 0 peers; 0 rooms have status 1; 0 participants have not left; 0 requests of the last three minutes are those of a meeting (join, create, ticket, leave, mode, floor, screen, or the SFU's socket). A count other than 0 stops the script before anything is changed, and did once (problem 1) |
+| The rows before | 01:34:04 | `user` 34, `meeting_room` 16, `meeting_participant` 28, `admission_ticket` 39, `transcription` 0, `audit_event` 123, `media_revoke` 28; the SHA-256 of the user rows is written down |
+| The maintenance marker | 01:34:04 | The site answers 503 to the host itself |
+| The schema of the new release | 01:34:04 | `schema.sql` imported as the application account over TCP: exit 0. 8 tables; `media_grant` exists. The file creates what is missing and changes nothing that is there |
+| Stop, link, start | 01:34:04 | Both units stopped; `current` goes to the new release; both units started |
+| Health | 01:34:14 | 200 and 200, nine seconds after the start; "Started TxhyMeetingApplication in 7.382 seconds". Had this not held, the script would have put the link back and restarted the two units |
+| What runs | 01:34:14 | The Spring process has the new `app.jar` open and the SFU process is the new binary; both units start them through `/opt/flow-public/current`, so no unit file was changed |
+| The journal since the start | 01:34:14 | 0 ERROR lines in Spring's; 0 error lines in the SFU's |
+| The schema after the start | 01:34:14 | `SchemaPatch` added the columns at the start: `meeting_room` has 19 (6 new: `meeting_mode`, `mode_gen`, `floor_pid`, `floor_gen`, `screen_pid`, `screen_gen`) and `meeting_participant` 18 (2 new: `hand_raised_at`, `screen_requested_at`). Every room that existed keeps the open mode and has no rights |
+| The rows after the start | 01:34:15 | The same counts in the seven old tables, the same SHA-256 of the user rows: no password was changed; `media_grant` has 0 rows |
+| The contract over the loopback | 01:34:17 | The smoke script: 72 checks passed, 0 failed |
+| The services | 01:34:17 | Spring 237 MB of its 400 MB (`MemoryCurrent` and `MemoryMax`), the SFU 2.3 MB of 192 MB; `MemAvailable` 582748 kB |
+
+The marker stayed up after the script: it came off at 01:37:25, after an
+account of the time before the upgrade had logged in (`go-live.txt`).
+
+### The site from outside, 01:37 to 02:05
+
+- **An account that existed before the upgrade** (`existing-login.txt`),
+  made on `bb529b8`: its login is 200 with its password, `/api/auth/me` gives
+  its name and the role USER, `/api/meeting/mine` 200. This ran through a
+  forward to the Spring port, which is closed to the outside.
+- **From this computer** (`edge-outside.txt`, 01:38:23), with the certificate
+  verified: `/api/health` `ok`; `/sfu/health` `ok` with `max_peers` 500, as
+  before; `/` is the index of the new release by its SHA-256; `/admin` 200;
+  the floor view of a room answers 401 without a token and 401 with a made-up
+  one.
+- **The acceptance script** (`acceptance.txt`, 01:38:32):
+  `deploy/test/public-accept.sh https://flow.plainlist.space` passed 57 of
+  its 57 checks on the new release: the redirect, the certificate, the five
+  headers, the cache of the assets, the routes of the edge that are not
+  routed (`/sfu/api/rooms`, `/internal/`), the rules of registration and of
+  login, a private room and its wrong password, and the signaling socket
+  refused without a ticket, with a made-up ticket and from another origin.
+- **A request to register whose body is not JSON** answers 400 "参数不合法"
+  on the new release, with a body that does not parse and with no body
+  (`register-not-json.txt`). On `bb529b8` it was 500: the request of
+  `docs/collab/changes.md` is resolved at this commit.
+- **The administrator's page, as somebody who is not the administrator**
+  (`deploy/test/admin-page-public.js`, `call-admin-page.txt`, 02:05:51; seven
+  checks). Not logged in, `/admin` goes to the login page and keeps the way
+  back (`?redirect=/admin`). Logged in as an account of the role USER, the
+  page opens with its heading 运行状态 and says 没有权限。系统管理员和会议主持人不是同一个角色。;
+  it shows no card of the service's state, and its two APIs, health and the
+  audit, answer 403 to that account. Logged out, the page is not shown again.
+  No error was thrown in the page. What the page shows to the administrator
+  is in "Not verified".
+
+### Two calls through the public site
+
+Both ran from this computer, in two windows of its Chrome, from one network,
+against the public name and UDP 54100.
+
+**The existing call script** (`deploy/test/e2e-public.js`, `call.txt`, 01:39:19
+to 01:39:57, exit 0): two accounts log in; a private room is made; a wrong
+password is refused and the guest joins; audio flows both ways (6478 and 7214
+bytes in 2.5 s); each side has a nominated UDP pair to 175.24.134.228:54100;
+the microphone is muted and unmuted; the screen's video reaches the other
+side in three seconds; an annotation is drawn on both sides; the socket is
+closed and the page reconnects; the host leaves and the guest becomes the
+host; the meeting is ended; the room number is refused afterwards; the
+history shows the meeting as ended.
+
+**The new call script of the hosted meeting**
+(`deploy/test/e2e-rc3-public.js`, `call-rc3.txt`, 01:46:34 to 01:48:00, exit
+0): 27 checks that must hold, each of which stops the script with what it saw.
+
+| What | What came out |
+| --- | --- |
+| Alone in an open room | The chip reads 自由讨论; no banner, no alarm |
+| Audio in the open meeting | Both ways: 7219 and 7719 bytes in 2.5 s |
+| The switch to the hosted meeting | The host holds the floor and speaks; the guest is 收听中, with a microphone that is off and a button 举手发言 in its place |
+| One speaker | The guest receives 9482 bytes in 3 s; the host has no audio stream at all, since the SFU sends the speech of a holder to the others only |
+| A hand raised, refused | One request waits on the host's side, then none |
+| The floor granted | The guest holds the floor and its microphone is still off; the host's microphone has stopped; the guest speaks and the host receives 6878 bytes in 2.5 s, the guest nothing |
+| The floor transferred | The host holds the floor and its microphone does not open by itself; once opened, the guest receives 6901 bytes in 2.5 s |
+| The floor revoked | Nobody holds the floor; the guest's audio track is ended; the host receives no audio stream |
+| Nobody speaks | No banner and no alarm on either side |
+| The screen granted | The guest holds the screen and the floor is nobody's: two different rights. The host's own button asks for the screen instead of capturing, and the request is cancelled |
+| The screen itself | 1920 × 1080 was asked, at 15 frames a second, without audio. One layer is sent, 1920 × 1080, and one is received, 1920 × 1080; the host decoded 68 frames in 5 s; the sharer has a nominated UDP pair to UDP 54100. There is no second, smaller layer: simulcast is not on |
+| Annotation | Drawn on one side and seen on the other |
+| The screen stopped | No tile on either side, the captured track is ended, the host receives 0 bytes of video |
+| The screen revoked | Nobody holds the screen |
+| Back to the open meeting | No microphone opens by itself on either side; both are then opened and audio flows both ways (6810 and 6989 bytes in 2.5 s) |
+| A listener reconnects | The guest hears the host again: 7750 bytes in 2.5 s |
+| The holder reconnects | The host still holds the floor and its microphone is off, which is what `docs/product/floor-control.md` asks: a disconnect does not take the grant back, and the same person opens the microphone again. The run records this and does not open the microphone afterwards |
+| The host leaves | The guest is the host: it has the two modes and the end of the meeting; the meeting is ended and the history shows it |
+| A hosted room from the home page | Alone in it the chip reads 主持会议 and the state 收听中; no alarm while alone or after asking to speak; the room is ended |
+
+### Problems found in this round
+
+1. **The first run of the upgrade stopped at its own guard** (01:21:50, on
+   `bb529b8`). One room had status 1: the one the smoke baseline had made with
+   a mode that does not exist, which the old release accepted (200) and the
+   script of that time did not end. Nothing was changed by hand. The
+   application's reconciler ended the room by its own rule, three strikes
+   thirty seconds apart and `RECONCILE_END idle_and_sfu_empty` at 01:33:10
+   (`reconcile-look.txt`), and the upgrade began after that. The smoke script
+   ends such a room now when a release accepts it.
+2. **The Spring unit reads `failed` after a stop that went well** (one of
+   the script's checks did not pass, `upgrade.txt`). The application had shut
+   down gracefully (`Graceful shutdown complete`, the connection pool closed);
+   the Java process leaves with status 143 when it is sent SIGTERM, and the
+   unit file lists no status as a clean exit, so systemd records
+   `Failed with result 'exit-code'` until the next start (`stop-look.txt`).
+   This was the first stop of the unit since the host was set up. Both units
+   are `active` with `Result=success` now, and nothing was changed on the
+   host: one line, `SuccessExitStatus=143`, would make a planned stop read as
+   one. The request is in `docs/collab/changes.md`. Until then,
+   `systemctl is-failed flow-public-spring.service` says `failed` after every
+   planned stop.
+3. **The archive of the release carried 32 files of macOS** (`._*`, the
+   AppleDouble entries of a tar made on this computer) to the host's staging
+   directory. They were removed there before the final comparison, and the 29
+   files of the release compared equal. `COPYFILE_DISABLE=1 tar` leaves them
+   out; the note is in `deploy/native/README.md`.
+4. **Four runs of the new call script stopped on the script, not on the
+   site.** The audio was sampled before the other side's stream existed (run
+   1); a side that must not hear was made to have a stream (run 2); the video
+   of the other's screen was looked for in tiles that do not carry it (run 3);
+   a host who goes on speaking was expected to hold the floor with the
+   microphone off (run 4). Each is corrected in the script; the fifth run is
+   the one above. The logs of the four were overwritten by the next run each
+   time, and their four rooms stayed unended in the database; the reconciler
+   ended them as in problem 1, the last at 01:58:14 (`after-calls-4.txt`,
+   `after-calls-5.txt`).
+5. **logrotate rotated nothing at its first daily run.** The run of 00:00
+   wrote its state ("Last rotated at 2026-12-07 00:00") and moved no file; a
+   dry run afterwards says "log does not need rotating". Why the state was
+   written without a rotation was not established, and nothing was forced.
+   The first real rotation is still not seen.
+6. **The public bandwidth bought for the host is not known.** The metadata
+   of the instance gives the limits of its type (1572864 kbit/s, in and out)
+   and nothing that says what was bought; no console was at hand. The speed
+   of the interfaces is not a bandwidth and is not used as one.
+7. **Seven outputs of this round's own evidence were wrong, and say so where
+   they stand.** The preflight's "requests in the last 30 minutes" is empty
+   (the fields of the wrong log format); one line of `backup-dump-rows.txt`
+   counted bytes for tables; one line of `install.txt` compared against a
+   wrongly joined path; `edge-outside-first-run.txt` compared the index with
+   an expected hash mistyped by one character; the three queries of
+   `after-calls-2.txt` ran without the database password and are in
+   `after-calls-3.txt`; `after-calls-5-first-run.txt` was taken five
+   seconds before the reconciler ended the last room, with a count of the
+   SFU's lines that is empty; and the first run of the administrator's page
+   check waited for the home page after a login begun at `/admin`, which
+   goes back there (`call-admin-page-first-run.txt`). Each file is marked,
+   and the corrected output follows it.
+8. **The checks leave accounts and rooms in the public database.** This
+   round made 21 accounts and 13 rooms (`user` has 52 rows and `meeting_room`
+   26 against 31 and 13 at the backup); they are inert. None was deleted:
+   deleting rows of the live database was not asked for.
+
+### What is on the host after the calls, 01:48 to 02:06
+
+- Both units `active` since 01:34:05, `Result=success`, `NRestarts=0`; at
+  02:06:24 Spring takes 245 MB of its 400 MB and the SFU 5.5 MB of 192 MB;
+  538328 kB of memory available; 25 G of 50 G free (`after-calls-6.txt`).
+- Since the start of the new release, Spring's journal has 0 ERROR lines and
+  26 WARN lines: 22 of a refusal that a check asked for (a wrong password, a
+  member who may not end or approve, a ticket that is not valid, a name that
+  is taken), and 4 written for the two register requests whose body does not
+  parse, which were sent twice (`after-calls-6.txt`, `warn-times.txt`). The
+  SFU's journal has, apart from the line of its start, one ERROR line, a
+  socket of a wrong origin that the acceptance script offered and the SFU
+  refused, and three WARN lines of the sockets the reconnect steps closed
+  (`after-calls-2.txt`, `after-calls-3.txt`, `after-calls-6.txt`). The 185
+  ERROR lines since 01:20 are of the old release until 01:34:05, where each
+  RC3 endpoint did not exist.
+- Every room of the checks is ended. The four that the failed runs left were
+  ended by the reconciler between 01:52:14 and 01:58:14, each with three
+  strikes thirty seconds apart and then
+  `RECONCILE_END idle_and_sfu_empty`; at 02:06:24 no room has status 1, no
+  participant is recorded as present, and the SFU holds 0 rooms and 0 peers
+  (`after-calls-4.txt`, `after-calls-5.txt`, `after-calls-6.txt`).
+- The other sites of the nginx answer as before the upgrade: fire 503,
+  foreshadow 502, kiln, plainlist.space, wepaper and wheretoken 200, and the
+  rest 503 (`after-calls.txt`, `other-sites-before.txt`).
+
+### Rollback
+
+The release before this one is whole on the host and the database keeps every
+column it had. To go back, on the host as root:
+
+```
+touch /var/www/flow-public-acme/maintenance
+systemctl stop flow-public-spring.service flow-public-sfu.service
+ln -sfn /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4 /opt/flow-public/current
+systemctl start flow-public-spring.service flow-public-sfu.service
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18280/api/health
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:17300/health
+rm /var/www/flow-public-acme/maintenance
+```
+
+Both answers must be 200 before the marker is removed. The import and the
+patch of this upgrade only added (one table and eight columns), which is
+what lets `90f224a` start on the database of `bb529b84`; a meeting that is
+hosted on `90f224a` is an open one for `bb529b84`, which has no hosted
+mode and no floor. This path was not run on the host: it is the same link
+and restart that the upgrade's own rollback would have made, and nothing
+else. The dump of the database as it was at 01:09:36 is in
+`/opt/flow-public/backups/20261207-0115-before-90f224a/flow_public.sql.gz`
+with `SHA256SUMS`; it would be read into the database by hand, which this
+round had no reason to try.
+
+### Not verified
+
+After the upgrade, this is what nobody has run:
+
+- **A rollback on the host.** The path is written below; the upgrade never
+  had to make it.
+- **The tests of the release.** The build skipped them; the release was
+  checked by the contract and by the two calls.
+- **A physical device, and another network than this computer's.** The two
+  calls ran in two windows of one Chrome on this computer, on one network.
+  What a phone, another browser or a cellular line makes of the hosted
+  meeting is what `deploy/test/device-checklist.md`, sections 8 and 9, is for.
+- **The administrator's page in a browser, as the administrator.** Two
+  things around it were run. The admin API was read on the host's loopback
+  by the smoke script, with the administrator's name and password read there
+  and not printed: health, the first page of the audit, and a USER account
+  refused. And the page was opened in a browser as a USER account and logged
+  out, where it refuses and shows nothing of the service. The page with the
+  administrator's cards of the state and its list of the audit was rendered
+  by nobody: that account is the owner's.
+- **A network that blocks UDP, and so TURN.** No relay is deployed.
+- **A meeting with many participants.** Two browsers at most; the limit of a
+  room was not changed (`max_peers` 500 before and after) and not approached.
+- **A long run.** The release ran for a quarter of an hour of checks; what
+  its memory does over a day is not measured.
+- **A real screen at 1920 × 1080.** The share of the call was a picture drawn
+  by the script, at the size and the rate the page asked for; a monitor's
+  content, with its changes, was not shared.
+- **The renewal of the certificate, and a real rotation of the logs.**
+
+### Commits of RC3.0
+
+| # | Commit | Files |
+| --- | --- | --- |
+| 1 | `test(deploy): a hosted meeting and the administrator's page through a public site, in browsers` | `deploy/test/e2e-rc3-public.js`, `deploy/test/admin-page-public.js` |
+| 2 | `docs(rc3): the evidence of the first upgrade of the public host` | `docs/deployment-evidence/2026-12-07-public-rc3/`, `docs/deployment-evidence/rc30-e2e-public/`, `docs/deployment-evidence/rc30-e2e-rc3/`, `docs/deployment-evidence/rc30-admin-page/` |
+| 3 | `docs(rc3): the public host on 90f224a: the upgrade, the calls, and what is not verified` | `docs/deployment.md`, `deploy/README.md`, `deploy/native/README.md`, `deploy/test/device-checklist.md`, `docs/collab/changes.md`; this record cannot hold the hashes of the commits it is in |
+
+`main` is not touched, no release is made and nothing is pushed with force:
+the branch goes to `feat/capstone-control-plane` as a fast-forward.
 
 ## RC2.1: one public host, without Docker
 
