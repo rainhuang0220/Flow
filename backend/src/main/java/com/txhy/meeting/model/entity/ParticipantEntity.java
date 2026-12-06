@@ -21,6 +21,8 @@ public class ParticipantEntity {
     private Integer joinLatencyMs;
     private LocalDateTime connectedAt;
     private LocalDateTime disconnectedAt;
+    private LocalDateTime handRaisedAt;
+    private LocalDateTime screenRequestedAt;
     private LocalDateTime joinTime;
     private LocalDateTime leaveTime;
 }

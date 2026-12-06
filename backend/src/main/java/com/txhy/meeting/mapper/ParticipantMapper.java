@@ -53,6 +53,41 @@ public interface ParticipantMapper {
     @Select("SELECT * FROM meeting_participant WHERE room_id = #{roomId} AND user_id = #{userId} AND leave_time IS NULL LIMIT 1")
     ParticipantEntity findActiveByRoomAndUser(@Param("roomId") Long roomId, @Param("userId") Long userId);
 
+    @Select("SELECT * FROM meeting_participant WHERE room_id = #{roomId} AND user_id = #{userId} AND leave_time IS NULL LIMIT 1")
+    @Options(flushCache = Options.FlushCachePolicy.TRUE)
+    ParticipantEntity findActiveByRoomAndUserFresh(@Param("roomId") Long roomId, @Param("userId") Long userId);
+
+    @Update("UPDATE meeting_participant SET hand_raised_at = NOW() WHERE id = #{id} AND leave_time IS NULL AND hand_raised_at IS NULL")
+    int raiseHand(@Param("id") long id);
+
+    @Update("UPDATE meeting_participant SET hand_raised_at = NULL WHERE id = #{id}")
+    int clearHand(@Param("id") long id);
+
+    @Update("UPDATE meeting_participant SET screen_requested_at = NOW() WHERE id = #{id} AND leave_time IS NULL AND screen_requested_at IS NULL")
+    int requestScreen(@Param("id") long id);
+
+    @Update("UPDATE meeting_participant SET screen_requested_at = NULL WHERE id = #{id}")
+    int clearScreenRequest(@Param("id") long id);
+
+    @Update("UPDATE meeting_participant SET hand_raised_at = NULL, screen_requested_at = NULL WHERE room_id = #{roomId}")
+    int clearRequests(@Param("roomId") long roomId);
+
+    @Select("""
+            SELECT * FROM meeting_participant
+            WHERE room_id = #{roomId} AND leave_time IS NULL AND hand_raised_at IS NOT NULL
+            ORDER BY hand_raised_at, id
+            """)
+    @Options(flushCache = Options.FlushCachePolicy.TRUE)
+    List<ParticipantEntity> handsFresh(@Param("roomId") long roomId);
+
+    @Select("""
+            SELECT * FROM meeting_participant
+            WHERE room_id = #{roomId} AND leave_time IS NULL AND screen_requested_at IS NOT NULL
+            ORDER BY screen_requested_at, id
+            """)
+    @Options(flushCache = Options.FlushCachePolicy.TRUE)
+    List<ParticipantEntity> screenRequestsFresh(@Param("roomId") long roomId);
+
     @Select("SELECT COUNT(*) FROM meeting_participant WHERE room_id = #{roomId} AND user_id = #{userId}")
     int countByRoomAndUser(@Param("roomId") Long roomId, @Param("userId") Long userId);
 

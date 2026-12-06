@@ -2,6 +2,11 @@ package com.txhy.meeting;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.txhy.meeting.config.GlobalExceptionHandler;
 import com.txhy.meeting.security.AdmissionTokens;
 import com.txhy.meeting.security.ApiException;
 import com.txhy.meeting.service.MeetingService;
@@ -9,6 +14,7 @@ import com.txhy.meeting.service.RoomReconciler;
 import com.txhy.meeting.service.SfuGateway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,6 +49,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -100,12 +107,39 @@ class ControlPlaneTest {
             throw new IllegalStateException("refusing to delete rows in catalog " + catalog);
         }
         jdbc.update("DELETE FROM media_revoke");
+        jdbc.update("DELETE FROM media_grant");
         jdbc.update("DELETE FROM admission_ticket");
         jdbc.update("DELETE FROM audit_event");
         jdbc.update("DELETE FROM transcription");
         jdbc.update("DELETE FROM meeting_participant");
         jdbc.update("DELETE FROM meeting_room");
         jdbc.update("DELETE FROM `user`");
+    }
+
+    @Test
+    void malformedJsonIsAClientError() throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("not-json-body-secret"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(400))
+                    .andExpect(jsonPath("$.message").value("参数不合法"))
+                    .andExpect(content().string(not(containsString("服务器错误"))))
+                    .andExpect(content().string(not(containsString("not-json-body-secret"))));
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("参数不合法"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+        assertFalse(appender.list.isEmpty());
+        for (ILoggingEvent event : appender.list) {
+            assertNotEquals(Level.ERROR, event.getLevel());
+            assertFalse(event.getFormattedMessage().contains("not-json-body-secret"));
+        }
     }
 
     @Test

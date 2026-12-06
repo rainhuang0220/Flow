@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -28,6 +29,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> invalid(MethodArgumentNotValidException e, HttpServletRequest request) {
         log.warn("{} {} validation", request.getMethod(), LogSafety.redact(request.getRequestURI()));
+        return ResponseEntity.badRequest().body(ApiResponse.error(400, "参数不合法"));
+    }
+
+    /**
+     * A body that is not JSON is the client's mistake. The message is fixed so
+     * the log does not keep the body, and the level is warn so an ERROR count
+     * still means the service failed.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> unreadable(HttpServletRequest request) {
+        log.warn("{} {} unreadable body", request.getMethod(), LogSafety.redact(request.getRequestURI()));
         return ResponseEntity.badRequest().body(ApiResponse.error(400, "参数不合法"));
     }
 
