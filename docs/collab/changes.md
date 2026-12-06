@@ -200,6 +200,26 @@ screen share is published as a single full-resolution layer (no simulcast) so th
 Files that would change (the SFU owner's, not this session's):
 `sfu/internal/router/router.go`: present one continuous RTP stream per subscription regardless of the feeding layer — rewrite each forwarded packet's SSRC to the subscription's local-track SSRC, and keep per-subscription sequence/timestamp continuity (or switch only on a keyframe boundary with a monotonic rewrite) so a layer change is invisible to the decoder; and make the kbps=0 path forward the selected layer rather than stall. A Go test in `sfu/internal/router` that subscribes, switches layers, and asserts the subscriber's inbound framesDecoded keeps climbing and frameWidth reaches the new layer. No file of `frontend/`, `backend/` or `deploy/` is touched by this request.
 
+## 2026-12-06 — cross-platform (Qwen) — runtime meeting-mode switch: a proposed REST contract (open, for the backend owner)
+
+Need:
+RC3 §2 asks the host to switch a live meeting between 自由讨论 (`open`) and 主持会议 (`hosted`) at any time, without rejoining and without a second page. The delivered floor-control contract (`docs/product/floor-control.md`) makes `mode` immutable after create; `CreateRoomRequest.mode` is the only way to set it. Create-time mode is wired and verified end-to-end on the isolated stack (8180/7200/3100, `flow_cross_platform`): a hosted room admits listen-only members, grants/denies/revokes/yields floor and screen independently, member grant is 403, and an open room answers hosted mutations 409. What is missing is the runtime switch.
+
+Why the current contract is not enough:
+`POST /api/meeting/{roomId}/mode` does not exist. On the merged backend it answers 500 `服务器错误` (verified 2026-12-06, isolated stack) — the path is unmapped, not a working switch. No delivered endpoint changes a live room's mode, and re-creating the room would drop every participant, which §2 forbids. The client therefore implements the switch against the proposal below and surfaces the server's refusal honestly (a toast carrying the server message); it does not fake success and does not assume the server accepts.
+
+Proposed contract (for the backend owner to confirm or amend — the client follows whatever is agreed):
+- `POST /api/meeting/{roomId}/mode`, body `{ "mode": "open" | "hosted" }`. Host-only (403 otherwise), 404 会议室不存在, 400 参数不合法 for any other value, 409 会议已结束. Rate-limited with the other floor mutations.
+- Idempotent: switching to the current mode is a no-op that returns the current snapshot, not an error.
+- Response: the updated `FloorView` (same shape as `GET floor`), so the actor trusts the HTTP body and `mode` reflects the new value.
+- To `hosted`: please state whether floor/screen start empty (no holder) or carry over the current publishers. The client re-fetches `GET floor` and stops local capture if `you.holdsFloor`/`you.holdsScreen` became false; it never auto-opens a mic or capture on a grant.
+- To `open`: please state whether grants are cleared. The client restores the free-discussion mic/share path for everyone.
+- Broadcast: the same envelope as a grant change — no `from`, `data.type='floor-state'`, `data.source='sfu'`, carrying the new `mode` and holder/gen fields — so every client re-fetches `GET floor`. Members must not be able to send it.
+- SFU: `MediaPolicy` must follow the new mode (hosted → only floor/screen holders publish; open → everyone). Please confirm the SFU re-evaluates `Allows` for existing subscriptions on a mode change, or whether a re-subscribe is needed.
+
+Files that would change (the backend/SFU owner's, not this session's):
+`backend/.../MeetingController.java` + `FloorService.java` (the mode mutation, host check, broadcast) and `sfu/internal/router/policy.go` (mode re-evaluation). Client side, already done against this proposal: `frontend/src/stores/meeting.js` (`setRoomMode`), `frontend/src/views/MeetingPage.vue` (host mode entry in the 发言权 drawer, `switchMode`, honest error surfacing), `frontend/src/views/HomePage.vue` (create-time picker). No file of `backend/`, `sfu/` or `deploy/` is touched by this session. Status: create-time mode IS verified; runtime switch is client-ready / pending-Grok / NOT verified until the endpoint lands.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:
