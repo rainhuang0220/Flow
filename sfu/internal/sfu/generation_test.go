@@ -34,18 +34,18 @@ func TestOldGenerationCannotReturnAfterTheNewerDisconnects(t *testing.T) {
 	const pid int64 = 7
 	first := testPeer(t, "peer-old", roomID, "old")
 	second := testPeer(t, "peer-new", roomID, "new")
-	if _, _, err := server.admit(roomID, pid, 1, first, nil); err != nil {
+	if _, _, err := server.admit(roomID, pid, 1, first, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := server.admit(roomID, pid, 2, second, nil); err != nil {
+	if _, _, err := server.admit(roomID, pid, 2, second, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	server.detach(second.ID, roomID, pid, 2)
-	if _, _, err := server.admit(roomID, pid, 1, first, nil); err == nil {
+	if _, _, err := server.admit(roomID, pid, 1, first, nil, nil); err == nil {
 		t.Fatal("generation 1 was admitted after generation 2 disconnected")
 	}
 	third := testPeer(t, "peer-third", roomID, "third")
-	if _, _, err := server.admit(roomID, pid, 3, third, nil); err != nil {
+	if _, _, err := server.admit(roomID, pid, 3, third, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -56,10 +56,10 @@ func TestRevokeDoesNotDropANewerGeneration(t *testing.T) {
 	const pid int64 = 9
 	first := testPeer(t, "peer-1", roomID, "one")
 	second := testPeer(t, "peer-2", roomID, "two")
-	if _, _, err := server.admit(roomID, pid, 1, first, nil); err != nil {
+	if _, _, err := server.admit(roomID, pid, 1, first, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := server.admit(roomID, pid, 2, second, nil); err != nil {
+	if _, _, err := server.admit(roomID, pid, 2, second, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	conns, _, ids := server.revokeParticipant(roomID, pid, 1)
@@ -84,11 +84,11 @@ func TestParallelAdmitKeepsTheHigherGeneration(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_, _, _ = server.admit(roomID, pid, 1, low, nil)
+		_, _, _ = server.admit(roomID, pid, 1, low, nil, nil)
 	}()
 	go func() {
 		defer wg.Done()
-		_, _, _ = server.admit(roomID, pid, 4, high, nil)
+		_, _, _ = server.admit(roomID, pid, 4, high, nil, nil)
 	}()
 	wg.Wait()
 	server.admitMu.Lock()
@@ -99,7 +99,7 @@ func TestParallelAdmitKeepsTheHigherGeneration(t *testing.T) {
 	}
 	server.detach(live.id, roomID, pid, live.gen)
 	again := testPeer(t, "peer-again", roomID, "again")
-	if _, _, err := server.admit(roomID, pid, 1, again, nil); err == nil {
+	if _, _, err := server.admit(roomID, pid, 1, again, nil, nil); err == nil {
 		t.Fatal("a lower generation joined after the race")
 	}
 }
@@ -107,11 +107,11 @@ func TestParallelAdmitKeepsTheHigherGeneration(t *testing.T) {
 func TestEndedRoomFloorsAreSweptAndLiveRoomsAreKept(t *testing.T) {
 	server := testServer(t)
 	live := testPeer(t, "peer-live", "still-open", "live")
-	if _, _, err := server.admit("still-open", 1, 4, live, nil); err != nil {
+	if _, _, err := server.admit("still-open", 1, 4, live, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	old := testPeer(t, "peer-oldroom", "already-ended", "old")
-	if _, _, err := server.admit("already-ended", 2, 1, old, nil); err != nil {
+	if _, _, err := server.admit("already-ended", 2, 1, old, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	server.admitMu.Lock()
@@ -133,7 +133,7 @@ func TestEndedRoomFloorsAreSweptAndLiveRoomsAreKept(t *testing.T) {
 	}
 	server.admitMu.Unlock()
 	late := testPeer(t, "peer-late", "already-ended", "late")
-	if _, _, err := server.admit("already-ended", 2, 9, late, nil); err != nil {
+	if _, _, err := server.admit("already-ended", 2, 9, late, nil, nil); err != nil {
 		t.Fatal("a swept room rejected a new generation")
 	}
 }

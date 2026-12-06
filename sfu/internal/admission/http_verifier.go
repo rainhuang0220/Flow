@@ -41,11 +41,37 @@ func (h *HTTPVerifier) Verify(ctx context.Context, ticket string, _ Claims) (Dec
 		return Decision{}, ErrDenied
 	}
 	var payload struct {
-		Allow bool  `json:"allow"`
-		Gen   int64 `json:"gen"`
+		Allow               bool   `json:"allow"`
+		Gen                 int64  `json:"gen"`
+		Mode                string `json:"mode"`
+		FloorParticipantID  *int64 `json:"floorParticipantId"`
+		FloorGen            int64  `json:"floorGen"`
+		ScreenParticipantID *int64 `json:"screenParticipantId"`
+		ScreenGen           int64  `json:"screenGen"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil || !payload.Allow || payload.Gen <= 0 {
 		return Decision{}, ErrDenied
 	}
-	return Decision{Gen: payload.Gen}, nil
+	decision := Decision{Gen: payload.Gen}
+	switch payload.Mode {
+	case "":
+	case "open", "hosted":
+		decision.Grant = &Grant{
+			Hosted:    payload.Mode == "hosted",
+			AudioPID:  pidOrZero(payload.FloorParticipantID),
+			AudioGen:  payload.FloorGen,
+			ScreenPID: pidOrZero(payload.ScreenParticipantID),
+			ScreenGen: payload.ScreenGen,
+		}
+	default:
+		return Decision{}, ErrDenied
+	}
+	return decision, nil
+}
+
+func pidOrZero(pid *int64) int64 {
+	if pid == nil || *pid < 0 {
+		return 0
+	}
+	return *pid
 }
