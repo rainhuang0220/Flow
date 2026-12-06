@@ -298,6 +298,108 @@ class FloorControlTest {
     }
 
     @Test
+    void theHostCanSwitchModeWithoutOpeningMicrophones() throws Exception {
+        Session host = session("ada");
+        Session bo = session("bo");
+        String room = create(host, null);
+        long hostPid = join(host, room).participantId;
+        long boPid = join(bo, room).participantId;
+
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(bo))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"hosted\"}"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mode\":\"hosted\",\"screenParticipantId\":" + boPid + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("hosted"))
+                .andExpect(jsonPath("$.data.modeGen").value(1))
+                .andExpect(jsonPath("$.data.floorParticipantId").value(hostPid))
+                .andExpect(jsonPath("$.data.screenParticipantId").value(boPid))
+                .andExpect(jsonPath("$.data.floorGen").value(1))
+                .andExpect(jsonPath("$.data.mediaApplied").value(true));
+        assertEquals("hosted", SFU.lastMode);
+        assertEquals(hostPid, SFU.lastFloor);
+        assertEquals(boPid, SFU.lastScreen);
+
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"hosted\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.modeGen").value(1));
+
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"open\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("open"))
+                .andExpect(jsonPath("$.data.modeGen").value(2))
+                .andExpect(jsonPath("$.data.floorParticipantId").value(hostPid));
+        assertEquals("open", SFU.lastMode);
+        assertEquals(room, jdbc.queryForObject("SELECT room_id FROM meeting_room WHERE room_id = ?", String.class, room));
+    }
+
+    @Test
+    void aLargeRoomCannotReturnToOpen() throws Exception {
+        Session host = session("ada");
+        String room = create(host, "hosted", 25);
+        join(host, room);
+        for (int i = 0; i < 20; i++) {
+            Session guest = session("g" + i);
+            join(guest, room);
+        }
+        ApiException denied = assertThrows(ApiException.class,
+                () -> floor.switchMode(room, host.userId, "open", null, null));
+        assertEquals(409, denied.getStatus());
+        assertEquals("hosted", jdbc.queryForObject(
+                "SELECT meeting_mode FROM meeting_room WHERE room_id = ?", String.class, room));
+        assertEquals(0L, jdbc.queryForObject(
+                "SELECT mode_gen FROM meeting_room WHERE room_id = ?", Long.class, room));
+    }
+
+    @Test
+    void oppositeModeSwitchesLeaveOneMode() throws Exception {
+        Session host = session("ada");
+        String room = create(host, null);
+        join(host, room);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> open = pool.submit(() -> switchAfter(barrier, room, host.userId, "open"));
+            Future<?> hosted = pool.submit(() -> switchAfter(barrier, room, host.userId, "hosted"));
+            open.get(10, TimeUnit.SECONDS);
+            hosted.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        String mode = jdbc.queryForObject(
+                "SELECT meeting_mode FROM meeting_room WHERE room_id = ?", String.class, room);
+        long gen = jdbc.queryForObject(
+                "SELECT mode_gen FROM meeting_room WHERE room_id = ?", Long.class, room);
+        assertTrue("open".equals(mode) || "hosted".equals(mode));
+        assertTrue(gen == 1 || gen == 2);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM meeting_room WHERE room_id = ?", Integer.class, room).intValue());
+    }
+
+    @Test
+    void aBadSwitchTargetDoesNotChangeTheMode() {
+        Session host;
+        String room;
+        try {
+            host = session("ada");
+            room = create(host, null);
+            join(host, room);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        ApiException bad = assertThrows(ApiException.class,
+                () -> floor.switchMode(room, host.userId, "hosted", 9_999_999L, null));
+        assertEquals(400, bad.getStatus());
+        assertEquals("open", jdbc.queryForObject(
+                "SELECT meeting_mode FROM meeting_room WHERE room_id = ?", String.class, room));
+    }
+
+    @Test
     void repeatedHandRaiseDoesNotMoveTheGeneration() throws Exception {
         Session host = session("ada");
         String room = create(host, "hosted");
@@ -312,6 +414,15 @@ class FloorControlTest {
                 String.class, room);
         assertEquals(first, second);
         assertEquals(0L, floorGen(room));
+    }
+
+    private void switchAfter(CyclicBarrier barrier, String room, long userId, String mode) {
+        try {
+            barrier.await(5, TimeUnit.SECONDS);
+            floor.switchMode(room, userId, mode, null, null);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void grantAfter(CyclicBarrier barrier, String room, long userId, long pid) {
@@ -336,9 +447,13 @@ class FloorControlTest {
     }
 
     private String create(Session host, String mode) throws Exception {
+        return create(host, mode, 8);
+    }
+
+    private String create(Session host, String mode, int max) throws Exception {
         String body = mode == null
-                ? "{\"roomName\":\"lecture\",\"maxParticipants\":8}"
-                : "{\"roomName\":\"lecture\",\"maxParticipants\":8,\"mode\":\"" + mode + "\"}";
+                ? "{\"roomName\":\"lecture\",\"maxParticipants\":" + max + "}"
+                : "{\"roomName\":\"lecture\",\"maxParticipants\":" + max + ",\"mode\":\"" + mode + "\"}";
         MvcResult result = mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
@@ -398,10 +513,16 @@ class FloorControlTest {
 
     static final class RecordingSfu implements SfuGateway {
         volatile GrantPush result = GrantPush.APPLIED;
+        volatile String lastMode = "";
+        volatile long lastFloor;
+        volatile long lastScreen;
         final List<Long> floorGens = new ArrayList<>();
 
         void reset() {
             result = GrantPush.APPLIED;
+            lastMode = "";
+            lastFloor = 0;
+            lastScreen = 0;
             synchronized (floorGens) {
                 floorGens.clear();
             }
@@ -426,6 +547,9 @@ class FloorControlTest {
         public synchronized GrantPush pushGrant(String roomCode, String mode, Long floorPid, long floorGen,
                                                 Long screenPid, long screenGen) {
             floorGens.add(floorGen);
+            lastMode = mode;
+            lastFloor = floorPid == null ? 0 : floorPid;
+            lastScreen = screenPid == null ? 0 : screenPid;
             return result;
         }
 

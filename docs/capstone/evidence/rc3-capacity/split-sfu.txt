@@ -1,0 +1,14 @@
+# SFU in its own process, clients in the parent. 2026-12-06, Darwin arm64.
+# /tmp/flow-capacity -split -n 20 -mode hosted -dur 5s
+sfu_rss_before_clients=13008KiB
+split_clients=20/20
+sfu_published=1 sfu_subscriptions=19 sfu_forwarded=4750 sfu_dropped=0
+sfu_rss_during=50816KiB sfu_cpu=11.8
+
+# The first 50-client run connected 49/50 and exited 1. This is the retry.
+# /tmp/flow-capacity -split -n 50 -mode hosted -dur 5s
+sfu_rss_before_clients=13104KiB
+split_clients=50/50
+sfu_published=1 sfu_subscriptions=49 sfu_forwarded=12348 sfu_dropped=0
+sfu_rss_during=88784KiB sfu_cpu=13.1
+exit=0

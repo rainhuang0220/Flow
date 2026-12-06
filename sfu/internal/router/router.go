@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
@@ -41,11 +42,14 @@ type subscription struct {
 	local  *webrtc.TrackLocalStaticRTP
 	sender *webrtc.RTPSender
 
-	// layer is the RID of the layer currently forwarded to this subscriber.
-	// pinned is set by an explicit set-layer request: pinned subscriptions
-	// are excluded from automatic upgrades when higher layers arrive.
+	// layer is the RID currently forwarded. wanted is the RID requested by a
+	// higher layer arriving or by set-layer. They differ until the wanted
+	// layer produces a keyframe, so the decoder is not handed a delta frame
+	// from another sequence space.
 	layer  string
+	wanted string
 	pinned bool
+	cont   streamContinuity
 }
 
 // trackState is one published source (all its simulcast layers) and all
@@ -75,6 +79,9 @@ type Router struct {
 	policy    atomic.Value // MediaPolicy
 	dropped   atomic.Uint64
 	forwarded atomic.Uint64
+
+	pliMu   sync.Mutex
+	lastPLI map[webrtc.SSRC]time.Time
 }
 
 // NewRouter creates an empty room router.
@@ -245,10 +252,14 @@ func (r *Router) upgradeUnpinned(ts *trackState, ls *layerState) int {
 	ts.mu.Lock()
 	upgraded := 0
 	for _, sub := range ts.subs {
-		if sub.pinned || layerRank(ls.rid) <= layerRank(sub.layer) {
+		current := sub.wanted
+		if current == "" {
+			current = sub.layer
+		}
+		if sub.pinned || layerRank(ls.rid) <= layerRank(current) {
 			continue
 		}
-		sub.layer = ls.rid
+		sub.wanted = ls.rid
 		upgraded++
 	}
 	ts.mu.Unlock()
@@ -288,7 +299,7 @@ func (r *Router) SetLayer(subscriberID, publisherID, rid string) error {
 			layerKnown = true
 		}
 		if hasLayer && hasSub {
-			sub.layer = rid
+			sub.wanted = rid
 			sub.pinned = true
 			switched = true
 		}
@@ -369,7 +380,7 @@ func (r *Router) addSubscription(ts *trackState, sub *peer.Peer) {
 		return
 	}
 
-	subscription := &subscription{local: local, sender: sender, layer: layer}
+	subscription := &subscription{local: local, sender: sender, layer: layer, wanted: layer}
 	ts.subs[sub.ID] = subscription
 	ts.mu.Unlock()
 
@@ -401,20 +412,43 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 			continue
 		}
 
+		type pending struct {
+			id     string
+			local  *webrtc.TrackLocalStaticRTP
+			sub    *subscription
+			wanted string
+		}
 		ts.mu.RLock()
+		ready := make([]pending, 0, len(ts.subs))
 		for subID, sub := range ts.subs {
-			if sub.layer != ls.rid {
+			if sub.layer != ls.rid && sub.wanted != ls.rid {
 				continue
 			}
-			if err := sub.local.WriteRTP(pkt); err != nil {
+			ready = append(ready, pending{id: subID, local: sub.local, sub: sub, wanted: sub.wanted})
+		}
+		ts.mu.RUnlock()
+
+		key := layerSwitchAllowed(pkt.Payload)
+		for _, item := range ready {
+			out, ok := item.sub.cont.accept(ls.rid, item.wanted, pkt, key)
+			if !ok {
+				continue
+			}
+			if item.sub.layer != ls.rid {
+				ts.mu.Lock()
+				if item.sub.wanted == ls.rid {
+					item.sub.layer = ls.rid
+				}
+				ts.mu.Unlock()
+			}
+			if err := item.local.WriteRTP(out); err != nil {
 				if err != io.ErrClosedPipe {
-					logger.Debug("Router %s: write to %s failed: %v", r.ID, subID, err)
+					logger.Debug("Router %s: write to %s failed: %v", r.ID, item.id, err)
 				}
 				continue
 			}
 			r.forwarded.Add(1)
 		}
-		ts.mu.RUnlock()
 	}
 }
 
@@ -488,10 +522,30 @@ func (r *Router) pliToPublisher(publisherID string, ssrc webrtc.SSRC) {
 	if publisher == nil {
 		return
 	}
+	if !r.allowPLI(ssrc) {
+		return
+	}
 	pli := &rtcp.PictureLossIndication{MediaSSRC: uint32(ssrc)}
 	if err := publisher.WriteRTCP(pli); err != nil {
 		logger.Debug("Router %s: PLI to %s failed: %v", r.ID, publisherID, err)
 	}
+}
+
+// allowPLI collapses a burst of keyframe requests for one layer into one.
+// Three hundred subscribers joining, or three hundred layer switches, would
+// otherwise each ask the publisher for a keyframe.
+func (r *Router) allowPLI(ssrc webrtc.SSRC) bool {
+	const minGap = 200 * time.Millisecond
+	r.pliMu.Lock()
+	defer r.pliMu.Unlock()
+	if r.lastPLI == nil {
+		r.lastPLI = map[webrtc.SSRC]time.Time{}
+	}
+	if last, ok := r.lastPLI[ssrc]; ok && time.Since(last) < minGap {
+		return false
+	}
+	r.lastPLI[ssrc] = time.Now()
+	return true
 }
 
 func (r *Router) publisherPeer(publisherID string) *peer.Peer {

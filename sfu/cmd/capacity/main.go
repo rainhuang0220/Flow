@@ -7,16 +7,21 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"runtime"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -36,7 +41,17 @@ func main() {
 	rooms := flag.Int("rooms", 1, "independent rooms")
 	mode := flag.String("mode", "hosted", "hosted or mesh")
 	dur := flag.Duration("dur", 10*time.Second, "media window after everyone has joined")
+	serverOnly := flag.Bool("server", false, "run only the SFU and print its URL; the clients are another process")
+	split := flag.Bool("split", false, "start this binary again as the SFU and measure that process")
 	flag.Parse()
+	if *serverOnly {
+		runServer()
+		return
+	}
+	if *split {
+		runSplit(*n, *rooms, *mode, *dur)
+		return
+	}
 	if *n < 2 || *rooms < 1 || (*mode != "hosted" && *mode != "mesh") {
 		fmt.Fprintln(os.Stderr, "need -n >= 2, -rooms >= 1, -mode hosted|mesh")
 		os.Exit(2)
@@ -323,6 +338,133 @@ func pct(values []float64, p float64) string {
 	sort.Float64s(sorted)
 	idx := int(float64(len(sorted)-1) * p)
 	return fmt.Sprintf("%.0fms", sorted[idx])
+}
+
+func runServer() {
+	cfg := config.DefaultConfig()
+	cfg.WebRTC.ICEServers = nil
+	cfg.Admission.Secret = secret
+	cfg.Admission.InternalToken = "capacity-internal"
+	cfg.Room.MaxParticipants = 400
+	cfg.Room.MaxRooms = 32
+	server := sfu.NewServer(cfg)
+	server.SetVerifier(admission.NewMemory())
+	httpSrv := httptest.NewServer(server.Handler())
+	defer httpSrv.Close()
+	defer server.Close()
+	fmt.Printf("url=%s\n", httpSrv.URL)
+	os.Stdout.Sync()
+	_, _ = io.Copy(io.Discard, os.Stdin)
+}
+
+func runSplit(n, rooms int, mode string, dur time.Duration) {
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	cmd := exec.Command(exe, "-server")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	defer func() {
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+	}()
+	reader := bufio.NewReader(stdout)
+	line, err := reader.ReadString('\n')
+	if err != nil || !strings.HasPrefix(line, "url=") {
+		fmt.Fprintf(os.Stderr, "sfu did not print its url: %q (%v)\n", line, err)
+		os.Exit(1)
+	}
+	base := strings.TrimSpace(strings.TrimPrefix(line, "url="))
+	fmt.Printf("sfu_pid=%d sfu_url=%s\n", cmd.Process.Pid, base)
+	before := processRSS(cmd.Process.Pid)
+	// Clients in this process. The numbers below are the SFU process only.
+	os.Args = []string{exe, "-n", strconv.Itoa(n), "-rooms", strconv.Itoa(rooms), "-mode", mode, "-dur", dur.String()}
+	// Re-entering main would parse flags twice. Dial against the child instead.
+	fmt.Printf("sfu_rss_before_clients=%dKiB\n", before)
+	runClients(base, n, rooms, mode, dur)
+	fmt.Printf("sfu_rss_during=%dKiB sfu_cpu=%s\n", processRSS(cmd.Process.Pid), processCPU(cmd.Process.Pid))
+	_ = stdin.Close()
+}
+
+func runClients(base string, n, rooms int, mode string, dur time.Duration) {
+	wsBase := "ws" + strings.TrimPrefix(base, "http")
+	var all []*client
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for r := 0; r < rooms; r++ {
+		room := fmt.Sprintf("cap-%d", r)
+		if mode == "hosted" {
+			postGrant(base, room, 1, 1)
+		}
+		for i := 0; i < n; i++ {
+			wg.Add(1)
+			go func(room string, i int) {
+				defer wg.Done()
+				publish := mode == "mesh" || i == 0
+				c, _, err := dial(wsBase, room, i, publish)
+				mu.Lock()
+				defer mu.Unlock()
+				if err != nil {
+					fmt.Printf("join fail room=%s i=%d %v\n", room, i, err)
+					return
+				}
+				all = append(all, c)
+			}(room, i)
+		}
+	}
+	wg.Wait()
+	fmt.Printf("split_clients=%d/%d\n", len(all), n*rooms)
+	time.Sleep(dur)
+	var published, subs int
+	var forwarded, dropped float64
+	for r := 0; r < rooms; r++ {
+		p, s, f, d := roomStats(base, fmt.Sprintf("cap-%d", r))
+		published += p
+		subs += s
+		forwarded += f
+		dropped += d
+	}
+	fmt.Printf("sfu_published=%d sfu_subscriptions=%d sfu_forwarded=%.0f sfu_dropped=%.0f\n",
+		published, subs, forwarded, dropped)
+	for _, c := range all {
+		c.close()
+	}
+	time.Sleep(time.Second)
+	if len(all) != n*rooms {
+		os.Exit(1)
+	}
+}
+
+func processRSS(pid int) int {
+	out, err := exec.Command("ps", "-o", "rss=", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+	return n
+}
+
+func processCPU(pid int) string {
+	out, err := exec.Command("ps", "-o", "%cpu=", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func ticketID(room string, pid int64) string {

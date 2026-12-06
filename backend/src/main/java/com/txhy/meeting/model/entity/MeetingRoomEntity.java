@@ -18,6 +18,7 @@ public class MeetingRoomEntity {
     private Long admitSeq;
     /** open keeps today's meeting. hosted allows one floor and one screen grant. */
     private String meetingMode;
+    private Long modeGen;
     private Long floorPid;
     private Long floorGen;
     private Long screenPid;

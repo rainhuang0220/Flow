@@ -90,4 +90,18 @@ public interface MeetingRoomMapper {
             WHERE id = #{id}
             """)
     int clearHolders(@Param("id") long id);
+
+    /** Generations move first, then the mode and the holders. */
+    @Update("""
+            UPDATE meeting_room
+            SET floor_gen = floor_gen + 1,
+                screen_gen = screen_gen + 1,
+                mode_gen = mode_gen + 1,
+                meeting_mode = #{mode},
+                floor_pid = #{floorPid,jdbcType=BIGINT},
+                screen_pid = #{screenPid,jdbcType=BIGINT}
+            WHERE id = #{id}
+            """)
+    int switchMode(@Param("id") long id, @Param("mode") String mode,
+                   @Param("floorPid") Long floorPid, @Param("screenPid") Long screenPid);
 }
