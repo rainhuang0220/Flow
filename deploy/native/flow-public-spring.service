@@ -10,6 +10,10 @@ Group=flow-public
 WorkingDirectory=/opt/flow-public/current
 EnvironmentFile=/etc/flow-public/app.env
 ExecStart=/usr/bin/java -Xms48m -Xmx128m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=32m -Xss512k -Duser.timezone=Asia/Shanghai -jar /opt/flow-public/current/app.jar
+# JVM catches SIGTERM, runs the shutdown hooks, then exits 143 (128+15).
+# That is a clean stop. A crash still leaves a different status, and
+# Restart=on-failure still restarts those.
+SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

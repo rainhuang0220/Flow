@@ -287,6 +287,14 @@ Out of service, in the other order: the marker up, then
 `systemctl stop flow-public-sfu.service flow-public-spring.service`. The
 marker can stay for as long as needed: it is a 503 with one line of text.
 
+The Spring process catches that stop, finishes the shutdown hooks, and
+leaves with status 143. The unit file in this directory lists
+`SuccessExitStatus=143`, so a planned stop is a success and
+`Restart=on-failure` does not start it again. Exit status 1 is still a
+failure. The copy installed on the public host was not reloaded and the
+service was not restarted for this line: until that host's own unit is
+reloaded, a planned stop of the installed service still reads `failed`.
+
 A restart in place (`systemctl restart` of one or both) is a few seconds
 during which the page does not answer. Meetings in progress end for their
 participants; the service settles their rooms by itself afterwards.
