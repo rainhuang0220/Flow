@@ -668,8 +668,8 @@ CASES
   set_env FLOW_SITE_ADDRESS "$SITE"
 
   PASS_ALLOW="Rc2-$(openssl rand -hex 10)"
-  USER_ALLOW="rc2allow$RANDOM"
-  USER_DENIED="rc2deny$RANDOM"
+  USER_ALLOW="ft-alw$RANDOM"
+  USER_DENIED="ft-dny$RANDOM"
   PASS_DENIED="Rc2-$(openssl rand -hex 10)"
   set_env FLOW_REGISTER_CIDRS "192.0.2.0/24,2001:db8::/32"
   try up
@@ -905,7 +905,7 @@ step_04() {
 
   sql "CREATE TABLE rc2_marker (id INT PRIMARY KEY, note VARCHAR(64)) ENGINE=InnoDB" || fail "the marker table"
   sql "INSERT INTO rc2_marker VALUES (1, 'made after the backup')" || fail "the marker row"
-  user_late="rc2late$RANDOM"
+  user_late="ft-lat$RANDOM"
   pass_late="Rc2-$(openssl rand -hex 10)"
   expect_eq 200 "$(register_code "$user_late" "$pass_late")" "an account made after the backup"
   expect_eq 8 "$(live_tables)" "tables of $DB with the marker table"

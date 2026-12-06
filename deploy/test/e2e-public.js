@@ -323,8 +323,8 @@ async function main() {
   log("site", { origin, siteIp, udpPort });
   if (noStun) log("no-stun", { servers: ["stun.l.google.com", "stun1.l.google.com"], how: "removed from every peer connection's configuration" });
   const stamp = Date.now().toString(36);
-  const hostName = ("h" + stamp).slice(0, 12);
-  const guestName = ("g" + stamp).slice(0, 12);
+  const hostName = ("ft-h" + stamp).slice(0, 19);
+  const guestName = ("ft-g" + stamp).slice(0, 19);
   const hostBrowser = await browser();
   const guestBrowser = await browser();
   const host = await hostBrowser.newPage();

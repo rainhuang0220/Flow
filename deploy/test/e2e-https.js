@@ -275,8 +275,8 @@ async function main() {
   const spki = servedLeafSpki();
   log("served-leaf-verified-against-root", { spki: spki.slice(0, 12) + "..." });
   const stamp = Date.now().toString(36);
-  const hostName = ("h" + stamp).slice(0, 12);
-  const guestName = ("g" + stamp).slice(0, 12);
+  const hostName = ("ft-h" + stamp).slice(0, 19);
+  const guestName = ("ft-g" + stamp).slice(0, 19);
   const hostBrowser = await browser(spki);
   const guestBrowser = await browser(spki);
   const host = await hostBrowser.newPage();

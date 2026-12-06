@@ -364,8 +364,8 @@ expect_eq "$DB_NAME" "$(sql "SELECT TABLE_SCHEMA FROM information_schema.TABLES 
 ok "schema is patched in $DB_NAME (SchemaPatch accepted the deployment catalog)"
 
 step "control plane: register, login, room, ICE config, admin, SFU health through Spring"
-USER_A="acc$(date +%s | cut -c6-10)a"
-USER_B="acc$(date +%s | cut -c6-10)b"
+USER_A="ft-a$(date +%s | cut -c6-10)"
+USER_B="ft-b$(date +%s | cut -c6-10)"
 # Random for every run: the account stays in the operator's database, and
 # a password nobody knows makes it inert. Its ADMIN role is removed at the end.
 PASS="Acc-$(openssl rand -hex 10)"
@@ -373,7 +373,7 @@ tls -H 'Content-Type: application/json' -d "{\"username\":\"$USER_A\",\"password
 expect_eq "200" "$(jq -r .code "$EVIDENCE/register.json")" "register $USER_A"
 login "$USER_A" "$PASS"
 expect_eq "$USER_A" "$(api "https://$SITE/api/auth/me" | jq -r '.data.username')" "/api/auth/me"
-ROOM=$(api -d '{"roomName":"acceptance","maxParticipants":4}' "https://$SITE/api/meeting/create" | jq -r '.data.roomId')
+ROOM=$(api -d '{"roomName":"ft-accept","maxParticipants":4}' "https://$SITE/api/meeting/create" | jq -r '.data.roomId')
 [[ $ROOM =~ ^[0-9]{9}$ ]] || fail "room id is not nine digits: $ROOM"
 expect_eq "1" "$(sql "SELECT COUNT(*) FROM meeting_room WHERE room_id='$ROOM'")" "room row in $DB_NAME"
 api "https://$SITE/api/meeting/ice" | tee "$EVIDENCE/ice.json"
@@ -579,7 +579,7 @@ ok "the edge works on $ALT:29443 with ports 29080 and 29443, and back; with the 
 step "registration is open; a network list closes it at the edge"
 # The operator's .env is restored at the end of this step.
 save_env
-USER_C="acc$(date +%s | cut -c6-10)c"
+USER_C="ft-c$(date +%s | cut -c6-10)"
 register_c() { curl -sS -o /dev/null -w '%{http_code}' --cacert flow-root.crt -H 'Content-Type: application/json' -d "{\"username\":\"$USER_C\",\"password\":\"$PASS\",\"displayName\":\"Acceptance C\"}" "https://$SITE/api/auth/register"; }
 set_env FLOW_REGISTER_CIDRS 203.0.113.0/24
 run_quiet ./flow up || fail "./flow up with FLOW_REGISTER_CIDRS"
@@ -609,13 +609,13 @@ save_env
 set_env FLOW_REGISTRATION closed
 set_env FLOW_REGISTER_CIDRS ""
 run_quiet ./flow up || fail "./flow up with FLOW_REGISTRATION=closed"
-USER_D="acc$(date +%s | cut -c6-10)d"
+USER_D="ft-d$(date +%s | cut -c6-10)"
 curl -sS -o "$EVIDENCE/register-closed.json" -w '%{http_code}' --cacert flow-root.crt -H 'Content-Type: application/json' -d "{\"username\":\"$USER_D\",\"password\":\"$PASS\",\"displayName\":\"D\"}" "https://$SITE/api/auth/register" > "$EVIDENCE/register-closed.code"
 expect_eq "403" "$(tr -d '[:space:]' < "$EVIDENCE/register-closed.code")" "registration while FLOW_REGISTRATION=closed"
 grep -q '注册已关闭' "$EVIDENCE/register-closed.json" || fail "closed registration is not the server's 403"
 grep -qF -- "$PASS" "$EVIDENCE/register-closed.json" && fail "the closed registration response contains the password"
 login "$USER_A" "$PASS"
-room=$(api -d '{"roomName":"closed policy","maxParticipants":4}' "https://$SITE/api/meeting/create" | jq -r '.data.roomId')
+room=$(api -d '{"roomName":"ft-closed","maxParticipants":4}' "https://$SITE/api/meeting/create" | jq -r '.data.roomId')
 [ -n "$room" ] && [ "$room" != null ] || fail "an existing account could not create a meeting while registration is closed"
 expect_eq "200" "$(api -o /dev/null -w '%{http_code}' -d "{\"roomId\":\"$room\"}" "https://$SITE/api/meeting/join")" "an existing account could not join while registration is closed"
 if [ -n "${seen:-}" ]; then

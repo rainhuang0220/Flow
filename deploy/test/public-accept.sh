@@ -131,8 +131,8 @@ ok "  the minimum password length is $MIN"
 
 # --- accounts ---
 SUFFIX=$(openssl rand -hex 4)
-USER_A="acc$SUFFIX"
-USER_B="two$SUFFIX"
+USER_A="ft-a$SUFFIX"
+USER_B="ft-b$SUFFIX"
 PASS_A="P-$(openssl rand -hex 12)"
 ROOM_PW=$(openssl rand -hex 8)
 SHORT=$(openssl rand -hex 32 | cut -c1-$((MIN - 1)))
@@ -172,7 +172,7 @@ CREDENTIALS=$(field_in "$R" '[.data.iceServers[] | select(((.username // "") + (
 expect "  the ICE answer carries no credentials (no TURN is configured)" "0" "$CREDENTIALS"
 
 # --- a private room ---
-R=$(req POST "$BASE/api/meeting/create" "$TOKEN_A" "{\"roomName\":\"public acceptance $SUFFIX\",\"password\":\"$ROOM_PW\",\"maxParticipants\":4}")
+R=$(req POST "$BASE/api/meeting/create" "$TOKEN_A" "{\"roomName\":\"ft-$SUFFIX\",\"password\":\"$ROOM_PW\",\"maxParticipants\":4}")
 expect "the host creates a private room" "200" "$(status_in "$R")"
 ROOM=$(field_in "$R" '.data.roomId')
 case "$ROOM" in ''|null) fail "no room number"; exit 1 ;; esac

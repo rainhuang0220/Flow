@@ -205,7 +205,7 @@ async function main() {
 
   const origin = `https://${site}`;
   const curl = (args) => execFileSync("curl", ["-sS", "--cacert", "flow-root.crt", ...args], { cwd: deploy, encoding: "utf8" });
-  const user = `turn${Date.now().toString().slice(-6)}`;
+  const user = `ft-t${Date.now().toString().slice(-8)}`;
   curl(["-o", "/dev/null", "-H", "Content-Type: application/json", "-d", JSON.stringify({ username: user, password: PASSWORD, displayName: "TURN check" }), `${origin}/api/auth/register`]);
   const token = JSON.parse(curl(["-H", "Content-Type: application/json", "-d", JSON.stringify({ username: user, password: PASSWORD }), `${origin}/api/auth/login`])).data.token;
   const ice = JSON.parse(curl(["-H", `Authorization: Bearer ${token}`, `${origin}/api/meeting/ice`])).data;

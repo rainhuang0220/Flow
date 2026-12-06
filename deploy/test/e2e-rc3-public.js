@@ -548,8 +548,8 @@ async function main() {
   const siteIp = await siteAddress(siteHost);
   log("site", { origin, siteIp, udpPort });
   const stamp = Date.now().toString(36);
-  const hostName = ("rh" + stamp).slice(0, 12);
-  const guestName = ("rg" + stamp).slice(0, 12);
+  const hostName = ("ft-rh" + stamp).slice(0, 19);
+  const guestName = ("ft-rg" + stamp).slice(0, 19);
   const hostBrowser = await browser();
   const guestBrowser = await browser();
   const host = await hostBrowser.newPage();

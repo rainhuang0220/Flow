@@ -106,8 +106,8 @@ say "edge auth $STAMP"
 say "project $PROJECT database $DB_NAME site https://$SITE"
 say "evidence $EVIDENCE"
 
-USER_A="ea$(date +%s | cut -c 6-10)a"
-USER_B="ea$(date +%s | cut -c 6-10)b"
+USER_A="ft-a$(date +%s | cut -c 6-10)"
+USER_B="ft-b$(date +%s | cut -c 6-10)"
 code=$(post "$EVIDENCE/register-a.json" -d "{\"username\":\"$USER_A\",\"password\":\"$PASS\",\"displayName\":\"A\"}" "https://$SITE/api/auth/register")
 [ "$code" = 200 ] || fail "first register returned $code"
 code=$(post "$EVIDENCE/register-b.json" -d "{\"username\":\"$USER_B\",\"password\":\"$PASS\",\"displayName\":\"B\"}" "https://$SITE/api/auth/register")
@@ -139,14 +139,14 @@ ok "login: 8 bad passwords are 401, the 9th is 429, a spoofed forwarding header 
 # Eight successes per source, then 429. Two accounts already count.
 n=2
 while [ "$n" -lt 8 ]; do
-  code=$(post "$EVIDENCE/register-fill.json" -d "{\"username\":\"ea${n}x$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"N\"}" "https://$SITE/api/auth/register")
+  code=$(post "$EVIDENCE/register-fill.json" -d "{\"username\":\"ft-${n}x$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"N\"}" "https://$SITE/api/auth/register")
   [ "$code" = 200 ] || fail "register $((n + 1)) returned $code, want 200"
   n=$((n + 1))
 done
-code=$(post "$EVIDENCE/register-limited.json" -d "{\"username\":\"ealimit$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"L\"}" "https://$SITE/api/auth/register")
+code=$(post "$EVIDENCE/register-limited.json" -d "{\"username\":\"ft-lim$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"L\"}" "https://$SITE/api/auth/register")
 [ "$code" = 429 ] || fail "register past 8 per source returned $code, want 429"
 grep -q '尝试过多，请稍后再试' "$EVIDENCE/register-limited.json" || fail "register 429 body is not the product message"
-code=$(post "$EVIDENCE/register-spoof.json" -H 'X-Forwarded-For: 203.0.113.50' -d "{\"username\":\"easpoof$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"S\"}" "https://$SITE/api/auth/register")
+code=$(post "$EVIDENCE/register-spoof.json" -H 'X-Forwarded-For: 203.0.113.50' -d "{\"username\":\"ft-spf$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"S\"}" "https://$SITE/api/auth/register")
 [ "$code" = 429 ] || fail "a spoofed X-Forwarded-For opened a new register bucket (got $code)"
 ok "register: the 9th from one source is 429, and X-Forwarded-For: 203.0.113.50 does not open another bucket"
 
@@ -163,10 +163,10 @@ ok "Caddy's own client address is $seen, not the spoofed 203.0.113.50"
 saved=$(env_value FLOW_REGISTRATION)
 set_env FLOW_REGISTRATION closed
 ./flow up > "$EVIDENCE/registration-closed-up.txt" 2>&1 || { tail -30 "$EVIDENCE/registration-closed-up.txt" | tee -a "$LOG"; fail "./flow up with registration closed"; }
-code=$(post "$EVIDENCE/register-closed.json" -d "{\"username\":\"eaclosed$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"C\"}" "https://$SITE/api/auth/register")
+code=$(post "$EVIDENCE/register-closed.json" -d "{\"username\":\"ft-cls$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"C\"}" "https://$SITE/api/auth/register")
 [ "$code" = 403 ] || fail "closed registration returned $code, want 403"
 grep -q '注册已关闭' "$EVIDENCE/register-closed.json" || fail "closed registration is not the server's 403"
-code=$(post "$EVIDENCE/register-closed-2.json" -H 'X-Forwarded-For: 203.0.113.50' -d "{\"username\":\"eaclosedb$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"C\"}" "https://$SITE/api/auth/register")
+code=$(post "$EVIDENCE/register-closed-2.json" -H 'X-Forwarded-For: 203.0.113.50' -d "{\"username\":\"ft-clb$(date +%s | cut -c 8-10)\",\"password\":\"$PASS\",\"displayName\":\"C\"}" "https://$SITE/api/auth/register")
 [ "$code" = 403 ] || fail "closed registration with a spoofed header returned $code, want 403"
 grep -q '注册已关闭' "$EVIDENCE/register-closed-2.json" || fail "the spoofed closed registration is not the server's 403"
 ok "closed registration is 403 注册已关闭, including with a spoofed forwarding header"

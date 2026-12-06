@@ -44,7 +44,7 @@ const origin = site;
 // password nobody knows makes it inert.
 const userPassword = "Adm-" + crypto.randomBytes(9).toString("hex");
 const stamp = Date.now().toString(36);
-const userName = ("ra" + stamp).slice(0, 12);
+const userName = ("ft-ra" + stamp).slice(0, 19);
 const report = { site: origin, checks: [], pageErrors: [], consoleErrors: [], ok: false };
 let failed = 0;
 

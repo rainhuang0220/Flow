@@ -520,7 +520,13 @@ The client connection codes are listed in `docs/product/acceptance-matrix.md`.
 | `.github/workflows/ci.yml`, `release.yml` | tests, an image build on amd64, release images for amd64 and arm64 |
 
 The test scripts register accounts in the deployment's database and leave
-them there, with passwords nobody knows.
+them there, with passwords nobody knows. New accounts use a username that
+matches `^ft-[0-9a-z]{4,16}$`. `deploy/test/cleanup-marked.sh` deletes only
+those accounts and the rooms they host. It is a dry-run until `--apply`
+and `FLOW_CLEANUP_APPLY=yes`, and it refuses `flow_public`, `flow_capstone`
+and `txhy_meeting` before it connects. It was not run against the public
+database. Accounts already there from 2026-12-06 and 2026-12-07 do not
+carry this marker, so the script does not select them.
 
 ## What is verified here, and what is not
 
