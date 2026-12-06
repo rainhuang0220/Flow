@@ -22,7 +22,7 @@ const EVIDENCE = path.join(X, "evidence");
 const env = readEnvLocal();
 const DB_PORT = env.DB_PORT || "3306";
 const DB_USER = env.DB_USERNAME || "root";
-const INTERNAL = env.SFU_INTERNAL_TOKEN || env.FLOW_INTERNAL_TOKEN || "";
+const INTERNAL = process.env.SFU_INTERNAL_TOKEN || env.SFU_INTERNAL_TOKEN || env.FLOW_INTERNAL_TOKEN || "";
 function sql(q) {
   return execFileSync("mysql", ["--protocol=TCP", "-h127.0.0.1", "-P" + DB_PORT, "-u" + DB_USER, "-N", "-e", q, "flow_cross_platform"],
     { encoding: "utf8", env: { ...process.env, MYSQL_PWD: env.DB_PASSWORD } }).trim();
