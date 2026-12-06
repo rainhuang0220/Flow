@@ -38,8 +38,8 @@ and the site answers 503 on every path from its maintenance marker.
 | Host | one cloud VM of the owner (Tencent Cloud), Ubuntu 22.04.5, with a panel that manages nginx and MySQL for other sites: nginx 1.28.1, MySQL 5.7.43, OpenJDK 17.0.18 |
 | Release | `/opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4`, linked as `/opt/flow-public/current`: five files whose SHA-256 equal those of a build on this computer |
 | Site | `https://flow.plainlist.space`: Spring on `127.0.0.1:18280`, SFU on `127.0.0.1:17300`, media on UDP 54100, the host's MySQL on 3306 |
-| Run from | this computer, over SSH as `ubuntu` with sudo: read-only, except the temporary sandboxes the section names, each removed after it |
-| Evidence | `docs/deployment-evidence/2026-12-06-public/`: twelve files |
+| Run from | this computer, over SSH as `ubuntu` with sudo: read-only, except the temporary sandboxes the section names, each removed after it, and the two changes of 13:26 to 13:28 that the owner approved |
+| Evidence | `docs/deployment-evidence/2026-12-06-public/`: thirteen files |
 
 No password, key, token or ticket is in the evidence, and no address of a
 client is.
@@ -52,7 +52,7 @@ client is.
 | The environment files | 21 keys in `app.env` and 10 in `sfu.env`, each read by the code; the two secrets the services share are equal, and the database password in `app.env` is the one in `db-password`; no CRLF, quotes, duplicates or placeholders; `/etc/flow-public` is 700 root and its files 600 root. No value was printed | `host-preflight.txt` |
 | The units and the account | `systemd-analyze verify` exit 0; both units `disabled` and `inactive`; `MemoryMax` 400M for Spring and 192M for the SFU; the account `flow-public` (uid 998) has no shell, and it reads the release and runs Java 17.0.18 | `host-preflight.txt` |
 | Memory and disk | `MemTotal` 2010712 kB, `MemAvailable` 757592 kB at 04:38 CST; swap 1 GiB with 939 MiB free; no memory pressure; 25 GiB free of 50 on `/` | `host-preflight.txt` |
-| The web server | `nginx -t` passes; the master is pid 1105 since 2026-08-09. The live vhost file differs from the template by four lines (below) | `artifacts.txt`, `host-preflight.txt` |
+| The web server | `nginx -t` passes; the master is pid 1105 since 2026-08-09. At 04:38 the live vhost file differed from the template by four lines; it is the template since 13:26:55 (below) | `artifacts.txt`, `host-preflight.txt`, `maintenance-fix-and-logrotate.txt` |
 | The certificate | Let's Encrypt for the domain, verified against the system roots from outside, TLS 1.3, valid to 2027-03-05 17:50:16 UTC. One simulated renewal of this certificate (04:04 to 04:08 CST) succeeded; the deploy hook was skipped, as certbot 1.21.0 does in a dry run. The hook on the host is byte-identical to the template and was not run | `edge-outside.txt`, `host-preflight.txt`, `artifacts.txt` |
 | The firewall | Nothing for the media port: iptables INPUT policy ACCEPT; chains that reject listed sources on port 22 and drop tcp 7777 and tcp 8787; the panel's port chain is empty; ufw and firewalld inactive | `blocked.txt`, `host-preflight.txt` |
 | The other sites | Asked from this computer at 04:29:58 CST: the baseline for after the start | `other-sites-before.txt` |
@@ -72,10 +72,11 @@ TCP connect from outside; 18280 and 17300 do not (`edge-outside.txt`,
 Chrome 158 shows an error page (`ERR_INVALID_RESPONSE`) instead of the line of
 text. With `default_type text/plain;` in the server block, an nginx 1.27
 container with the same `if` and the same header answers `text/plain`, and
-that Chrome shows the text (`maintenance-content-type.txt`). The template holds
-the line. The host's file does not, because the line needs a reload of an nginx
-that serves eight other sites; that is left for the owner's word: one
-`sudo nginx -t && sudo nginx -s reload` after the file is replaced.
+that Chrome shows the text (`maintenance-content-type.txt`). The template held
+the line; the host's file did not, because the line needs a reload of an nginx
+that serves eight other sites. With the owner's word it was done the same day
+at 13:26:55 CST: the file replaced, `nginx -t`, one reload
+(`maintenance-fix-and-logrotate.txt`).
 
 ### What blocks the start
 
@@ -104,7 +105,8 @@ tried.
 settle at in memory is not measured, the schema was not imported, the marker
 is still there, and the two services' logs do not exist. The acceptance script
 against the site stops with exit 3 at its first request, as it is written to
-do.
+do. The owner said the same day that neither blocker was solved yet; the
+start waits for their word, and no probe was repeated for it.
 
 ### The grants of the application account
 
@@ -178,9 +180,34 @@ a random `JWT_SECRET` `ControlPlaneTest` passed 39 of 39.
    group or others or owned by another user, and skips logs in a directory that
    is world-writable, or group-writable with a group other than root. The real
    directory, 755 root, needs no `su` line. The template was run twice in a
-   sandbox with a stand-in for the nginx master; it is not installed on the
-   host.
+   sandbox with a stand-in for the nginx master; it went onto the host later
+   that day, with the owner's word.
 5. **`database.sql` had no REFERENCES.** The part above.
+
+### Two changes on the host, with the owner's word
+
+The owner approved both on 2026-12-06. Each has a picture before and after
+(`maintenance-fix-and-logrotate.txt`).
+
+- **The maintenance answer.** The vhost file is the template since 13:26:55
+  CST. A script stopped unless the live file was the one checked at 04:38 and
+  the difference was the four lines (hunk `30a31,34`, nothing removed). Then
+  one copy of the old file to
+  `/opt/flow-public/backups/flow.plainlist.space.conf.20261206-1326`, the
+  replace, `nginx -t`, and one `nginx -s reload`. The master stays pid 1105;
+  two workers and a cache manager started at 13:26:55 and the old ones are
+  gone; the nginx error log has one line, the reload's own. From this computer
+  and from the host, every other site answers as before the reload. The site
+  now answers 503 as `text/plain`, and headless Chrome 158 shows the text on
+  `/` and on a deep path. A rollback is the backup put back with
+  `install -m 644 -o root -g root`, `nginx -t`, and a reload.
+- **logrotate.** `logrotate-flow-public` is `/etc/logrotate.d/flow-public`
+  since 13:27:39 CST: 644 root:root, the hash of the template. In debug mode,
+  alone and through the whole configuration that the daily job reads, both logs
+  are considered and no line is an error; nothing rotated, no script ran, the
+  state file is unchanged. The first real rotation is the daily run of
+  2026-12-07 00:00 CST, which sends nginx its reopen signal then, as every
+  daily run after it.
 
 ### Observed on the host, not changed
 
@@ -188,14 +215,18 @@ a random `JWT_SECRET` `ControlPlaneTest` passed 39 of 39.
   its renewal fails with 404 on `/.well-known/acme-challenge/` of port 80; the
   latest attempt is today's. Flow's files there were laid out two weeks after
   the failure began.
-- `foreshadow.plainlist.space` answers 502 and `fire.plainlist.space` 503;
-  `get.plainlist.space` and `wepaper.175.24.134.228.sslip.io` present
-  certificates that do not verify.
+- `foreshadow.plainlist.space` answers 502 and `fire.plainlist.space` 503.
+  The owner says both are as meant: Foreshadow is paused, and Fire's cloud
+  inference environment is removed. `get.plainlist.space` and
+  `wepaper.175.24.134.228.sslip.io` present certificates that do not verify.
+- PlainList: the owner removed its old test API and keeps the production
+  service. Not touched.
 - MySQL 3306 answers from the Internet. That is why the application account is
   `'flow_public'@'localhost'` and nothing wider.
 - The brief said 302 MiB of memory and 2.9 GiB of disk were available; the
-  host showed 745 MiB and 25 GiB. Nothing was cleaned, stopped or changed for
-  it.
+  host showed 745 MiB and 25 GiB at 04:38, and the owner said the same day
+  that the clean-up of the host is finished. Nothing was cleaned, stopped or
+  changed here for it.
 
 ### Not run
 
@@ -208,8 +239,8 @@ a random `JWT_SECRET` `ControlPlaneTest` passed 39 of 39.
   TURN: not tried; no relay is configured, and nothing here says a call across
   networks works.
 - `database.sql` and the eight privileges on MySQL 5.7.43.
-- The deploy hook in a real renewal; logrotate in daily operation.
-- The vhost file with the four lines on the host's nginx.
+- The deploy hook in a real renewal; a real rotation of the logs (the first is
+  the daily run of 2026-12-07).
 
 ### Commits of RC2.1
 
@@ -218,11 +249,13 @@ a random `JWT_SECRET` `ControlPlaneTest` passed 39 of 39.
 | 1 | `ba56340` `deploy(native): the layout of a public host under systemd` | `deploy/native/` (ten files), `deploy/README.md` |
 | 2 | `3efd0bc` `test(deploy): the acceptance of a public site from outside` | `deploy/test/public-accept.sh` |
 | 3 | `c4bba45` `test(deploy): a WebRTC call through a public site, two browsers` | `deploy/test/e2e-public.js` |
-| 4 | `docs(rc21): the public host as it stands, and what blocks its start` | `docs/deployment.md`, `docs/deployment-evidence/2026-12-06-public/` (twelve files); this record cannot hold the hash of the commit it is in |
+| 4 | `c7f4094` `docs(rc21): the public host as it stands, and what blocks its start` | `docs/deployment.md`, `docs/deployment-evidence/2026-12-06-public/` (twelve files) |
+| 5 | `docs(rc21): the maintenance answer fixed and logrotate installed` | `docs/deployment.md`, `deploy/native/README.md`, `docs/deployment-evidence/2026-12-06-public/maintenance-fix-and-logrotate.txt`; this record cannot hold the hash of the commit it is in |
 
-Four commits on `bb529b8`, which is where `feat/capstone-control-plane`
-stood on the remote when this was written: they go there as a fast-forward
-push. `main` is not touched and no release is made.
+The first four went to `feat/capstone-control-plane` as a fast-forward push at
+about 05:08 CST on 2026-12-06 (`bb529b8..c7f4094`); the fifth is the
+checkpoint after the two changes above, on the same branch. `main` is not
+touched and no release is made.
 
 ## RC2: a backup that is checked before it is restored
 

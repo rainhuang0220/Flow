@@ -1,0 +1,121 @@
+# The maintenance answer fixed and logrotate installed on the host, 2026-12-06 13:24 to 13:28 CST
+# With the owner's approval given on 2026-12-06: one backup of the vhost file, nginx -t, one
+# graceful reload; and the logrotate file under /etc/logrotate.d. Read-only before and after.
+# No password, key, token or ticket is here, and no address of a client is.
+
+## before, on the host (13:24:32)
+vhost: 644 root:root 2641 bytes, modified 2026-12-06 02:51:39
+vhost sha256: dd264ac65ec00817352926c55d9afce449eb14ba7f5052304aa1d32874a7480c
+include of nginx.conf: /www/server/panel/vhost/nginx/*.conf; flow has one file in that directory
+nginx -t: the configuration file /www/server/nginx/conf/nginx.conf syntax is ok; test is successful
+master: 1105, started Sun Aug 9 17:38:00 2026
+ 2742516 worker, 2742517 worker, 2742518 cache manager: all started Sun Dec 6 02:51:40 2026
+flow site, from the host: HTTP/1.1 503 Service Temporarily Unavailable; Content-Type: application/octet-stream; Content-Length: 35
+logrotate 3.19.0; logrotate.conf includes /etc/logrotate.d (the directory is 755 root:root); no flow-public file there
+/var/log/flow-public: 755 root:root; access.log 76136 bytes (owner www), error.log 0 bytes (owner www)
+logrotate.timer active; next run Mon 2026-12-07 00:00:00 CST; the daily job runs /usr/sbin/logrotate /etc/logrotate.conf
+state file /var/lib/logrotate/status: last written Dec 6 00:00, no line of flow in it
+
+## the other sites, from this computer, before (13:24:48) and after the reload (13:27:05)
+# curl -o /dev/null -w '%{http_code} %{time_total}s tls=%{ssl_verify_result}', no proxy. The status and
+# the verify result are the same nine lines both times; only the seconds differ.
+https://fire.plainlist.space/ -> 503 (0.509s, 0.263s) tls=0
+https://foreshadow.plainlist.space/ -> 502 (1.765s, 0.235s) tls=0
+https://get.plainlist.space/ -> 000 (0.248s, 0.170s) tls=1
+https://kiln.plainlist.space/ -> 200 (0.521s, 0.254s) tls=0
+https://plainlist.space/ -> 000 (1.175s, 0.201s) tls=10
+https://wepaper.plainlist.space/ -> 200 (0.510s, 0.230s) tls=0
+https://wepaper.175.24.134.228.sslip.io/ -> 000 (0.399s, 0.156s) tls=1
+https://wheretoken.plainlist.space/ -> 200 (0.520s, 0.247s) tls=0
+https://flow.plainlist.space/ -> 503 (0.326s, 0.228s) tls=0
+
+## the replacement (13:26:55): the script stops before any change unless the files are the ones expected
+uploaded file: 9d15821b270feab6 (want 9d15821b270feab6); live before: dd264ac65ec00817 (want dd264ac65ec00817)
+difference of the live file against the new one: hunk [30a31,34 ] lines removed 0, added 4
+backup: /opt/flow-public/backups/flow.plainlist.space.conf.20261206-1326 (644 root:root, 2641 bytes)
+live after: 9d15821b270feab6 (644 root:root, 2851 bytes)
+nginx -t: nginx: the configuration file /www/server/nginx/conf/nginx.conf syntax is ok;nginx: configuration file /www/server/nginx/conf/nginx.conf test is successful;
+reload at 13:26:55
+nginx -s reload: exit 0 (no output)
+master: 1105
+ 2900194 Sun Dec 6 13:26:55 2026 nginx: worker process
+ 2900195 Sun Dec 6 13:26:55 2026 nginx: worker process
+ 2900196 Sun Dec 6 13:26:55 2026 nginx: cache manager process
+flow site, from the host: HTTP/1.1 503 Service Temporarily Unavailable; Content-Type: text/plain;
+
+## the site from this computer after the reload (13:27:08 CST): the headers and the body
+HTTP/1.1 503 Service Temporarily Unavailable
+Server: nginx
+Content-Type: text/plain
+Content-Length: 35
+Connection: keep-alive
+Strict-Transport-Security: max-age=31536000
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: same-origin
+Permissions-Policy: camera=(), microphone=(self), display-capture=(self)
+
+Flow deployment is being prepared.
+http://flow.plainlist.space/ -> 301 https://flow.plainlist.space/
+a deep path -> the same text; a WebSocket handshake to /sfu/ws -> 503 (the marker is still there)
+
+## Headless Google Chrome 158.0.8127.108 on this computer, --no-proxy-server, against the live site
+https://flow.plainlist.space/ -> status 503 type text/plain body "Flow deployment is being prepared.\n"
+https://flow.plainlist.space/history -> status 503 type text/plain body "Flow deployment is being prepared.\n"
+(before the change, against this site, the first line was: failed: net::ERR_INVALID_RESPONSE, see maintenance-content-type.txt)
+
+## logrotate-flow-public installed (13:27:39)
+uploaded file: the template (sha256 4e7cc76aec80c0e3)
+installed: 4e7cc76aec80c0e3 (644 root:root, 300 bytes) at /etc/logrotate.d/flow-public
+--- debug run of the file alone: nothing rotates, no script runs
+reading config file /etc/logrotate.d/flow-public
+reading state from file: /var/lib/logrotate/status
+rotating pattern: /var/log/flow-public/*.log  after 1 days (14 rotations)
+empty log files are not rotated, old logs are removed
+considering log /var/log/flow-public/access.log
+  Now: 2026-12-06 13:27
+  Last rotated at 2026-12-06 13:00
+  log does not need rotating (log has already been rotated)
+considering log /var/log/flow-public/error.log
+  Now: 2026-12-06 13:27
+  Last rotated at 2026-12-06 13:00
+  log does not need rotating (log has already been rotated)
+not running postrotate script, since no logs were rotated
+--- the whole configuration, as the daily job reads it (debug mode: nothing rotates anywhere)
+reading config file flow-public
+rotating pattern: /var/log/flow-public/*.log  after 1 days (14 rotations)
+considering log /var/log/flow-public/access.log
+considering log /var/log/flow-public/error.log
+error lines in that output: 0; of them about flow: 0
+state file unchanged: 2026-12-06 00:00:03, flow lines in it: 0
+the two uploaded files were removed from /tmp
+
+## after, on the host (13:28:01)
+vhost: 644 root:root, 2851 bytes, sha256 9d15821b270feab6 (the template)
+backup: -rw-r--r-- root:root 2641 /opt/flow-public/backups/flow.plainlist.space.conf.20261206-1326
+nginx -t: syntax is ok; test is successful
+master: 1105, started Sun Aug 9 17:38:00 2026; two workers and the cache manager from 13:26:55; old workers still listed: 0
+nginx error log, lines written today from 13:26:00: 1
+2026/12/06 13:26:55 [notice] 2900189#0: signal process started
+flow error log: 0 bytes
+logrotate file: 644 root:root, 300 bytes, sha256 4e7cc76aec80c0e3
+next daily run: Mon 2026-12-07 00:00:00 CST
+--- every site of this nginx, asked from the host: the same statuses as from this computer
+flow.plainlist.space -> 503 tls=0
+fire.plainlist.space -> 503 tls=0
+foreshadow.plainlist.space -> 502 tls=0
+get.plainlist.space -> 000 tls=1
+kiln.plainlist.space -> 200 tls=0
+plainlist.space -> 000 tls=10
+wepaper.plainlist.space -> 200 tls=0
+wepaper.175.24.134.228.sslip.io -> 000 tls=1
+wheretoken.plainlist.space -> 200 tls=0
+
+## What the owner said the same day about the other sites (not checked here, recorded as told)
+Foreshadow is paused on purpose, so its 502 is expected; Fire's cloud inference environment is removed, so its 503 is
+expected; PlainList's old test API is cleaned and its production service stays, not to be touched; the resource
+clean-up of the host is finished.
+
+## Not run
+A real rotation: the first is at the daily run of 2026-12-07 00:00 CST, which sends nginx its reopen signal then.
+Rolling back the vhost file was not needed; it is one install of the backup, nginx -t, and a reload.

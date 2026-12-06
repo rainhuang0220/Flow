@@ -17,7 +17,7 @@ This page is the record of that host: what is where, how to do it again, and
 what was run and what was not. `docs/deployment.md` has the commands and the
 evidence.
 
-**Where it stands on 2026-12-06 (05:06 CST).** Everything is in place except
+**Where it stands on 2026-12-06 (13:28 CST).** Everything is in place except
 two things outside this page: the database and its account, which are not made
 yet, and UDP on port 54100, which did not arrive at the host from the network
 the probes were sent from while TCP on the same port did. So the two services
@@ -34,7 +34,7 @@ for whom.
 | `nginx/flow.plainlist.space.conf` | `/www/server/panel/vhost/nginx/flow.plainlist.space.conf` |
 | `nginx/flow-acme.conf` | the bootstrap server for the certificate, removed afterwards |
 | `flow-public-reload-nginx.sh` | `/etc/letsencrypt/renewal-hooks/deploy/flow-public-reload-nginx.sh` |
-| `logrotate-flow-public` | `/etc/logrotate.d/flow-public`, once installed (it is not yet) |
+| `logrotate-flow-public` | `/etc/logrotate.d/flow-public`, installed 2026-12-06 13:27 CST |
 | `../test/public-accept.sh` | the site from outside: certificate, REST, WebSocket, policy |
 | `../test/e2e-public.js` | two Chrome windows in a call through the public domain |
 
@@ -207,7 +207,10 @@ certificate under `/etc/letsencrypt/live/flow.plainlist.space/`, put
 `flow-public-reload-nginx.sh` in `/etc/letsencrypt/renewal-hooks/deploy/`, and
 reload nginx again. `nginx -t` before every reload: this nginx serves the
 other sites, and a file that does not parse takes all of them down at the next
-restart.
+restart. Keep the file that is replaced: `/opt/flow-public/backups/` holds the
+vhost file that was on the host before 13:26 CST on 2026-12-06, and putting
+such a file back is `install -m 644 -o root -g root`, `nginx -t`, and a
+reload.
 
 Renewal is certbot's own timer. To prove the path once, for this certificate
 alone: `certbot renew --cert-name flow.plainlist.space --dry-run`. A dry run
@@ -399,13 +402,15 @@ Spring. Login and joining stay open; the API answers 403 to
 `POST /api/auth/register`.
 
 **Logs.** `logrotate-flow-public` keeps two weeks of the access and error
-logs, compressed, and tells nginx to reopen them. It is not installed on the
-host. To install it, copy it to `/etc/logrotate.d/flow-public` owned by root
-with mode 644: logrotate (3.19.0 on this host) ignores a file that is
-writable by group or others, or owned by another user. `/var/log/flow-public`
-is root's and 755, which is why no `su` line is needed; a directory writable
-by others, or by a group other than root, is refused as well. `sudo logrotate
--d /etc/logrotate.d/flow-public` shows what it would do without rotating.
+logs, compressed, and tells nginx to reopen them. It is on the host as
+`/etc/logrotate.d/flow-public` since 2026-12-06 13:27 CST, and its first
+rotation is the daily run after that day; a real one has not been seen yet.
+For another host, copy it there owned by root with mode 644: logrotate (3.19.0
+on this host) ignores a file that is writable by group or others, or owned by
+another user. `/var/log/flow-public` is root's and 755, which is why no `su`
+line is needed; a directory writable by others, or by a group other than root,
+is refused as well. `sudo logrotate -d /etc/logrotate.d/flow-public` shows what
+it would do without rotating.
 
 ## Upgrade, and roll back
 
@@ -460,11 +465,13 @@ Verified on the host on 2026-12-06, with the commands and the evidence in
   roots; TLS 1.3. Renewal simulated once for this certificate only: it
   succeeded. The deploy hook was not run.
 - The maintenance answer: 503 on every path while the marker exists, from
-  outside, a WebSocket handshake included. (Chrome shows it as an error page
-  on this host: see the last section.)
-- `logrotate-flow-public`, on the host with every path pointing at a
-  temporary directory: two rotations, and the reopen signal reached a process
-  put in nginx's place.
+  outside, a WebSocket handshake included; since 13:26 CST as `text/plain`,
+  which headless Chrome 158 shows as the text. The reload of that change left
+  every other site answering as before.
+- `logrotate-flow-public`: two rotations in a sandbox on the host, with every
+  path pointing at a temporary directory and a process in nginx's place; then
+  installed as `/etc/logrotate.d/flow-public` (13:27 CST), where a debug run
+  of the whole configuration considers both logs and names no error.
 
 Not verified here, each with what it waits for:
 
@@ -488,21 +495,28 @@ Not verified here, each with what it waits for:
   and nothing above says otherwise.
 - The dump with the application account, a second release on this host (the
   upgrade and the rollback above are the compose procedure with systemd in
-  place of `./flow upgrade`), `logrotate-flow-public` in daily operation,
-  and the deploy hook in a real renewal.
+  place of `./flow upgrade`), and the deploy hook in a real renewal.
+- A real rotation of the logs. `logrotate-flow-public` is installed; its first
+  run is the daily one of 2026-12-07 00:00 CST, which sends nginx its reopen
+  signal.
 
-## Differences from the files on the host on 2026-12-06
+## The files here and the files on the host, on 2026-12-06 (13:28 CST)
 
-- `nginx/flow.plainlist.space.conf` here has four lines more than the host's:
-  a comment and `default_type text/plain;` in the 443 server. On the host the
+- `nginx/flow.plainlist.space.conf` is the host's file since 13:26:55 CST.
+  Until then the host's file had four lines less: a comment and
+  `default_type text/plain;` in the 443 server. Without the line the
   maintenance answer has the type `application/octet-stream`, and with
   `nosniff` a browser refuses it: Chrome 158 shows `ERR_INVALID_RESPONSE`
   instead of the line of text. With the line, an nginx 1.27 container with the
-  same `if` and header answers `text/plain`, and that Chrome shows the text
+  same `if` and header answers `text/plain`
   (`docs/deployment-evidence/2026-12-06-public/maintenance-content-type.txt`).
-  The host's nginx with the line was not tried: it would reload an nginx that
-  serves other sites, so it is not done by an unattended run. One `sudo nginx
-  -t && sudo nginx -s reload` after the file is replaced does it, between two
-  requests to the other sites.
-- `logrotate-flow-public` is not on the host.
-- The other files are byte for byte the host's.
+  With the owner's word the file was replaced and nginx reloaded once: that
+  Chrome shows the text on the live site, and the other sites answer as before
+  (`docs/deployment-evidence/2026-12-06-public/maintenance-fix-and-logrotate.txt`).
+  The file that was there is kept in `/opt/flow-public/backups/`.
+- `logrotate-flow-public` is `/etc/logrotate.d/flow-public` on the host since
+  13:27:39 CST.
+- `database.sql` has not been run: there is no database yet.
+- The two units, the hook and the ACME server block are byte for byte the
+  host's. The two env examples carry the keys of the host's files, with
+  placeholders where the host has values.
