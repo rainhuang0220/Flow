@@ -431,12 +431,13 @@ class FloorControlTest {
     }
 
     @Test
-    void createJoinAndSwitchDoNotShareOneCap() throws Exception {
+    void openCreateAndJoinStayInsideTheVerifiedCap() throws Exception {
         Session host = session("ada");
         for (String body : new String[]{
                 "{\"roomName\":\"too-big\",\"maxParticipants\":51}",
                 "{\"roomName\":\"too-small\",\"maxParticipants\":1}",
-                "{\"roomName\":\"bad-mode\",\"maxParticipants\":8,\"mode\":\"lecture\"}"}) {
+                "{\"roomName\":\"bad-mode\",\"maxParticipants\":8,\"mode\":\"lecture\"}",
+                "{\"roomName\":\"hosted-over-config\",\"maxParticipants\":51,\"mode\":\"hosted\"}"}) {
             mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest())
@@ -445,13 +446,30 @@ class FloorControlTest {
 
         mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"roomName\":\"still-fifty\",\"maxParticipants\":50,\"mode\":\"open\"}"))
+                        .content("{\"roomName\":\"open-over-verified\",\"maxParticipants\":50,\"mode\":\"open\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("自由讨论已验证的人数上限是 20"));
+        mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomName\":\"open-twenty\",\"maxParticipants\":20,\"mode\":\"open\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.maxParticipants").value(50))
+                .andExpect(jsonPath("$.data.maxParticipants").value(20))
+                .andExpect(jsonPath("$.data.mode").value("open"));
+        mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomName\":\"open-default\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxParticipants").value(20))
                 .andExpect(jsonPath("$.data.mode").value("open"));
         mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"roomName\":\"hosted-fifty\",\"maxParticipants\":50,\"mode\":\"hosted\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxParticipants").value(50))
+                .andExpect(jsonPath("$.data.mode").value("hosted"));
+        mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomName\":\"hosted-default\",\"mode\":\"hosted\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.maxParticipants").value(50))
                 .andExpect(jsonPath("$.data.mode").value("hosted"));
@@ -483,6 +501,26 @@ class FloorControlTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mode").value("open"))
                 .andExpect(jsonPath("$.data.modeGen").value(1));
+        join(host, room);
+        Session extra = session("extra");
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(extra))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + room + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("自由讨论已验证的人数上限是 20"));
+        assertEquals("open", jdbc.queryForObject(
+                "SELECT meeting_mode FROM meeting_room WHERE room_id = ?", String.class, room));
+        assertEquals(25, jdbc.queryForObject(
+                "SELECT max_participants FROM meeting_room WHERE room_id = ?", Integer.class, room).intValue());
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"hosted\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("hosted"));
+        join(extra, room);
+        assertEquals(21, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM meeting_participant p JOIN meeting_room r ON r.id = p.room_id "
+                        + "WHERE r.room_id = ? AND p.leave_time IS NULL",
+                Integer.class, room));
     }
 
     @Test

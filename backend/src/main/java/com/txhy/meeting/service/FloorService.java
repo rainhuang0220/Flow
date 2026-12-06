@@ -23,12 +23,6 @@ import java.util.List;
  */
 @Service
 public class FloorService {
-    /**
-     * Full-mesh loadtest passed at 20 publishers. Hosted rooms of 200 and 300
-     * listeners do not raise this: open still forwards every publisher.
-     */
-    static final int OPEN_VERIFIED_PARTICIPANTS = 20;
-
     private final MeetingRoomMapper rooms;
     private final ParticipantMapper participants;
     private final MediaGrants grants;
@@ -85,8 +79,8 @@ public class FloorService {
             Long nextFloor = room.getFloorPid();
             Long nextScreen = room.getScreenPid();
             if ("open".equals(mode)) {
-                if (participants.countActiveFresh(room.getId()) > OPEN_VERIFIED_PARTICIPANTS) {
-                    throw new ApiException(409, "自由讨论已验证的人数上限是 20，当前房间不能切回");
+                if (participants.countActiveFresh(room.getId()) > RoomCapacity.OPEN_VERIFIED) {
+                    throw new ApiException(409, RoomCapacity.OPEN_VERIFIED_MESSAGE + "，当前房间不能切回");
                 }
             } else {
                 nextFloor = chooseHolder(room, floorPid, true);

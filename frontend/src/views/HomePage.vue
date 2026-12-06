@@ -191,7 +191,8 @@ const waveRef = ref(null)
 
 const joinForm = ref({ roomId: '' })
 
-// 创建只问两件事：会议模式（自由讨论/主持会议）与要不要密码。房名/人数取默认（设计文档 §5.1）
+// 创建只问两件事：会议模式（自由讨论/主持会议）与要不要密码。房名自动生成。
+// 自由讨论的人数是已验证的 20。主持会议用配置上限 50，不是本机 200 人测量。
 const createForm = ref({ password: '', mode: 'open' })
 
 let waveRaf = null
@@ -337,11 +338,12 @@ function logout() {
 async function createMeetingBackend() {
   creating.value = true
   try {
+    const mode = createForm.value.mode // open=自由讨论 / hosted=主持会议
     const room = await meetingStore.createRoom(
       `${authStore.displayName || authStore.username} 的会议`,
       createForm.value.password.trim() || null, // 留空 = 公开会议
-      50,
-      createForm.value.mode // open=自由讨论 / hosted=主持会议
+      mode === 'hosted' ? 50 : 20,
+      mode
     )
     toast.success(`会议已创建：${formatRoomId(room.roomId)}`)
     showCreateDialog.value = false

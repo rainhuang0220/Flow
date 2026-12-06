@@ -16,6 +16,7 @@ public class CreateRoomRequest {
     @Size(max = 72)
     private String password;
 
+    /** Config ceiling, 2–50. Open rooms are refused above the verified cap of 20. */
     @Min(2)
     @Max(50)
     private Integer maxParticipants;

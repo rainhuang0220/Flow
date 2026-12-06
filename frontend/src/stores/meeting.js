@@ -13,7 +13,7 @@ export const useMeetingStore = defineStore('meeting', () => {
   const transcriptions = ref([])
   const isRecording = ref(false)
 
-  async function createRoom(roomName, password, maxParticipants = 50, mode = 'open') {
+  async function createRoom(roomName, password, maxParticipants = 20, mode = 'open') {
     const response = await api.post('/meeting/create', {
       roomName,
       password,

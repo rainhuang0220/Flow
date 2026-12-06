@@ -196,7 +196,7 @@ Go 和 Java 共用这一条测试向量（密钥只出现在测试代码里）�
 | POST | `/api/auth/register` | 公开 |
 | POST | `/api/auth/login` | 公开。返回 token、userId、username、displayName、role |
 | GET | `/api/auth/me` | 无密码字段 |
-| POST | `/api/meeting/create` | `roomName`、可选 `password`、`maxParticipants` 2–50 |
+| POST | `/api/meeting/create` | `roomName`、可选 `password`、`maxParticipants` 2–50。open 超过已验证的 20 人被拒绝；hosted 可以用到 50 |
 | GET | `/api/meeting/room/{roomId}` | `hasPassword`，无密码字段 |
 | GET | `/api/meeting/mine` | `items,total,page,size`。`status` 可选，`sort` 只接受升序或降序 |
 | POST | `/api/meeting/join` | 返回 `joinToken` 与 `participantId` |

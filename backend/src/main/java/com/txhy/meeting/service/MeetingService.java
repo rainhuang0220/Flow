@@ -97,8 +97,15 @@ public class MeetingService {
         room.setHostId(hostId);
         String rawPassword = request.getPassword();
         room.setPassword(rawPassword == null || rawPassword.isBlank() ? null : passwords.hash(rawPassword));
-        room.setMaxParticipants(request.getMaxParticipants() != null ? request.getMaxParticipants() : 50);
-        room.setMeetingMode(request.getMode() == null ? "open" : request.getMode());
+        String mode = request.getMode() == null ? "open" : request.getMode();
+        int max = request.getMaxParticipants() != null
+                ? request.getMaxParticipants()
+                : RoomCapacity.defaultMax(mode);
+        if ("open".equals(mode) && max > RoomCapacity.OPEN_VERIFIED) {
+            throw new ApiException(400, RoomCapacity.OPEN_VERIFIED_MESSAGE);
+        }
+        room.setMaxParticipants(max);
+        room.setMeetingMode(mode);
         room.setIsRecording(0);
         room.setStatus(1);
         for (int attempt = 0; attempt < 8; attempt++) {
@@ -392,7 +399,13 @@ public class MeetingService {
         ParticipantEntity participant = participantMapper.findActiveByRoomAndUser(room.getId(), userId);
         boolean created = false;
         if (participant == null) {
-            if (participantMapper.countActiveByRoomId(room.getId()) >= room.getMaxParticipants()) {
+            int active = participantMapper.countActiveByRoomId(room.getId());
+            String mode = room.getMeetingMode() == null ? "open" : room.getMeetingMode();
+            int roomMax = room.getMaxParticipants() == null ? RoomCapacity.CONFIG_MAX : room.getMaxParticipants();
+            if ("open".equals(mode) && active >= RoomCapacity.OPEN_VERIFIED) {
+                throw new ApiException(400, RoomCapacity.OPEN_VERIFIED_MESSAGE);
+            }
+            if (active >= roomMax) {
                 throw new ApiException(400, "会议室人数已满");
             }
             participant = new ParticipantEntity();

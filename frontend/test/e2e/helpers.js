@@ -43,7 +43,7 @@ async function makeUser(tag) {
 }
 
 async function makeRoom(token, name, mode) {
-  const body = { roomName: name, maxParticipants: 50 };
+  const body = { roomName: name, maxParticipants: mode === "hosted" ? 50 : 20 };
   if (mode) body.mode = mode;
   const data = await api("POST", "/api/meeting/create", body, token);
   return data.roomId;

@@ -130,6 +130,14 @@ export function joinErrorInfo(err) {
   if (/不存在|无效/.test(msg)) {
     return { code: 'not-found', title: '会议号不存在', action: '核对 9 位会议号后重试', severity: 'warning' }
   }
+  if (/自由讨论已验证/.test(msg)) {
+    return {
+      code: 'open-cap',
+      title: '自由讨论已到已验证的人数上限',
+      action: '当前上限是 20 人。更多人请使用主持会议',
+      severity: 'warning'
+    }
+  }
   if (/人数|已满/.test(msg)) {
     return { code: 'full', title: '会议人数已满', action: '稍后再试，或请主持人扩大上限', severity: 'warning' }
   }
