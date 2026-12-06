@@ -17,6 +17,7 @@
       <div class="diag-row" v-if="videoText"><span class="diag-k">视频下行</span><span class="diag-v">{{ videoText }}</span></div>
     </div>
 
+    <p v-if="notice" class="diag-note">{{ notice.title }}。{{ notice.detail }}</p>
     <p v-if="readError" class="diag-note">无法读取连接统计——连接可能已断开。</p>
     <button class="test-btn diag-copy" @click="copyDiag">复制诊断快照</button>
   </div>
@@ -29,7 +30,8 @@ import { toast } from '@/utils/feedback'
 const props = defineProps({
   sfu: { type: Object, default: null },
   active: { type: Boolean, default: false },
-  roomId: { type: [String, Number], default: '' }
+  roomId: { type: [String, Number], default: '' },
+  notice: { type: Object, default: null }
 })
 
 const connState = ref('')

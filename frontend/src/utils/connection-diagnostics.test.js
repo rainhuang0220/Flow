@@ -6,6 +6,7 @@ import {
   classifyPeerState,
   classifyPermission,
   classifyWebSocketClose,
+  countExpectedAudioSenders,
   insecureContext
 } from './connection-diagnostics.js'
 
@@ -28,20 +29,31 @@ test('api, websocket, ice, and dtls stay distinct', () => {
   assert.equal(classifyPeerState({ ice: 'connected', connection: 'failed' }).code, 'dtls_failed')
 })
 
-test('connected with zero audio packets is not an ICE failure', () => {
-  const early = classifyInboundMedia({
-    ice: 'connected', inboundAudioPackets: 0, remoteAudioTracks: 1, elapsedMs: 1000
-  })
-  assert.equal(early, null)
-  const silent = classifyInboundMedia({
-    ice: 'connected', inboundAudioPackets: 0, remoteAudioTracks: 1, elapsedMs: 8000
-  })
-  assert.equal(silent.code, 'media_silent')
-  assert.equal(silent.fatal, false)
-  const flowing = classifyInboundMedia({
-    ice: 'connected', inboundAudioPackets: 4, remoteAudioTracks: 1, elapsedMs: 8000
-  })
-  assert.equal(flowing, null)
+test('expected-audio counting: solo, unpublished, muted, no-right are all zero', () => {
+  assert.equal(countExpectedAudioSenders([]), 0) // 单人房间
+  assert.equal(countExpectedAudioSenders(null), 0)
+  assert.equal(countExpectedAudioSenders([{ hasAudioTrack: false, muted: false }]), 0) // 成员未加入媒体
+  assert.equal(countExpectedAudioSenders([{ hasAudioTrack: true, muted: true }]), 0) // 已静音
+  assert.equal(countExpectedAudioSenders([{ hasAudioTrack: true, muted: false, canSpeak: false }]), 0) // 无发言权
+  assert.equal(countExpectedAudioSenders([{ hasAudioTrack: true, muted: false }]), 1) // 自由发言
+  assert.equal(countExpectedAudioSenders([{ hasAudioTrack: true, muted: false, canSpeak: true }]), 1)
+  assert.equal(countExpectedAudioSenders([
+    { hasAudioTrack: true, muted: true },
+    { hasAudioTrack: true, muted: false },
+    { hasAudioTrack: false, muted: false }
+  ]), 1)
+})
+
+test('media silence is only claimed for expected senders after a full window', () => {
+  const base = { ice: 'connected', expectedAudioSenders: 1, inboundAudioPackets: 0, elapsedMs: 10000 }
+  assert.equal(classifyInboundMedia({ ...base, expectedAudioSenders: 0 }), null) // 单人/全静音/无发言权
+  assert.equal(classifyInboundMedia({ ...base, elapsedMs: 9999 }), null) // 观测窗口未满
+  assert.equal(classifyInboundMedia({ ...base, inboundAudioPackets: 1 }), null) // DTX 舒适噪声也算媒体
+  assert.equal(classifyInboundMedia({ ...base, ice: 'disconnected' }), null) // ICE 故障归 ICE 分类
+  assert.equal(classifyInboundMedia({ ...base, ice: 'completed' }).code, 'media_silent')
+  const found = classifyInboundMedia(base)
+  assert.equal(found.code, 'media_silent')
+  assert.equal(found.fatal, false)
 })
 
 test('microphone denial is a permission problem', () => {

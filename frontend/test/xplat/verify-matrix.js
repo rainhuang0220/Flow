@@ -63,6 +63,9 @@ const FULL_CELLS = [
   ["share-lifecycle", "probes/probe-share-lifecycle.js", "SHARE_LIFECYCLE_PASS", "1280x900"],
   ["mic-retry", "probes/probe-mic-retry.js", "MIC_RETRY_PASS", "1280x900"],
   ["ended-defense", "probes/probe-ended-defense.js", "ENDED_DEFENSE_PASS", "1280x900"],
+  ["floor-control", "probes/probe-floor-control.js", "FLOOR_CONTROL_PASS", "1280x900"],
+  ["mode-switch", "probes/probe-mode-switch.js", "MODE_SWITCH_PASS", "1280x900"],
+  ["multi-person", "probes/probe-multi-person.js", "MULTI_PERSON_PASS", "1280x900"],
 ].map(([name, script, token, size]) => ({ name: `gate/${name}`, engine: "chromium", size, kind: "gate", script, args: [], token }));
 
 async function stackUp() {

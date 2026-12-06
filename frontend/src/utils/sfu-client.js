@@ -13,6 +13,16 @@ import {
   insecureContext
 } from '@/utils/connection-diagnostics'
 
+// 屏幕共享画质档位（克制入口：自动 / 清晰 / 流畅）。约束均为 ideal，设备/网络
+// 不足时浏览器自动降级，不硬性强求。屏幕共享是主讲内容，所有观看者都要最大清晰度，
+// 因此发布单条全分辨率层（不做 simulcast 降层）：SFU 跨层切换会令接收端解码器停摆
+// （见 docs/collab/changes.md），且低层会让小字糊掉。detail 内容优先保分辨率、降帧率。
+export const SCREEN_SHARE_PROFILES = {
+  auto: { width: 1920, height: 1080, frameRate: 15, maxFrameRate: 30, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 3_500_000 },
+  clear: { width: 2560, height: 1440, frameRate: 10, maxFrameRate: 15, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 5_000_000 },
+  smooth: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-framerate', maxBitrate: 4_000_000 }
+}
+
 export class SFUClient {
   constructor(options = {}) {
     this.roomId = options.roomId
@@ -29,6 +39,8 @@ export class SFUClient {
     this.localPeerId = null
     this.remoteStreams = new Map()
     this.videoSender = null // 视频轨 sender（屏幕共享）
+    this.audioSender = null // 音频轨 sender（主持式按需采集，获权不自动开麦）
+    this.screenShareProfile = SCREEN_SHARE_PROFILES.auto
     // 远端 description 设置之前收到的下行 ICE 候选先排队
     this.pendingCandidates = []
 
@@ -43,6 +55,9 @@ export class SFUClient {
     this.onReconnected = options.onReconnected || (() => {})
     this.onReconnectFailed = options.onReconnectFailed || (() => {})
     this.onDiagnostic = options.onDiagnostic || (() => {})
+    // 业务侧预期音频发送者计数（在会 ∧ 已订阅 ∧ 未静音 ∧ 有发言权）。
+    // 缺省回退到媒体态：remoteStreams 里有 live 音轨的 peer 数。
+    this.expectedAudioSenders = options.expectedAudioSenders || null
 
     // 断线重连状态
     this._intentionalClose = false
@@ -260,6 +275,7 @@ export class SFUClient {
     const sender = this.pc?.getSenders().find(s => s.track?.kind === 'audio')
     try {
       if (sender) {
+        this.audioSender = sender
         await sender.replaceTrack(newTrack)
       }
       if (this.localStream) {
@@ -277,6 +293,66 @@ export class SFUClient {
       throw error
     }
     return this.localStream
+  }
+
+  // 主持式：持有发言权后由用户主动开麦。getUserMedia → 复用 audioSender replaceTrack
+  // （无 sender 则加轨重协商）。获权本身不会调用这里——授权不等于远程开麦。
+  async enableMic() {
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      })
+    } catch (error) {
+      error.diagnostic = classifyPermission(error)
+      throw error
+    }
+    const newTrack = stream.getAudioTracks()[0]
+    if (!newTrack) {
+      stream.getTracks().forEach(t => t.stop())
+      throw new Error('该输入设备没有音频轨道')
+    }
+    newTrack.enabled = true
+    const oldTrack = this.localStream?.getAudioTracks?.()[0]
+    if (!this.localStream) {
+      this.localStream = stream
+    } else {
+      if (oldTrack && oldTrack !== newTrack) { this.localStream.removeTrack(oldTrack); oldTrack.stop() }
+      if (!this.localStream.getAudioTracks().includes(newTrack)) this.localStream.addTrack(newTrack)
+    }
+    try {
+      if (this.audioSender) {
+        await this.audioSender.replaceTrack(newTrack)
+      } else if (this.pc) {
+        // 新建 sendonly 收发器，不用 addTrack：addTrack 会复用收听用的 inactive
+        // 通道并翻转其方向，触发 SFU 服务端 offer 与本端相撞（glare），发送轨悬空
+        // 发不出声音。独立 m-line 只发不收，收听通道保持不变。
+        const transceiver = this.pc.addTransceiver(newTrack, { direction: 'sendonly', streams: [this.localStream] })
+        this.audioSender = transceiver.sender
+        await this.renegotiate()
+      } else {
+        await this.publish()
+      }
+    } catch (error) {
+      newTrack.stop()
+      if (this.localStream?.getAudioTracks().includes(newTrack)) this.localStream.removeTrack(newTrack)
+      throw error
+    }
+    return this.localStream
+  }
+
+  // 主持式：关麦或发言权被撤销 → 停止采集并撤下发送轨，不保留 live 麦克风。
+  async disableMic() {
+    if (this.audioSender) {
+      try { await this.audioSender.replaceTrack(null) } catch (_) {}
+    }
+    const t = this.localStream?.getAudioTracks?.()[0]
+    if (t) {
+      t.onended = null
+      t.stop()
+      this.localStream.removeTrack(t)
+    }
   }
 
   createPeerConnection() {
@@ -331,7 +407,7 @@ export class SFUClient {
   }
 
   // 初始发布：把本地 track 加入唯一 PC 并发送 offer。
-  // 视频轨走 simulcast 三层（q/h/f），SFU 归层后按订阅者选层转发
+  // 视频轨（屏幕共享）发布单条全分辨率层，SFU 直接转发，无跨层切换。
   async publish() {
     const pc = this.createPeerConnection()
 
@@ -340,20 +416,26 @@ export class SFUClient {
       for (const track of this.localStream.getTracks()) {
         if (senders.some(s => s.track === track)) continue
         if (track.kind === 'video') {
+          // 屏幕共享单条全分辨率层（不 simulcast 降层），见 replaceVideoTrack 说明。
           const transceiver = pc.addTransceiver(track, {
             direction: 'sendonly',
-            streams: [this.localStream],
-            sendEncodings: [
-              { rid: 'q', scaleResolutionDownBy: 4 },
-              { rid: 'h', scaleResolutionDownBy: 2 },
-              { rid: 'f', scaleResolutionDownBy: 1 }
-            ]
+            streams: [this.localStream]
           })
           this.videoSender = transceiver.sender
+          await this.applyScreenShareParams()
         } else {
-          pc.addTrack(track, this.localStream)
+          this.audioSender = pc.addTrack(track, this.localStream)
         }
       }
+    }
+
+    // 主持式默认收听：无本地轨时仍须给出含 m-line 的 offer——pion 拒绝无 ice-ufrag 的空
+    // offer（SetRemoteDescription called with no ice-ufrag）。用 inactive 而非 recvonly：
+    // recvonly 会让 SFU 答出一条无轨的 sendonly 通道，pion 的 negotiationneeded 反复空转
+    // 刷服务端 offer，与本端后续开麦 offer 相撞（glare）致发送轨悬空。inactive 既满足
+    // m-line 要求又不留空 sendonly；持有者发布时 SFU AddTrack 激活该通道推来媒体。
+    if (pc.getTransceivers().length === 0) {
+      pc.addTransceiver('audio', { direction: 'inactive' })
     }
 
     const offer = await pc.createOffer()
@@ -476,6 +558,7 @@ export class SFUClient {
 
     if (this.videoSender) {
       await this.videoSender.replaceTrack(track)
+      await this.applyScreenShareParams()
       return
     }
     const pc = this.createPeerConnection()
@@ -483,34 +566,63 @@ export class SFUClient {
     if (sender) {
       this.videoSender = sender
       await sender.replaceTrack(track)
+      await this.applyScreenShareParams()
     } else {
-      // 纯音频入会后再开摄像头/共享：无视频 sender，需加轨 + 重协商（走 simulcast 三层）
+      // 纯音频入会后再开共享：无视频 sender，需加轨 + 重协商。屏幕共享发布单条
+      // 全分辨率层（不 simulcast 降层），避免 SFU 跨层切换令接收端解码停摆。
       const transceiver = pc.addTransceiver(track, {
         direction: 'sendonly',
-        streams: [this.localStream],
-        sendEncodings: [
-          { rid: 'q', scaleResolutionDownBy: 4 },
-          { rid: 'h', scaleResolutionDownBy: 2 },
-          { rid: 'f', scaleResolutionDownBy: 1 }
-        ]
+        streams: [this.localStream]
       })
       this.videoSender = transceiver.sender
+      await this.applyScreenShareParams()
       await this.renegotiate()
     }
   }
 
-  async startScreenShare({ onEnded } = {}) {
+  // 屏幕共享编码参数：detail 内容保分辨率降帧率，给全分辨率层稳定码率预算。
+  async applyScreenShareParams() {
+    if (!this.videoSender) return
+    const p = this.screenShareProfile || SCREEN_SHARE_PROFILES.auto
+    const params = this.videoSender.getParameters()
+    params.degradationPreference = p.degradationPreference
+    if (params.encodings && params.encodings.length) {
+      params.encodings[0].maxBitrate = p.maxBitrate
+      params.encodings[0].maxFramerate = p.maxFrameRate
+    }
+    try { await this.videoSender.setParameters(params) } catch (_) { /* 协商前 encodings 可能为空 */ }
+  }
+
+  // 共享中切换画质档位：编码侧参数（码率/帧率上限/降级偏好）与 contentHint 即时生效；
+  // 采集分辨率 ideal 只在下次 startScreenShare 生效（getDisplayMedia 源尺寸采集时锁定）。
+  setScreenShareProfile(key) {
+    const p = SCREEN_SHARE_PROFILES[key]
+    if (!p) return Promise.resolve()
+    this.screenShareProfile = p
+    const track = this.videoSender?.track
+    if (track) { try { track.contentHint = p.contentHint } catch (_) {} }
+    return this.applyScreenShareParams()
+  }
+
+  async startScreenShare({ onEnded, profile = 'auto' } = {}) {
     let screenTrack = null
     try {
+      const p = SCREEN_SHARE_PROFILES[profile] || SCREEN_SHARE_PROFILES.auto
+      this.screenShareProfile = p
       const screenStream = await navigator.mediaDevices.getDisplayMedia({
         video: {
           cursor: 'always',
-          displaySurface: 'monitor'
+          displaySurface: 'monitor',
+          width: { ideal: p.width },
+          height: { ideal: p.height },
+          frameRate: { ideal: p.frameRate, max: p.maxFrameRate }
         },
         audio: false
       })
 
       screenTrack = screenStream.getVideoTracks()[0]
+      // detail/text 提示编码器优先分辨率（静态文档/代码/PPT 小字清晰），motion 优先帧率。
+      screenTrack.contentHint = p.contentHint
       // 采集一成功立即接线：原生停止栏可能在下方协商的异步窗口内触发 ended，
       // 晚接线会漏掉停止信号。结束策略由调用方（页面）唯一持有。
       if (onEnded) screenTrack.onended = () => onEnded()
@@ -556,13 +668,13 @@ export class SFUClient {
   async reconnect() {
     if (this._intentionalClose) return
     this._iceReady = false
-    clearTimeout(this._mediaWatch)
-    this._mediaWatch = null
+    this.disarmMediaWatch()
     // 拆除旧 PC；本地流轨道未停，可直接重新发布
     if (this.pc) {
       this.pc.close()
       this.pc = null
       this.videoSender = null
+      this.audioSender = null
     }
     this.remoteStreams.clear()
     this.pendingCandidates = []
@@ -588,8 +700,7 @@ export class SFUClient {
     this._intentionalClose = true
     clearTimeout(this._reconnectTimer)
     this._reconnectTimer = null
-    clearTimeout(this._mediaWatch)
-    this._mediaWatch = null
+    this.disarmMediaWatch()
   }
 
   report(found, options = {}) {
@@ -618,30 +729,83 @@ export class SFUClient {
     }
   }
 
+  // 媒体观测：ICE 连通后每 2s 采样，预期发送者持续存在且满窗零包才报静默。
+  // 预期归零（单人/全静音/无发言权）或媒体恢复时主动清除已报的 media_silent。
   armMediaWatch() {
     if (this._mediaWatch || !this.pc) return
-    const started = Date.now()
-    this._mediaWatch = setTimeout(async () => {
-      this._mediaWatch = null
-      if (!this.pc || this._intentionalClose) return
-      try {
-        const stats = await this.pc.getStats()
-        let packets = 0
-        stats.forEach(row => {
-          if (row.type === 'inbound-rtp' && row.kind === 'audio') packets += row.packetsReceived || 0
-        })
-        const remoteAudioTracks = this.pc.getReceivers().filter(receiver => receiver.track?.kind === 'audio').length
-        const found = classifyInboundMedia({
-          ice: this.pc.iceConnectionState,
-          inboundAudioPackets: packets,
-          remoteAudioTracks,
-          elapsedMs: Date.now() - started
-        })
-        if (found) this.report(found)
-      } catch {
-        // Stats are a hint. A thrown getter must not end the meeting.
-      }
-    }, 8000)
+    this._mediaWindow = null
+    this._mediaWatch = setInterval(() => this.sampleInboundMedia(), 2000)
+  }
+
+  disarmMediaWatch() {
+    clearInterval(this._mediaWatch)
+    this._mediaWatch = null
+    this._mediaWindow = null
+  }
+
+  defaultExpectedAudioSenders() {
+    let n = 0
+    for (const stream of this.remoteStreams.values()) {
+      if (stream.getAudioTracks().some(t => t.readyState === 'live')) n++
+    }
+    return n
+  }
+
+  async sampleInboundMedia() {
+    if (!this.pc || this._intentionalClose) return
+    const ice = this.pc.iceConnectionState
+    if (ice !== 'connected' && ice !== 'completed') {
+      this._mediaWindow = null
+      return
+    }
+    let expected
+    try {
+      expected = this.expectedAudioSenders ? this.expectedAudioSenders() : this.defaultExpectedAudioSenders()
+    } catch {
+      return
+    }
+    if (!(expected > 0)) {
+      this._mediaWindow = null
+      this.clearMediaSilent()
+      return
+    }
+    let packets = 0
+    try {
+      const stats = await this.pc.getStats()
+      stats.forEach(row => {
+        if (row.type === 'inbound-rtp' && row.kind === 'audio') packets += row.packetsReceived || 0
+      })
+    } catch {
+      // Stats are a hint. A thrown getter must not end the meeting.
+      return
+    }
+    const now = Date.now()
+    if (!this._mediaWindow || packets < this._mediaWindow.packets) {
+      this._mediaWindow = { since: now, packets }
+      return
+    }
+    const delta = packets - this._mediaWindow.packets
+    if (this._mediaSilentReported && delta > 0) this.clearMediaSilent()
+    const found = classifyInboundMedia({
+      ice,
+      expectedAudioSenders: expected,
+      inboundAudioPackets: delta,
+      elapsedMs: now - this._mediaWindow.since
+    })
+    if (found) {
+      this._mediaSilentReported = true
+      this.report(found)
+      return
+    }
+    if (now - this._mediaWindow.since >= 10000) {
+      this._mediaWindow = { since: now, packets }
+    }
+  }
+
+  clearMediaSilent() {
+    if (!this._mediaSilentReported) return
+    this._mediaSilentReported = false
+    this.onDiagnostic(null)
   }
 
   disconnect() {

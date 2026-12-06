@@ -42,8 +42,10 @@ async function makeUser(tag) {
   return { username, token: data.token, userId: data.userId, displayName: data.displayName };
 }
 
-async function makeRoom(token, name) {
-  const data = await api("POST", "/api/meeting/create", { roomName: name, maxParticipants: 50 }, token);
+async function makeRoom(token, name, mode) {
+  const body = { roomName: name, maxParticipants: 50 };
+  if (mode) body.mode = mode;
+  const data = await api("POST", "/api/meeting/create", body, token);
   return data.roomId;
 }
 

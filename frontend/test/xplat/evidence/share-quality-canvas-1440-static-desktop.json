@@ -1,0 +1,398 @@
+{
+  "at": "2026-12-06T13:18:27.035Z",
+  "results": {
+    "fullscreen-fills-viewport": true,
+    "fullscreen-not-upscaled": true,
+    "viewer-decodes-video": true,
+    "viewer-gets-full-layer": true,
+    "viewer-forwarding-live": true,
+    "element-not-upscaled": true,
+    "quality-switch-applies": true,
+    "stop-releases-video": true
+  },
+  "report": {
+    "config": {
+      "mode": "canvas",
+      "res": {
+        "width": 2560,
+        "height": 1440
+      },
+      "motion": false,
+      "view": "desktop",
+      "fps": 15
+    },
+    "room": "547232059",
+    "timeToFullLayerMs": 3,
+    "reachedFullLayer": true,
+    "sharer": {
+      "before": {
+        "t": 5712.100000023842,
+        "ice": "connected",
+        "capture": {
+          "settings": {
+            "aspectRatio": 1.7777777777777777,
+            "deviceId": "P4grXMEQNdrOSC5dBeQ6bYgJjpRXb0oL9NTZV4zf4pvrOdb8dncDw09sg4L1GUWdcoNvN92OOdr1W/xJLZpDDQ==",
+            "frameRate": 15,
+            "height": 1440,
+            "resizeMode": "none",
+            "width": 2560
+          },
+          "contentHint": "detail",
+          "readyState": "live",
+          "label": "P4grXMEQNdrOSC5dBeQ6bYgJjpRXb0oL9NTZV4zf4pvrOdb8dncDw09sg4L1GUWdcoNvN92OOdr1W/xJLZpDDQ=="
+        },
+        "gdmConstraints": {
+          "video": {
+            "cursor": "always",
+            "displaySurface": "monitor",
+            "width": {
+              "ideal": 1920
+            },
+            "height": {
+              "ideal": 1080
+            },
+            "frameRate": {
+              "ideal": 15,
+              "max": 30
+            }
+          },
+          "audio": false
+        },
+        "sender": {
+          "degradationPreference": "maintain-resolution",
+          "encodings": [
+            {
+              "active": true,
+              "maxBitrate": 3500000,
+              "maxFramerate": 30
+            }
+          ]
+        },
+        "outbound": [
+          {
+            "ssrc": 2406998902,
+            "frameWidth": 2560,
+            "frameHeight": 1440,
+            "framesPerSecond": 11,
+            "framesEncoded": 16,
+            "keyFramesEncoded": 3,
+            "bytesSent": 373112,
+            "packetsSent": 333,
+            "targetBitrate": 2916667,
+            "qualityLimitationReason": "none",
+            "qualityLimitationDurations": {
+              "bandwidth": 0,
+              "cpu": 0,
+              "none": 2.612,
+              "other": 0
+            },
+            "codec": "video/VP8",
+            "pliCount": 4,
+            "nackCount": 0,
+            "firCount": 0,
+            "totalEncodeTime": 0.25,
+            "active": true
+          }
+        ],
+        "inbound": [],
+        "remoteTrackSettings": null,
+        "element": {
+          "videoWidth": 2560,
+          "videoHeight": 1440,
+          "clientWidth": 883,
+          "clientHeight": 572,
+          "rect": {
+            "w": 883.4375,
+            "h": 571.6875
+          },
+          "objectFit": "contain",
+          "dpr": 1,
+          "tileRect": {
+            "w": 885.4375,
+            "h": 573.6875
+          }
+        }
+      },
+      "after": {
+        "t": 10725.899999976158,
+        "ice": "connected",
+        "capture": {
+          "settings": {
+            "aspectRatio": 1.7777777777777777,
+            "deviceId": "P4grXMEQNdrOSC5dBeQ6bYgJjpRXb0oL9NTZV4zf4pvrOdb8dncDw09sg4L1GUWdcoNvN92OOdr1W/xJLZpDDQ==",
+            "frameRate": 15,
+            "height": 1440,
+            "resizeMode": "none",
+            "width": 2560
+          },
+          "contentHint": "detail",
+          "readyState": "live",
+          "label": "P4grXMEQNdrOSC5dBeQ6bYgJjpRXb0oL9NTZV4zf4pvrOdb8dncDw09sg4L1GUWdcoNvN92OOdr1W/xJLZpDDQ=="
+        },
+        "gdmConstraints": {
+          "video": {
+            "cursor": "always",
+            "displaySurface": "monitor",
+            "width": {
+              "ideal": 1920
+            },
+            "height": {
+              "ideal": 1080
+            },
+            "frameRate": {
+              "ideal": 15,
+              "max": 30
+            }
+          },
+          "audio": false
+        },
+        "sender": {
+          "degradationPreference": "maintain-resolution",
+          "encodings": [
+            {
+              "active": true,
+              "maxBitrate": 3500000,
+              "maxFramerate": 30
+            }
+          ]
+        },
+        "outbound": [
+          {
+            "ssrc": 2406998902,
+            "frameWidth": 2560,
+            "frameHeight": 1440,
+            "framesPerSecond": 15,
+            "framesEncoded": 91,
+            "keyFramesEncoded": 3,
+            "bytesSent": 973994,
+            "packetsSent": 884,
+            "targetBitrate": 3500000,
+            "qualityLimitationReason": "none",
+            "qualityLimitationDurations": {
+              "bandwidth": 0,
+              "cpu": 0,
+              "none": 7.626,
+              "other": 0
+            },
+            "codec": "video/VP8",
+            "pliCount": 4,
+            "nackCount": 0,
+            "firCount": 0,
+            "totalEncodeTime": 1.038,
+            "active": true
+          }
+        ],
+        "inbound": [],
+        "remoteTrackSettings": null,
+        "element": {
+          "videoWidth": 2560,
+          "videoHeight": 1440,
+          "clientWidth": 883,
+          "clientHeight": 572,
+          "rect": {
+            "w": 883.4375,
+            "h": 571.6875
+          },
+          "objectFit": "contain",
+          "dpr": 1,
+          "tileRect": {
+            "w": 885.4375,
+            "h": 573.6875
+          }
+        }
+      },
+      "outboundDeltas": [
+        {
+          "ssrc": 2406998902,
+          "frameWidth": 2560,
+          "frameHeight": 1440,
+          "framesPerSecond": 15,
+          "framesEncoded": 91,
+          "keyFramesEncoded": 3,
+          "bytesSent": 973994,
+          "packetsSent": 884,
+          "targetBitrate": 3500000,
+          "qualityLimitationReason": "none",
+          "qualityLimitationDurations": {
+            "bandwidth": 0,
+            "cpu": 0,
+            "none": 7.626,
+            "other": 0
+          },
+          "codec": "video/VP8",
+          "pliCount": 4,
+          "nackCount": 0,
+          "firCount": 0,
+          "totalEncodeTime": 1.038,
+          "active": true,
+          "kbps": 958.7650085854477,
+          "fpsDelta": 14.958713949641647
+        }
+      ]
+    },
+    "viewer": {
+      "before": {
+        "t": 3462.2999999523163,
+        "ice": "connected",
+        "capture": null,
+        "gdmConstraints": null,
+        "sender": null,
+        "outbound": [],
+        "inbound": [
+          {
+            "ssrc": 3418079266,
+            "frameWidth": 2560,
+            "frameHeight": 1440,
+            "framesPerSecond": 14,
+            "framesDecoded": 15,
+            "framesDropped": 0,
+            "bytesReceived": 370794,
+            "packetsReceived": 325,
+            "packetsLost": 0,
+            "jitterBufferDelay": 1.1890209999999999,
+            "jitterBufferEmittedCount": 15,
+            "codec": "video/VP8",
+            "pliCount": 3,
+            "freezeCount": 0,
+            "totalFreezesDuration": 0,
+            "totalInterFrameDelay": 1.256
+          }
+        ],
+        "remoteTrackSettings": {
+          "aspectRatio": 1.7777777777777777,
+          "deviceId": "peer-1bddd9f0-2406998902",
+          "frameRate": 50.85139968025552,
+          "height": 1440,
+          "resizeMode": "none",
+          "width": 2560
+        },
+        "element": {
+          "videoWidth": 2560,
+          "videoHeight": 1440,
+          "clientWidth": 883,
+          "clientHeight": 502,
+          "rect": {
+            "w": 883.4375,
+            "h": 501.921875
+          },
+          "objectFit": "contain",
+          "dpr": 1,
+          "tileRect": {
+            "w": 885.4375,
+            "h": 503.921875
+          }
+        }
+      },
+      "after": {
+        "t": 8472.600000023842,
+        "ice": "connected",
+        "capture": null,
+        "gdmConstraints": null,
+        "sender": null,
+        "outbound": [],
+        "inbound": [
+          {
+            "ssrc": 3418079266,
+            "frameWidth": 2560,
+            "frameHeight": 1440,
+            "framesPerSecond": 15,
+            "framesDecoded": 90,
+            "framesDropped": 0,
+            "bytesReceived": 963787,
+            "packetsReceived": 868,
+            "packetsLost": 0,
+            "jitterBufferDelay": 1.6014169999999999,
+            "jitterBufferEmittedCount": 90,
+            "codec": "video/VP8",
+            "pliCount": 3,
+            "freezeCount": 0,
+            "totalFreezesDuration": 0,
+            "totalInterFrameDelay": 6.278
+          }
+        ],
+        "remoteTrackSettings": {
+          "aspectRatio": 1.7777777777777777,
+          "deviceId": "peer-1bddd9f0-2406998902",
+          "frameRate": 15.084334158387374,
+          "height": 1440,
+          "resizeMode": "none",
+          "width": 2560
+        },
+        "element": {
+          "videoWidth": 2560,
+          "videoHeight": 1440,
+          "clientWidth": 883,
+          "clientHeight": 502,
+          "rect": {
+            "w": 883.4375,
+            "h": 501.921875
+          },
+          "objectFit": "contain",
+          "dpr": 1,
+          "tileRect": {
+            "w": 885.4375,
+            "h": 503.921875
+          }
+        }
+      },
+      "inboundDeltas": [
+        {
+          "ssrc": 3418079266,
+          "frameWidth": 2560,
+          "frameHeight": 1440,
+          "framesPerSecond": 15,
+          "framesDecoded": 90,
+          "framesDropped": 0,
+          "bytesReceived": 963787,
+          "packetsReceived": 868,
+          "packetsLost": 0,
+          "jitterBufferDelay": 1.6014169999999999,
+          "jitterBufferEmittedCount": 90,
+          "codec": "video/VP8",
+          "pliCount": 3,
+          "freezeCount": 0,
+          "totalFreezesDuration": 0,
+          "totalInterFrameDelay": 6.278,
+          "kbps": 946.8383130615485,
+          "fpsDelta": 14.96916352292863
+        }
+      ]
+    },
+    "fullscreen": {
+      "videoWidth": 2560,
+      "videoHeight": 1440,
+      "clientWidth": 1280,
+      "clientHeight": 843,
+      "rect": {
+        "w": 1280,
+        "h": 843
+      },
+      "objectFit": "contain",
+      "dpr": 1,
+      "innerWidth": 1280,
+      "innerHeight": 900
+    },
+    "fullscreenPresentationScale": 2,
+    "presentationScale": 2.899,
+    "qualityLimitationReasons": [
+      "none"
+    ],
+    "profileSwitch": {
+      "degradationPreference": "maintain-resolution",
+      "maxBitrate": 5000000,
+      "maxFramerate": 15,
+      "contentHint": "detail",
+      "pressed": "清晰"
+    },
+    "ok": true,
+    "screenshots": [
+      "after-canvas-1440-static-desktop-fullscreen-page.png",
+      "after-canvas-1440-static-desktop-fullscreen-video.png",
+      "after-canvas-1440-static-desktop-sharer-page.png",
+      "after-canvas-1440-static-desktop-sharer-preview.png",
+      "after-canvas-1440-static-desktop-source.png",
+      "after-canvas-1440-static-desktop-viewer-page.png",
+      "after-canvas-1440-static-desktop-viewer-video.png"
+    ]
+  }
+}

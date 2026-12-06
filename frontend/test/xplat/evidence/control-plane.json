@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-05T14:14:56.952Z",
+  "at": "2026-12-06T15:16:09.171Z",
   "results": {
     "admission-ticket": true,
     "ice-config": true,
@@ -16,7 +16,7 @@
     "ended-room-rejected": true
   },
   "report": {
-    "room": "099717930",
+    "room": "980365084",
     "ice": {
       "spring": [
         [
@@ -32,7 +32,7 @@
     },
     "succession": {
       "leaveCode": 200,
-      "newHost": "cp-guest-zdpc"
+      "newHost": "cp-guest-mzj2"
     },
     "end": {
       "endCode": 200,

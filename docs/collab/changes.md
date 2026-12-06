@@ -180,6 +180,50 @@ What Qwen should do, and only when `mode` is `hosted`:
 
 `POST /api/auth/register` and every other JSON endpoint now answer a body that is not JSON with 400 `参数不合法`, logged at warn, not 500. No new client field.
 
+## 2026-12-06 — cross-platform (Qwen) — the SFU stalls a subscriber's decoder when it switches simulcast layers (SFU continuity fix landed; client multi-layer still off pending decode re-run)
+
+Need:
+RC3 screen-share quality (client subjective 30/100) was measured layer by layer on the isolated stack (8180/7200/3100, `flow_cross_platform`). The capture and encode side is healthy: the sharer encodes all three simulcast layers at the intended resolution and frame rate. The loss is in the SFU's per-subscriber layer switch: the viewer's decoder freezes on a low layer, or forwarding stops altogether, so the full-resolution layer never reaches the screen. This is the "SFU normalization" item still open from RC2; the client cannot fix it from `frontend/`.
+
+Evidence (baseline, before any client change; `frontend/test/xplat/evidence/rc3-baseline/share-quality-*.json`, screenshots `docs/client/evidence/rc3-quality/baseline-*.png`):
+
+- `canvas-1080-static-desktop`: sharer outbound f=1920×1080@11.6fps/2913kbps, h=960×540, q=480×270, all active. Viewer inbound: one ssrc, frameWidth×frameHeight stuck at 960×540, framesDecoded=4, fps=0, but kbps=2914 — the bytes of the f layer arrive while the decoder stays frozen on the h layer's dimensions. `reachedFullLayer=false` after 15s.
+- `canvas-1080-motion-desktop`: sharer f=1920×1080@29.6fps/2482kbps. Viewer inbound stuck at 480×270, framesDecoded=2, fps=0, kbps=0 — forwarding stopped on the lowest layer.
+- `canvas-1440-static-desktop`: sharer f=2560×1440@15.1fps. Viewer inbound stuck at 640×360, framesDecoded=10, fps=0, kbps=0.
+
+Why the current contract is not enough:
+`sfu/internal/router/router.go` keeps one `TrackLocalStaticRTP` per subscription and pumps raw packets from whichever layer the subscription selects (`forwardLayerLoop`, `sub.local.WriteRTP(pkt)`). Each simulcast layer has its own SSRC and its own sequence/timestamp space. When `upgradeUnpinned` or `SetLayer` moves a subscription to another layer, the packets written into that one local track change SSRC and jump sequence/timestamp, with no rewrite to the subscription's negotiated SSRC and no continuity across the switch. A decoder bound to one SSRC and one sequence space stalls on the change — exactly the frozen-dimensions / kbps-but-no-decode case above. The PLI nudge on switch (`pliToPublisher`) asks for a keyframe on the new layer but does not repair the SSRC/sequence discontinuity, so the keyframe arrives on a stream the subscriber's decoder is no longer following. The kbps=0 cases are a second symptom of the same per-subscription layer handling: the subscription ends up forwarding nothing while the publisher keeps encoding all layers.
+
+What the client did meanwhile (a workaround, not a fix):
+screen share is published as a single full-resolution layer (no simulcast) so there is no switch to stall on — `frontend/src/utils/sfu-client.js` (`publish`, `replaceVideoTrack`, `SCREEN_SHARE_PROFILES`). After this, all four measured variants reach the full capture layer in 2–4ms with live forwarding (`frontend/test/xplat/evidence/share-quality-*.json`, `docs/client/evidence/rc3-quality/after-*.png`). This buys clarity for the presenter's content but gives up adaptive layer selection, which the 200–300-participant capacity goal needs. Simulcast still has to work.
+
+Files that would change (the SFU owner's, not this session's):
+`sfu/internal/router/router.go`: present one continuous RTP stream per subscription regardless of the feeding layer — rewrite each forwarded packet's SSRC to the subscription's local-track SSRC, and keep per-subscription sequence/timestamp continuity (or switch only on a keyframe boundary with a monotonic rewrite) so a layer change is invisible to the decoder; and make the kbps=0 path forward the selected layer rather than stall. A Go test in `sfu/internal/router` that subscribes, switches layers, and asserts the subscriber's inbound framesDecoded keeps climbing and frameWidth reaches the new layer. No file of `frontend/`, `backend/` or `deploy/` is touched by this request.
+
+Closure (2026-12-06, merged `d3c026f`): the SFU owner landed the continuity fix (`sfu/internal/router/continuity.go` + `continuity_test.go`, commit `0faa2e4`) — one sequence/timestamp/VP8 picture-id across a layer change, forwarding withheld until a keyframe; see the principal's note "simulcast layer switch, what was and was not fixed" below. NACK is still not forwarded. The client keeps the single full-resolution publish (no simulcast) unchanged. The browser-decode probe that froze at 960×540 / 480×270 / 640×360 has NOT been re-run against this SFU, so multi-layer publish stays OFF until that probe shows `framesDecoded` climbing and `frameWidth` reaching the new layer. This request is addressed on the SFU side; client re-validation remains pending and is not claimed as done.
+
+## 2026-12-06 — cross-platform (Qwen) — runtime meeting-mode switch: a proposed REST contract (implemented by the backend owner and verified end-to-end by the client)
+
+Need:
+RC3 §2 asks the host to switch a live meeting between 自由讨论 (`open`) and 主持会议 (`hosted`) at any time, without rejoining and without a second page. The delivered floor-control contract (`docs/product/floor-control.md`) makes `mode` immutable after create; `CreateRoomRequest.mode` is the only way to set it. Create-time mode is wired and verified end-to-end on the isolated stack (8180/7200/3100, `flow_cross_platform`): a hosted room admits listen-only members, grants/denies/revokes/yields floor and screen independently, member grant is 403, and an open room answers hosted mutations 409. What is missing is the runtime switch.
+
+Why the current contract was not enough (at the time of writing — now superseded, see Closure):
+`POST /api/meeting/{roomId}/mode` did not exist. On the then-merged backend it answered 500 `服务器错误` (verified 2026-12-06, isolated stack) — the path was unmapped, not a working switch. No delivered endpoint changed a live room's mode, and re-creating the room would drop every participant, which §2 forbids. The client therefore implemented the switch against the proposal below and surfaced the server's refusal honestly (a toast carrying the server message); it did not fake success and did not assume the server accepts.
+
+Proposed contract (for the backend owner to confirm or amend — the client follows whatever is agreed):
+- `POST /api/meeting/{roomId}/mode`, body `{ "mode": "open" | "hosted" }`. Host-only (403 otherwise), 404 会议室不存在, 400 参数不合法 for any other value, 409 会议已结束. Rate-limited with the other floor mutations.
+- Idempotent: switching to the current mode is a no-op that returns the current snapshot, not an error.
+- Response: the updated `FloorView` (same shape as `GET floor`), so the actor trusts the HTTP body and `mode` reflects the new value.
+- To `hosted`: please state whether floor/screen start empty (no holder) or carry over the current publishers. The client re-fetches `GET floor` and stops local capture if `you.holdsFloor`/`you.holdsScreen` became false; it never auto-opens a mic or capture on a grant.
+- To `open`: please state whether grants are cleared. The client restores the free-discussion mic/share path for everyone.
+- Broadcast: the same envelope as a grant change — no `from`, `data.type='floor-state'`, `data.source='sfu'`, carrying the new `mode` and holder/gen fields — so every client re-fetches `GET floor`. Members must not be able to send it.
+- SFU: `MediaPolicy` must follow the new mode (hosted → only floor/screen holders publish; open → everyone). Please confirm the SFU re-evaluates `Allows` for existing subscriptions on a mode change, or whether a re-subscribe is needed.
+
+Files that would change (the backend/SFU owner's, not this session's):
+`backend/.../MeetingController.java` + `FloorService.java` (the mode mutation, host check, broadcast) and `sfu/internal/router/policy.go` (mode re-evaluation). Client side, already done against this proposal: `frontend/src/stores/meeting.js` (`setRoomMode`), `frontend/src/views/MeetingPage.vue` (host mode entry in the 发言权 drawer, `switchMode`, honest error surfacing), `frontend/src/views/HomePage.vue` (create-time picker). No file of `backend/`, `sfu/` or `deploy/` is touched by this session.
+
+Closure (2026-12-06, merged `d3c026f`): the backend owner implemented the endpoint (`FloorController.switchMode` → `FloorService.switchMode`, server commit `c1124e0`) with the agreed shape — host-only 403 `只有主持人可以批准或撤销`, 400 `参数不合法`, idempotent no-op, `modeGen`/`floorGen`/`screenGen` all +1 per switch, open→hosted reuses the current speaker else the in-room host, hosted→open never auto-opens a mic, and a 409 `自由讨论已验证的人数上限是 20，当前房间不能切回` above the verified free-discussion capacity. The full rules live in `docs/product/floor-control.md`; the principal's note "the host can switch open and hosted while the room stays up" below carries the client instructions. The client wiring was completed and VERIFIED end-to-end this round on the isolated stack (8180/7200/3100, `flow_cross_platform`): `frontend/test/xplat/probes/probe-mode-switch.js` now asserts the REAL runtime switch (the obsolete honest-500 check was removed) — 27/27 PASS, `MODE_SWITCH_PASS`, evidence `frontend/test/xplat/evidence/mode-switch.json`. Covered: create-time picker (distinct evidence) vs runtime open→hosted→open with no rejoin and stable room/roster/host identity; monotonic gens; non-holder send tracks stopped on open→hosted while the reused speaker continues; no auto-mic on hosted→open and explicit user re-establish (host inbound audio bytes > 0); member 403 and no member mode entry; hosted reconnect preserves the snapshot with no auto-capture; non-holder screen share stops on hosted; `mediaApplied=false` renders the honest `策略同步中` toast/warn and converges once the media layer confirms (simulated SFU lag on a real switch); capacity 409 keeps the room hosted. Client edits this round: `MeetingPage.vue` gen-ordering guard on `floor-state`, mode-transition media reconcile (`watch(isHosted)`), open-mode mic re-establish (`openMicFromStopped`), host mode entry reachable from open mode, and the `策略同步中：媒体限制尚未生效` warn. Status: create-time AND runtime switch both verified; this request is closed.
+
 ## 2026-12-06 — principal — the host can switch open and hosted while the room stays up
 
 Need:
@@ -198,6 +242,7 @@ What Qwen should do:
 
 The failure Qwen measured is real: one subscriber SSRC, the high layer's bytes arriving, and the decoder stuck on the previous layer's dimensions. Pion already rewrites SSRC and payload type in `TrackLocalStaticRTP.writeRTP`. The SFU was still writing each layer's own sequence, timestamp and VP8 picture id into that one track. A switch now continues those three, and a VP8 packet that has a picture id is not forwarded on the new layer until it is a keyframe. Packets with no picture id, which is what `TestSimulcastLayerForward` sends, still switch immediately so that probe is unchanged. NACK is still not forwarded: a rewritten sequence would have to be mapped back to the publisher's sequence first, and that mapping is not in this change.
 
+```
 ## YYYY-MM-DD — author — title
 Need:
 Why the current contract is not enough:

@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-06T15:10:50.376Z",
+  "results": {
+    "hosted-mode": true,
+    "listen-only-no-publish": true,
+    "raise-hand": true,
+    "host-grant-floor": true,
+    "grant-not-auto-mic": true,
+    "explicit-mic-on": true,
+    "host-hears-holder": true,
+    "host-revoke-floor": true,
+    "revoke-stops-mic": true,
+    "holder-yield-floor": true,
+    "holder-transfer-floor": true,
+    "screen-request": true,
+    "host-grant-screen": true,
+    "grant-not-auto-capture": true,
+    "explicit-share-on": true,
+    "reconnect-preserves-grant": true,
+    "reconnect-no-auto-capture": true
+  },
+  "report": {
+    "room": "987810890",
+    "pids": {
+      "host": 510,
+      "guest": 511
+    },
+    "hears": {
+      "remoteAudio": 1,
+      "inboundBytes": 4952
+    },
+    "share": {
+      "guestVideo": 1,
+      "hostRemoteVideo": 1
+    },
+    "reconnect": {
+      "ticketChanged": true,
+      "holdsScreen": true,
+      "media": {
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "pc": "connected",
+        "remote": 0,
+        "remoteAudio": 0,
+        "remoteVideo": 0
+      }
+    },
+    "ok": true
+  }
+}

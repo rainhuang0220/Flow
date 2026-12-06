@@ -72,15 +72,25 @@ export function classifyPeerState({ ice, connection } = {}) {
   return null
 }
 
-export function classifyInboundMedia({ ice, inboundAudioPackets, remoteAudioTracks, elapsedMs } = {}) {
+// 预期音频发送者：在会 ∧ 已订阅到 live 音轨 ∧ 未静音 ∧（有发言权约束时）持有发言权。
+//  receiver 对象不等于预期发送者——本地 sendonly transceiver 也带 receiver，
+//  数 receiver 会在单人房间里误报「没有收到对方的声音」。
+export function countExpectedAudioSenders(peers) {
+  if (!Array.isArray(peers)) return 0
+  return peers.filter(p => p && p.hasAudioTrack && !p.muted && p.canSpeak !== false).length
+}
+
+// 只有「明确存在预期发送者 + 完整观测窗口内零入站包」才判定媒体静默。
+//  packets 是窗口内的增量（非累计）：累计值会掩盖中途开始的静默。
+export function classifyInboundMedia({ ice, expectedAudioSenders, inboundAudioPackets, elapsedMs, windowMs = 10000 } = {}) {
   if (ice !== 'connected' && ice !== 'completed') return null
-  if (!remoteAudioTracks) return null
-  if ((elapsedMs || 0) < 8000) return null
+  if (!(expectedAudioSenders > 0)) return null
+  if ((elapsedMs || 0) < windowMs) return null
   if ((inboundAudioPackets || 0) > 0) return null
   return problem(
     'media_silent',
-    '已连接，但没有收到对方的声音',
-    '链路是通的，入站音频包仍是 0。先确认对方没有静音，再看 SFU 是否在转发。',
+    '听不到对方的声音',
+    '连接正常，但预期中的声音没有到达。请对方确认麦克风没有静音，或展开「测试 → 连接诊断」查看链路读数。',
     false
   )
 }

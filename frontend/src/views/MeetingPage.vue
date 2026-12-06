@@ -43,8 +43,18 @@
           <span class="rc-label">会议号</span>
           <span class="rc-value">{{ formatRoomId(roomId) }}</span>
         </button>
+        <span v-if="joined" class="mode-chip" :class="{ hosted: isHosted }">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
       </div>
       <div class="tb-right">
+        <button
+          v-if="techHint"
+          class="conn-chip"
+          data-testid="conn-chip"
+          :title="`${techHint.title}。${techHint.detail}`"
+          @click="openDrawer('test')"
+        >
+          <span class="onair-dot amber"></span>连接详情
+        </button>
         <button
           v-if="transcriptionUi"
           class="text-btn"
@@ -55,6 +65,9 @@
         </button>
         <button class="text-btn" @click="toggleDrawer('participants')">
           参与者 {{ participants.length + 1 }}
+        </button>
+        <button v-if="isHosted || isHost" class="text-btn" @click="toggleDrawer('floor')">
+          {{ isHosted ? '发言权' : '会议模式' }}<span v-if="pendingApprovals" class="tb-badge">{{ pendingApprovals }}</span>
         </button>
         <button class="text-btn" @click="toggleDrawer('test')">测试</button>
       </div>
@@ -72,7 +85,12 @@
       <button class="banner-btn" @click="retryMic">重试</button>
     </div>
 
-    <div v-if="passiveHint" class="banner banner-amber">
+    <div
+      v-if="passiveHint"
+      class="banner banner-amber"
+      data-testid="passive-hint"
+      :data-code="passiveHint.code"
+    >
       {{ passiveHint.title }}。{{ passiveHint.detail }}
     </div>
 
@@ -87,13 +105,13 @@
     <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
       <div class="grid" :class="gridClass">
         <!-- 本地（无摄像头——部署无 HTTPS，设计文档 §1 决策；始终音频态头像） -->
-        <div class="tile" :class="{ speaking: !isMuted && micLevel > 0.12 }" role="figure" :aria-label="`${displayName}（我）`">
+        <div class="tile" :class="{ speaking: micLive && micLevel > 0.12 }" role="figure" :aria-label="`${displayName}（我）`">
           <div class="fallback">
             <span class="avatar">{{ avatarChar(displayName) }}</span>
           </div>
           <div class="tag">
             <span class="tag-name">{{ displayName }}（我）</span>
-            <el-icon v-if="isMuted" class="tag-ico"><Mute /></el-icon>
+            <el-icon v-if="!micLive" class="tag-ico"><Mute /></el-icon>
             <LevelBars v-else :level="micLevel" />
           </div>
         </div>
@@ -125,6 +143,15 @@
             @done="annoEnabled = false"
           />
           <span v-if="stream[0] === sharingPeerId" class="share-badge">共享中</span>
+          <button
+            v-if="stream[0] === sharingPeerId && hasVideo(stream[1])"
+            class="fs-btn"
+            title="全屏观看"
+            aria-label="全屏观看共享画面"
+            @click="openFullscreen('remote')"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
           <div class="tag">
             <span class="tag-name">{{ getParticipantName(stream[0]) }}</span>
             <LevelBars :level="remoteLevels[stream[0]] || 0" />
@@ -156,6 +183,9 @@
             @done="annoEnabled = false"
           />
           <span class="share-badge">共享中</span>
+          <button class="fs-btn" title="全屏观看" aria-label="全屏观看我的共享" @click="openFullscreen('local')">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
           <div class="tag"><span class="tag-name">我的屏幕共享</span></div>
         </div>
       </div>
@@ -168,7 +198,7 @@
           <el-icon v-if="inviteCopied" class="ok"><Check /></el-icon>
           {{ inviteCopied ? '已复制' : '复制邀请' }}
         </button>
-        <div class="mic-test" v-if="!micDenied">
+        <div class="mic-test" v-if="!micDenied && (!isHosted || holdsFloor)">
           <span class="mic-test-label">麦克风测试</span>
           <div class="meter"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
           <span class="mic-test-hint">说句话试试</span>
@@ -212,6 +242,12 @@
             @click="drawerTab = 'participants'"
           >参与者 {{ participants.length + 1 }}</button>
           <button
+            v-if="isHosted || isHost"
+            class="dtab"
+            :class="{ active: drawerTab === 'floor' }"
+            @click="drawerTab = 'floor'"
+          >{{ isHosted ? '发言权' : '会议模式' }}<span v-if="pendingApprovals" class="dtab-badge">{{ pendingApprovals }}</span></button>
+          <button
             v-if="transcriptionUi"
             class="dtab"
             :class="{ active: drawerTab === 'transcription' }"
@@ -231,12 +267,85 @@
         <div class="p-row me">
           <span class="p-avatar">{{ avatarChar(displayName) }}</span>
           <span class="p-name">{{ displayName }}（我）</span>
-          <el-icon v-if="isMuted" class="p-ico off"><Mute /></el-icon>
+          <el-icon v-if="!micLive" class="p-ico off"><Mute /></el-icon>
           <el-icon v-else class="p-ico on"><Microphone /></el-icon>
         </div>
         <div v-for="p in participants" :key="p.userId" class="p-row">
           <span class="p-avatar">{{ avatarChar(p.displayName) }}</span>
           <span class="p-name">{{ p.displayName }}</span>
+          <el-icon v-if="p.muted" class="p-ico off"><Mute /></el-icon>
+        </div>
+      </div>
+
+      <!-- 主持式：发言权 / 共享权（权利显示 + 举手/申请 + 让出/转交 + 主持人审批/模式） -->
+      <div v-show="drawerTab === 'floor'" class="drawer-list floor-panel">
+        <div v-if="isHosted" class="floor-sec">
+          <div class="floor-sec-title">我的状态</div>
+          <div class="floor-me">
+            <span class="floor-state" :class="{ live: holdsFloor }">{{ holdsFloor ? (hostedMicOn ? '发言中' : '已获发言权') : (handRaised ? '已举手' : '收听中') }}</span>
+            <span v-if="holdsScreen || screenRequested" class="floor-state" :class="{ live: holdsScreen }">{{ holdsScreen ? (isScreenSharing ? '共享中' : '已获共享权') : '已申请共享' }}</span>
+          </div>
+          <div class="floor-actions">
+            <button v-if="!holdsFloor" class="mini-btn" :class="{ on: handRaised }" @click="toggleHand">{{ handRaised ? '取消举手' : '举手发言' }}</button>
+            <template v-else>
+              <button class="mini-btn" :class="{ on: hostedMicOn }" @click="toggleHostedMic">{{ hostedMicOn ? '关闭麦克风' : '打开麦克风' }}</button>
+              <button class="mini-btn ghost" @click="yieldFloorTo()">让出发言权</button>
+            </template>
+            <button v-if="!holdsScreen" class="mini-btn" :class="{ on: screenRequested }" @click="toggleScreenRequest">{{ screenRequested ? '取消共享申请' : '申请共享' }}</button>
+            <template v-else>
+              <button class="mini-btn" :class="{ on: isScreenSharing }" @click="onShareButton">{{ isScreenSharing ? '停止共享' : '开始共享' }}</button>
+              <button class="mini-btn ghost" @click="yieldScreenTo()">让出共享权</button>
+            </template>
+          </div>
+          <div v-if="holdsFloor && transferTargets.length" class="floor-transfer">
+            <span class="floor-transfer-label">转交发言权</span>
+            <button v-for="t in transferTargets" :key="'f' + t.id" class="mini-btn ghost" @click="yieldFloorTo(t.id)">{{ t.displayName }}</button>
+          </div>
+          <div v-if="holdsScreen && transferTargets.length" class="floor-transfer">
+            <span class="floor-transfer-label">转交共享权</span>
+            <button v-for="t in transferTargets" :key="'s' + t.id" class="mini-btn ghost" @click="yieldScreenTo(t.id)">{{ t.displayName }}</button>
+          </div>
+        </div>
+
+        <div v-if="isHosted" class="floor-sec">
+          <div class="floor-sec-title">当前持有</div>
+          <div class="floor-holder">
+            <span class="fh-label">发言</span>
+            <span class="fh-name">{{ floorHolderName || '无人' }}</span>
+            <button v-if="isHost && floorHolderId != null" class="mini-btn danger" @click="revokeFloor">撤销</button>
+          </div>
+          <div class="floor-holder">
+            <span class="fh-label">共享</span>
+            <span class="fh-name">{{ screenHolderName || '无人' }}</span>
+            <button v-if="isHost && screenHolderId != null" class="mini-btn danger" @click="revokeScreen">撤销</button>
+          </div>
+          <div v-if="!mediaApplied" class="floor-warn">策略同步中：媒体限制尚未生效</div>
+        </div>
+
+        <div v-if="isHosted && isHost" class="floor-sec">
+          <div class="floor-sec-title">举手发言 <span class="floor-count">{{ hands.length }}</span></div>
+          <div v-if="!hands.length" class="floor-empty">暂无举手</div>
+          <div v-for="h in hands" :key="h.participantId" class="floor-req">
+            <span class="fr-name">{{ h.displayName }}</span>
+            <button class="mini-btn" @click="grantFloorTo(h.participantId)">批准</button>
+            <button class="mini-btn ghost" @click="denyFloorTo(h.participantId)">拒绝</button>
+          </div>
+          <div class="floor-sec-title">共享申请 <span class="floor-count">{{ screenRequests.length }}</span></div>
+          <div v-if="!screenRequests.length" class="floor-empty">暂无申请</div>
+          <div v-for="s in screenRequests" :key="s.participantId" class="floor-req">
+            <span class="fr-name">{{ s.displayName }}</span>
+            <button class="mini-btn" @click="grantScreenTo(s.participantId)">批准</button>
+            <button class="mini-btn ghost" @click="denyScreenTo(s.participantId)">拒绝</button>
+          </div>
+        </div>
+
+        <div v-if="isHost" class="floor-sec">
+          <div class="floor-sec-title">会议模式</div>
+          <div class="mode-switch" role="group" aria-label="会议模式">
+            <button class="mode-opt" :class="{ on: !isHosted }" :disabled="modeBusy" @click="switchMode('open')">自由讨论</button>
+            <button class="mode-opt" :class="{ on: isHosted }" :disabled="modeBusy" @click="switchMode('hosted')">主持会议</button>
+          </div>
+          <p class="mode-note">自由讨论：多人自由发言。主持会议：按发言权组织，单人发言 / 单人共享。</p>
         </div>
       </div>
 
@@ -272,6 +381,7 @@
           :sfu="sfuClient"
           :active="drawerOpen && drawerTab === 'test'"
           :room-id="roomId"
+          :notice="techHint"
         />
       </div>
     </aside>
@@ -279,24 +389,38 @@
     <!-- 控制坞 -->
     <footer class="dock-wrap">
       <div class="dock" role="toolbar" aria-label="会议控制">
+        <!-- 主持式未获发言权：举手 / 取消举手 -->
         <button
+          v-if="isHosted && !holdsFloor"
           class="dock-btn"
-          :class="{ off: isMuted }"
-          :title="isMuted ? '取消静音' : '静音'"
-          :aria-pressed="!isMuted"
-          aria-label="麦克风"
-          @click="toggleMute"
+          :class="{ on: handRaised }"
+          :title="handRaised ? '取消举手' : '举手发言'"
+          :aria-pressed="handRaised"
+          aria-label="举手发言"
+          @click="toggleHand"
         >
-          <el-icon :size="20"><Mute v-if="isMuted" /><Microphone v-else /></el-icon>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        </button>
+        <!-- 开放模式 或 主持式已获发言权：麦克风（获权不自动开，由此按钮显式开关） -->
+        <button
+          v-else
+          class="dock-btn"
+          :class="{ off: !micLive }"
+          :title="micTitle"
+          :aria-pressed="micLive"
+          aria-label="麦克风"
+          @click="onMicButton"
+        >
+          <el-icon :size="20"><Mute v-if="!micLive" /><Microphone v-else /></el-icon>
         </button>
         <button
           class="dock-btn"
-          :class="{ warn: isScreenSharing, blocked: screenShareBlocked }"
-          :title="screenShareBlocked ? screenBlockText : '屏幕共享'"
+          :class="{ warn: isScreenSharing, blocked: screenShareBlocked, on: isHosted && !holdsScreen && screenRequested }"
+          :title="shareTitle"
           :aria-pressed="isScreenSharing"
           :aria-disabled="screenShareBlocked"
           aria-label="屏幕共享"
-          @click="toggleScreenShare"
+          @click="onShareButton"
         >
           <el-icon :size="20"><Monitor /></el-icon>
         </button>
@@ -311,6 +435,17 @@
         >
           <el-icon :size="20"><Brush /></el-icon>
         </button>
+        <div v-if="isScreenSharing" class="share-quality" role="group" aria-label="共享画质">
+          <button
+            v-for="p in SHARE_PROFILES"
+            :key="p.key"
+            class="sq-btn"
+            :class="{ on: shareProfile === p.key }"
+            :title="p.hint"
+            :aria-pressed="shareProfile === p.key"
+            @click="setShareProfile(p.key)"
+          >{{ p.label }}</button>
+        </div>
         <button
           v-if="transcriptionUi"
           class="dock-btn transcription-dock"
@@ -327,17 +462,43 @@
         <button v-if="isHost" class="leave-btn solid" @click="endMeeting">结束会议</button>
       </div>
     </footer>
+
+    <!-- 全屏观看共享画面：视口级原生呈现，消除磁贴缩放损失（object-fit:contain 保内容比例） -->
+    <div v-if="fullscreenShare" ref="fsOverlayRef" class="fs-overlay">
+      <div class="fs-stage">
+        <video ref="fsVideoRef" autoplay playsinline :muted="true"></video>
+        <AnnotationLayer
+          ref="fsAnnoRef"
+          :active="annoEnabled"
+          :broadcast="broadcastAnno"
+          :owner-id="sfuPeerId"
+          @done="annoEnabled = false"
+        />
+      </div>
+      <div class="fs-bar">
+        <span class="fs-title">{{ fullscreenTitle }}</span>
+        <div class="fs-actions">
+          <button
+            class="fs-act"
+            :class="{ on: annoEnabled }"
+            :aria-pressed="annoEnabled"
+            @click="annoEnabled = !annoEnabled"
+          >批注</button>
+          <button class="fs-act strong" @click="closeFullscreen">退出全屏</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
-import { classifyApiError, problem } from '@/utils/connection-diagnostics'
+import { classifyApiError, countExpectedAudioSenders, problem } from '@/utils/connection-diagnostics'
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
@@ -476,10 +637,12 @@ function setAnnoRemote(el) {
 function broadcastAnno(type, payload) {
   sfuClient?.broadcast(type, payload)
 }
-// 远端批注路由到"当前主讲"磁贴的层：本地共享优先，其次远端共享
+// 远端批注路由到"当前主讲"磁贴的层：本地共享优先，其次远端共享。
+// 全屏观看时同步路由到全屏层，保证磁贴与全屏两处笔画一致。
 function routeAnno(data) {
   const target = currentScreenShare.value ? annoLocalRef.value : annoRemoteRef.value
   target?.handleRemote(data)
+  if (fullscreenShare.value) fsAnnoRef.value?.handleRemote(data)
 }
 
 // ---- P1 状态系统（设计文档 5.2 状态表）----
@@ -489,9 +652,18 @@ const micDenied = ref(false)
 const failureTitle = ref('连接已断开')
 const failureDetail = ref('多次重连未成功，请检查网络后重试')
 const connHint = ref(null)
+// 只有实际影响使用的故障才占横幅：媒体静默（状态机已保证存在预期发送者）与
+// 非安全上下文（麦克风被浏览器禁采）。技术性提示收进顶栏「连接详情」入口。
 const passiveHint = computed(() => {
   const code = connHint.value?.code
-  if (code === 'insecure_context' || code === 'media_silent' || code === 'ice_config' || code === 'websocket_dropped') {
+  if (code === 'insecure_context' || code === 'media_silent') {
+    return connHint.value
+  }
+  return null
+})
+const techHint = computed(() => {
+  const code = connHint.value?.code
+  if (code === 'ice_config' || code === 'websocket_dropped') {
     return connHint.value
   }
   return null
@@ -543,6 +715,260 @@ const isAlone = computed(
 )
 
 const screenVideoRef = ref(null)
+
+// ---- 全屏观看共享画面（修复接收端缩放损失：磁贴仅 ~883 CSS px，全屏按视口原生呈现）----
+const fullscreenShare = ref(null) // null | { kind: 'local' | 'remote' }
+const fsVideoRef = ref(null)
+const fsOverlayRef = ref(null)
+const fsAnnoRef = ref(null)
+const fullscreenStream = computed(() => {
+  if (!fullscreenShare.value) return null
+  return fullscreenShare.value.kind === 'local'
+    ? currentScreenShare.value
+    : (sharingPeerId.value ? remoteStreams.value[sharingPeerId.value] : null)
+})
+const fullscreenTitle = computed(() =>
+  fullscreenShare.value?.kind === 'local'
+    ? '我的屏幕共享'
+    : `${getParticipantName(sharingPeerId.value)}的共享画面`
+)
+async function openFullscreen(kind) {
+  if (kind === 'local' ? !currentScreenShare.value : !sharingPeerId.value) return
+  fullscreenShare.value = { kind }
+  await nextTick()
+  if (fsVideoRef.value && fullscreenStream.value) {
+    attachPlayback('fs-screen', fsVideoRef.value, fullscreenStream.value, { muted: true })
+  }
+  // 尽力原生全屏（Android Chrome 支持）；不支持时 CSS 覆盖层兜底，仍是视口级呈现
+  try { await fsOverlayRef.value?.requestFullscreen?.() } catch (_) {}
+}
+function closeFullscreen() {
+  if (!fullscreenShare.value) return
+  detachPlayback('fs-screen')
+  if (fsVideoRef.value) fsVideoRef.value.srcObject = null
+  fullscreenShare.value = null
+  try { if (document.fullscreenElement) document.exitFullscreen() } catch (_) {}
+}
+// 全屏期间共享源切换/结束：跟随最新流；源消失则退出全屏
+watch(fullscreenStream, (s) => {
+  if (!fullscreenShare.value) return
+  if (!s) { closeFullscreen(); return }
+  if (fsVideoRef.value) attachPlayback('fs-screen', fsVideoRef.value, s, { muted: true })
+})
+// 原生全屏被系统/Esc 退出时同步关闭覆盖层
+function onFullscreenChange() {
+  if (!document.fullscreenElement && fullscreenShare.value) closeFullscreen()
+}
+
+// ---- 共享画质档位（克制的设置入口：自动/清晰/流畅；默认 auto 自适应）----
+const SHARE_PROFILES = [
+  { key: 'auto', label: '自动', hint: '1080p · 保清晰，自适应网络' },
+  { key: 'clear', label: '清晰', hint: '1440p · 文档/代码小字优先' },
+  { key: 'smooth', label: '流畅', hint: '1080p30 · 动态/视频优先' }
+]
+const shareProfile = ref('auto')
+function setShareProfile(key) {
+  shareProfile.value = key
+  sfuClient?.setScreenShareProfile(key)
+}
+
+// ---- 主持式会议：发言权 / 共享权（契约 docs/product/floor-control.md）----
+// 三个独立概念：发言权（可发布音频 ≠ 已开麦）、共享权（可发布视频 ≠ 已采集）、
+// 静音（成员信令，非授权）。获权绝不自动开麦/采集；撤销/让出则停止本地采集。
+const floor = ref(null)
+const backendParticipants = ref([]) // 后端名单：participantId → displayName/state（解析持有者姓名/转交目标）
+const hostedMicOn = ref(false)      // 主持式本地麦克风采集态（获权后由用户显式开）
+const handBusy = ref(false)
+const modeBusy = ref(false)
+const mode = computed(() => floor.value?.mode || room.value?.mode || 'open')
+const isHosted = computed(() => mode.value === 'hosted')
+const you = computed(() => floor.value?.you || {})
+const holdsFloor = computed(() => isHosted.value && !!you.value.holdsFloor)
+const holdsScreen = computed(() => isHosted.value && !!you.value.holdsScreen)
+const handRaised = computed(() => !!you.value.handRaised)
+const screenRequested = computed(() => !!you.value.screenRequested)
+const floorHolderId = computed(() => floor.value?.floorParticipantId ?? null)
+const screenHolderId = computed(() => floor.value?.screenParticipantId ?? null)
+const hands = computed(() => floor.value?.hands || [])
+const screenRequests = computed(() => floor.value?.screenRequests || [])
+const mediaApplied = computed(() => floor.value?.mediaApplied !== false)
+const pendingApprovals = computed(() => (isHost.value ? hands.value.length + screenRequests.value.length : 0))
+const rosterNames = computed(() => {
+  const m = {}
+  for (const p of backendParticipants.value) m[p.id] = p.displayName
+  return m
+})
+function holderName(pid) {
+  if (pid == null) return null
+  if (Number(pid) === Number(participantId.value)) return displayName.value
+  return rosterNames.value[pid] || '成员'
+}
+const floorHolderName = computed(() => holderName(floorHolderId.value))
+const screenHolderName = computed(() => holderName(screenHolderId.value))
+// 转交目标：后端名单中除我以外、未离开的成员（participantId 直接可用，无需 peer 映射）
+const transferTargets = computed(() =>
+  backendParticipants.value.filter(p => Number(p.id) !== Number(participantId.value) && p.state !== 'LEFT')
+)
+// 本地麦克风是否真的在采集发声：开放模式=未静音；主持式=已开麦
+const micLive = computed(() => (isHosted.value ? hostedMicOn.value : !isMuted.value))
+const micTitle = computed(() => {
+  if (isHosted.value && !holdsFloor.value) return handRaised.value ? '取消举手' : '举手发言'
+  return micLive.value ? '静音' : '取消静音'
+})
+const shareTitle = computed(() => {
+  if (screenShareBlocked.value) return screenBlockText.value
+  if (isHosted.value && !holdsScreen.value) return screenRequested.value ? '取消共享申请' : '申请共享'
+  return isScreenSharing.value ? '停止共享' : '屏幕共享'
+})
+
+async function refreshFloor() {
+  try { floor.value = await meetingStore.getFloor(roomId.value) } catch (_) { /* 未入会/已结束：保留上一份 */ }
+}
+async function refreshParticipants() {
+  try { backendParticipants.value = (await meetingStore.getParticipants(roomId.value)) || [] } catch (_) {}
+}
+async function refreshFloorAndNames() {
+  await refreshFloor()
+  if (isHosted.value) await refreshParticipants()
+}
+// 动作方信任本次 HTTP 快照，再拉名单解析持有者姓名
+async function floorAct(subpath, body) {
+  const snap = await meetingStore.floorPost(roomId.value, subpath, body)
+  floor.value = snap
+  if (isHosted.value) refreshParticipants()
+  return snap
+}
+async function guard(fn) {
+  try { await fn() } catch (e) { toast.error(e.message || '操作失败') }
+}
+function toggleHand() {
+  if (handBusy.value) return
+  handBusy.value = true
+  guard(() => floorAct(handRaised.value ? 'floor/hand/cancel' : 'floor/hand')).finally(() => { handBusy.value = false })
+}
+function toggleScreenRequest() {
+  if (handBusy.value) return
+  handBusy.value = true
+  guard(() => floorAct(screenRequested.value ? 'screen/request/cancel' : 'screen/request')).finally(() => { handBusy.value = false })
+}
+function grantFloorTo(pid) { return guard(() => floorAct('floor/grant', { participantId: pid })) }
+function denyFloorTo(pid) { return guard(() => floorAct('floor/deny', { participantId: pid })) }
+function revokeFloor() { return guard(() => floorAct('floor/revoke')) }
+function grantScreenTo(pid) { return guard(() => floorAct('screen/grant', { participantId: pid })) }
+function denyScreenTo(pid) { return guard(() => floorAct('screen/deny', { participantId: pid })) }
+function revokeScreen() { return guard(() => floorAct('screen/revoke')) }
+function yieldFloorTo(pid) { return guard(() => floorAct('floor/yield', pid ? { participantId: pid } : {})) }
+function yieldScreenTo(pid) { return guard(() => floorAct('screen/yield', pid ? { participantId: pid } : {})) }
+
+// 主持式麦克风：获权后由用户显式开/关，绝不在获权时自动采集
+async function toggleHostedMic() {
+  if (!holdsFloor.value) { toggleHand(); return }
+  if (hostedMicOn.value) {
+    await sfuClient?.disableMic()
+    hostedMicOn.value = false
+    sfuClient?.broadcast('mute', {})
+  } else {
+    try {
+      await sfuClient.enableMic()
+      hostedMicOn.value = true
+      micDenied.value = false
+      if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) connHint.value = null
+      attachLocalMeter(sfuClient.localStream)
+      armMicEndedWatch()
+      sfuClient?.broadcast('unmute', {})
+    } catch (e) {
+      micDenied.value = true
+      if (e.diagnostic) connHint.value = e.diagnostic
+      toast.warning(e.diagnostic?.title || '无法打开麦克风')
+    }
+  }
+}
+function onMicButton() {
+  if (isHosted.value) { toggleHostedMic(); return }
+  // 开放模式：本地无 live 音轨时（如主持式切回后采集已停），显式按键才重新采集，
+  // 绝不因模式变化自动开麦；有轨则沿用静音/取消静音。
+  const live = (sfuClient?.localStream?.getAudioTracks?.() || []).some(t => t.readyState === 'live')
+  if (!live) { openMicFromStopped(); return }
+  toggleMute()
+}
+async function openMicFromStopped() {
+  try {
+    await sfuClient.enableMic()
+    isMuted.value = false
+    micDenied.value = false
+    if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) connHint.value = null
+    attachLocalMeter(sfuClient.localStream)
+    armMicEndedWatch()
+    sfuClient?.broadcast('unmute', {})
+  } catch (e) {
+    micDenied.value = true
+    if (e.diagnostic) connHint.value = e.diagnostic
+    toast.warning(e.diagnostic?.title || '无法打开麦克风')
+  }
+}
+function onShareButton() {
+  if (isHosted.value && !holdsScreen.value) { toggleScreenRequest(); return }
+  toggleScreenShare()
+}
+
+// 撤销/让出 → 停止本地采集（获权 → 不动，等用户显式开麦/共享）。
+// 仅在仍处主持式时收束：hosted→open 时 holdsFloor/holdsScreen 因 isHosted 变 false
+// 而翻假，但契约允许正在说话/共享的人继续，不能据此停采集。
+watch(holdsFloor, (held) => {
+  if (!held && isHosted.value && hostedMicOn.value) {
+    sfuClient?.disableMic()
+    hostedMicOn.value = false
+    sfuClient?.broadcast('mute', {})
+  }
+})
+watch(holdsScreen, (held) => {
+  if (!held && isHosted.value && isScreenSharing.value) enqueueShare(() => stopScreenShare())
+})
+
+// 运行时模式切换的媒体收束（docs/product/floor-control.md）：
+// open→hosted 停掉非自己持有的发送轨（服务端也会丢）；被沿用为发言者/共享者则保持
+// 现有采集，不自动新建。hosted→open 绝不自动开麦，只把开放态静音标记对齐到实际采集态。
+watch(isHosted, (hosted, was) => {
+  if (hosted === was || !sfuClient) return
+  const live = (sfuClient.localStream?.getAudioTracks?.() || []).some(t => t.readyState === 'live')
+  if (hosted) {
+    if (!holdsFloor.value) {
+      sfuClient.disableMic()
+      hostedMicOn.value = false
+      isMuted.value = true
+    } else {
+      // 沿用为发言者：本地已在采集且未静音才记为已开麦，否则等用户显式开
+      hostedMicOn.value = live && !isMuted.value
+    }
+    if (!holdsScreen.value && isScreenSharing.value) enqueueShare(() => stopScreenShare())
+  } else {
+    isMuted.value = !live
+    hostedMicOn.value = false
+    // 成员在 open 下没有发言权页：若正停在该页，退回参与者，避免空抽屉
+    if (!isHost.value && drawerTab.value === 'floor') drawerTab.value = 'participants'
+  }
+})
+
+// 主持人运行时切换模式（服务端 c1124e0 已落地）。动作方信任 HTTP 快照；服务端拒绝
+// （403 非主持人 / 409 自由讨论容量上限）时如实提示，模式不变，不新建房间、不让人重进。
+async function switchMode(target) {
+  if (modeBusy.value || target === mode.value) return
+  modeBusy.value = true
+  try {
+    const snap = await meetingStore.setRoomMode(roomId.value, target)
+    floor.value = snap
+    room.value = await meetingStore.getRoom(roomId.value)
+    await refreshParticipants()
+    if (snap && snap.mediaApplied === false) {
+      toast.info(target === 'hosted' ? '已切换为主持会议，策略同步中…' : '已切换为自由讨论，策略同步中…')
+    } else {
+      toast.success(target === 'hosted' ? '已切换为主持会议' : '已切换为自由讨论')
+    }
+  } catch (e) {
+    toast.error(e.message || '切换失败')
+  } finally { modeBusy.value = false }
+}
+
 const transcriptionListRef = ref(null)
 
 let sfuClient = null
@@ -559,6 +985,7 @@ onMounted(async () => {
   window.addEventListener('pageshow', onPageShow)
   window.addEventListener('pointerdown', resumeLevelCtx) // autoplay 策略唤醒电平引擎
   window.addEventListener('keydown', resumeLevelCtx)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
   await initMeeting()
 })
 
@@ -568,6 +995,8 @@ onUnmounted(() => {
   window.removeEventListener('pageshow', onPageShow)
   window.removeEventListener('pointerdown', resumeLevelCtx)
   window.removeEventListener('keydown', resumeLevelCtx)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  detachPlayback('fs-screen')
   cleanup()
 })
 
@@ -675,6 +1104,16 @@ async function initSFUClient() {
       joinToken.value = view.joinToken
       return view.joinToken
     },
+    // 预期音频发送者 = 在会名单 ∩ 已订阅 live 音轨 ∩ 未静音 ∩ 有发言权。
+    // 主持式：SFU 只订阅当前发言权持有者，故 canSpeak 以「存在持有者」为门；
+    // 单人房间、成员未发布媒体、全员静音/无持有者时计数为 0，媒体观测不会误报。
+    expectedAudioSenders: () => countExpectedAudioSenders(
+      participants.value.map(p => ({
+        hasAudioTrack: (remoteStreams.value[p.userId]?.getAudioTracks?.() || []).some(t => t.readyState === 'live'),
+        muted: !!p.muted,
+        canSpeak: isHosted.value ? (floorHolderId.value != null) : p.canSpeak
+      }))
+    ),
     // sfuUrl 缺省走同源 /sfu/ws（vite 代理到 SFU）
 
     onJoined: async (data) => {
@@ -688,24 +1127,47 @@ async function initSFUClient() {
       remoteStreams.value = {}
       sfuPeerId.value = sfuClient.localPeerId || 'me'
 
+      // 先取发言权快照，决定入会即采集（open）还是默认收听（hosted）
+      await refreshFloorAndNames()
+
       // 初始化本地流并通过唯一 PC 发布（重连时本地流仍在，直接重发）
       try {
-        if (!sfuClient.localStream) {
-          await sfuClient.initLocalStream(false, true)
-        }
-        await sfuClient.publish()
+        if (isHosted.value) {
+          // 主持式：默认收听，不建立发送轨。重连后也须用户自己再开麦/共享（获权不自动采集）。
+          if (sfuClient.localStream) {
+            sfuClient.localStream.getTracks().forEach(t => t.stop())
+            sfuClient.localStream = null
+          }
+          hostedMicOn.value = false
+          if (isScreenSharing.value) {
+            detachPlayback('local-screen')
+            if (screenVideoRef.value) screenVideoRef.value.srcObject = null
+          }
+          isScreenSharing.value = false
+          currentScreenShare.value = null
+          screenStream.value = null
+          // 空 offer：仍须建立订阅，才能收到当前发言者/共享者（SFU 在首个 answer 后订阅）
+          await sfuClient.publish()
+        } else {
+          if (!sfuClient.localStream) {
+            await sfuClient.initLocalStream(false, true)
+          }
+          await sfuClient.publish()
 
-        // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
-        attachLocalMeter(sfuClient.localStream)
-        armMicEndedWatch()
+          // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
+          attachLocalMeter(sfuClient.localStream)
+          armMicEndedWatch()
 
-        if (transcriptionUi && room.value?.isRecording) {
-          startAudioRecording(sfuClient.localStream)
+          if (transcriptionUi && room.value?.isRecording) {
+            startAudioRecording(sfuClient.localStream)
+          }
         }
       } catch (e) {
         console.error('Failed to get local stream:', e)
-        micDenied.value = true
-        if (e.diagnostic) connHint.value = e.diagnostic
+        if (!isHosted.value) {
+          micDenied.value = true
+          if (e.diagnostic) connHint.value = e.diagnostic
+        }
       }
 
       // 记录现有参与者（订阅由 SFU 通过重协商推送，无需逐 peer 建连）
@@ -730,6 +1192,10 @@ async function initSFUClient() {
       // 迟到者同步共享态：本地正在共享则补发一次 start（broadcast 无持久态）
       if (isScreenSharing.value) {
         sfuClient?.broadcast('screen-share-start', {})
+      }
+      // 迟到者同步静音态：本地已静音则补发一次 mute，避免对方把静音者当预期发送者
+      if (isMuted.value) {
+        sfuClient?.broadcast('mute', {})
       }
     },
 
@@ -773,6 +1239,9 @@ async function initSFUClient() {
     onMessage: (from, data) => {
       if (data.type === 'chat') {
         toast.info(`${from}: ${data.message}`)
+      } else if (data.type === 'mute' || data.type === 'unmute') {
+        // 业务静音态：媒体观测据此排除预期发送者（from 由 SFU 覆写为真实 peerID，可信）
+        updateParticipant(from, { muted: data.type === 'mute' })
       } else if (data.type === 'screen-share-start') {
         // 远端开始共享：其磁贴切入主讲视图（contain + amber 角标）
         sharingPeerId.value = from
@@ -781,6 +1250,15 @@ async function initSFUClient() {
           sharingPeerId.value = null
           annoEnabled.value = false // 共享结束，批注随之退出
         }
+      } else if (data.type === 'floor-state') {
+        // 发言权/共享权/模式变更广播：无 from、source=sfu，data 只携带模式与持有者/gen。
+        // 客户端不信任广播体细节，统一重拉 GET floor 快照（成员无法伪造此消息）。
+        if (from || data.source !== 'sfu') return
+        // 代数单调：比已展示快照更旧的 floorGen/screenGen 是乱序通知，忽略，免得把
+        // 模式或持有者切回旧态（契约：SFU 按代数丢掉更旧的快照）。
+        const cur = floor.value
+        if (cur && (Number(data.floorGen) < Number(cur.floorGen) || Number(data.screenGen) < Number(cur.screenGen))) return
+        refreshFloorAndNames()
       } else if (data.type === 'meeting-ended') {
         if (!isServerMeetingEnded(from, data)) return
         // 主持人结束了会议：先停掉重连，再拆连接。否则服务端关插座会触发重连。
@@ -807,7 +1285,12 @@ async function initSFUClient() {
     },
 
     onDiagnostic: (found) => {
-      if (found) connHint.value = found
+      // null = 媒体恢复/预期归零的主动清除，只针对 media_silent，不动其他提示
+      if (!found) {
+        if (connHint.value?.code === 'media_silent') connHint.value = null
+        return
+      }
+      connHint.value = found
     },
 
     onLeft: () => {
@@ -825,6 +1308,8 @@ async function initSFUClient() {
       connState.value = 'connected'
       joined.value = true
       toast.success('已重新连接')
+      // 断线期间权利可能已变更（撤销/让出/顺延）：重拉快照恢复正确状态
+      refreshFloorAndNames()
     },
 
     onReconnectFailed: () => {
@@ -992,16 +1477,18 @@ function onKeydown(e) {
   if (e.repeat || e.target?.matches?.('input, textarea, [contenteditable]')) return
   switch (e.key.toLowerCase()) {
     case 'm':
-      toggleMute()
+      onMicButton()
       break
     case 's':
-      toggleScreenShare()
+      onShareButton()
       break
     case 'p':
       toggleDrawer('participants')
       break
     case 'escape':
-      if (annoEnabled.value) {
+      if (fullscreenShare.value) {
+        closeFullscreen()
+      } else if (annoEnabled.value) {
         annoEnabled.value = false
       } else {
         drawerOpen.value = false
@@ -1025,12 +1512,18 @@ async function toggleScreenShare() {
     toast.warning(screenBlockText.value)
     return
   }
+  // 主持式未获共享权：快捷键也走申请，不绕过授权直接采集
+  if (isHosted.value && !holdsScreen.value) {
+    toggleScreenRequest()
+    return
+  }
   await enqueueShare(() => (isScreenSharing.value ? stopScreenShare() : startScreenShare()))
 }
 
 async function startScreenShare() {
   try {
     const stream = await sfuClient.startScreenShare({
+      profile: shareProfile.value,
       // 原生停止栏 / 系统中断：停止排队执行，不与进行中的启动竞态
       onEnded: () => { enqueueShare(() => stopScreenShare()) }
     })
@@ -1364,6 +1857,17 @@ function cleanup() {
 }
 .text-btn:hover { color: var(--text-1); border-color: var(--text-3); }
 .text-btn.recording { color: var(--signal); border-color: var(--signal); }
+/* 技术性连接提示的克制入口：一枚小 chip，点开进测试抽屉，不抢主视觉 */
+.conn-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; border: 1px solid var(--line);
+  color: var(--text-3); border-radius: 999px;
+  padding: 5px 11px; font-size: 12px; cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  white-space: nowrap; flex-shrink: 0;
+}
+.conn-chip:hover { color: var(--text-1); border-color: var(--text-3); }
+.conn-chip .onair-dot { width: 7px; height: 7px; }
 
 /* ---- 视频区 ---- */
 .stage {
@@ -1718,6 +2222,68 @@ function cleanup() {
 .t-text { font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
 .t-empty { text-align: center; color: var(--text-3); padding: 40px 0; font-size: 13px; }
 
+/* ---- 主持式：模式标识 / 发言权面板（克制密度，沿用 ON AIR 语言）---- */
+.mode-chip {
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em;
+  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  background: var(--ink-3); color: var(--text-3); border: 1px solid var(--line);
+}
+.mode-chip.hosted { background: var(--signal-soft); color: var(--signal); border-color: var(--signal); }
+.tb-badge, .dtab-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 5px; margin-left: 6px;
+  border-radius: 999px; background: var(--signal); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 1;
+}
+.floor-panel { display: flex; flex-direction: column; gap: 4px; }
+.floor-sec { padding: 10px; border-bottom: 1px solid var(--line-soft); }
+.floor-sec:last-child { border-bottom: none; }
+.floor-sec-title {
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em;
+  color: var(--text-3); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+}
+.floor-count { color: var(--signal); font-family: var(--font-mono); }
+.floor-me { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.floor-state {
+  font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: var(--ink-3); color: var(--text-2); border: 1px solid var(--line);
+}
+.floor-state.live { background: rgba(22, 163, 74, 0.12); color: var(--green); border-color: var(--green); }
+.floor-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mini-btn {
+  border: 1px solid var(--line); background: var(--ink-4); color: var(--text-1);
+  border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.mini-btn:hover { background: var(--ink-3); }
+.mini-btn.on { background: var(--signal-soft); color: var(--signal); border-color: var(--signal); }
+.mini-btn.ghost { background: transparent; color: var(--text-2); }
+.mini-btn.ghost:hover { background: var(--ink-3); color: var(--text-1); }
+.mini-btn.danger { background: transparent; color: var(--signal); border-color: var(--signal); }
+.mini-btn.danger:hover { background: var(--signal-soft); }
+.floor-transfer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.floor-transfer-label { font-size: 11.5px; color: var(--text-3); font-weight: 600; }
+.floor-holder { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.fh-label {
+  font-size: 11px; font-weight: 700; color: var(--text-3);
+  background: var(--ink-3); border-radius: 5px; padding: 2px 7px; flex-shrink: 0;
+}
+.fh-name { flex: 1; font-size: 13px; color: var(--text-1); }
+.floor-warn { font-size: 11.5px; color: var(--amber); margin-top: 6px; }
+.floor-empty { font-size: 12.5px; color: var(--text-3); padding: 4px 0 8px; }
+.floor-req { display: flex; align-items: center; gap: 6px; padding: 5px 0; }
+.fr-name { flex: 1; font-size: 13px; color: var(--text-1); }
+.mode-switch { display: flex; gap: 6px; }
+.mode-opt {
+  flex: 1; border: 1px solid var(--line); background: var(--ink-2); color: var(--text-2);
+  border-radius: var(--radius-s); padding: 9px 10px; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.mode-opt:hover:not(:disabled) { background: var(--ink-3); }
+.mode-opt.on { background: var(--signal-soft); color: var(--signal); border-color: var(--signal); }
+.mode-opt:disabled { opacity: 0.6; cursor: default; }
+.mode-note { font-size: 11.5px; color: var(--text-3); line-height: 1.5; margin-top: 8px; }
+
 /* ---- 控制坞 ---- */
 .dock-wrap {
   position: fixed;
@@ -1983,5 +2549,89 @@ function cleanup() {
   .dock { padding: 6px 10px; }
   .guide { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 14px 20px 12px; }
   .drawer { height: min(72dvh, 320px); }
+}
+
+/* ---- 全屏观看按钮（磁贴右下，避开右上共享角标与左下姓名条）---- */
+.fs-btn {
+  position: absolute;
+  right: 10px; bottom: 10px;
+  z-index: 4;
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(6, 8, 11, 0.62);
+  backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.fs-btn:hover { background: var(--signal); color: #fff; }
+
+/* ---- 共享画质档位（克制入口：仅共享中出现在控制坞；移动端不开放共享故不渲染）---- */
+.share-quality {
+  display: flex; align-items: center; gap: 2px;
+  background: var(--ink-4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+}
+.sq-btn {
+  border: none; background: transparent;
+  color: var(--text-2);
+  font-size: 12px; font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.sq-btn:hover { color: var(--text-1); }
+.sq-btn.on { background: var(--signal); color: #fff; }
+
+/* ---- 全屏覆盖层：视口级呈现，消除磁贴缩放损失（object-fit:contain 保内容比例）---- */
+.fs-overlay {
+  position: fixed; inset: 0;
+  z-index: 80;
+  display: flex; flex-direction: column;
+  background: #000;
+}
+.fs-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.fs-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.fs-bar {
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: rgba(6, 8, 11, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.fs-title { color: rgba(255, 255, 255, 0.92); font-size: 13px; font-weight: 600; }
+.fs-actions { display: flex; align-items: center; gap: 8px; }
+.fs-act {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px; font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  transition: background 0.2s, color 0.2s;
+}
+.fs-act:hover { background: rgba(255, 255, 255, 0.12); }
+.fs-act.on { background: var(--signal); color: #fff; border-color: var(--signal); }
+.fs-act.strong { background: var(--signal); color: #fff; border-color: var(--signal); }
+.fs-act.strong:hover { background: #3b74f0; }
+
+/* 触控设备：全屏操作与画质按钮命中区 ≥44px */
+@media (pointer: coarse) {
+  .fs-btn { width: 44px; height: 44px; }
+  .fs-act { min-height: 44px; padding: 10px 18px; }
+  .sq-btn { padding: 10px 12px; }
 }
 </style>

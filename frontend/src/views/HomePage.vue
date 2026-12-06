@@ -97,6 +97,33 @@
         <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">NEW</span></div>
         <h2 class="create-title">创建会议</h2>
         <p class="create-sub">会议号将随机生成（9 位数字，三段易读）</p>
+        <div class="field">
+          <span class="field-label">会议模式</span>
+          <div class="mode-pick" role="radiogroup" aria-label="会议模式">
+            <button
+              type="button"
+              class="mode-card"
+              :class="{ on: createForm.mode === 'open' }"
+              role="radio"
+              :aria-checked="createForm.mode === 'open'"
+              @click="createForm.mode = 'open'"
+            >
+              <span class="mc-name">自由讨论</span>
+              <span class="mc-desc">多人自由发言</span>
+            </button>
+            <button
+              type="button"
+              class="mode-card"
+              :class="{ on: createForm.mode === 'hosted' }"
+              role="radio"
+              :aria-checked="createForm.mode === 'hosted'"
+              @click="createForm.mode = 'hosted'"
+            >
+              <span class="mc-name">主持会议</span>
+              <span class="mc-desc">按发言权组织</span>
+            </button>
+          </div>
+        </div>
         <label class="field">
           <span class="field-label">会议密码（可选）</span>
           <span class="pw-wrap">
@@ -164,8 +191,8 @@ const waveRef = ref(null)
 
 const joinForm = ref({ roomId: '' })
 
-// 创建只问一件事：要不要密码。房名/人数取默认，不打扰（设计文档 §5.1）
-const createForm = ref({ password: '' })
+// 创建只问两件事：会议模式（自由讨论/主持会议）与要不要密码。房名/人数取默认（设计文档 §5.1）
+const createForm = ref({ password: '', mode: 'open' })
 
 let waveRaf = null
 let waveResize = null
@@ -296,6 +323,7 @@ function quickCreate() {
     return
   }
   createForm.value.password = ''
+  createForm.value.mode = 'open'
   showCreateDialog.value = true
   nextTick(() => createPwRef.value?.focus())
 }
@@ -312,7 +340,8 @@ async function createMeetingBackend() {
     const room = await meetingStore.createRoom(
       `${authStore.displayName || authStore.username} 的会议`,
       createForm.value.password.trim() || null, // 留空 = 公开会议
-      50
+      50,
+      createForm.value.mode // open=自由讨论 / hosted=主持会议
     )
     toast.success(`会议已创建：${formatRoomId(room.roomId)}`)
     showCreateDialog.value = false
@@ -482,6 +511,20 @@ function joinById(roomId) {
   margin-bottom: 8px;
   letter-spacing: 0.08em;
 }
+
+/* 会议模式选择（自由讨论 / 主持会议）：克制的双卡，沿用 ON AIR 信号蓝点睛 */
+.mode-pick { display: flex; gap: 10px; }
+.mode-card {
+  flex: 1; display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  background: var(--ink-1); border: 1px solid var(--line); border-radius: var(--radius-s);
+  padding: 12px 14px; cursor: pointer; text-align: left;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.mode-card:hover { border-color: var(--text-3); }
+.mode-card.on { border-color: var(--signal); background: var(--signal-soft); box-shadow: 0 0 0 3px var(--signal-soft); }
+.mc-name { font-size: 14.5px; font-weight: 600; color: var(--text-1); }
+.mode-card.on .mc-name { color: var(--signal); }
+.mc-desc { font-size: 12px; color: var(--text-3); }
 
 .fi {
   width: 100%;

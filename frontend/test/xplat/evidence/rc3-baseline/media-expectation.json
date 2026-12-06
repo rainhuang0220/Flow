@@ -1,0 +1,84 @@
+{
+  "at": "2026-12-06T12:31:33.489Z",
+  "results": {
+    "solo-no-silent-banner": false,
+    "solo-guide-visible": true,
+    "unpublished-peer-no-silent-banner": false,
+    "mic-denied-peer-gets-mic-banner": true,
+    "normal-speech-no-banner": true,
+    "normal-speech-packets-flow": true,
+    "mute-ui-toggled": true,
+    "stall-injected": true,
+    "all-muted-no-silent-banner": true,
+    "real-no-media-shows-banner": false,
+    "restore-injected": true,
+    "recovery-clears-banner": true
+  },
+  "report": {
+    "solo": {
+      "banner": "已连接，但没有收到对方的声音。链路是通的，入站音频包仍是 0。先确认对方没有静音，再看 SFU 是否在转发。",
+      "receivers": {
+        "receivers": [
+          {
+            "kind": "audio",
+            "muted": true,
+            "readyState": "live"
+          }
+        ],
+        "transceivers": [
+          {
+            "mid": "0",
+            "direction": "sendrecv",
+            "currentDirection": "sendonly",
+            "kind": "audio"
+          }
+        ],
+        "remoteStreams": [],
+        "ice": "connected"
+      },
+      "guide": true
+    },
+    "micDeniedPeer": {
+      "banner": "已连接，但没有收到对方的声音。链路是通的，入站音频包仍是 0。先确认对方没有静音，再看 SFU 是否在转发。",
+      "micBannerOnB": true,
+      "receivers": {
+        "receivers": [
+          {
+            "kind": "audio",
+            "muted": true,
+            "readyState": "live"
+          }
+        ],
+        "transceivers": [
+          {
+            "mid": "0",
+            "direction": "sendrecv",
+            "currentDirection": "sendonly",
+            "kind": "audio"
+          }
+        ],
+        "remoteStreams": [],
+        "ice": "connected"
+      }
+    },
+    "normal": {
+      "cBanner": null,
+      "dBanner": null,
+      "cIn": 612,
+      "dIn": 612
+    },
+    "allMuted": {
+      "cBanner": null,
+      "cIn": 628
+    },
+    "realSilence": {
+      "cBanner": null,
+      "cIn": 628
+    },
+    "recovery": {
+      "cBanner": null,
+      "cIn": 2241
+    },
+    "ok": false
+  }
+}
