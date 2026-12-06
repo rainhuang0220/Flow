@@ -54,9 +54,9 @@ export const useMeetingStore = defineStore('meeting', () => {
     throw new Error(response.data.message)
   }
 
-  // 运行时切换模式（自由讨论 open / 主持会议 hosted）。
-  // 契约提案见 docs/collab/changes.md：当前服务端房间模式创建后不可变，
-  // 此接口待 Grok 落地；客户端按提案接线，服务端拒绝时如实 surfaced。
+  // 运行时切换模式（自由讨论 open / 主持会议 hosted）。服务端 c1124e0 已落地，
+  // 契约见 docs/product/floor-control.md。动作方信任 HTTP 快照；服务端拒绝
+  // （403 非主持人 / 409 自由讨论容量上限）时如实 surfaced，模式不变、不新建房间。
   async function setRoomMode(roomId, mode) {
     const response = await api.post(`/meeting/${roomId}/mode`, { mode })
     if (response.data.code === 200) {

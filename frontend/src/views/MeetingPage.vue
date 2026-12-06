@@ -66,8 +66,8 @@
         <button class="text-btn" @click="toggleDrawer('participants')">
           参与者 {{ participants.length + 1 }}
         </button>
-        <button v-if="isHosted" class="text-btn" @click="toggleDrawer('floor')">
-          发言权<span v-if="pendingApprovals" class="tb-badge">{{ pendingApprovals }}</span>
+        <button v-if="isHosted || isHost" class="text-btn" @click="toggleDrawer('floor')">
+          {{ isHosted ? '发言权' : '会议模式' }}<span v-if="pendingApprovals" class="tb-badge">{{ pendingApprovals }}</span>
         </button>
         <button class="text-btn" @click="toggleDrawer('test')">测试</button>
       </div>
@@ -242,11 +242,11 @@
             @click="drawerTab = 'participants'"
           >参与者 {{ participants.length + 1 }}</button>
           <button
-            v-if="isHosted"
+            v-if="isHosted || isHost"
             class="dtab"
             :class="{ active: drawerTab === 'floor' }"
             @click="drawerTab = 'floor'"
-          >发言权<span v-if="pendingApprovals" class="dtab-badge">{{ pendingApprovals }}</span></button>
+          >{{ isHosted ? '发言权' : '会议模式' }}<span v-if="pendingApprovals" class="dtab-badge">{{ pendingApprovals }}</span></button>
           <button
             v-if="transcriptionUi"
             class="dtab"
@@ -279,7 +279,7 @@
 
       <!-- 主持式：发言权 / 共享权（权利显示 + 举手/申请 + 让出/转交 + 主持人审批/模式） -->
       <div v-show="drawerTab === 'floor'" class="drawer-list floor-panel">
-        <div class="floor-sec">
+        <div v-if="isHosted" class="floor-sec">
           <div class="floor-sec-title">我的状态</div>
           <div class="floor-me">
             <span class="floor-state" :class="{ live: holdsFloor }">{{ holdsFloor ? (hostedMicOn ? '发言中' : '已获发言权') : (handRaised ? '已举手' : '收听中') }}</span>
@@ -307,7 +307,7 @@
           </div>
         </div>
 
-        <div class="floor-sec">
+        <div v-if="isHosted" class="floor-sec">
           <div class="floor-sec-title">当前持有</div>
           <div class="floor-holder">
             <span class="fh-label">发言</span>
@@ -319,10 +319,10 @@
             <span class="fh-name">{{ screenHolderName || '无人' }}</span>
             <button v-if="isHost && screenHolderId != null" class="mini-btn danger" @click="revokeScreen">撤销</button>
           </div>
-          <div v-if="!mediaApplied" class="floor-warn">权利变更尚未同步到媒体层</div>
+          <div v-if="!mediaApplied" class="floor-warn">策略同步中：媒体限制尚未生效</div>
         </div>
 
-        <div v-if="isHost" class="floor-sec">
+        <div v-if="isHosted && isHost" class="floor-sec">
           <div class="floor-sec-title">举手发言 <span class="floor-count">{{ hands.length }}</span></div>
           <div v-if="!hands.length" class="floor-empty">暂无举手</div>
           <div v-for="h in hands" :key="h.participantId" class="floor-req">
@@ -884,35 +884,86 @@ async function toggleHostedMic() {
   }
 }
 function onMicButton() {
-  if (isHosted.value) toggleHostedMic()
-  else toggleMute()
+  if (isHosted.value) { toggleHostedMic(); return }
+  // 开放模式：本地无 live 音轨时（如主持式切回后采集已停），显式按键才重新采集，
+  // 绝不因模式变化自动开麦；有轨则沿用静音/取消静音。
+  const live = (sfuClient?.localStream?.getAudioTracks?.() || []).some(t => t.readyState === 'live')
+  if (!live) { openMicFromStopped(); return }
+  toggleMute()
+}
+async function openMicFromStopped() {
+  try {
+    await sfuClient.enableMic()
+    isMuted.value = false
+    micDenied.value = false
+    if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) connHint.value = null
+    attachLocalMeter(sfuClient.localStream)
+    armMicEndedWatch()
+    sfuClient?.broadcast('unmute', {})
+  } catch (e) {
+    micDenied.value = true
+    if (e.diagnostic) connHint.value = e.diagnostic
+    toast.warning(e.diagnostic?.title || '无法打开麦克风')
+  }
 }
 function onShareButton() {
   if (isHosted.value && !holdsScreen.value) { toggleScreenRequest(); return }
   toggleScreenShare()
 }
 
-// 撤销/让出 → 停止本地采集（获权 → 不动，等用户显式开麦/共享）
+// 撤销/让出 → 停止本地采集（获权 → 不动，等用户显式开麦/共享）。
+// 仅在仍处主持式时收束：hosted→open 时 holdsFloor/holdsScreen 因 isHosted 变 false
+// 而翻假，但契约允许正在说话/共享的人继续，不能据此停采集。
 watch(holdsFloor, (held) => {
-  if (!held && hostedMicOn.value) {
+  if (!held && isHosted.value && hostedMicOn.value) {
     sfuClient?.disableMic()
     hostedMicOn.value = false
     sfuClient?.broadcast('mute', {})
   }
 })
 watch(holdsScreen, (held) => {
-  if (!held && isScreenSharing.value) enqueueShare(() => stopScreenShare())
+  if (!held && isHosted.value && isScreenSharing.value) enqueueShare(() => stopScreenShare())
 })
 
-// 主持人运行时切换模式（契约提案待 Grok 落地；服务端拒绝时如实提示，不假装成功）
+// 运行时模式切换的媒体收束（docs/product/floor-control.md）：
+// open→hosted 停掉非自己持有的发送轨（服务端也会丢）；被沿用为发言者/共享者则保持
+// 现有采集，不自动新建。hosted→open 绝不自动开麦，只把开放态静音标记对齐到实际采集态。
+watch(isHosted, (hosted, was) => {
+  if (hosted === was || !sfuClient) return
+  const live = (sfuClient.localStream?.getAudioTracks?.() || []).some(t => t.readyState === 'live')
+  if (hosted) {
+    if (!holdsFloor.value) {
+      sfuClient.disableMic()
+      hostedMicOn.value = false
+      isMuted.value = true
+    } else {
+      // 沿用为发言者：本地已在采集且未静音才记为已开麦，否则等用户显式开
+      hostedMicOn.value = live && !isMuted.value
+    }
+    if (!holdsScreen.value && isScreenSharing.value) enqueueShare(() => stopScreenShare())
+  } else {
+    isMuted.value = !live
+    hostedMicOn.value = false
+    // 成员在 open 下没有发言权页：若正停在该页，退回参与者，避免空抽屉
+    if (!isHost.value && drawerTab.value === 'floor') drawerTab.value = 'participants'
+  }
+})
+
+// 主持人运行时切换模式（服务端 c1124e0 已落地）。动作方信任 HTTP 快照；服务端拒绝
+// （403 非主持人 / 409 自由讨论容量上限）时如实提示，模式不变，不新建房间、不让人重进。
 async function switchMode(target) {
   if (modeBusy.value || target === mode.value) return
   modeBusy.value = true
   try {
-    await meetingStore.setRoomMode(roomId.value, target)
+    const snap = await meetingStore.setRoomMode(roomId.value, target)
+    floor.value = snap
     room.value = await meetingStore.getRoom(roomId.value)
-    await refreshFloorAndNames()
-    toast.success(target === 'hosted' ? '已切换为主持会议' : '已切换为自由讨论')
+    await refreshParticipants()
+    if (snap && snap.mediaApplied === false) {
+      toast.info(target === 'hosted' ? '已切换为主持会议，策略同步中…' : '已切换为自由讨论，策略同步中…')
+    } else {
+      toast.success(target === 'hosted' ? '已切换为主持会议' : '已切换为自由讨论')
+    }
   } catch (e) {
     toast.error(e.message || '切换失败')
   } finally { modeBusy.value = false }
@@ -1200,9 +1251,13 @@ async function initSFUClient() {
           annoEnabled.value = false // 共享结束，批注随之退出
         }
       } else if (data.type === 'floor-state') {
-        // 发言权/共享权变更广播：无 from、source=sfu，data 只携带模式与持有者/gen。
+        // 发言权/共享权/模式变更广播：无 from、source=sfu，data 只携带模式与持有者/gen。
         // 客户端不信任广播体细节，统一重拉 GET floor 快照（成员无法伪造此消息）。
         if (from || data.source !== 'sfu') return
+        // 代数单调：比已展示快照更旧的 floorGen/screenGen 是乱序通知，忽略，免得把
+        // 模式或持有者切回旧态（契约：SFU 按代数丢掉更旧的快照）。
+        const cur = floor.value
+        if (cur && (Number(data.floorGen) < Number(cur.floorGen) || Number(data.screenGen) < Number(cur.screenGen))) return
         refreshFloorAndNames()
       } else if (data.type === 'meeting-ended') {
         if (!isServerMeetingEnded(from, data)) return
