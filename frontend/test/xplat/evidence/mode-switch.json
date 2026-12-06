@@ -1,14 +1,72 @@
 {
-  "hostedRoom": "806187140",
-  "openRoom": "722894014",
+  "at": "2026-12-06T15:19:25.031Z",
   "results": {
-    "mode-picker-present": true,
-    "picker-select-hosted": true,
     "create-hosted-chip": true,
-    "host-mode-entry": true,
-    "runtime-switch-honest-failure": true,
-    "switch-no-rejoin": true,
+    "mode-picker-present": true,
+    "picker-select-open": true,
     "create-open-chip": true,
-    "open-no-floor-entry": true
+    "open-auto-mic": true,
+    "host-mode-entry-open": true,
+    "runtime-open-to-hosted": true,
+    "switch-no-rejoin": true,
+    "switch-identity-stable": true,
+    "gens-monotonic": true,
+    "non-holder-stops-on-hosted": true,
+    "reused-speaker-continues": true,
+    "reconnect-floor-sync": true,
+    "reconnect-hosted-no-auto-capture": true,
+    "runtime-hosted-to-open": true,
+    "no-auto-mic-on-open": true,
+    "speaker-continues-on-open": true,
+    "open-gens-monotonic": true,
+    "open-mic-reestablish": true,
+    "member-cannot-switch-403": true,
+    "member-no-mode-entry": true,
+    "open-share-on": true,
+    "screen-stops-on-hosted": true,
+    "mediaApplied-syncing-toast": true,
+    "mediaApplied-syncing-warn": true,
+    "mediaApplied-converges": true,
+    "capacity-409-stays-hosted": true
+  },
+  "report": {
+    "openRoom": "961065938",
+    "createdHostedRoom": "512779300",
+    "pids": {
+      "host": 546,
+      "guest": 547
+    },
+    "hosted": {
+      "floor": 546,
+      "hostMedia": {
+        "localAudio": 1,
+        "localVideo": 0,
+        "audioSenderTrack": true,
+        "videoSenderTrack": false,
+        "pc": "connected",
+        "remote": 1
+      },
+      "guestMedia": {
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "pc": "connected",
+        "remote": 1
+      }
+    },
+    "mediaApplied": {
+      "syncToast": "已切换为主持会议，策略同步中…",
+      "warnText": "策略同步中：媒体限制尚未生效"
+    },
+    "capacityRoom": "166688995",
+    "capacity": {
+      "joined": 21,
+      "capCount": 21,
+      "status": 409,
+      "message": "自由讨论已验证的人数上限是 20，当前房间不能切回",
+      "mode": "hosted"
+    },
+    "ok": true
   }
 }
