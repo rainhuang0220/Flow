@@ -139,6 +139,15 @@
             @done="annoEnabled = false"
           />
           <span v-if="stream[0] === sharingPeerId" class="share-badge">共享中</span>
+          <button
+            v-if="stream[0] === sharingPeerId && hasVideo(stream[1])"
+            class="fs-btn"
+            title="全屏观看"
+            aria-label="全屏观看共享画面"
+            @click="openFullscreen('remote')"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
           <div class="tag">
             <span class="tag-name">{{ getParticipantName(stream[0]) }}</span>
             <LevelBars :level="remoteLevels[stream[0]] || 0" />
@@ -170,6 +179,9 @@
             @done="annoEnabled = false"
           />
           <span class="share-badge">共享中</span>
+          <button class="fs-btn" title="全屏观看" aria-label="全屏观看我的共享" @click="openFullscreen('local')">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
           <div class="tag"><span class="tag-name">我的屏幕共享</span></div>
         </div>
       </div>
@@ -327,6 +339,17 @@
         >
           <el-icon :size="20"><Brush /></el-icon>
         </button>
+        <div v-if="isScreenSharing" class="share-quality" role="group" aria-label="共享画质">
+          <button
+            v-for="p in SHARE_PROFILES"
+            :key="p.key"
+            class="sq-btn"
+            :class="{ on: shareProfile === p.key }"
+            :title="p.hint"
+            :aria-pressed="shareProfile === p.key"
+            @click="setShareProfile(p.key)"
+          >{{ p.label }}</button>
+        </div>
         <button
           v-if="transcriptionUi"
           class="dock-btn transcription-dock"
@@ -343,11 +366,37 @@
         <button v-if="isHost" class="leave-btn solid" @click="endMeeting">结束会议</button>
       </div>
     </footer>
+
+    <!-- 全屏观看共享画面：视口级原生呈现，消除磁贴缩放损失（object-fit:contain 保内容比例） -->
+    <div v-if="fullscreenShare" ref="fsOverlayRef" class="fs-overlay">
+      <div class="fs-stage">
+        <video ref="fsVideoRef" autoplay playsinline :muted="true"></video>
+        <AnnotationLayer
+          ref="fsAnnoRef"
+          :active="annoEnabled"
+          :broadcast="broadcastAnno"
+          :owner-id="sfuPeerId"
+          @done="annoEnabled = false"
+        />
+      </div>
+      <div class="fs-bar">
+        <span class="fs-title">{{ fullscreenTitle }}</span>
+        <div class="fs-actions">
+          <button
+            class="fs-act"
+            :class="{ on: annoEnabled }"
+            :aria-pressed="annoEnabled"
+            @click="annoEnabled = !annoEnabled"
+          >批注</button>
+          <button class="fs-act strong" @click="closeFullscreen">退出全屏</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
@@ -492,10 +541,12 @@ function setAnnoRemote(el) {
 function broadcastAnno(type, payload) {
   sfuClient?.broadcast(type, payload)
 }
-// 远端批注路由到"当前主讲"磁贴的层：本地共享优先，其次远端共享
+// 远端批注路由到"当前主讲"磁贴的层：本地共享优先，其次远端共享。
+// 全屏观看时同步路由到全屏层，保证磁贴与全屏两处笔画一致。
 function routeAnno(data) {
   const target = currentScreenShare.value ? annoLocalRef.value : annoRemoteRef.value
   target?.handleRemote(data)
+  if (fullscreenShare.value) fsAnnoRef.value?.handleRemote(data)
 }
 
 // ---- P1 状态系统（设计文档 5.2 状态表）----
@@ -568,6 +619,63 @@ const isAlone = computed(
 )
 
 const screenVideoRef = ref(null)
+
+// ---- 全屏观看共享画面（修复接收端缩放损失：磁贴仅 ~883 CSS px，全屏按视口原生呈现）----
+const fullscreenShare = ref(null) // null | { kind: 'local' | 'remote' }
+const fsVideoRef = ref(null)
+const fsOverlayRef = ref(null)
+const fsAnnoRef = ref(null)
+const fullscreenStream = computed(() => {
+  if (!fullscreenShare.value) return null
+  return fullscreenShare.value.kind === 'local'
+    ? currentScreenShare.value
+    : (sharingPeerId.value ? remoteStreams.value[sharingPeerId.value] : null)
+})
+const fullscreenTitle = computed(() =>
+  fullscreenShare.value?.kind === 'local'
+    ? '我的屏幕共享'
+    : `${getParticipantName(sharingPeerId.value)}的共享画面`
+)
+async function openFullscreen(kind) {
+  if (kind === 'local' ? !currentScreenShare.value : !sharingPeerId.value) return
+  fullscreenShare.value = { kind }
+  await nextTick()
+  if (fsVideoRef.value && fullscreenStream.value) {
+    attachPlayback('fs-screen', fsVideoRef.value, fullscreenStream.value, { muted: true })
+  }
+  // 尽力原生全屏（Android Chrome 支持）；不支持时 CSS 覆盖层兜底，仍是视口级呈现
+  try { await fsOverlayRef.value?.requestFullscreen?.() } catch (_) {}
+}
+function closeFullscreen() {
+  if (!fullscreenShare.value) return
+  detachPlayback('fs-screen')
+  if (fsVideoRef.value) fsVideoRef.value.srcObject = null
+  fullscreenShare.value = null
+  try { if (document.fullscreenElement) document.exitFullscreen() } catch (_) {}
+}
+// 全屏期间共享源切换/结束：跟随最新流；源消失则退出全屏
+watch(fullscreenStream, (s) => {
+  if (!fullscreenShare.value) return
+  if (!s) { closeFullscreen(); return }
+  if (fsVideoRef.value) attachPlayback('fs-screen', fsVideoRef.value, s, { muted: true })
+})
+// 原生全屏被系统/Esc 退出时同步关闭覆盖层
+function onFullscreenChange() {
+  if (!document.fullscreenElement && fullscreenShare.value) closeFullscreen()
+}
+
+// ---- 共享画质档位（克制的设置入口：自动/清晰/流畅；默认 auto 自适应）----
+const SHARE_PROFILES = [
+  { key: 'auto', label: '自动', hint: '1080p · 保清晰，自适应网络' },
+  { key: 'clear', label: '清晰', hint: '1440p · 文档/代码小字优先' },
+  { key: 'smooth', label: '流畅', hint: '1080p30 · 动态/视频优先' }
+]
+const shareProfile = ref('auto')
+function setShareProfile(key) {
+  shareProfile.value = key
+  sfuClient?.setScreenShareProfile(key)
+}
+
 const transcriptionListRef = ref(null)
 
 let sfuClient = null
@@ -584,6 +692,7 @@ onMounted(async () => {
   window.addEventListener('pageshow', onPageShow)
   window.addEventListener('pointerdown', resumeLevelCtx) // autoplay 策略唤醒电平引擎
   window.addEventListener('keydown', resumeLevelCtx)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
   await initMeeting()
 })
 
@@ -593,6 +702,8 @@ onUnmounted(() => {
   window.removeEventListener('pageshow', onPageShow)
   window.removeEventListener('pointerdown', resumeLevelCtx)
   window.removeEventListener('keydown', resumeLevelCtx)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  detachPlayback('fs-screen')
   cleanup()
 })
 
@@ -1047,7 +1158,9 @@ function onKeydown(e) {
       toggleDrawer('participants')
       break
     case 'escape':
-      if (annoEnabled.value) {
+      if (fullscreenShare.value) {
+        closeFullscreen()
+      } else if (annoEnabled.value) {
         annoEnabled.value = false
       } else {
         drawerOpen.value = false
@@ -1077,6 +1190,7 @@ async function toggleScreenShare() {
 async function startScreenShare() {
   try {
     const stream = await sfuClient.startScreenShare({
+      profile: shareProfile.value,
       // 原生停止栏 / 系统中断：停止排队执行，不与进行中的启动竞态
       onEnded: () => { enqueueShare(() => stopScreenShare()) }
     })
@@ -2040,5 +2154,89 @@ function cleanup() {
   .dock { padding: 6px 10px; }
   .guide { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 14px 20px 12px; }
   .drawer { height: min(72dvh, 320px); }
+}
+
+/* ---- 全屏观看按钮（磁贴右下，避开右上共享角标与左下姓名条）---- */
+.fs-btn {
+  position: absolute;
+  right: 10px; bottom: 10px;
+  z-index: 4;
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(6, 8, 11, 0.62);
+  backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.fs-btn:hover { background: var(--signal); color: #fff; }
+
+/* ---- 共享画质档位（克制入口：仅共享中出现在控制坞；移动端不开放共享故不渲染）---- */
+.share-quality {
+  display: flex; align-items: center; gap: 2px;
+  background: var(--ink-4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+}
+.sq-btn {
+  border: none; background: transparent;
+  color: var(--text-2);
+  font-size: 12px; font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.sq-btn:hover { color: var(--text-1); }
+.sq-btn.on { background: var(--signal); color: #fff; }
+
+/* ---- 全屏覆盖层：视口级呈现，消除磁贴缩放损失（object-fit:contain 保内容比例）---- */
+.fs-overlay {
+  position: fixed; inset: 0;
+  z-index: 80;
+  display: flex; flex-direction: column;
+  background: #000;
+}
+.fs-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.fs-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.fs-bar {
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: rgba(6, 8, 11, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.fs-title { color: rgba(255, 255, 255, 0.92); font-size: 13px; font-weight: 600; }
+.fs-actions { display: flex; align-items: center; gap: 8px; }
+.fs-act {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px; font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  transition: background 0.2s, color 0.2s;
+}
+.fs-act:hover { background: rgba(255, 255, 255, 0.12); }
+.fs-act.on { background: var(--signal); color: #fff; border-color: var(--signal); }
+.fs-act.strong { background: var(--signal); color: #fff; border-color: var(--signal); }
+.fs-act.strong:hover { background: #3b74f0; }
+
+/* 触控设备：全屏操作与画质按钮命中区 ≥44px */
+@media (pointer: coarse) {
+  .fs-btn { width: 44px; height: 44px; }
+  .fs-act { min-height: 44px; padding: 10px 18px; }
+  .sq-btn { padding: 10px 12px; }
 }
 </style>

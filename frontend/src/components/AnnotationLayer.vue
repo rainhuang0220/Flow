@@ -49,7 +49,12 @@ const color = ref(COLORS[0])
 let ctx = null
 let cssW = 0
 let cssH = 0
+// 视频以 object-fit:contain 呈现，画面内容只占磁贴的一部分（留黑边）。批注必须
+// 映射到「视频内容矩形」而非整个磁贴，否则不同长宽比（桌面/移动/全屏）下同一笔
+// 会落在不同内容位置。content 由 resize 时按视频固有长宽比算出。
+let content = { ox: 0, oy: 0, w: 0, h: 0 }
 let ro = null
+let videoEl = null
 
 const strokes = [] // 已完成笔画 {color, points:[[nx,ny]…]}
 const activeStrokes = new Map() // 进行中（含远端）id -> stroke
@@ -57,6 +62,19 @@ let drawing = null // 本地进行中的 stroke
 let seq = 0
 let pending = [] // 待广播点
 let flushTimer = null
+
+function computeContent() {
+  const vw = videoEl?.videoWidth || 0
+  const vh = videoEl?.videoHeight || 0
+  if (!vw || !vh || !cssW || !cssH) {
+    content = { ox: 0, oy: 0, w: cssW, h: cssH }
+    return
+  }
+  const scale = Math.min(cssW / vw, cssH / vh)
+  const w = vw * scale
+  const h = vh * scale
+  content = { ox: (cssW - w) / 2, oy: (cssH - h) / 2, w, h }
+}
 
 function resize() {
   const cv = cvRef.value
@@ -70,6 +88,7 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
+  computeContent()
   redraw()
 }
 
@@ -79,9 +98,11 @@ function drawStroke(s, fromIdx = 1) {
   ctx.lineWidth = 3
   ctx.beginPath()
   const start = Math.max(1, fromIdx)
-  ctx.moveTo(s.points[start - 1][0] * cssW, s.points[start - 1][1] * cssH)
+  const px = (p) => content.ox + p[0] * content.w
+  const py = (p) => content.oy + p[1] * content.h
+  ctx.moveTo(px(s.points[start - 1]), py(s.points[start - 1]))
   for (let i = start; i < s.points.length; i++) {
-    ctx.lineTo(s.points[i][0] * cssW, s.points[i][1] * cssH)
+    ctx.lineTo(px(s.points[i]), py(s.points[i]))
   }
   ctx.stroke()
 }
@@ -95,9 +116,11 @@ function redraw() {
 
 function norm(e) {
   const r = cvRef.value.getBoundingClientRect()
+  const w = content.w || r.width
+  const h = content.h || r.height
   return [
-    Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
-    Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+    Math.min(1, Math.max(0, (e.clientX - r.left - content.ox) / w)),
+    Math.min(1, Math.max(0, (e.clientY - r.top - content.oy) / h))
   ]
 }
 
@@ -194,13 +217,20 @@ watch(
 )
 
 onMounted(() => {
+  // 批注层覆盖在共享磁贴/全屏舞台内，视频是其容器的兄弟节点。
+  videoEl = cvRef.value?.closest('.anno')?.parentElement?.querySelector('video') || null
+  videoEl?.addEventListener('loadedmetadata', resize)
+  videoEl?.addEventListener('resize', resize)
   resize()
   ro = new ResizeObserver(resize)
   ro.observe(cvRef.value)
+  if (videoEl) ro.observe(videoEl)
 })
 
 onUnmounted(() => {
   if (flushTimer) clearInterval(flushTimer)
+  videoEl?.removeEventListener('loadedmetadata', resize)
+  videoEl?.removeEventListener('resize', resize)
   ro?.disconnect()
 })
 </script>

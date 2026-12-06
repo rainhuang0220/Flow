@@ -188,6 +188,44 @@ async function main() {
     await b.screenshot({ path: path.join(SHOTS, `${PREFIX}${TAG}-viewer-page.png`) });
     const aVideo = a.locator(".tile.screen video");
     if (await aVideo.count()) await aVideo.screenshot({ path: path.join(SHOTS, `${PREFIX}${TAG}-sharer-preview.png`) });
+    await a.screenshot({ path: path.join(SHOTS, `${PREFIX}${TAG}-sharer-page.png`) });
+
+    // Fullscreen presentation: the tile downscales the delivered frame to ~883/364 CSS px,
+    // so small text is unreadable even at full capture res. The viewer's fullscreen overlay
+    // presents at viewport size. Measure it and capture before/after evidence.
+    const fsBtn = b.locator(".tile.screen .fs-btn");
+    if (await fsBtn.count()) {
+      try {
+        await fsBtn.first().click();
+        await b.waitForFunction(() => {
+          const v = document.querySelector(".fs-overlay video");
+          return v && v.videoWidth > 0;
+        }, null, { timeout: 8000, polling: 300 });
+        await sleep(600);
+        const fs = await b.evaluate(() => {
+          const v = document.querySelector(".fs-overlay video");
+          if (!v) return null;
+          const cs = getComputedStyle(v);
+          const r = v.getBoundingClientRect();
+          return {
+            videoWidth: v.videoWidth, videoHeight: v.videoHeight,
+            clientWidth: v.clientWidth, clientHeight: v.clientHeight,
+            rect: { w: r.width, h: r.height }, objectFit: cs.objectFit,
+            dpr: window.devicePixelRatio, innerWidth: window.innerWidth, innerHeight: window.innerHeight
+          };
+        });
+        if (fs) {
+          report.fullscreen = fs;
+          report.fullscreenPresentationScale = +(fs.videoWidth / (fs.clientWidth * fs.dpr)).toFixed(3);
+          check("fullscreen-fills-viewport", fs.clientWidth >= fs.innerWidth * 0.9, `css=${fs.clientWidth} vs innerWidth=${fs.innerWidth} (tile css=${b2.element?.clientWidth})`);
+          check("fullscreen-not-upscaled", fs.videoWidth >= fs.clientWidth * fs.dpr, JSON.stringify({ video: [fs.videoWidth, fs.videoHeight], css: [fs.clientWidth, fs.clientHeight], dpr: fs.dpr, scale: report.fullscreenPresentationScale }));
+          await b.locator(".fs-overlay video").screenshot({ path: path.join(SHOTS, `${PREFIX}${TAG}-fullscreen-video.png`) });
+          await b.screenshot({ path: path.join(SHOTS, `${PREFIX}${TAG}-fullscreen-page.png`) });
+        }
+        await b.evaluate(() => document.querySelector(".fs-act.strong")?.click());
+        await b.waitForFunction(() => !document.querySelector(".fs-overlay"), null, { timeout: 5000 }).catch(() => {});
+      } catch (e) { console.error("[fullscreen]", e.message); }
+    }
 
     // objective invariants (subjective 60/75 scoring stays with the user)
     const vIn = report.viewer.inboundDeltas[0];
@@ -205,6 +243,28 @@ async function main() {
     }
     const limitReasons = report.sharer.outboundDeltas.map((r) => r.qualityLimitationReason);
     report.qualityLimitationReasons = limitReasons;
+
+    // restrained quality entry (自动/清晰/流畅): a live switch must re-apply encoder params.
+    const sqClear = a.locator(".share-quality .sq-btn", { hasText: "清晰" });
+    if (await sqClear.count()) {
+      await sqClear.click();
+      await sleep(400);
+      const switched = await a.evaluate(() => {
+        const s = window.__sfu;
+        const p = s?.videoSender?.getParameters();
+        return {
+          degradationPreference: p?.degradationPreference,
+          maxBitrate: p?.encodings?.[0]?.maxBitrate,
+          maxFramerate: p?.encodings?.[0]?.maxFramerate,
+          contentHint: s?.videoSender?.track?.contentHint,
+          pressed: document.querySelector(".share-quality .sq-btn.on")?.textContent
+        };
+      });
+      report.profileSwitch = switched;
+      check("quality-switch-applies", switched.degradationPreference === "maintain-resolution" && switched.maxBitrate === 5000000 && switched.contentHint === "detail" && switched.pressed === "清晰", JSON.stringify(switched));
+      await a.locator(".share-quality .sq-btn", { hasText: "自动" }).click();
+      await sleep(200);
+    }
 
     // stop share, verify release (RC2 lifecycle invariant still holds)
     await a.evaluate(() => document.querySelector('[aria-label="屏幕共享"]').click());

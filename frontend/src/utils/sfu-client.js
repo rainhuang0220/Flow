@@ -13,6 +13,16 @@ import {
   insecureContext
 } from '@/utils/connection-diagnostics'
 
+// 屏幕共享画质档位（克制入口：自动 / 清晰 / 流畅）。约束均为 ideal，设备/网络
+// 不足时浏览器自动降级，不硬性强求。屏幕共享是主讲内容，所有观看者都要最大清晰度，
+// 因此发布单条全分辨率层（不做 simulcast 降层）：SFU 跨层切换会令接收端解码器停摆
+// （见 docs/collab/changes.md），且低层会让小字糊掉。detail 内容优先保分辨率、降帧率。
+export const SCREEN_SHARE_PROFILES = {
+  auto: { width: 1920, height: 1080, frameRate: 15, maxFrameRate: 30, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 3_500_000 },
+  clear: { width: 2560, height: 1440, frameRate: 10, maxFrameRate: 15, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 5_000_000 },
+  smooth: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-framerate', maxBitrate: 4_000_000 }
+}
+
 export class SFUClient {
   constructor(options = {}) {
     this.roomId = options.roomId
@@ -29,6 +39,7 @@ export class SFUClient {
     this.localPeerId = null
     this.remoteStreams = new Map()
     this.videoSender = null // 视频轨 sender（屏幕共享）
+    this.screenShareProfile = SCREEN_SHARE_PROFILES.auto
     // 远端 description 设置之前收到的下行 ICE 候选先排队
     this.pendingCandidates = []
 
@@ -334,7 +345,7 @@ export class SFUClient {
   }
 
   // 初始发布：把本地 track 加入唯一 PC 并发送 offer。
-  // 视频轨走 simulcast 三层（q/h/f），SFU 归层后按订阅者选层转发
+  // 视频轨（屏幕共享）发布单条全分辨率层，SFU 直接转发，无跨层切换。
   async publish() {
     const pc = this.createPeerConnection()
 
@@ -343,16 +354,13 @@ export class SFUClient {
       for (const track of this.localStream.getTracks()) {
         if (senders.some(s => s.track === track)) continue
         if (track.kind === 'video') {
+          // 屏幕共享单条全分辨率层（不 simulcast 降层），见 replaceVideoTrack 说明。
           const transceiver = pc.addTransceiver(track, {
             direction: 'sendonly',
-            streams: [this.localStream],
-            sendEncodings: [
-              { rid: 'q', scaleResolutionDownBy: 4 },
-              { rid: 'h', scaleResolutionDownBy: 2 },
-              { rid: 'f', scaleResolutionDownBy: 1 }
-            ]
+            streams: [this.localStream]
           })
           this.videoSender = transceiver.sender
+          await this.applyScreenShareParams()
         } else {
           pc.addTrack(track, this.localStream)
         }
@@ -479,6 +487,7 @@ export class SFUClient {
 
     if (this.videoSender) {
       await this.videoSender.replaceTrack(track)
+      await this.applyScreenShareParams()
       return
     }
     const pc = this.createPeerConnection()
@@ -486,34 +495,63 @@ export class SFUClient {
     if (sender) {
       this.videoSender = sender
       await sender.replaceTrack(track)
+      await this.applyScreenShareParams()
     } else {
-      // 纯音频入会后再开摄像头/共享：无视频 sender，需加轨 + 重协商（走 simulcast 三层）
+      // 纯音频入会后再开共享：无视频 sender，需加轨 + 重协商。屏幕共享发布单条
+      // 全分辨率层（不 simulcast 降层），避免 SFU 跨层切换令接收端解码停摆。
       const transceiver = pc.addTransceiver(track, {
         direction: 'sendonly',
-        streams: [this.localStream],
-        sendEncodings: [
-          { rid: 'q', scaleResolutionDownBy: 4 },
-          { rid: 'h', scaleResolutionDownBy: 2 },
-          { rid: 'f', scaleResolutionDownBy: 1 }
-        ]
+        streams: [this.localStream]
       })
       this.videoSender = transceiver.sender
+      await this.applyScreenShareParams()
       await this.renegotiate()
     }
   }
 
-  async startScreenShare({ onEnded } = {}) {
+  // 屏幕共享编码参数：detail 内容保分辨率降帧率，给全分辨率层稳定码率预算。
+  async applyScreenShareParams() {
+    if (!this.videoSender) return
+    const p = this.screenShareProfile || SCREEN_SHARE_PROFILES.auto
+    const params = this.videoSender.getParameters()
+    params.degradationPreference = p.degradationPreference
+    if (params.encodings && params.encodings.length) {
+      params.encodings[0].maxBitrate = p.maxBitrate
+      params.encodings[0].maxFramerate = p.maxFrameRate
+    }
+    try { await this.videoSender.setParameters(params) } catch (_) { /* 协商前 encodings 可能为空 */ }
+  }
+
+  // 共享中切换画质档位：编码侧参数（码率/帧率上限/降级偏好）与 contentHint 即时生效；
+  // 采集分辨率 ideal 只在下次 startScreenShare 生效（getDisplayMedia 源尺寸采集时锁定）。
+  setScreenShareProfile(key) {
+    const p = SCREEN_SHARE_PROFILES[key]
+    if (!p) return Promise.resolve()
+    this.screenShareProfile = p
+    const track = this.videoSender?.track
+    if (track) { try { track.contentHint = p.contentHint } catch (_) {} }
+    return this.applyScreenShareParams()
+  }
+
+  async startScreenShare({ onEnded, profile = 'auto' } = {}) {
     let screenTrack = null
     try {
+      const p = SCREEN_SHARE_PROFILES[profile] || SCREEN_SHARE_PROFILES.auto
+      this.screenShareProfile = p
       const screenStream = await navigator.mediaDevices.getDisplayMedia({
         video: {
           cursor: 'always',
-          displaySurface: 'monitor'
+          displaySurface: 'monitor',
+          width: { ideal: p.width },
+          height: { ideal: p.height },
+          frameRate: { ideal: p.frameRate, max: p.maxFrameRate }
         },
         audio: false
       })
 
       screenTrack = screenStream.getVideoTracks()[0]
+      // detail/text 提示编码器优先分辨率（静态文档/代码/PPT 小字清晰），motion 优先帧率。
+      screenTrack.contentHint = p.contentHint
       // 采集一成功立即接线：原生停止栏可能在下方协商的异步窗口内触发 ended，
       // 晚接线会漏掉停止信号。结束策略由调用方（页面）唯一持有。
       if (onEnded) screenTrack.onended = () => onEnded()
