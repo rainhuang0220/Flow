@@ -943,12 +943,13 @@ async function openMicFromStopped() {
 }
 function onShareButton() {
   if (screenShareBlocked.value) { toast.warning(screenBlockText.value); return }
-  if (isScreenSharing.value) { enqueueShare(() => stopScreenShare()); return }
   if (isHosted.value && !holdsScreen.value) {
     if (isHost.value) { hostAcquireScreen(); return }
     toggleScreenRequest(); return
   }
-  enqueueShare(() => startScreenShare())
+  // 启停决策延迟到队列执行时：同一 tick 内两次点击串行成「启动→停止」，而非点击时
+  // 都读到 isScreenSharing=false 双双启动——快速双击不留共享态、不泄漏采集轨。
+  enqueueShare(() => (isScreenSharing.value ? stopScreenShare() : startScreenShare()))
 }
 
 // 房主接管他人权利需明确确认（复用 confirmBox，取消则不动）。
