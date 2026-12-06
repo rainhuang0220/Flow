@@ -2,7 +2,9 @@
 
 This is the procedure for accepting the deployment from devices that are
 not the host: a Mac, a Windows computer, an Android phone, and what can be
-said about an iPhone without one.
+said about an iPhone without one. Sections 1 to 7 are the LAN deployment.
+Section 8 is the public site, `https://flow.plainlist.space`, where there is
+no certificate to install and no Wi-Fi to share.
 
 Two browser windows on the host computer (`deploy/test/e2e-https.js`) prove
 the path page, edge and SFU with media on the published UDP port. They do not
@@ -383,3 +385,80 @@ Not run, by anyone, in this round:
 - The certificate steps on Android, Windows, macOS as a device, and iOS.
   They are the vendors' documented paths.
 - A call between two physical devices, and anything in section 5.
+
+## 8. The public site: macOS, Windows and Android on any network
+
+`https://flow.plainlist.space` is the same product on a public host, live
+since 2026-12-06 18:02:25 CST (`docs/deployment.md`, RC2.1). Three things
+differ from sections 1 to 6:
+
+- **Nothing to install.** The certificate is Let's Encrypt's and chains to
+  ISRG Root X1, which Apple, Google and Microsoft trust. No root to download
+  and no fingerprint to compare. A browser that warns about the certificate
+  is a finding to record, not a step to get past.
+- **Any network.** The device needs no Wi-Fi in common with anybody: TLS out
+  on 443 and UDP out to `175.24.134.228:54100` are the whole path. Mobile
+  data is the network to try first: it is where a meeting is most likely to
+  be wanted, and it is the one no test has run on.
+- **Nothing to run on the host.** `./flow traffic` and `./flow access` belong
+  to the compose deployment. When a step fails, record the time and keep
+  `chrome://webrtc-internals`; the rest is read on the host by whoever has
+  access to it.
+
+What was run there before this checklist, all from one computer on one
+network: `deploy/test/public-accept.sh` passed 57 of 57 checks twice, and
+`deploy/test/e2e-public.js` made a call between two browsers of Playwright
+(Chromium): audio both ways, the screen, the annotation, the reconnect, the
+handover of the host and the history, each in bytes and packets that the
+browsers decoded (`docs/deployment-evidence/2026-12-06-public/call.txt`).
+**No physical device was used, so every line below is unrun.**
+
+Write down for each device: model, OS version, browser and version, the
+network (a Wi-Fi name or a mobile operator), VPN on or off, date and time.
+
+| # | Step | Expected | If not |
+| --- | --- | --- | --- |
+| 1 | Open `https://flow.plainlist.space` | The page opens with a lock and no warning | A certificate warning: stop, and record the device, its date and its OS version |
+| 2 | Register an account and log in. A password of two characters or more is accepted | The home page of the account | A 403 on registering: the owner closed registration (`FLOW_REGISTRATION`) |
+| 3 | Create a meeting. On the other device, register a second account, log in, and join with the room number and the password, or open the link the host copies | Both are in the meeting. The microphone is asked for and allowed | The microphone is not asked for: the browser's site settings for it |
+| 4 | Speak on each side | The other side hears it, both ways | "Connecting" that does not end: that network lets no UDP out to the host. Record the network; a relay is the fix, on the host |
+| 5 | On a computer, share a screen and draw on it | The other device shows the screen and the drawing | Product issue: record browser and OS |
+| 6 | Mute and unmute on one device | The other side hears it stop and return | Product issue |
+| 7 | On a phone, press home, wait 20 seconds, come back | In the meeting again, without a reload | A reconnect is expected on return; record the time |
+| 8 | Let the first device leave the meeting | The other keeps the meeting and is the host | Product issue |
+| 9 | End the meeting | The other device is out, and the history lists the meeting as ended | Product issue |
+| 10 | On a phone, look at the share button | Marked as not available on a phone: the product has no camera, and a phone does not share a screen | Product issue |
+
+| Device | Browser for the test | Notes: from the vendors' documentation, not from a run |
+| --- | --- | --- |
+| macOS | Safari, then Chrome | Screen share needs the macOS permission for Screen Recording as well (System Settings, Privacy and Security). `chrome://webrtc-internals` shows the pairs in Chrome; Safari has them under its Develop menu, WebRTC |
+| Windows | Edge, then Chrome | The microphone has a switch of its own in the Windows settings (Privacy, Microphone), apart from the browser's |
+| Android | Chrome | Screen share from a phone is blocked by the product, so steps 5 and 10 read as "not available", by design. The other steps are the same. Switching Wi-Fi to mobile data mid-call is a new network: expect a reconnect (step 7) |
+
+To look at the path on a device, in Chrome: `chrome://webrtc-internals`
+during the call, the table "ICE candidate pairs". The pair in use has
+`175.24.134.228:54100` as its remote candidate and `bytesReceived` that grows.
+No such pair, or a pair that stays "in progress", is the network of step 4.
+
+Record at the end:
+
+| Field | Value |
+| --- | --- |
+| Date, time, device 1 and device 2: model, OS, browser and version | |
+| Network of each: Wi-Fi or mobile data, operator, VPN | |
+| Steps 1 to 10: pass, fail, not done | |
+| The pair in use, from `chrome://webrtc-internals`, with its bytes | |
+| `chrome://webrtc-internals` saved when a step failed | file name |
+
+**The iPhone, on paper only.** Nothing below is a result.
+
+- The engine was run, not the device: the WebKit build of Playwright passed
+  the 20-cell matrix of RC1 on a local deployment, media and layout included
+  (`docs/product/rc1.md`, at `6cdf483`). That is the engine of Safari and not
+  an iPhone, and it was not run against the public site.
+- What iOS needs is met on paper: a certificate from a CA that Apple trusts,
+  so there is no profile to install and nothing to enable by hand (neither
+  the profile of section 2 nor the trust setting of section 5); WebRTC in
+  Safari since iOS 11; the microphone after a user gesture.
+- When an iPhone is at hand: the ten steps above, in Safari, recorded as what
+  it is, one device, one iOS version, one browser.

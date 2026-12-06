@@ -8,29 +8,30 @@ published except the site's own 80, 443 and one UDP port.
 
 The host is a Tencent Cloud CVM with Ubuntu 22.04.5, 2 GiB of memory and a
 50 GiB disk, managed with the BT panel (宝塔): its nginx 1.28.1 serves every
-site, its MySQL 5.7.43 holds the databases of other projects beside the one
-Flow is to get, `flow_public`. OpenJDK 17.0.18 is the host's own. The release
-laid out there for `flow.plainlist.space` is
-`bb529b84c9c56116d5a252f021169288446826e4` (RC2.1).
+site, its MySQL 5.7.43 holds the databases of other projects beside Flow's,
+`flow_public`. OpenJDK 17.0.18 is the host's own. The release laid out there
+for `flow.plainlist.space` is `bb529b84c9c56116d5a252f021169288446826e4`
+(RC2.1).
 
 This page is the record of that host: what is where, how to do it again, and
 what was run and what was not. `docs/deployment.md` has the commands and the
 evidence.
 
-**Where it stands on 2026-12-06 (13:28 CST).** Everything is in place except
-two things outside this page: the database and its account, which are not made
-yet, and UDP on port 54100, which did not arrive at the host from the network
-the probes were sent from while TCP on the same port did. So the two services
-were never started, and the site answers 503 on every path from the
-maintenance marker. The last two sections list what is verified and what waits
-for whom.
+**Where it stands on 2026-12-06 (19:21 CST).** **The site is live:
+`https://flow.plainlist.space`, since 18:02:25 CST**, on the release above.
+The owner made the database and its account, and the cloud lets UDP 54100 in.
+The schema was imported with the application account on MySQL 5.7.43, the two
+services run and are enabled for boot, and the maintenance marker is gone.
+The acceptance script passed 57 of 57 checks twice, and a real call ran
+between two browsers through the public domain. What is verified, and what
+still is not, is in the last two sections.
 
 | File here | On the host |
 | --- | --- |
 | `flow-public-spring.service` | `/etc/systemd/system/flow-public-spring.service` |
 | `flow-public-sfu.service` | `/etc/systemd/system/flow-public-sfu.service` |
 | `app.env.example`, `sfu.env.example` | `/etc/flow-public/app.env`, `/etc/flow-public/sfu.env`, without their secrets |
-| `database.sql` | the database and the account, once (not made yet) |
+| `database.sql` | the database and the account, once (on this host the owner made them by hand) |
 | `nginx/flow.plainlist.space.conf` | `/www/server/panel/vhost/nginx/flow.plainlist.space.conf` |
 | `nginx/flow-acme.conf` | the bootstrap server for the certificate, removed afterwards |
 | `flow-public-reload-nginx.sh` | `/etc/letsencrypt/renewal-hooks/deploy/flow-public-reload-nginx.sh` |
@@ -47,8 +48,10 @@ for whom.
   database, nginx with a certificate for the site, and a port range of exactly
   one UDP port that the cloud lets in.
 - Memory: the two services are stopped by their units at 592 MiB together
-  (Spring `MemoryMax=400M`, SFU `MemoryMax=192M`). What they settle at on this
-  host is not measured yet: they have not been started.
+  (Spring `MemoryMax=400M`, SFU `MemoryMax=192M`). On this host they settled
+  at 219 MiB and 8.5 MiB (what the cgroup accounts) at rest after an
+  afternoon of calls, and the host had about 240 MiB less `MemAvailable` than
+  before the start.
 - Disk: about 65 MiB a release (the jar is 43 MiB, the SFU 16 MiB, the page
   a few). Keep the previous release for a rollback.
 
@@ -160,8 +163,8 @@ REFERENCES. The six foreign keys of the schema are why REFERENCES is among
 them: without it the import stops at the second table. A panel form that
 gives all privileges on the database gives these eight and more;
 `database.sql` holds the two statements that leave the eight afterwards. With
-the eight, the import of the schema was checked on a newer MySQL than this
-host's and nowhere else: a whole meeting has not run on them. The account is
+the eight, the import of the schema and a whole meeting ran on this host's
+MySQL 5.7.43 on 2026-12-06, and no statement was refused. The account is
 `'flow_public'@'localhost'` and nothing wider: MySQL of this host listens on
 the public address too (its port answers from outside).
 
@@ -261,9 +264,12 @@ sudo systemctl start flow-public-sfu.service
 curl -s http://127.0.0.1:17300/health
 ```
 
-Look for the line that says the schema is in place, and for the first admin
-when the user table was empty. Then, and only after both answer, take the
-marker down and enable the units:
+Look for the line `created the initial admin account` on a first start, and
+for no ERROR. The schema patch (`SchemaPatch`) adds what an older schema
+lacks and logs nothing either way: a start on a current schema writes no line
+about it. On this host on 2026-12-06, health answered 200 twelve seconds
+after the start of Spring and two seconds after that of the SFU. Then, and
+only after both answer, take the marker down and enable the units:
 
 ```
 sudo rm /var/www/flow-public-acme/maintenance
@@ -289,16 +295,19 @@ node deploy/test/e2e-public.js https://flow.plainlist.space 54100
 
 The first checks the certificate, the redirect, the headers, REST, the
 signaling WebSocket and the password policy of RC2.1 without a browser, and
-prints no secret. The second makes a real call between two Chrome windows:
+prints no secret. The second makes a real call between two browser windows:
 registration, a private room, a wrong and the right password, audio both ways,
 screen sharing, annotation, a dropped connection, the host leaving, and the
 meeting ended. It fails with the candidates it saw when the media path is
-closed.
+closed. Both were run against the live site on 2026-12-06: 57 of 57 checks
+twice, and the call passed. The numbers each of them prints mean what
+`docs/deployment.md` says they mean: the call script reports bytes and packets
+that the browsers decoded, and the nominated pair of each.
 
-Then a phone on another network, by hand: `deploy/test/device-checklist.md`
-is the procedure. Two windows on one computer are one network: they do not
-prove a second one, and cellular data is where a meeting is most likely to be
-wanted.
+Then a phone on another network, by hand: section 8 of
+`deploy/test/device-checklist.md` is the procedure. Two windows on one
+computer are one network: they do not prove a second one, and cellular data
+is where a meeting is most likely to be wanted.
 
 **When media does not flow.** A page that opens and a meeting that stays
 "connecting" is UDP that does not arrive. On the host:
@@ -321,12 +330,14 @@ rule made for the wrong protocol from a rule that does not apply: with
 `nc -l 54100` on the host and `nc -v 175.24.134.228 54100` from outside, a
 connection that opens means TCP is let in on the port and UDP is not.
 
-On 2026-12-06, from one network: ICMP and TCP arrived at the host, TCP on
-port 54100 too; UDP on it did not, while the answer to a UDP request made by
-the host itself was captured; and the host's own firewall holds no rule for
-the port (`docs/deployment-evidence/2026-12-06-public/port-instrument.txt`).
-The capture shows the packets and the meeting still connects to nothing: the
-SFU's journal is next (`journalctl -u flow-public-sfu.service`).
+That was the state before the launch, on 2026-12-06 at 04:51 CST, from one
+network: ICMP and TCP arrived at the host, TCP on port 54100 too, and UDP on
+it did not, while the answer to a UDP request made by the host itself was
+captured (`docs/deployment-evidence/2026-12-06-public/port-instrument.txt`).
+The owner solved it on the cloud side: before the launch the port echoed five
+of five datagrams from the owner's client, and the calls of the evening
+carried media from this computer's network too. A network that lets no UDP
+out at all is the other case, and it needs the relay of the next part.
 
 ## TURN, for networks that close UDP
 
@@ -340,7 +351,9 @@ The product has it: `FLOW_TURN_URLS`, `FLOW_TURN_SECRET` and
 `FLOW_TURN_TTL_SECONDS` in `app.env` make Spring hand every client a
 credential that expires, and the compose deployment runs Coturn for it
 (`deploy/README.md`, TURN). On this host nothing is deployed for it and no
-relayed call was made. What it would take:
+relayed call was made. The calls of 2026-12-06 needed none: each browser
+nominated a pair straight to the SFU on 54100, also with no STUN server given
+to it. What it would take:
 
 - Coturn on this host, on UDP and TCP 3478, with `use-auth-secret` and the
   value of `FLOW_TURN_SECRET`: `deploy/turn/turnserver.conf.example` has the
@@ -472,27 +485,36 @@ Verified on the host on 2026-12-06, with the commands and the evidence in
   path pointing at a temporary directory and a process in nginx's place; then
   installed as `/etc/logrotate.d/flow-public` (13:27 CST), where a debug run
   of the whole configuration considers both logs and names no error.
+- The start (17:55 to 18:02 CST): the schema imported with the application
+  account on MySQL 5.7.43, exit 0, seven tables; Spring healthy twelve
+  seconds after its start and the SFU two seconds after its own; the first
+  admin made by the service; both units enabled; the marker removed at
+  18:02:25; the site answering 200 from the host and from outside.
+- The services after an afternoon of calls: no restart, Spring at 219 MiB
+  and the SFU at 8.5 MiB of their ceilings, the listeners on the loopback
+  and on UDP 54100 only, both health answers 200, and the other sites of the
+  host answering as before the launch.
+- `public-accept.sh` against the live site: 57 of 57 checks, twice.
+- `e2e-public.js` against the live site: a call with audio both ways, the
+  screen, the annotation, the reconnect, the handover of the host and the
+  history, in bytes, packets and frames that the browsers decoded, and the
+  same datagrams counted on the host's interface.
 
 Not verified here, each with what it waits for:
 
-- The database and the account: they do not exist yet. Whoever administers
-  this MySQL makes them; then the schema import and the start.
-- The eight privileges: with them the schema import passed on MySQL 9.6 with
-  a scratch account, not on this host's 5.7.43, and no service has run on
-  them. If a statement is refused once the service runs, it is an error in
-  the service's log, and the missing privilege is the fix.
-- The two services running on this host: memory at rest, the schema patch,
-  the first admin, the restart. All wait for the database.
-- `public-accept.sh` and `e2e-public.js` against the live site: the first
-  ran only against a stand-in and against the site in maintenance (where it
-  stops with exit 3), the second not at all. Both wait for the start.
-- UDP 54100: from the network the probes were sent from, UDP on the port does
-  not reach the host's interface while TCP on it does, and that network's UDP
-  does reach other public hosts. The host's own firewall has no rule for the
-  port. It waits for the cloud side; the owner says the rule is in place, and
-  its protocol is the first thing to check.
-- A phone, cellular data, and a second network. No TURN relay is deployed,
-  and nothing above says otherwise.
+- Another network than one. The calls ran from the network of one computer.
+  Cellular data and a second network wait for a device: section 8 of
+  `deploy/test/device-checklist.md`.
+- A physical device: Windows, Android, a Mac other than that computer's
+  Chromium, an iPhone. The certificate is from a public CA, so none of them
+  has anything to install; that is a conclusion, not a test.
+- The eight privileges on a schema change: the import and a whole meeting ran
+  on them, and no statement was refused. An upgrade that alters existing
+  tables has not. If a statement is refused once, it is an error in the
+  service's log, and the missing privilege is the fix.
+- A network that blocks UDP, and so TURN. No relay is deployed.
+- A restart of the host: the units are enabled, and a boot was not gone
+  through. A meeting with many participants, and a long-running deployment.
 - The dump with the application account, a second release on this host (the
   upgrade and the rollback above are the compose procedure with systemd in
   place of `./flow upgrade`), and the deploy hook in a real renewal.
@@ -500,7 +522,7 @@ Not verified here, each with what it waits for:
   run is the daily one of 2026-12-07 00:00 CST, which sends nginx its reopen
   signal.
 
-## The files here and the files on the host, on 2026-12-06 (13:28 CST)
+## The files here and the files on the host, on 2026-12-06 (19:21 CST)
 
 - `nginx/flow.plainlist.space.conf` is the host's file since 13:26:55 CST.
   Until then the host's file had four lines less: a comment and
@@ -516,7 +538,9 @@ Not verified here, each with what it waits for:
   The file that was there is kept in `/opt/flow-public/backups/`.
 - `logrotate-flow-public` is `/etc/logrotate.d/flow-public` on the host since
   13:27:39 CST.
-- `database.sql` has not been run: there is no database yet.
+- `database.sql` has not been run on this host: the owner made the database
+  and the account by hand, so the file's way through MySQL 5.7 is still
+  untried. The schema itself was imported on 5.7.43.
 - The two units, the hook and the ACME server block are byte for byte the
   host's. The two env examples carry the keys of the host's files, with
   placeholders where the host has values.

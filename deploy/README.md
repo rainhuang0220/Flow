@@ -513,7 +513,7 @@ The client connection codes are listed in `docs/product/acceptance-matrix.md`.
 | `deploy/test/e2e-https.js` | two Chrome windows in a real call over HTTPS |
 | `deploy/test/turn-check.js` | a TURN allocation with a credential Spring minted, and whether the relay is reachable |
 | `deploy/native/` | the same build without Docker on a host of its own: two systemd units, the environment files without their secrets, the database and the account, the nginx servers, the certificate hook, log rotation, and a README that is the record of one such host |
-| `deploy/test/public-accept.sh` | a public site from outside, without a browser: certificate, redirect, headers, REST, the signaling WebSocket, the password policy. 48 checks against a stand-in; it stops with exit 3 while the site is in maintenance |
+| `deploy/test/public-accept.sh` | a public site from outside, without a browser: certificate, redirect, headers, REST, the signaling WebSocket, the password policy. 57 checks; it stops with exit 3 while the site is in maintenance, and passed all 57 twice against the live site on 2026-12-06 |
 | `deploy/test/e2e-public.js` | two Chrome windows in a real call through a public domain, and whether the media went to the site's UDP port |
 | `.github/workflows/ci.yml`, `release.yml` | tests, an image build on amd64, release images for amd64 and arm64 |
 
@@ -571,11 +571,12 @@ Not verified:
 - A public certificate from Caddy on a real host. Let's Encrypt was run on
   one real host, with certbot and that host's own nginx, for the native
   layout (`deploy/native/README.md`), not with Caddy.
-- The native layout end to end: its host is still in maintenance, behind
-  a database that is not made yet. What ran there and what did not is in
-  `deploy/native/README.md`.
-- `deploy/test/public-accept.sh` and `deploy/test/e2e-public.js` against a
-  live site.
+- The native layout a second time, on another host. It is live on one host
+  since 2026-12-06 18:02:25 CST, `https://flow.plainlist.space`, where the
+  acceptance script and the two-browser call ran against the public domain.
+  What ran there and what did not is in `deploy/native/README.md`.
+- `deploy/test/public-accept.sh` and `deploy/test/e2e-public.js` from another
+  network than the one they ran from: both passed from one computer's network.
 - A Linux host. The address choice and the port functions ran on fixtures
   and in Ubuntu containers here; `./flow` as root on a Linux host, and what
   `lsof` names there, were not run.

@@ -7,8 +7,11 @@ its tests, and the CI workflows; since RC2.1 the layout without Docker under
 systemd as well (`deploy/native/`). Four parts:
 
 - **RC2.1** (2026-12-06, on top of RC2, at `bb529b8`): one public host,
-  without Docker. It took over an instance that was mostly laid out already,
-  and stopped at a database the owner makes and a port the cloud lets in.
+  without Docker. Its first part took over an instance that was mostly laid
+  out already, and stopped at a database the owner makes and a port the cloud
+  lets in. Its second part, the same evening, found both made: the schema
+  imported, the two services started, and the site live at
+  `https://flow.plainlist.space`.
 - **RC2** (2026-12-05, on top of RC1, `a6e8389`): backups that can be
   checked before a restore, the whole UDP range, addresses and networks, what
   a failed upgrade says. It ran in a project of its own, `flow-rc2`.
@@ -19,17 +22,31 @@ systemd as well (`deploy/native/`). Four parts:
 
 ## RC2.1: one public host, without Docker
 
-Branch `feat/deployment-ci`, at `bb529b8` (RC2.1; `feat/capstone-control-plane`
-holds the same commit), on top of the RC2 commits. The instance this round
-took over was laid out before the round began: the release, the two environment
-files, the two units, the nginx file and its certificate were on the host.
-Nothing was deployed again and nothing was redesigned. The round checked each
-of those without changing it, wrote the layout down as templates with one page
-of operating notes (`deploy/native/`), and prepared the start. It stopped at
-two things that are not a deployment's to do: the database, which the owner
-makes in the panel, and UDP on the media port, which the cloud lets in or does
-not. So the two services have never been started, their units are disabled,
-and the site answers 503 on every path from its maintenance marker.
+Branch `feat/deployment-ci`, on top of the RC2 commits; the release on the
+host is `bb529b84c9c56116d5a252f021169288446826e4` (RC2.1;
+`feat/capstone-control-plane` holds the same commit). The instance this round
+took over was laid out before the round began: the release, the two
+environment files, the two units, the nginx file and its certificate were on
+the host. Nothing was deployed again and nothing was redesigned.
+
+The round has two parts, and this section keeps them apart:
+
+- **The preparation** (the night and the morning of 2026-12-06, up to
+  `b3a4ba3`). It checked each of those without changing it, wrote the layout
+  down as templates with one page of operating notes (`deploy/native/`), and
+  prepared the start. It stopped at two things that are not a deployment's to
+  do: the database, which the owner makes, and UDP on the media port, which
+  the cloud lets in or does not.
+- **The launch** (17:55 to 19:21 CST the same day). The owner made the
+  database and its account and had the cloud let UDP in; this part imported
+  the schema, started the two services, removed the maintenance marker at
+  18:02:25, and ran the acceptance script and a real call against the public
+  site.
+
+**The site is live since 2026-12-06 18:02:25 CST:
+`https://flow.plainlist.space`, on release `bb529b84`.** The launch comes
+first below. The preparation follows as it was written then, with a line
+where the launch changed the state.
 
 ### Where it ran
 
@@ -38,13 +55,276 @@ and the site answers 503 on every path from its maintenance marker.
 | Host | one cloud VM of the owner (Tencent Cloud), Ubuntu 22.04.5, with a panel that manages nginx and MySQL for other sites: nginx 1.28.1, MySQL 5.7.43, OpenJDK 17.0.18 |
 | Release | `/opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4`, linked as `/opt/flow-public/current`: five files whose SHA-256 equal those of a build on this computer |
 | Site | `https://flow.plainlist.space`: Spring on `127.0.0.1:18280`, SFU on `127.0.0.1:17300`, media on UDP 54100, the host's MySQL on 3306 |
-| Run from | this computer, over SSH as `ubuntu` with sudo: read-only, except the temporary sandboxes the section names, each removed after it, and the two changes of 13:26 to 13:28 that the owner approved |
-| Evidence | `docs/deployment-evidence/2026-12-06-public/`: thirteen files |
+| Run from | this computer, over SSH as `ubuntu` with sudo. The preparation was read-only, except the temporary sandboxes it names, each removed after it, and the two changes of 13:26 to 13:28 that the owner approved. The launch made four changes on the host, the steps of its table below: the import of the schema, the start of the two units, their enabling for boot, and the removal of the maintenance marker. The database and its account were made by the owner |
+| Evidence | `docs/deployment-evidence/2026-12-06-public/`: twenty-two files, thirteen of the preparation and nine of the launch. `docs/deployment-evidence/rc21-e2e-public/`: nine screenshots and two result files of the call |
 
 No password, key, token or ticket is in the evidence, and no address of a
 client is.
 
-### What was checked on the host
+### The launch, 2026-12-06 17:55 to 18:02 CST
+
+The owner solved the two blockers of the preparation and measured them
+before this part began: UDP 54100 echoes five of five datagrams, and the
+database `flow_public` with its account exists, with the eight privileges.
+This part began with a read-only check of its own (`launch.txt`).
+
+| Step | When (CST) | What came out |
+| --- | --- | --- |
+| The preflight, read-only | 17:55:03 | `current` is the release `bb529b84`, its five files of the recorded hashes; `/etc/flow-public` is 700 root and its files 600 root; both units are `disabled` and `inactive`; nothing listens on the three ports; MySQL `5.7.43-log`, the database `flow_public` utf8mb4 / utf8mb4_general_ci with no table; the login as the application account over TCP works; `MemAvailable` 788044 kB |
+| The import | 17:55:39 | `schema.sql` of the release, with the application account over 127.0.0.1: exit 0 in one second. Seven tables, all InnoDB; six foreign keys; nineteen indexes. The account sees two schemas: `flow_public` and `information_schema` |
+| Spring | 17:56:27 | `flow-public-spring.service`: health 200 twelve seconds after the start; "Started TxhyMeetingApplication in 8.568 seconds"; Tomcat on the loopback only; one JDBC connection at the start; RSS 192 MiB after twelve seconds. The first admin is made by `RegistrationBootstrap` at 17:56:38 |
+| The SFU | 17:57:09 | `flow-public-sfu.service`: health 200 after two seconds; `Bind: 127.0.0.1:17300`; "ICE UDP mux port: 54100"; "Advertising NAT IPs: 175.24.134.228"; two ICE servers; RSS 9 MiB |
+| The first admin, over the loopback | 18:02:03 | Login 200, role ADMIN. `/api/auth/me` names the configured account and returns no token again. `/api/admin/health` 200: spring ok, database ok, `databaseName: flow_public`, sfu ok |
+| Live | 18:02:25 | `nginx -t` passes; the marker is removed; both units are enabled for boot. From the host `/`, `/api/health`, `/sfu/health`, `/history` and `/sw.js` answer 200. From this computer `/`, `/api/health` and `/sfu/health` answer 200 with the certificate verified, and `/` has the five headers |
+
+Evidence: `launch.txt`, `go-live.txt`, `after-start.txt`.
+
+**MySQL 5.7.43 and the eight privileges.** The schema as the import and the
+service left it, read at 19:10 with the application account (`after-start.txt`):
+
+| | |
+| --- | --- |
+| Tables and columns | 7 tables, all InnoDB; 68 columns |
+| Character set and collation | utf8mb4 / utf8mb4_general_ci, the database and its seven tables. `schema.sql` names no collation, so the tables took that of the database. `database.sql`, the file that makes a database, asks for `utf8mb4_unicode_ci` instead: the two files differ, and nothing came of it |
+| Indexes | 19, of which 9 unique |
+| Foreign keys | 6 |
+| Columns a patch would add | none: `admit_seq`, `conn_gen` and the columns of `media_revoke` are in the schema file of the release itself (lines 29, 45, 99, 103 and 106), and Spring's journal has no line of a schema patch |
+| The session of the account | `sql_mode` `STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION` |
+
+The service ran on the eight privileges from 17:56 to the end of the session,
+and nothing was refused: the start, a registration, logins, rooms created,
+joined and ended, tickets, audit rows and the reconciler's update all went
+through. The only ERROR lines of Spring's journal are the twelve malformed
+registrations (below). So the question the preparation left, whether a whole
+meeting and the admin page need a ninth privilege, is answered for `bb529b84`
+on MySQL 5.7.43: not for what was run. Not run: an upgrade that changes the
+schema, which needs ALTER on existing tables, and the admin page in a browser
+(`/api/admin/health` was asked over the loopback).
+
+**The services as they run.** At 19:21:27, after seven calls (`after-calls.txt`):
+
+| | Spring | SFU |
+| --- | --- | --- |
+| State | active, enabled, no restart since 17:56:27 | active, enabled, no restart since 17:57:09 |
+| Memory | RSS 215 MiB; cgroup 219 MiB of `MemoryMax` 400 MiB | RSS 14 MiB; cgroup 8.5 MiB of `MemoryMax` 192 MiB |
+| Threads | 34 | 5 |
+| Listeners | `tcp [::ffff:127.0.0.1]:18280` | `tcp 127.0.0.1:17300` and `udp 0.0.0.0:54100` |
+
+Right after the two starts (18:02:03): Spring RSS 202 MiB, SFU 9 MiB. The
+host's `MemAvailable` went from 788044 kB before the start to 544584 kB at
+the end, about 240 MiB less: the two services, and whatever else the host did
+in that time. Swap did not change: 961556 kB free of 1049596 kB, as at 04:38.
+
+**The other sites.** Asked from this computer four times, at 17:55:54,
+18:00:34, 18:42:59 and 19:21:14: every site answers the same in the four
+readings, and Flow alone changed, 503 to 200 (`other-sites.txt`). fire 503
+and foreshadow 502 are as meant.
+
+**The logs since the launch.** At 19:21:27 the access log holds 749 requests:
+617 of 200, 47 of 304, 23 of 403, 17 of 400, 13 of 404, 12 of 500, 12 of 301
+and 8 of 401; the nginx error log is 0 bytes. The twelve 500s are the
+malformed registrations of the acceptance script before its fix. Nothing was
+written to either journal between 18:59:39 and 19:21:27. The WARN lines of
+Spring are the refusals the scripts ask for on purpose: a wrong room
+password, a ticket used twice, an ended meeting, a guest trying to end the
+meeting, a name of one character, a name taken twice, a password of one
+character, a wrong password at login. Two scanners are in the log and
+neither found anything: ten requests for a Vite development server at 02:52,
+before the launch, and three for WordPress (`after-calls.txt`).
+
+### The acceptance script against the live site
+
+`deploy/test/public-accept.sh https://flow.plainlist.space`, from this
+computer: **57 of 57 checks, twice**, at 18:13:32 and at 18:47:00, exit 0
+(`acceptance.txt`). The first two runs (18:02:38, 18:07:30) passed 56 and
+failed one, and the fault was in the script: "Problems found in the launch".
+
+What the 57 checks hold:
+
+- **The edge.** http answers 301 to https on `/` and on a deep path; the
+  certificate verifies against the system roots and is for
+  `flow.plainlist.space`; the five headers; `/` serves the index and its
+  script; an asset is cached for a year; the service worker answers and is
+  not cached; a client route falls back to the index; `/sfu/`,
+  `/sfu/api/rooms` and `/internal/` are not routed (404).
+- **Accounts.** An API call without a token is 401; the public configuration
+  names the site, registration open, minimum password length 2; a password of
+  one character and a name of one character are refused with their messages;
+  registering makes a USER; the same name again is 400; a password of two
+  characters is accepted; a wrong password is 401; both logins return a
+  token; `/api/auth/me` names the account; the admin API refuses a USER.
+- **A room.** `/api/meeting/ice` hands out two STUN servers, no TURN
+  (`turnEnabled=false`) and no credentials; the host makes a private room; the
+  room is listed with its password; a guest cannot end it (403); a wrong
+  room password is 403 and the right one is 200; the host joins without one;
+  two participants are listed.
+- **The signaling.** The socket without a ticket is 401, with a made-up
+  ticket 401, from another origin 403; a refused ticket is reissued; both
+  sockets upgrade (101); the same ticket again is 403.
+- **The end.** The guest leaves, the host ends the meeting, and an ended
+  meeting refuses a join.
+
+The checks are of HTTP answers and of two WebSocket upgrades. They do not
+prove media; the next part does.
+
+### A real call through the public site
+
+`node deploy/test/e2e-public.js https://flow.plainlist.space 54100`: two
+browsers of Playwright on this computer, each with a microphone and a screen
+of its own, two accounts registered through the site. The numbers are the
+browsers' own WebRTC statistics, so they are what was decoded, not what a
+socket accepted. The last run (run 5, 18:57:25 to 18:57:51, exit 0):
+
+| Step | What was measured |
+| --- | --- |
+| The room | `848511343`, private; a wrong room password is refused |
+| Audio, both ways | The host browser received 6087 B in 112 packets; the guest 7251 B in 113 packets |
+| The pair each browser nominated | `udp x.x.x.x:16611 (prflx) → udp 175.24.134.228:54100 (host)`, round trip 92 ms, 25554 B sent and 12639 B received; the guest's the same with 107 ms, 12383 B and 12601 B. Each browser gathered four `host` candidates and one `prflx` |
+| Mute and unmute | The button turns the audio track off and on again |
+| Screen | In three seconds: the host sent 117661 B in 187 packets; the guest received 52245 B in 68 packets and decoded 50 frames |
+| Annotation | Drawn on the shared screen on the host, seen on the guest |
+| Reconnect | The host browser goes offline for a moment and returns: the banner is shown, one socket is up again with a nominated pair (97 ms), and 5106 B of audio in 79 packets arrive in the two seconds after |
+| The host leaves | The guest becomes the host |
+| The end | The meeting ends, the room number is refused, and the history lists the meeting as ended |
+
+Every step passed in all seven runs but run 3, which stopped at a check of
+the script itself (below); the two runs without STUN are in the next part.
+The nine screenshots of run 5 are in
+`docs/deployment-evidence/rc21-e2e-public/`. All seven logs: `call.txt`.
+
+**The same packets on the host.** A capture on the host's interface, headers
+of UDP 54100 only, counted in buckets of ten seconds and kept nowhere
+(`capture.txt`). The busiest bucket of each call:
+
+| Call | To the SFU: datagrams / payload | From the SFU: datagrams / payload |
+| --- | --- | --- |
+| run 2 (18:31) | 1355 / 242583 B | 1060 / 133094 B |
+| run 3 (18:35) | 824 / 111335 B | 681 / 77389 B |
+| run 4 (18:38) | 1118 / 106142 B | 1000 / 91201 B |
+| no-STUN run 1 (18:53) | 1109 / 109917 B | 1051 / 93343 B |
+| no-STUN run 2 (18:56) | 847 / 127457 B | 666 / 87476 B |
+| run 5 (18:57) | 1859 / 657312 B | 1280 / 312382 B |
+
+In run 5's bucket, 143 of the datagrams to the SFU and 83 of those from it
+were of about one MTU, as a screen sends. At rest the port carried nothing.
+The instrument was checked before it was used: a probe of four datagrams of
+known sizes, and a control of thirteen datagrams sent while the capture ran,
+thirteen counted.
+
+**What the path is.** In every run the nominated pair of each browser is
+`prflx → 175.24.134.228:54100 (host)`: a peer-reflexive candidate, an address
+the two ends learnt of each other from the connectivity checks themselves.
+The SFU also offers two server-reflexive candidates at other ports; their
+pairs stay `waiting` with 0 bytes. Round trips were 81 to 159 ms.
+
+The site hands out two STUN servers of Google, and both answered a binding
+request from this network (`certificate.txt`). No browser gathered a
+server-reflexive candidate from them, and no `icecandidateerror` was seen.
+Whether STUN mattered was tested, not argued: with `FLOW_E2E_NO_STUN=1` the
+script empties the list in the page before each peer connection is made, and
+the call still carried audio both ways (5666 B in 115 packets one way, 7250 B
+in 119 the other), the screen (the host sent 26478 B in 65 packets; the guest
+decoded 59 frames), the annotation and the reconnect, on the same kind of
+pair. (A first way of removing STUN, a name-resolution rule, was leaky: the
+host browser still gathered one `srflx` candidate, so that run proves
+nothing.) **The media path does not depend on STUN.**
+
+What it does depend on: **UDP from the client's network to
+175.24.134.228:54100.** A network that lets no UDP out to the host cannot
+carry a call, and nothing in these runs says otherwise: no relay is
+configured (`turnEnabled=false`). That case was not met and not tested.
+
+**TURN: not needed here, not deployed, a proposal only.** Nothing in the
+evidence calls for a relay on this network, so none was set up and no port
+was opened. It is needed the day a user is on a network that blocks UDP, and
+then the least that works is:
+
+- coturn on the same host, with the mechanism the product already has: Spring
+  mints short-lived credentials from `FLOW_TURN_SECRET` and adds the servers
+  of `FLOW_TURN_URLS` to its ICE answer, so the change is configuration, not
+  code.
+- 3478/udp and 3478/tcp in the cloud's security group (the second for
+  networks that let only TCP out), and a relay range of ten ports, with
+  `denied-peer-ip` for the link-local range so that the relay cannot be used
+  to reach the host's own private network.
+- TURN over TLS, for a network that lets only 443 out, needs a second address
+  or a stream proxy in front of coturn for the domain's certificate. That is
+  a second step, and only when a case asks for it.
+
+`deploy/turn/turnserver.conf.example` is the model;
+`deploy/native/README.md` has the part for this host.
+
+**The certificate, and what a device needs.** The chain the site sends is
+`CN=flow.plainlist.space` (Let's Encrypt `YR1`, valid 2026-12-05 17:50:17 UTC
+to 2027-03-05 17:50:16 UTC) ← `YR1` ← `ISRG Root YR`, which chains to
+**ISRG Root X1**, in the trust stores of Apple, Google and Microsoft
+(`certificate.txt`). So:
+
+- **No private certificate to install.** A device trusts the site out of the
+  box. What the LAN deployment needs, the root of Caddy, does not apply here.
+- **No shared Wi-Fi.** The clients talk to `175.24.134.228` only: TLS and the
+  signaling over 443, media over UDP 54100. Any network that lets those out
+  reaches the site.
+- **Renewal.** The certificate is certbot's: a renewal configuration for the
+  site, `certbot.timer` (next run 2026-12-07 03:11 CST) and a deploy hook
+  that reloads nginx. The certificate was issued on 2026-12-05; no renewal
+  was seen, and a simulated one succeeded at 04:04 the same day.
+
+These are conclusions from the chain and from runs on one computer. The
+devices themselves are in the checklist (`deploy/test/device-checklist.md`,
+section 8) and were not run.
+
+### Problems found in the launch
+
+1. **The acceptance script sent a body that was not JSON.** bash 3.2 of
+   macOS expands a nested `"$( … "$( … )" … )"` wrongly, so the request to
+   register carried the wrong body. The site answered 500, and one check
+   failed in each of the first two runs. Each request is made on one line
+   now; runs 3 and 4 passed 57 of 57. Checked the other way round before the
+   fix: the same name with a well-formed body is 400, "用户名已存在", with a
+   python client and with the script's own `curl` from this computer.
+2. **A product gap, written down and not changed: a body that is not JSON
+   costs a 500 and an ERROR line.** `/api/auth/register` answers 500
+   "服务器错误" to an unparsable body where 400 would do, and logs
+   `HttpMessageNotReadableException`. The twelve 500s of the access log and
+   the twelve ERROR lines of Spring's journal are all of this. The request is
+   in `docs/collab/changes.md`; the release was not rebuilt for it.
+3. **The call script's checks were too early, three times.** The certificate
+   was read from a function that does not exist in Playwright (run 1); the
+   screen was measured over too short a time to say anything (run 1: 520
+   bytes); the reconnect was read before the new pair was nominated (run 3:
+   state "in-progress", 0 bytes). The script reads the certificate from the
+   TLS response of the navigation, measures the screen over three seconds,
+   waits for the nomination, and checks that audio flows in the two seconds
+   after. None of that is the product.
+4. **Run 3 left a room active.** Stopped at its own check, it never ended
+   the room `969225159`. The SFU closed its router by its idle timeout at
+   18:42:03, the database still said active, and `RoomReconciler` ended it by
+   its own rule: three strikes thirty seconds apart, `RECONCILE_END
+   idle_and_sfu_empty` at 18:48:08. That is the designed behaviour; nothing
+   was done by hand.
+5. **Two errors of the launch scripts, not of the services.** One query of
+   the preflight was sent without a database (`ERROR 1046 … No database
+   selected`) and the rest of that section ran; the journal part of the
+   Spring start failed on a quoting error (`unexpected EOF`), and the journal
+   was read by the next script. Twice more a script sent over SSH came out
+   with a parse error and ran when sent again unchanged: every remote output
+   was checked for its header line.
+6. **A diagnostic output showed this computer's own address once.** One look
+   at the access log printed the client address of this Mac in the session's
+   tool output. It is in no evidence file, no document and no commit: the
+   saved output was rewritten with the address left out and the script
+   corrected before anything was committed. It is said here because the rule
+   of this record is that no address of a client is in the evidence.
+7. **The test accounts stay in the public database.** The scripts registered
+   28 throwaway accounts (`user` has 29 rows: the admin and 28), 11 rooms
+   with their tickets. They are inert data of the acceptance. None was
+   deleted by hand, since deleting rows of a live database was not asked
+   for. The count is in `docs/collab/changes.md`.
+
+### What the preparation checked on the host
+
+Read at 04:38 CST, before the launch.
 
 | What | What came out | Evidence |
 | --- | --- | --- |
@@ -59,13 +339,15 @@ client is.
 
 ### The edge from outside
 
-From this computer, 04:32 CST. http answers 301 to https, on `/` and on a deep
-path. The certificate verifies against the system roots. While the marker
-exists, `/`, `/api/health`, `/sfu/health`, `/sfu/ws` (a WebSocket handshake
-included), an asset, the service worker and a path that does not exist all
-answer 503 with the five headers of the vhost. Port 3306 of MySQL answers a
-TCP connect from outside; 18280 and 17300 do not (`edge-outside.txt`,
-`edge-headers.txt`).
+From this computer, 04:32 CST, the maintenance marker in place. http answers
+301 to https, on `/` and on a deep path. The certificate verifies against the
+system roots. While the marker exists, `/`, `/api/health`, `/sfu/health`,
+`/sfu/ws` (a WebSocket handshake included), an asset, the service worker and
+a path that does not exist all answer 503 with the five headers of the vhost.
+Port 3306 of MySQL answers a TCP connect from outside; 18280 and 17300 do not
+(`edge-outside.txt`, `edge-headers.txt`). Since the marker went at 18:02:25
+those paths answer 200 (`go-live.txt`), and the acceptance script checks them
+from outside.
 
 **The maintenance answer as a browser gets it.** The 503 goes out as
 `application/octet-stream`, and with `X-Content-Type-Options: nosniff` headless
@@ -78,35 +360,47 @@ that serves eight other sites. With the owner's word it was done the same day
 at 13:26:55 CST: the file replaced, `nginx -t`, one reload
 (`maintenance-fix-and-logrotate.txt`).
 
-### What blocks the start
+### What blocked the start
 
-**The database.** `flow_public` and its account do not exist: at 05:06 CST
-the login with the password of `db-password` is refused and the data directory
-holds no `flow_public`. No administrator account of MySQL is at hand: the root
-socket login and the panel's own administrator were refused before this round,
-and the brief rules out blind retries, a reset of root, a skipped grant and the
-credentials of other projects. The owner makes the database in the panel. What
-the account needs is in the next part.
+As it stood from 04:51 to 13:30 CST. Both were lifted the same day, before
+the launch (the last paragraph).
+
+**The database.** `flow_public` and its account did not exist: at 05:06 CST
+the login with the password of `db-password` was refused and the data
+directory held no `flow_public`. No administrator account of MySQL was at
+hand: the root socket login and the panel's own administrator were refused
+before this round, and the brief ruled out blind retries, a reset of root, a
+skipped grant and the credentials of other projects. The owner makes the
+database. What the account needs is in the next part.
 
 **UDP 54100.** From this computer, 04:51 CST, with a TCP listener and a UDP
 listener on the host and a capture on its interface: ten UDP datagrams to the
 port, none echoed and none seen by the capture; three TCP connections to the
 same port, all three completed and 16 packets captured. The capture is checked
 by controls: 120 packets of tcp 22, and one UDP packet that answers a request
-the host made itself. So UDP on the port is dropped before the host, from this
-network, while TCP on it arrives; and the host's own firewall has no rule for
-the port. The owner says the security group holds the rule. What to look at on
-the cloud side is the protocol of that rule (UDP, not TCP), whether it is bound
-to this instance, and whether a network ACL or a cloud firewall sits in front
-of it (`port-instrument.txt`, `blocked.txt`). From no other network was it
-tried.
+the host made itself. So UDP on the port was dropped before the host, from
+this network, while TCP on it arrived; and the host's own firewall has no
+rule for the port. The owner says the security group holds the rule. What was
+to be looked at on the cloud side was the protocol of that rule (UDP, not
+TCP), whether it is bound to this instance, and whether a network ACL or a
+cloud firewall sits in front of it (`port-instrument.txt`, `blocked.txt`).
+From no other network was it tried.
 
-**What follows.** Spring and the SFU have never run on the host: what they
-settle at in memory is not measured, the schema was not imported, the marker
-is still there, and the two services' logs do not exist. The acceptance script
-against the site stops with exit 3 at its first request, as it is written to
-do. The owner said the same day that neither blocker was solved yet; the
-start waits for their word, and no probe was repeated for it.
+**What followed then.** Spring and the SFU had never run on the host: what
+they settle at in memory was not measured, the schema was not imported, the
+marker was still there, and the two services' logs did not exist. The
+acceptance script against the site stopped with exit 3 at its first request,
+as it is written to do. The owner said the same day that neither blocker was
+solved yet; the start waited for their word, and no probe was repeated for
+it.
+
+**How the two were lifted: by the owner, and not from here.** The database
+`flow_public` and its account with the eight privileges were made on MySQL
+5.7.43, and the cloud lets UDP 54100 in: five of five datagrams echoed,
+measured by the owner before the launch began. Neither was probed again from
+this computer for its own sake. The preflight of 17:55:03 checked the one
+(the login as the application account, no table) and the calls of the evening
+checked the other.
 
 ### The grants of the application account
 
@@ -124,10 +418,13 @@ a scratch database of this computer's MySQL (9.6.0), with a scratch account:
 - `database.sql` as committed, its placeholders filled on a scratch name: exit
   0, the database utf8mb4 / utf8mb4_unicode_ci, the account `@localhost`.
 
-That is `grants.txt` and `database-sql.txt`. The service was not run on those
-eight privileges, here or anywhere, and the check was not made on the MySQL
-5.7.43 of the host. It is the open question B1 left: whether a whole meeting
-and the admin page need a ninth.
+That is `grants.txt` and `database-sql.txt`. At the time the service had not
+run on those eight privileges, here or anywhere, and the check had not been
+made on the MySQL 5.7.43 of the host. The launch answered it: the import and a
+whole meeting ran on the eight, on 5.7.43, and no ninth was needed (the
+launch's part "MySQL 5.7.43 and the eight privileges"). `database.sql` itself,
+the file that makes the database and the account, has still run only on this
+computer's MySQL 9.6.0: the owner made the two on the host by hand.
 
 ### Tests of bb529b84
 
@@ -174,7 +471,7 @@ a random `JWT_SECRET` `ControlPlaneTest` passed 39 of 39.
    blocks, and their listeners had been killed before they printed. The
    numbers proved nothing either way. The fifth probe (`port-instrument.sh`)
    counts after tcpdump has exited, writes line by line, and has controls; its
-   result is the one in "What blocks the start". The echo count, 0 of 10, was
+   result is the one in "What blocked the start". The echo count, 0 of 10, was
    the same in all five.
 4. **What logrotate refuses.** 3.19.0 ignores a config that is writable by
    group or others or owned by another user, and skips logs in a directory that
@@ -226,21 +523,39 @@ The owner approved both on 2026-12-06. Each has a picture before and after
 - The brief said 302 MiB of memory and 2.9 GiB of disk were available; the
   host showed 745 MiB and 25 GiB at 04:38, and the owner said the same day
   that the clean-up of the host is finished. Nothing was cleaned, stopped or
-  changed here for it.
+  changed here for it. With Flow running, `MemAvailable` is about 530 MiB at
+  rest (the launch's part).
 
-### Not run
+### Not verified
 
-- The two services on the host, the schema import there, and so every number
-  of memory and time of a start.
-- `deploy/test/public-accept.sh` and `deploy/test/e2e-public.js` against the
-  live site: the first was run only against a stand-in on this computer (48 of
-  48, plain HTTP, without the nine checks of the edge that it adds for a real
-  site), the second not at all. UDP 54100 from any other network, a phone, and
-  TURN: not tried; no relay is configured, and nothing here says a call across
-  networks works.
-- `database.sql` and the eight privileges on MySQL 5.7.43.
-- The deploy hook in a real renewal; a real rotation of the logs (the first is
-  the daily run of 2026-12-07).
+After the launch, this is what nobody has run:
+
+- **Another network than this computer's.** The calls ran from one network,
+  the one this Mac was on. Cellular data, another Wi-Fi and another
+  operator's line were not tried.
+- **A physical device.** No Windows computer, no Android phone, no iPhone,
+  and no Mac other than this computer's Chromium of Playwright. The
+  certificate chain says they need nothing installed; that a given browser
+  on a given device carries a call is what `deploy/test/device-checklist.md`,
+  section 8, is for.
+- **The iPhone.** On paper and by the engine only: the WebKit build of
+  Playwright passed the 20-cell matrix of RC1 on a local deployment
+  (`docs/product/rc1.md`, at `6cdf483`). No iPhone was in this round, and the
+  WebKit engine was not run against the public site.
+- **Safari, Firefox and Edge in a browser.** Chromium alone ran.
+- **A network that blocks UDP, and so TURN.** No relay is deployed, and the
+  proposal above is not tried.
+- **A meeting with many participants, and a long-running deployment.** Two
+  browsers at most, and an afternoon. `MemoryMax` of 400 MiB for Spring is
+  not tested by a room of twenty.
+- **A restart of the host.** The units are enabled; a boot was not gone
+  through.
+- **`database.sql` on MySQL 5.7.43**, the file that makes the database and
+  the account: the owner made the two by hand. The schema and the eight
+  privileges were run on 5.7.43.
+- **An upgrade of the release on the host**, and so its rollback.
+- **The deploy hook in a real renewal of the certificate, and a real rotation
+  of the logs** (the first is the daily run of 2026-12-07).
 
 ### Commits of RC2.1
 
@@ -250,12 +565,17 @@ The owner approved both on 2026-12-06. Each has a picture before and after
 | 2 | `3efd0bc` `test(deploy): the acceptance of a public site from outside` | `deploy/test/public-accept.sh` |
 | 3 | `c4bba45` `test(deploy): a WebRTC call through a public site, two browsers` | `deploy/test/e2e-public.js` |
 | 4 | `c7f4094` `docs(rc21): the public host as it stands, and what blocks its start` | `docs/deployment.md`, `docs/deployment-evidence/2026-12-06-public/` (twelve files) |
-| 5 | `docs(rc21): the maintenance answer fixed and logrotate installed` | `docs/deployment.md`, `deploy/native/README.md`, `docs/deployment-evidence/2026-12-06-public/maintenance-fix-and-logrotate.txt`; this record cannot hold the hash of the commit it is in |
+| 5 | `b3a4ba3` `docs(rc21): the maintenance answer fixed and logrotate installed` | `docs/deployment.md`, `deploy/native/README.md`, `docs/deployment-evidence/2026-12-06-public/maintenance-fix-and-logrotate.txt` |
+| 6 | `f8503e2` `fix(deploy): one request on one line in the acceptance of a public site` | `deploy/test/public-accept.sh` |
+| 7 | `09cab11` `test(deploy): the public call waits for its nominated pair, and can run with no STUN server` | `deploy/test/e2e-public.js` |
+| 8 | `7ef2a98` `docs(rc21): the evidence of the launch and of the first public calls` | `docs/deployment-evidence/2026-12-06-public/` (nine files), `docs/deployment-evidence/rc21-e2e-public/` (eleven files) |
+| 9 | `docs(rc21): the site live: the launch, the calls, and what is not verified` | `docs/deployment.md`, `deploy/README.md`, `deploy/native/README.md`, `deploy/test/device-checklist.md`, `docs/collab/changes.md`; this record cannot hold the hash of the commit it is in |
 
-The first four went to `feat/capstone-control-plane` as a fast-forward push at
-about 05:08 CST on 2026-12-06 (`bb529b8..c7f4094`); the fifth is the
-checkpoint after the two changes above, on the same branch. `main` is not
-touched and no release is made.
+The first five are on `feat/capstone-control-plane` as fast-forward pushes of
+2026-12-06: the first four at about 05:08 CST (`bb529b8..c7f4094`), the
+fifth later that day. The four of the launch follow the same way, as a
+fast-forward of `feat/deployment-ci`. `main` is not touched and no release is
+made.
 
 ## RC2: a backup that is checked before it is restored
 

@@ -143,6 +143,23 @@ the general log of a whole meeting, of the admin page and of an upgrade that bri
 
 This stays open after the RC2 integration. Do not create the account, and do not change `DB_USERNAME`, until that log is taken and the grants are agreed. The application keeps connecting as root.
 
+Status on 2026-12-06, from RC2.1:
+the layout without Docker (`deploy/native/`) runs on such an account from its first day: `flow_public`, the eight privileges above, on MySQL 5.7.43 of the public host. The schema import and a whole meeting ran on it (register, login, a private room, tickets, a call, a reconnect, the handover of the host, the end, the history), and no statement was refused: the only ERROR lines of the day are the malformed registrations of the entry below (`docs/deployment.md`, RC2.1; `after-calls.txt` in its evidence). Still unrun: the admin page in a browser, and an upgrade that brings a schema patch. The compose deployment still connects as root, and the entry stays open until those two are seen.
+
+## 2026-12-06 — deployment and CI — a register request whose body is not JSON is answered 400, not 500 (open)
+
+Need:
+`POST /api/auth/register` answers a body that is not JSON with 500 "服务器错误" and logs `HttpMessageNotReadableException` at ERROR. On the public host it happened twelve times on 2026-12-06, every one from the acceptance script of the deployment before its own fix (bash 3.2 of macOS sent a body that was not JSON): those are the twelve 500s of the access log and the twelve ERROR lines of the journal, and there is no other error of the day (`docs/deployment-evidence/2026-12-06-public/after-calls.txt`).
+
+Why the current contract is not enough:
+a client that sends a malformed body is told that the server failed, and the operator gets an ERROR line for a client's mistake. Any scanner that posts to the path writes the same line, so an ERROR count of the journal cannot be read as "the service failed". 400 with a message is what the path answers for its other refusals ("用户名已存在", a short password), and the malformed body is one more of them.
+
+Files that would change:
+`backend/src/main/java/com/txhy/meeting/config/GlobalExceptionHandler.java`: a handler for `HttpMessageNotReadableException` beside the two it has, so that it stops falling through to the one for `Exception`. And a test in `backend/src/test`. No file of `frontend/`, `sfu/` or `deploy/`. The release on the public host (`bb529b84`) was not rebuilt for it.
+
+For whoever cleans the public database, a count and not a change:
+the acceptance and call scripts registered 28 throwaway accounts on 2026-12-06 (`user` has 29 rows: the admin and 28), 11 rooms, 33 tickets and 90 audit events. They are inert. None was deleted: deleting rows of the live database was not asked for.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:
