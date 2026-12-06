@@ -1,0 +1,151 @@
+{
+  "at": "2026-12-06T18:46:56.553Z",
+  "results": {
+    "native-mediastream-real": true,
+    "native-null-streams-throws": true,
+    "host-alone-listen-only-null": true,
+    "rest-granted-share-no-mic": false,
+    "share-localStream-real-mediastream": false,
+    "share-no-camera": true,
+    "stop-releases-track": true,
+    "reshare-single-sender": false,
+    "native-stop-releases": true,
+    "host-direct-share-self-grant": false,
+    "share-then-mic-independent": false,
+    "mic-denied-still-shares": false,
+    "listener-screen-only-shares": false,
+    "host-sees-listener-share": false,
+    "revoke-screen-stops-listener": true,
+    "failure-releases-all-tracks": true
+  },
+  "report": {
+    "room": "479140323",
+    "red": true,
+    "hPid": 650,
+    "native": {
+      "msReal": true,
+      "trackReal": true,
+      "nullStreamsThrows": true,
+      "nullStreamsMsg": "Failed to execute 'addTransceiver' on 'RTCPeerConnection': Failed to read the 'streams' property from 'RTCRtpTransceiverInit': Failed to convert value to 'MediaStream'.",
+      "emptyMsOk": true
+    },
+    "restGranted": {
+      "media": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": 0,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended"
+        ]
+      },
+      "err": "Failed to execute 'addTransceiver' on 'RTCPeerConnection': Failed to read the 'streams' property from 'RTCRtpTransceiverInit': Failed to convert value to 'MediaStream'."
+    },
+    "selfGrant": {
+      "screen": null,
+      "holdsScreen": false,
+      "reqs": [
+        {
+          "participantId": 650,
+          "userId": 651,
+          "displayName": "nm-host-0qrm",
+          "requestedAt": "2026-12-07T02:45:34"
+        }
+      ],
+      "media": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": 0,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended",
+          "ended",
+          "ended"
+        ]
+      }
+    },
+    "micDenied": {
+      "before": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": -1,
+        "pc": null,
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": []
+      },
+      "after": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": 0,
+        "pc": "new",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended"
+        ]
+      },
+      "err": "Failed to execute 'addTransceiver' on 'RTCPeerConnection': Failed to read the 'streams' property from 'RTCRtpTransceiverInit': Failed to convert value to 'MediaStream'."
+    },
+    "listener": {
+      "before": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": 0,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": []
+      },
+      "holdsFloor": false,
+      "after": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": 0,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended"
+        ]
+      },
+      "hostRemoteVideo": 0,
+      "err": "Failed to execute 'addTransceiver' on 'RTCPeerConnection': Failed to read the 'streams' property from 'RTCRtpTransceiverInit': Failed to convert value to 'MediaStream'."
+    },
+    "ok": false
+  }
+}

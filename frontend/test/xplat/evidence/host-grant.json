@@ -1,0 +1,40 @@
+{
+  "at": "2026-12-06T18:54:09.840Z",
+  "results": {
+    "host-mic-idle-direct": true,
+    "member-mic-raises-hand": true,
+    "member-share-requests": true,
+    "grant-not-auto-capture": true,
+    "member-explicit-share-after-grant": true,
+    "takeover-screen-confirm-shown": true,
+    "takeover-screen-cancel-keeps-holder": true,
+    "takeover-screen-accept": true,
+    "takeover-screen-host-shares": true,
+    "takeover-floor-confirm-shown": true,
+    "takeover-floor-cancel-keeps-holder": true,
+    "takeover-floor-accept": true
+  },
+  "report": {
+    "room": "795976526",
+    "pids": {
+      "host": 660,
+      "guest": 661
+    },
+    "takeoverScreen": {
+      "dlg6": true,
+      "clicked6": true,
+      "f6screen": 660,
+      "shareErr": null,
+      "hostMedia": {
+        "localAudio": 0,
+        "localVideo": 1,
+        "audioSenderTrack": false,
+        "videoSenderTrack": true,
+        "displayTracks": [
+          "live"
+        ]
+      }
+    },
+    "ok": true
+  }
+}

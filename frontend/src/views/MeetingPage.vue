@@ -286,12 +286,12 @@
             <span v-if="holdsScreen || screenRequested" class="floor-state" :class="{ live: holdsScreen }">{{ holdsScreen ? (isScreenSharing ? '共享中' : '已获共享权') : '已申请共享' }}</span>
           </div>
           <div class="floor-actions">
-            <button v-if="!holdsFloor" class="mini-btn" :class="{ on: handRaised }" @click="toggleHand">{{ handRaised ? '取消举手' : '举手发言' }}</button>
+            <button v-if="!holdsFloor" class="mini-btn" :class="{ on: isHost ? hostedMicOn : handRaised }" @click="isHost ? toggleHostedMic() : toggleHand()">{{ isHost ? '开始发言' : (handRaised ? '取消举手' : '举手发言') }}</button>
             <template v-else>
               <button class="mini-btn" :class="{ on: hostedMicOn }" @click="toggleHostedMic">{{ hostedMicOn ? '关闭麦克风' : '打开麦克风' }}</button>
               <button class="mini-btn ghost" @click="yieldFloorTo()">让出发言权</button>
             </template>
-            <button v-if="!holdsScreen" class="mini-btn" :class="{ on: screenRequested }" @click="toggleScreenRequest">{{ screenRequested ? '取消共享申请' : '申请共享' }}</button>
+            <button v-if="!holdsScreen" class="mini-btn" :class="{ on: isHost ? isScreenSharing : screenRequested }" @click="isHost ? onShareButton() : toggleScreenRequest()">{{ isHost ? '开始共享' : (screenRequested ? '取消共享申请' : '申请共享') }}</button>
             <template v-else>
               <button class="mini-btn" :class="{ on: isScreenSharing }" @click="onShareButton">{{ isScreenSharing ? '停止共享' : '开始共享' }}</button>
               <button class="mini-btn ghost" @click="yieldScreenTo()">让出共享权</button>
@@ -389,9 +389,9 @@
     <!-- 控制坞 -->
     <footer class="dock-wrap">
       <div class="dock" role="toolbar" aria-label="会议控制">
-        <!-- 主持式未获发言权：举手 / 取消举手 -->
+        <!-- 主持式未获发言权的普通成员：举手 / 取消举手（房主直接点麦克风自获权） -->
         <button
-          v-if="isHosted && !holdsFloor"
+          v-if="isHosted && !holdsFloor && !isHost"
           class="dock-btn"
           :class="{ on: handRaised }"
           :title="handRaised ? '取消举手' : '举手发言'"
@@ -812,12 +812,15 @@ const transferTargets = computed(() =>
 // 本地麦克风是否真的在采集发声：开放模式=未静音；主持式=已开麦
 const micLive = computed(() => (isHosted.value ? hostedMicOn.value : !isMuted.value))
 const micTitle = computed(() => {
-  if (isHosted.value && !holdsFloor.value) return handRaised.value ? '取消举手' : '举手发言'
+  if (isHosted.value && !holdsFloor.value) {
+    if (isHost.value) return '开始发言'
+    return handRaised.value ? '取消举手' : '举手发言'
+  }
   return micLive.value ? '静音' : '取消静音'
 })
 const shareTitle = computed(() => {
   if (screenShareBlocked.value) return screenBlockText.value
-  if (isHosted.value && !holdsScreen.value) return screenRequested.value ? '取消共享申请' : '申请共享'
+  if (isHosted.value && !holdsScreen.value && !isHost.value) return screenRequested.value ? '取消共享申请' : '申请共享'
   return isScreenSharing.value ? '停止共享' : '屏幕共享'
 })
 
@@ -860,9 +863,19 @@ function revokeScreen() { return guard(() => floorAct('screen/revoke')) }
 function yieldFloorTo(pid) { return guard(() => floorAct('floor/yield', pid ? { participantId: pid } : {})) }
 function yieldScreenTo(pid) { return guard(() => floorAct('screen/yield', pid ? { participantId: pid } : {})) }
 
-// 主持式麦克风：获权后由用户显式开/关，绝不在获权时自动采集
+// 主持式麦克风：获权后由用户显式开/关，绝不在获权时自动采集。
+// 房主在发言权空闲时点麦克风即自获合法发言权并开麦（复用既有 floor/grant，服务端
+// 只校验主持人+目标在会，不禁止授给自己）；他人持有需明确确认接管。普通成员仍举手。
 async function toggleHostedMic() {
-  if (!holdsFloor.value) { toggleHand(); return }
+  if (!holdsFloor.value) {
+    if (!isHost.value) { toggleHand(); return }
+    const otherHolds = floorHolderId.value != null && Number(floorHolderId.value) !== Number(participantId.value)
+    if (otherHolds && !(await confirmTakeover('floor', floorHolderName.value))) return
+    try {
+      await floorAct('floor/grant', { participantId: participantId.value })
+    } catch (e) { toast.error(e.message || '无法获取发言权'); return }
+    // 落到下方开麦：采集源于用户这次明确点击，而非获权自动开启。
+  }
   if (hostedMicOn.value) {
     await sfuClient?.disableMic()
     hostedMicOn.value = false
@@ -907,8 +920,34 @@ async function openMicFromStopped() {
   }
 }
 function onShareButton() {
-  if (isHosted.value && !holdsScreen.value) { toggleScreenRequest(); return }
-  toggleScreenShare()
+  if (screenShareBlocked.value) { toast.warning(screenBlockText.value); return }
+  if (isScreenSharing.value) { enqueueShare(() => stopScreenShare()); return }
+  if (isHosted.value && !holdsScreen.value) {
+    if (isHost.value) { hostAcquireScreen(); return }
+    toggleScreenRequest(); return
+  }
+  enqueueShare(() => startScreenShare())
+}
+
+// 房主接管他人权利需明确确认（复用 confirmBox，取消则不动）。
+async function confirmTakeover(kind, holderName) {
+  try {
+    await confirmBox({
+      title: kind === 'screen' ? '接管屏幕共享？' : '接管发言权？',
+      message: `${holderName || '另一位成员'}正在${kind === 'screen' ? '共享屏幕' : '发言'}，接管后对方将停止。`,
+      confirmText: '接管', cancelText: '取消', danger: true
+    })
+    return true
+  } catch (_) { return false }
+}
+
+// 房主自获共享权：空闲直接获取并开始共享；他人持有需确认接管。
+// getDisplayMedia 需用户手势——先在手势内采集，再向服务端自获授权（SFU 获权前不转发，
+// 不绕过授权）；获权失败或采集已停止则释放轨道，不留共享态。
+async function hostAcquireScreen() {
+  const otherHolds = screenHolderId.value != null && Number(screenHolderId.value) !== Number(participantId.value)
+  if (otherHolds && !(await confirmTakeover('screen', screenHolderName.value))) return
+  await enqueueShare(() => startScreenShare({ selfGrant: true }))
 }
 
 // 撤销/让出 → 停止本地采集（获权 → 不动，等用户显式开麦/共享）。
@@ -1506,27 +1545,32 @@ function enqueueShare(op) {
   return run
 }
 
-async function toggleScreenShare() {
-  // 能力降级：不假设移动浏览器能主动共享（设计文档铁律 2，给出原因而非静默失败）
-  if (screenShareBlocked.value) {
-    toast.warning(screenBlockText.value)
-    return
-  }
-  // 主持式未获共享权：快捷键也走申请，不绕过授权直接采集
-  if (isHosted.value && !holdsScreen.value) {
-    toggleScreenRequest()
-    return
-  }
-  await enqueueShare(() => (isScreenSharing.value ? stopScreenShare() : startScreenShare()))
-}
-
-async function startScreenShare() {
+async function startScreenShare({ selfGrant = false } = {}) {
+  let stream = null
   try {
-    const stream = await sfuClient.startScreenShare({
+    // 房主自获权：先在手势内采集（不发布，保住 getDisplayMedia 用户激活），再自获
+    // 合法共享权，最后发布——发布在获权后，避免与在会共享者重协商相撞。
+    stream = await sfuClient.startScreenShare({
       profile: shareProfile.value,
       // 原生停止栏 / 系统中断：停止排队执行，不与进行中的启动竞态
-      onEnded: () => { enqueueShare(() => stopScreenShare()) }
+      onEnded: () => { enqueueShare(() => stopScreenShare()) },
+      publish: !selfGrant
     })
+    if (selfGrant) {
+      try {
+        await floorAct('screen/grant', { participantId: participantId.value })
+      } catch (e) {
+        await releaseCapturedScreen(stream)
+        toast.error(e.message || '无法获取共享权')
+        return
+      }
+      // 授权异步窗口内采集可能已被原生停止：轨道已死则不进入共享态
+      if (!stream.getVideoTracks().some(t => t.readyState === 'live')) {
+        await releaseCapturedScreen(stream)
+        return
+      }
+      await sfuClient.replaceVideoTrack(stream.getVideoTracks()[0])
+    }
     screenStream.value = stream
 
     // 通知其他人开始屏幕共享
@@ -1549,6 +1593,12 @@ async function startScreenShare() {
       toast.error(info.title)
     }
   }
+}
+
+// 获权失败/采集已死：释放刚采集的屏幕轨道并撤下发送轨，绝不遗留共享态或 live 采集。
+async function releaseCapturedScreen(stream) {
+  try { stream?.getTracks?.().forEach(t => t.stop()) } catch (_) {}
+  try { await sfuClient?.stopScreenShare() } catch (_) {}
 }
 
 async function stopScreenShare() {
