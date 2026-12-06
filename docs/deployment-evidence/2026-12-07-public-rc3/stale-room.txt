@@ -1,0 +1,12 @@
+01:22:26 rooms with status 1 (id, room number, name, host name, started):
+id	room_id	room_name	username	start_time	end_time
+16	392606546	rc30 bad	sm7bbdcca	2026-12-07 01:21:23	NULL
+participants of those rooms (rows, rows not left):
+COUNT(*)	SUM(p.leave_time IS NULL)
+0	NULL
+sfu: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+rooms of today by the two baseline accounts:
+id	room_name	username	status	start_time	end_time
+14	rc30 smoke	sm7bbdcca	0	2026-12-07 01:19:52	2026-12-07 01:21:23
+15	rc30 hosted	sm7bbdcca	0	2026-12-07 01:21:23	2026-12-07 01:21:23
+16	rc30 bad	sm7bbdcca	1	2026-12-07 01:21:23	NULL

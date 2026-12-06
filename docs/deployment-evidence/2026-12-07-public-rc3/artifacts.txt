@@ -1,0 +1,17 @@
+# Read only, 01:49:27 CST: the hashes of the release files on the host.
+01:49:27 the current release on the host
+current -> /opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84
+REVISION file: 90f224a77de2fc5569d63075d2c8707916266b84
+0460a276dc07a4b8cc383c35a5f5e03a439408cb0c10c68cdffd5ddde4ad8ede  app.jar
+eb47ec6670b2b55413f7a1ee90a5f7b79fac6689cb32ba1b493229e5156d017c  sfu
+2d56498c804c86b312f9c22e8e443fe2f107a3503968f65198c48755b8f8b5b0  schema.sql
+8e01a2acaa40ddef2cb27b5da494ea596e7e3004854b535f4ea4800ed26aa38a  REVISION
+6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35  web/index.html
+files in the release: 29
+sizes: app.jar 44994206;sfu 11681976;schema.sql 5646;
+the release before it is still there: /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4
+backups: 20261207-0115-before-90f224a flow.plainlist.space.conf.20261206-1326 
+the units point at the link, not at a release:
+ExecStart=/usr/bin/java -Xms48m -Xmx128m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=32m -Xss512k -Duser.timezone=Asia/Shanghai -jar /opt/flow-public/current/app.jar
+ExecStart=/opt/flow-public/current/sfu
+exit 0

@@ -1,0 +1,138 @@
+# The upgrade as run on the host on 2026-12-07, 01:34:04 - 01:34:17 CST.
+# One check of the script did not pass, and its line is kept as it was printed: after
+# systemctl stop the Spring unit read 'failed', not 'inactive'. The application had
+# shut down gracefully; the Java process leaves with status 143 after SIGTERM and the
+# unit file does not list 143 as a clean exit (stop-look.txt). Both units started
+# again, are active and show Result=success. Every other check passed.
+# The maintenance marker stayed up after this run; go-live.txt is the next step.
+01:34:04 HEADER upgrade to 90f224a77de2fc5569d63075d2c8707916266b84 from bb529b84c9c56116d5a252f021169288446826e4
+01:34:04 ## no meeting in progress
+01:34:04 sfu rooms=0 peers=0; rooms with status 1: 0; participants not left: 0; meeting requests of the last three minutes: 0
+01:34:04 ## the rows before the change
+01:34:04 rows: user=34 meeting_room=16 meeting_participant=28 admission_ticket=39 transcription=0 audit_event=123 media_revoke=28 
+01:34:04 sha256 of the user rows: 3fd0792a71b086581782581f4a79cc403e2226e0d48786edc2ba9b08a42d1b28
+01:34:04 ## the maintenance marker
+01:34:04 ok   the site answers 503 to the host itself: 503
+01:34:04 ## the schema of the new release, imported with the application account
+01:34:04 import exit 0
+01:34:04 ok   tables after the import: 8
+01:34:04 ok   media_grant exists: 1
+01:34:04 ## the change
+01:34:04 FAIL both services are stopped: wanted inactive inactive, got failed inactive
+01:34:04 ok   current points at the new release: /opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84
+01:34:14 both healthy after 9 s
+01:34:14 ## what runs
+01:34:14 Spring pid 3077225, SFU pid 3077226
+ExecStart=/usr/bin/java -Xms48m -Xmx128m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=32m -Xss512k -Duser.timezone=Asia/Shanghai -jar /opt/flow-public/current/app.jar
+ExecStart=/opt/flow-public/current/sfu
+01:34:14 ok   the Spring process has the new jar open: 1
+01:34:14 ok   the SFU process is the new binary: /opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84/sfu
+01:34:14 Spring journal since the start (the start, the schema, the bootstrap):
+Dec 07 01:34:05 VM-0-8-ubuntu systemd[1]: Started Flow public Spring control plane.
+Dec 07 01:34:13 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:13.739+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Started TxhyMeetingApplication in 7.382 seco
+01:34:14 ok   ERROR lines in the Spring journal since the start: 0
+01:34:14 ok   error lines in the SFU journal since the start: 0
+01:34:14 ## the schema after the start
+01:34:14 columns of meeting_room: id room_id room_name host_id password max_participants is_recording status admit_seq start_time end_time create_time update_time meeting_mode mode_gen floor_pid floor_gen screen_pid screen_gen 
+01:34:14 ok   columns of meeting_room: 19
+01:34:14 ok   columns of meeting_participant: 18
+01:34:14 ok   the new columns of meeting_room: 6
+01:34:14 ok   the new columns of meeting_participant: 2
+01:34:14 ok   every existing room keeps the mode open: 0
+01:34:14 ok   every existing room keeps its rights empty: 0
+01:34:14 ## the rows after the start
+01:34:15 rows: user=34 meeting_room=16 meeting_participant=28 admission_ticket=39 transcription=0 audit_event=123 media_revoke=28 
+01:34:15 ok   rows of the seven old tables: user=34 meeting_room=16 meeting_participant=28 admission_ticket=39 transcription=0 audit_event=123 media_revoke=28 
+01:34:15 ok   sha256 of the user rows: 3fd0792a71b086581782581f4a79cc403e2226e0d48786edc2ba9b08a42d1b28
+01:34:15 ok   rows of media_grant: 0
+01:34:15 ## the RC3 contract over the loopback (two test accounts and two ended meetings stay)
+ok   register sm1b94b4a: 200
+ok   login sm1b94b4a with two facts nobody else knows: 200
+ok   register sm1b94b4b: 200
+ok   login sm1b94b4b with two facts nobody else knows: 200
+-- a room that starts as open
+ok   create without a mode: 200
+ok     the room view says open: open
+ok     the host joins: 200
+ok     the floor view of an open room: mode: open
+ok     you are the host: True
+ok     a hand in an open room: 409
+ok       message: 当前会议不是主持模式
+-- the same room becomes hosted
+ok   open -> hosted: 200
+ok     mode: hosted
+ok     the participant named in the request holds the floor: 29
+ok     the SFU has applied the rights: True
+ok     the guest joins: 200
+-- the speaking right: ask, approve, transfer, revoke, deny
+ok   the guest raises a hand: 200
+ok     one hand is waiting: 1
+ok   a member cannot approve: 403
+ok     message: 只有主持人可以批准或撤销
+ok   the host approves the guest: 200
+ok     the guest holds the floor: 30
+ok     nobody waits any more: 0
+ok     the SFU has applied it: True
+ok   the guest transfers the floor to the host: 200
+ok     the host holds it: 29
+ok     the SFU has applied it: True
+ok   a member who holds nothing cannot give it away: 403
+ok     message: 你没有发言权
+ok   a member cannot revoke: 403
+ok   the host revokes the floor: 200
+ok     nobody holds it: None
+ok     the SFU has applied it: True
+ok   the guest raises a hand again: 200
+ok   the host denies it: 200
+ok     no hand is left: 0
+-- the screen right, apart from the floor
+ok   the guest asks for the screen: 200
+ok     one request is waiting: 1
+ok   a member cannot grant the screen: 403
+ok   the host grants the screen to the guest: 200
+ok     the guest holds the screen: 30
+ok     the floor is still nobody's: None
+ok     the SFU has applied it: True
+ok   the floor goes to the host while the guest holds the screen: 200
+ok     two different holders: [29, 30]
+ok     the SFU has applied it: True
+ok   the host revokes the screen: 200
+ok     nobody holds the screen: None
+ok     the floor did not move: 29
+ok     the SFU has applied it: True
+-- and back
+ok   hosted -> open in the same room: 200
+ok     mode: open
+ok     the SFU has applied it: True
+ok     a hand is refused again: 409
+ok   open -> hosted a second time: 200
+ok     mode: hosted
+ok     the SFU has applied it: True
+ok   a member cannot switch the mode: 403
+ok   another mode value: 400
+ok   no mode value: 400
+-- a room that starts as hosted
+ok   create as hosted: 200
+ok     the room view says hosted: hosted
+ok   create with another mode value: 400
+-- ending
+ok   a member cannot end the meeting: 403
+ok   the host ends the first room: 200
+ok     the floor view of an ended room: 403
+ok   the host ends the second room: 200
+-- the administrator
+ok   the administrator logs in: 200
+ok     role: ADMIN
+ok   GET /api/admin/health as the administrator: 200
+     {"database": "ok", "databaseName": "flow_public", "lastReconcile": {"ranAt": "2026-12-06T17:34:14.107031805Z", "checked": 0, "ended": 0, "skippedUnreachable": 0, "skippedYoungOrActive": 0, "skippedGrace": 0, "drift": 0}, "mediaRevokeFailed": 0, "sfu": "ok", "sfuPeers": 0, "sfuRooms": 0, "spring": "o
+ok   GET /api/admin/audit as the administrator (what the audit page reads): 200
+     audit answer has 1 records on the first page
+ok   the admin API refuses a USER account: 403
+passed 72, failed 0
+01:34:17 ok   the contract smoke: failed checks: 0
+01:34:17 ## the services
+NRestarts=0 MemoryCurrent=237092864 TasksCurrent=37 MemoryMax=419430400 ActiveState=active 
+NRestarts=0 MemoryCurrent=2338816 TasksCurrent=5 MemoryMax=201326592 ActiveState=active 
+MemTotal:        2010712 kB MemAvailable:     582748 kB SwapTotal:       1049596 kB SwapFree:         961556 kB 
+01:34:17 END upgrade: failed 1; the marker is up
+exit 1

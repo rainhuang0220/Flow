@@ -1,0 +1,13 @@
+## DUMP ROWS HEADER 2026-12-07 01:10:01 CST
+equal  admission_ticket  dump 37  database 37
+equal  audit_event  dump 108  database 108
+equal  media_revoke  dump 25  database 25
+equal  meeting_participant  dump 26  database 26
+equal  meeting_room  dump 13  database 13
+equal  user  dump 31  database 31
+# This line was replaced by hand when the file was committed: the one the
+# script printed read "31 compressed bytes", which was neither a number of
+# tables nor a size. The dump holds 7 CREATE TABLE statements, 6 of its tables
+# have rows and `transcription` has none; the compressed file is 9164 bytes.
+all tables compared: 1 (1 = every table of the dump has as many rows as the database)
+## DUMP ROWS DONE

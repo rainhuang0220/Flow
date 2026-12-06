@@ -1,0 +1,736 @@
+{
+  "steps": [
+    {
+      "step": "site",
+      "at": "2026-12-06T17:39:25.486Z",
+      "origin": "https://flow.plainlist.space",
+      "siteIp": "175.24.134.228",
+      "udpPort": "54100"
+    },
+    {
+      "step": "secure-context",
+      "at": "2026-12-06T17:39:31.389Z",
+      "secure": true,
+      "media": true,
+      "protocol": "https:"
+    },
+    {
+      "step": "logged-in",
+      "at": "2026-12-06T17:39:32.062Z",
+      "username": "hmxc4lzfz"
+    },
+    {
+      "step": "tls",
+      "at": "2026-12-06T17:39:32.063Z",
+      "subject": "flow.plainlist.space",
+      "issuer": "YR1",
+      "protocol": "TLS 1.3",
+      "validTo": "2027-03-05T17:50:16.000Z"
+    },
+    {
+      "step": "secure-context",
+      "at": "2026-12-06T17:39:33.389Z",
+      "secure": true,
+      "media": true,
+      "protocol": "https:"
+    },
+    {
+      "step": "logged-in",
+      "at": "2026-12-06T17:39:33.989Z",
+      "username": "gmxc4lzfz"
+    },
+    {
+      "step": "host-joined",
+      "at": "2026-12-06T17:39:35.116Z",
+      "room": "396069453",
+      "sockets": [
+        "wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"
+      ]
+    },
+    {
+      "step": "wrong-password-rejected",
+      "at": "2026-12-06T17:39:37.079Z"
+    },
+    {
+      "step": "guest-joined",
+      "at": "2026-12-06T17:39:37.190Z"
+    },
+    {
+      "step": "count-two",
+      "at": "2026-12-06T17:39:37.752Z"
+    },
+    {
+      "step": "audio-both-ways",
+      "at": "2026-12-06T17:39:40.820Z",
+      "hostReceived": {
+        "bytes": 6478,
+        "packets": 114,
+        "framesDecoded": 0
+      },
+      "guestReceived": {
+        "bytes": 7214,
+        "packets": 115,
+        "framesDecoded": 0
+      }
+    },
+    {
+      "step": "ice-pairs",
+      "at": "2026-12-06T17:39:40.821Z",
+      "pairs": [
+        {
+          "nominated": true,
+          "state": "succeeded",
+          "local": "udp x.x.x.x:9044 (prflx)",
+          "remote": "udp 175.24.134.228:54100 (host)",
+          "roundTripMs": 74,
+          "bytesSent": 24500,
+          "bytesReceived": 12999
+        },
+        {
+          "nominated": true,
+          "state": "succeeded",
+          "local": "udp x.x.x.x:9067 (prflx)",
+          "remote": "udp 175.24.134.228:54100 (host)",
+          "roundTripMs": 78,
+          "bytesSent": 12968,
+          "bytesReceived": 12623
+        }
+      ],
+      "localCandidates": {
+        "host": {
+          "host": 2,
+          "prflx": 1
+        },
+        "guest": {
+          "prflx": 1,
+          "host": 2
+        }
+      }
+    },
+    {
+      "step": "mute-unmute",
+      "at": "2026-12-06T17:39:40.854Z"
+    },
+    {
+      "step": "screen-video-in-3s",
+      "at": "2026-12-06T17:39:44.357Z",
+      "hostSent": {
+        "bytes": 179072,
+        "packets": 179,
+        "framesDecoded": 0
+      },
+      "guestReceived": {
+        "bytes": 169461,
+        "packets": 162,
+        "framesDecoded": 42
+      }
+    },
+    {
+      "step": "annotation-synced",
+      "at": "2026-12-06T17:39:45.028Z"
+    },
+    {
+      "step": "reconnect-banner",
+      "at": "2026-12-06T17:39:45.219Z"
+    },
+    {
+      "step": "reconnected",
+      "at": "2026-12-06T17:39:48.970Z",
+      "sockets": 1,
+      "pairs": [
+        {
+          "nominated": true,
+          "state": "succeeded",
+          "local": "udp x.x.x.x:17417 (prflx)",
+          "remote": "udp 175.24.134.228:54100 (host)",
+          "roundTripMs": 76,
+          "bytesSent": 0,
+          "bytesReceived": 0
+        }
+      ],
+      "localCandidates": {
+        "host": 1,
+        "prflx": 1
+      },
+      "audioReceived": {
+        "bytes": 5047,
+        "packets": 84,
+        "framesDecoded": 0
+      }
+    },
+    {
+      "step": "host-migrated",
+      "at": "2026-12-06T17:39:50.056Z",
+      "host": "gmxc4lzfz"
+    },
+    {
+      "step": "meeting-ended",
+      "at": "2026-12-06T17:39:50.186Z"
+    },
+    {
+      "step": "room-number-rejected",
+      "at": "2026-12-06T17:39:51.035Z"
+    },
+    {
+      "step": "history-shows-ended",
+      "at": "2026-12-06T17:39:51.877Z"
+    }
+  ],
+  "stats": [
+    {
+      "phase": "host-alone",
+      "host": null
+    },
+    {
+      "phase": "audio",
+      "beforeHost": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytes": 6853,
+            "packets": 125,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "nominated": true,
+            "state": "succeeded",
+            "local": "udp x.x.x.x:9044 (prflx)",
+            "remote": "udp 175.24.134.228:54100 (host)",
+            "roundTripMs": 76,
+            "bytesSent": 11394,
+            "bytesReceived": 1875
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:65113 (host)",
+            "remote": "udp 175.24.134.228:35025 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:65113 (host)",
+            "remote": "udp 175.24.134.228:56801 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          }
+        ],
+        "candidateErrors": [],
+        "localCandidateTypes": {
+          "host": 2,
+          "prflx": 1
+        }
+      },
+      "afterHost": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytes": 6478,
+            "packets": 114,
+            "framesDecoded": 0
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytes": 14629,
+            "packets": 251,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "nominated": true,
+            "state": "succeeded",
+            "local": "udp x.x.x.x:9044 (prflx)",
+            "remote": "udp 175.24.134.228:54100 (host)",
+            "roundTripMs": 74,
+            "bytesSent": 24500,
+            "bytesReceived": 12999
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:65113 (host)",
+            "remote": "udp 175.24.134.228:35025 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:65113 (host)",
+            "remote": "udp 175.24.134.228:56801 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          }
+        ],
+        "candidateErrors": [],
+        "localCandidateTypes": {
+          "host": 2,
+          "prflx": 1
+        }
+      },
+      "beforeGuest": {
+        "state": "connecting",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytes": 0,
+            "packets": 0,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "nominated": true,
+            "state": "succeeded",
+            "local": "udp x.x.x.x:9067 (prflx)",
+            "remote": "udp 175.24.134.228:54100 (host)",
+            "roundTripMs": 74,
+            "bytesSent": 645,
+            "bytesReceived": 149
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:54693 (host)",
+            "remote": "udp 175.24.134.228:47191 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:54693 (host)",
+            "remote": "udp 175.24.134.228:55712 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          }
+        ],
+        "candidateErrors": [],
+        "localCandidateTypes": {
+          "prflx": 1,
+          "host": 2
+        }
+      },
+      "afterGuest": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytes": 7214,
+            "packets": 115,
+            "framesDecoded": 0
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytes": 6938,
+            "packets": 123,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "nominated": true,
+            "state": "succeeded",
+            "local": "udp x.x.x.x:9067 (prflx)",
+            "remote": "udp 175.24.134.228:54100 (host)",
+            "roundTripMs": 78,
+            "bytesSent": 12968,
+            "bytesReceived": 12623
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:54693 (host)",
+            "remote": "udp 175.24.134.228:47191 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:54693 (host)",
+            "remote": "udp 175.24.134.228:55712 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          }
+        ],
+        "candidateErrors": [],
+        "localCandidateTypes": {
+          "prflx": 1,
+          "host": 2
+        }
+      }
+    },
+    {
+      "phase": "screen",
+      "before": {
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 8788,
+              "packets": 142,
+              "framesDecoded": 0
+            },
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 3134,
+              "packets": 3,
+              "framesDecoded": 0
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 8510,
+              "packets": 150,
+              "framesDecoded": 0
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:9067 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 78,
+              "bytesSent": 15728,
+              "bytesReceived": 18491
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:54693 (host)",
+              "remote": "udp 175.24.134.228:47191 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:54693 (host)",
+              "remote": "udp 175.24.134.228:55712 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            }
+          ],
+          "candidateErrors": [],
+          "localCandidateTypes": {
+            "prflx": 1,
+            "host": 2
+          }
+        },
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 8131,
+              "packets": 141,
+              "framesDecoded": 0
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16328,
+              "packets": 277,
+              "framesDecoded": 0
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 16396,
+              "packets": 16,
+              "framesDecoded": 0
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:9044 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 74,
+              "bytesSent": 44558,
+              "bytesReceived": 15882
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:65113 (host)",
+              "remote": "udp 175.24.134.228:35025 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:65113 (host)",
+              "remote": "udp 175.24.134.228:56801 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            }
+          ],
+          "candidateErrors": [],
+          "localCandidateTypes": {
+            "host": 2,
+            "prflx": 1
+          }
+        }
+      },
+      "after": {
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 17905,
+              "packets": 292,
+              "framesDecoded": 0
+            },
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 172595,
+              "packets": 165,
+              "framesDecoded": 42
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 17914,
+              "packets": 302,
+              "framesDecoded": 0
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:9067 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 71,
+              "bytesSent": 31926,
+              "bytesReceived": 218781
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:54693 (host)",
+              "remote": "udp 175.24.134.228:47191 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:54693 (host)",
+              "remote": "udp 175.24.134.228:55712 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            }
+          ],
+          "candidateErrors": [],
+          "localCandidateTypes": {
+            "prflx": 1,
+            "host": 2
+          }
+        },
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 17542,
+              "packets": 293,
+              "framesDecoded": 0
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 25537,
+              "packets": 428,
+              "framesDecoded": 0
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 195468,
+              "packets": 195,
+              "framesDecoded": 0
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:9044 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 75,
+              "bytesSent": 247137,
+              "bytesReceived": 31949
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:65113 (host)",
+              "remote": "udp 175.24.134.228:35025 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:65113 (host)",
+              "remote": "udp 175.24.134.228:56801 (srflx)",
+              "roundTripMs": 0,
+              "bytesSent": 0,
+              "bytesReceived": 0
+            }
+          ],
+          "candidateErrors": [],
+          "localCandidateTypes": {
+            "host": 2,
+            "prflx": 1
+          }
+        }
+      }
+    },
+    {
+      "phase": "reconnect",
+      "before": {
+        "state": "connecting",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytes": 0,
+            "packets": 0,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "nominated": true,
+            "state": "succeeded",
+            "local": "udp x.x.x.x:17417 (prflx)",
+            "remote": "udp 175.24.134.228:54100 (host)",
+            "roundTripMs": 76,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          }
+        ],
+        "candidateErrors": [],
+        "localCandidateTypes": {
+          "host": 1,
+          "prflx": 1
+        }
+      },
+      "after": {
+        "state": "connected",
+        "ice": "connected",
+        "rows": [
+          {
+            "type": "inbound-rtp",
+            "kind": "audio",
+            "bytes": 5047,
+            "packets": 84,
+            "framesDecoded": 0
+          },
+          {
+            "type": "inbound-rtp",
+            "kind": "video",
+            "bytes": 118776,
+            "packets": 113,
+            "framesDecoded": 22
+          },
+          {
+            "type": "outbound-rtp",
+            "kind": "audio",
+            "bytes": 4564,
+            "packets": 92,
+            "framesDecoded": 0
+          }
+        ],
+        "pairs": [
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:57608 (host)",
+            "remote": "udp 175.24.134.228:43967 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          },
+          {
+            "nominated": false,
+            "state": "waiting",
+            "local": "udp x.x.x.x:57608 (host)",
+            "remote": "udp 175.24.134.228:50038 (srflx)",
+            "roundTripMs": 0,
+            "bytesSent": 0,
+            "bytesReceived": 0
+          },
+          {
+            "nominated": true,
+            "state": "succeeded",
+            "local": "udp x.x.x.x:17417 (prflx)",
+            "remote": "udp 175.24.134.228:54100 (host)",
+            "roundTripMs": 76,
+            "bytesSent": 9375,
+            "bytesReceived": 131437
+          }
+        ],
+        "candidateErrors": [],
+        "localCandidateTypes": {
+          "host": 2,
+          "prflx": 1
+        }
+      }
+    }
+  ],
+  "ok": true,
+  "site": "https://flow.plainlist.space"
+}

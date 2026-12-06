@@ -1,0 +1,18 @@
+## CLEAN HEADER 2026-12-07 01:13:15 CST
+AppleDouble files before: 32
+AppleDouble files after: 0
+files in the release: 29 (4 artifacts and REVISION, 24 under web)
+0460a276dc07a4b8cc383c35a5f5e03a439408cb0c10c68cdffd5ddde4ad8ede  app.jar
+eb47ec6670b2b55413f7a1ee90a5f7b79fac6689cb32ba1b493229e5156d017c  sfu
+2d56498c804c86b312f9c22e8e443fe2f107a3503968f65198c48755b8f8b5b0  schema.sql
+8e01a2acaa40ddef2cb27b5da494ea596e7e3004854b535f4ea4800ed26aa38a  REVISION
+6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35  web/index.html
+## the release that stays
+2af734dfe240b276583c32eeddad99145a8abebd1eb3241c789b8b53f78af47c  app.jar
+7950c07b6e7176014b80253f5826414fd45c4ed4ef23d1dffb4d5965cd032fc9  sfu
+80e382567cab7a6333c900b1c15035e9c08c0cd06ace59664c3e2a9984d3fc19  schema.sql
+53d1c012fafcf59893c5363ee039c9cd35c79218f9821d8a7cfff65de72ab10e  REVISION
+3d07f790b2148a704428d44bd3d45c49d33d0236bcbd0579e1d3ef852df3ad85  web/index.html
+files in the old release: 29
+current -> /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4
+## CLEAN DONE

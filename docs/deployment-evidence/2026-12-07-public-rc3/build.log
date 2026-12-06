@@ -1,0 +1,46 @@
+# The build of the release on this computer, from a clean export of 90f224a: the exit
+# of each command, the sizes and the SHA-256 of what was built. No test was run for
+# this build.
+== step 1: java
+openjdk version "17.0.18" 2026-01-20
+== step 2: backend
+mvn exit 0
+app.jar bytes 44994206
+== step 3: sfu
+go version go1.25.7 darwin/arm64
+go build exit 0
+sfu bytes 11681976
+== step 4: frontend
+node_modules copy exit 0
+v25.6.0
+dist/assets/css-cyJZB4WD.css             7.85 kB │ gzip:  1.96 kB
+dist/assets/HomePage-_z4AroiJ.css        9.37 kB │ gzip:  2.22 kB
+dist/assets/MeetingPage-cYYub9QU.css    29.50 kB │ gzip:  5.41 kB
+dist/assets/index-DPmrsni8.css         362.92 kB │ gzip: 49.30 kB
+dist/assets/public-config-D3ZepUNB.js    0.31 kB │ gzip:  0.24 kB
+dist/assets/meeting-L0az1WIu.js          2.96 kB │ gzip:  1.06 kB
+dist/assets/HistoryPage-BrDabYCp.js      3.14 kB │ gzip:  1.63 kB
+dist/assets/AdminPage-r3ljj6lE.js        3.73 kB │ gzip:  1.81 kB
+dist/assets/LoginPage-9ER92eVH.js        5.58 kB │ gzip:  2.31 kB
+dist/assets/mediaErrors-T9Ck79PQ.js      8.93 kB │ gzip:  4.23 kB
+dist/assets/HomePage-DBWFeQJd.js         9.80 kB │ gzip:  4.41 kB
+dist/assets/MeetingPage-DSMHzRz6.js     66.39 kB │ gzip: 21.96 kB
+dist/assets/index-DevtNk8Z.js          174.77 kB │ gzip: 67.14 kB
+
+✓ built in 799ms
+npm build exit 0
+assets
+icons
+index.html
+manifest.webmanifest
+sw.js
+== step 5: schema and revision
+schema lines      130, CREATE TABLE 8
+== step 6: hashes
+0460a276dc07a4b8cc383c35a5f5e03a439408cb0c10c68cdffd5ddde4ad8ede  app.jar
+eb47ec6670b2b55413f7a1ee90a5f7b79fac6689cb32ba1b493229e5156d017c  sfu
+2d56498c804c86b312f9c22e8e443fe2f107a3503968f65198c48755b8f8b5b0  schema.sql
+8e01a2acaa40ddef2cb27b5da494ea596e7e3004854b535f4ea4800ed26aa38a  REVISION
+6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35  web/index.html
+web files: 25
+== BUILD DONE

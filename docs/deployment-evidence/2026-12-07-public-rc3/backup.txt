@@ -1,0 +1,85 @@
+## BACKUP HEADER 2026-12-07 01:09:36 CST
+## the database as it is now
+account flow_public@localhost on 5.7.43-log
+rows admission_ticket 37
+rows audit_event 108
+rows media_revoke 25
+rows meeting_participant 26
+rows meeting_room 13
+rows transcription 0
+rows user 31
+sha256 of the user rows (id, name, hash, role, status): 001441c56be544f3540f598d39e94e0420982e3bfdd2a3d0ced9528deac9222c
+sha256 of the room rows: 90a21ff3edb137bbc7fc86509c05649fa00bbf57e7b28831c14ca7393b439fb0
+sha256 of the audit rows: 4134dcf06fa2fbc34891e26b49868d4c83c89c64ee7ae27f169e8cb43ee68efa
+## dump
+dump exit 0 ; stderr lines 0
+## the dump read to its end
+gzip: the stream ends well
+last line: -- Dump completed on 2026-12-07  1:09:37
+first line: -- MySQL dump 10.13  Distrib 5.7.43, for Linux (x86_64)
+lines that name or create a database: 0
+CREATE TABLE: 7
+views, triggers, routines, events: 0
+DROP statements: 7
+## rows per table in the dump (one tuple = one row)
+## configuration files (copied, not shown)
+copied /etc/flow-public/app.env (600 root:root 1067 bytes)
+copied /etc/flow-public/sfu.env (600 root:root 377 bytes)
+copied /etc/flow-public/db-password (600 root:root 49 bytes)
+copied /etc/systemd/system/flow-public-spring.service (644 root:root 647 bytes)
+copied /etc/systemd/system/flow-public-sfu.service (644 root:root 512 bytes)
+copied /etc/logrotate.d/flow-public (644 root:root 300 bytes)
+copied /www/server/panel/vhost/nginx/flow.plainlist.space.conf (644 root:root 2851 bytes)
+ABSENT /www/server/panel/vhost/nginx/flow-acme.conf
+deploy hook: fire-nginx-reload
+deploy hook: flow-public-reload-nginx.sh
+deploy hook: reload-plainlist-nginx
+copied /etc/letsencrypt/renewal-hooks/deploy/fire-nginx-reload
+copied /etc/letsencrypt/renewal-hooks/deploy/flow-public-reload-nginx.sh
+copied /etc/letsencrypt/renewal-hooks/deploy/reload-plainlist-nginx
+live: .  
+live: ..  
+live: cert.pem -> ../../archive/flow.plainlist.space/cert1.pem
+live: chain.pem -> ../../archive/flow.plainlist.space/chain1.pem
+live: fullchain.pem -> ../../archive/flow.plainlist.space/fullchain1.pem
+live: privkey.pem -> ../../archive/flow.plainlist.space/privkey1.pem
+live: README  
+current link: /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4
+bb529b84c9c56116d5a252f021169288446826e4
+## the release that stays, as a copy too
+tar exit 0
+release archive: the stream ends well
+## checksums
+  CURRENT-RELEASE.txt: OK
+  _etc_flow-public_app.env: OK
+  _etc_flow-public_db-password: OK
+  _etc_flow-public_sfu.env: OK
+  _etc_logrotate.d_flow-public: OK
+  _etc_systemd_system_flow-public-sfu.service: OK
+  _etc_systemd_system_flow-public-spring.service: OK
+  flow_public.sql.gz: OK
+  hook_fire-nginx-reload: OK
+  hook_flow-public-reload-nginx.sh: OK
+  hook_reload-plainlist-nginx: OK
+  mysqldump.stderr: OK
+  release-bb529b84.tar.gz: OK
+  _www_server_panel_vhost_nginx_flow.plainlist.space.conf: OK
+drwx------ root root 4096 .
+drwxr-xr-x root root 4096 ..
+-rw------- root root 122 CURRENT-RELEASE.txt
+-rw------- root root 1067 _etc_flow-public_app.env
+-rw------- root root 49 _etc_flow-public_db-password
+-rw------- root root 377 _etc_flow-public_sfu.env
+-rw------- root root 300 _etc_logrotate.d_flow-public
+-rw------- root root 512 _etc_systemd_system_flow-public-sfu.service
+-rw------- root root 647 _etc_systemd_system_flow-public-spring.service
+-rw------- root root 9164 flow_public.sql.gz
+-rw------- root root 223 hook_fire-nginx-reload
+-rw------- root root 105 hook_flow-public-reload-nginx.sh
+-rw------- root root 40 hook_reload-plainlist-nginx
+-rw------- root root 0 mysqldump.stderr
+-rw------- root root 49494067 release-bb529b84.tar.gz
+-rw------- root root 1343 SHA256SUMS
+-rw------- root root 2851 _www_server_panel_vhost_nginx_flow.plainlist.space.conf
+disk after: used 23G of 50G, free 25G
+## BACKUP DONE

@@ -1,0 +1,11 @@
+# The second run of deploy/test/admin-page-public.js, 02:05:51 CST: 7 checks, exit 0.
+# The screenshot and result.json are in ../rc30-admin-page/.
+[admin-page] ok   without-a-login-the-page-is-not-shown {"path":"/login","search":"?redirect=/admin","secure":true,"protocol":"https:","heading":"登录","refusal":false,"cards":0,"auditRows":0,"role":null,"hasToken":false}
+[admin-page] ok   the-page-is-a-secure-context {"secure":true,"protocol":"https:"}
+[admin-page] ok   a-user-account-is-refused-in-the-page-s-own-words {"path":"/admin","search":"","secure":true,"protocol":"https:","heading":"运行状态","refusal":true,"cards":0,"auditRows":0,"role":"USER","hasToken":true,"afterLogin":"/admin"}
+[admin-page] ok   the-refused-page-shows-no-state-of-the-service {"cards":0,"auditRows":0,"heading":"运行状态"}
+[admin-page] ok   the-admin-apis-refuse-the-user-account {"health":403,"audit":403}
+[admin-page] ok   logged-out-the-page-is-not-shown-again {"path":"/login","search":"?redirect=/admin","secure":true,"protocol":"https:","heading":"登录","refusal":false,"cards":0,"auditRows":0,"role":null,"hasToken":false}
+[admin-page] ok   no-uncaught-error-in-the-page []
+[admin-page] ok: 7 checks, 0 failed; evidence in docs/deployment-evidence/rc30-admin-page
+exit 0

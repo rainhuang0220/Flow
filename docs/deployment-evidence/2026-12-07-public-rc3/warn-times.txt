@@ -1,0 +1,28 @@
+# Read only, 02:00:43 CST: the requests to register since the upgrade as the access
+# log of the site has them (time, zone, status and bytes only). The two of 63 bytes
+# at 01:50:39 and the two at 01:54:43 are the requests whose body does not parse; the
+# four lines of the journal that they caused are the four WARN lines 'unreadable body'.
+## WARN TIMES HEADER 2026-12-07 02:00:43 CST
+register requests of the site's access log since 01:34:05 (time, zone, status, bytes; no address):
+[07/Dec/2026:01:38:36 +0800] 400 81
+[07/Dec/2026:01:38:37 +0800] 400 84
+[07/Dec/2026:01:38:37 +0800] 200 149
+[07/Dec/2026:01:38:37 +0800] 400 66
+[07/Dec/2026:01:38:38 +0800] 200 148
+[07/Dec/2026:01:39:31 +0800] 200 135
+[07/Dec/2026:01:39:33 +0800] 200 134
+[07/Dec/2026:01:40:01 +0800] 200 136
+[07/Dec/2026:01:40:03 +0800] 200 136
+[07/Dec/2026:01:41:12 +0800] 200 136
+[07/Dec/2026:01:41:14 +0800] 200 136
+[07/Dec/2026:01:43:25 +0800] 200 136
+[07/Dec/2026:01:43:27 +0800] 200 136
+[07/Dec/2026:01:45:09 +0800] 200 136
+[07/Dec/2026:01:45:11 +0800] 200 136
+[07/Dec/2026:01:46:38 +0800] 200 136
+[07/Dec/2026:01:46:40 +0800] 200 135
+[07/Dec/2026:01:50:39 +0800] 400 63
+[07/Dec/2026:01:50:39 +0800] 400 63
+[07/Dec/2026:01:54:43 +0800] 400 63
+[07/Dec/2026:01:54:43 +0800] 400 63
+ssh exit 0

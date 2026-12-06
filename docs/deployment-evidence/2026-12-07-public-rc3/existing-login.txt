@@ -1,0 +1,12 @@
+# An account made before the upgrade (on bb529b8) logs in on the new release through an
+# SSH forward to the Spring port. The password and the token are never printed.
+ok   GET /api/health through the forward: txhy-meeting-server
+ok   the account made before the upgrade logs in with its password: 200
+ok     a token comes back (not printed): True
+ok   GET /api/auth/me: 200
+ok     the same name: rc30up8193d71b
+ok     still a USER: USER
+ok   GET /api/meeting/mine: 200
+ok     the account still has no meetings: 0
+failed 0
+exit 0

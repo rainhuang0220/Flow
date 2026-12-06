@@ -1,0 +1,43 @@
+# Read only, 01:57:27 CST: what the reconciler did with the four rooms the first runs of
+# the call script left. Three are ended; the fourth has two of its three strikes here
+# and is ended in after-calls-5.txt.
+## AFTER CALLS 4 HEADER 2026-12-07 01:57:27 CST
+flow-public-spring.service: NRestarts=0 MemoryCurrent=245821440 TasksCurrent=36 MemoryMax=419430400 ActiveState=active SubState=running 
+flow-public-sfu.service: NRestarts=0 MemoryCurrent=5664768 TasksCurrent=6 MemoryMax=201326592 ActiveState=active SubState=running 
+MemTotal:        2010712 kB
+MemAvailable:     569728 kB
+SwapFree:         961556 kB
+ERROR lines in the Spring journal of the new release: 0
+WARN lines in it: 26
+SFU lines that are not INFO since the start: 5
+## rooms with status 1 (not ended)
+24	853755744	hosted	2026-12-07 01:45:12
+## the audit trail of the four rooms the call script left (room number, action, detail, time)
+153429537	RECONCILE_HOLD	absent:1/3	2026-12-07 01:50:44
+153429537	RECONCILE_HOLD	absent:2/3	2026-12-07 01:51:14
+153429537	RECONCILE_HOLD	absent:3/3	2026-12-07 01:51:44
+826489336	RECONCILE_HOLD	absent:1/3	2026-12-07 01:51:44
+153429537	RECONCILE_END	idle_and_sfu_empty	2026-12-07 01:52:14
+826489336	RECONCILE_HOLD	absent:2/3	2026-12-07 01:52:14
+826489336	RECONCILE_HOLD	absent:3/3	2026-12-07 01:52:44
+826489336	RECONCILE_END	idle_and_sfu_empty	2026-12-07 01:53:14
+650747814	RECONCILE_HOLD	absent:1/3	2026-12-07 01:54:44
+650747814	RECONCILE_HOLD	absent:2/3	2026-12-07 01:55:14
+650747814	RECONCILE_HOLD	absent:3/3	2026-12-07 01:55:44
+650747814	RECONCILE_END	idle_and_sfu_empty	2026-12-07 01:56:14
+853755744	RECONCILE_HOLD	absent:1/3	2026-12-07 01:56:44
+853755744	RECONCILE_HOLD	absent:2/3	2026-12-07 01:57:14
+## rooms of the checks by outcome (status 0 ended, 1 not ended)
+0	25
+1	1
+## rows of every table
+user=50 meeting_room=26 meeting_participant=45 admission_ticket=60 transcription=0 audit_event=260 media_grant=66 media_revoke=40 
+## the rooms the SFU holds (its internal list; the token stays on the host)
+{"rooms":[]}
+
+sfu health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+## the site on the host itself
+https 200
+maintenance marker files: 0
+## AFTER CALLS 4 DONE
+ssh exit 0

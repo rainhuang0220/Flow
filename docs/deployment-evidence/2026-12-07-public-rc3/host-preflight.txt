@@ -1,0 +1,93 @@
+## PREFLIGHT HEADER 2026-12-07 01:06:09 CST on VM-0-8-ubuntu
+## uptime
+ 01:06:09 up 119 days,  7:28,  0 users,  load average: 0.00, 0.03, 0.03
+## units
+flow-public-spring.service active=active enabled=enabled NRestarts=0 MemoryCurrent=217223168 TasksCurrent=34 MemoryMax=419430400 ActiveEnterTimestamp=Sun 2026-12-06 17:56:27 CST 
+flow-public-sfu.service active=active enabled=enabled NRestarts=0 MemoryCurrent=8396800 TasksCurrent=5 MemoryMax=201326592 ActiveEnterTimestamp=Sun 2026-12-06 17:57:09 CST 
+## release
+current -> /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4
+REVISION bb529b84c9c56116d5a252f021169288446826e4
+drwxr-xr-x root root /opt/flow-public  
+lrwxrwxrwx root root /opt/flow-public/current -> /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4
+drwxr-xr-x root root /opt/flow-public/releases  
+drwxr-xr-x root root .
+drwxr-xr-x root root ..
+drwxr-xr-x root root bb529b84c9c56116d5a252f021169288446826e4
+drwxr-xr-x root root 4096 .
+drwxr-xr-x root root 4096 ..
+-rw-r--r-- root root 44963143 app.jar
+-rw-r--r-- root root 41 REVISION
+-rw-r--r-- root root 4776 schema.sql
+-rwxr-xr-x root root 16750301 sfu
+drwxr-xr-x root root 4096 web
+drwxr-xr-x root root 4096 .
+drwxr-xr-x root root 4096 ..
+-rw-r--r-- root root 2641 flow.plainlist.space.conf.20261206-1326
+## disk
+Filesystem Size Used Avail Use% Mounted
+/dev/vda2 50G 23G 25G 48% /
+/dev/vda2 50G 23G 25G 48% /
+/dev/vda2 50G 23G 25G 48% /
+release size: 60M
+## memory
+MemTotal: 2010712 MemAvailable: 539548 SwapTotal: 1049596 SwapFree: 961556 
+## listeners
+tcp 127.0.0.1:17300
+tcp [::ffff:127.0.0.1]:18280
+udp 0.0.0.0:54100
+## health
+spring: {"service":"txhy-meeting-server","status":"ok"}
+sfu: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+## database
+user=flow_public@localhost db=flow_public version=5.7.43-log
+databases: information_schema flow_public 
+rows admission_ticket 37
+rows audit_event 108
+rows media_revoke 25
+rows meeting_participant 26
+rows meeting_room 13
+rows transcription 0
+rows user 31
+active rooms: 0
+participants not left: 0
+last audit event: 2026-12-06 21:13:39
+last room created: 2026-12-06 20:01:35
+columns meeting_room: id room_id room_name host_id password max_participants is_recording status admit_seq start_time end_time create_time update_time 
+columns meeting_participant: id room_id user_id guest_name join_token state conn_gen sfu_peer_id is_muted is_screen_sharing reconnect_count join_latency_ms connected_at disconnected_at join_time leave_time 
+## nginx
+access_log /var/log/flow-public/access.log flow_public;
+access_log /var/log/flow-public/access.log flow_public;
+error_log /var/log/flow-public/error.log warn;
+access_log off;
+error_log /dev/null crit;
+maintenance marker: absent
+nginx -t: nginx: configuration file /www/server/nginx/conf/nginx.conf test is successful
+requests in the last 30 minutes (time method path status; no addresses):
+last 12 sfu/meeting requests before that:
+GET 200 73 
+GET 200 240 
+POST 200 208 
+GET 200 208 
+POST 200 414 
+GET 200 150 
+GET 200 208 
+POST 200 419 
+GET 200 150 
+POST 200 72 
+GET 200 209 
+GET 200 73 
+## logs
+spring journal errors since 2026-12-06 20:00: 0
+sfu journal lines since 2026-12-06 20:00: 35
+## certificate
+subject=CN = flow.plainlist.space
+issuer=C = US, O = Let's Encrypt, CN = YR1
+notAfter=Mar  5 17:50:16 2027 GMT
+sha256 Fingerprint=F5:96:83:0B:3C:CC:91:04:39:F0:CF:AD:B2:C1:2B:1B:EE:C7:D6:45:5E:74:20:5F:ED:5D:52:95:58:7E:4D:CC
+Mon 2026-12-07 03:11:59 CST 2h 5min left Sun 2026-12-06 16:31:00 CST 8h ago certbot.timer certbot.service
+## cloud metadata (read-only, no credentials)
+app-id instance-id local-ipv4 mac public-ipv4 uuid instance-name hostname placement/ payment/ network/ volumes/ instance/ public-keys/ ntp/ rdma-subnet
+
+instance-type: S5.MEDIUM2
+region: ap-shanghai
+## PREFLIGHT DONE

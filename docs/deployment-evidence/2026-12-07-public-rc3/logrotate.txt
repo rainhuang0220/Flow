@@ -1,0 +1,112 @@
+## LOGROTATE LOOK HEADER 2026-12-07 01:07:36 CST
+## state entries
+2:"/var/log/flow-public/access.log" 2026-12-7-0:0:0
+32:"/var/log/flow-public/error.log" 2026-12-7-0:0:0
+## dry run (debug mode writes nothing)
+WARNING: logrotate in debug mode does nothing except printing debug messages!  Consider using verbose mode (-v) instead if this is not what you want.
+
+reading config file /etc/logrotate.d/flow-public
+Reading state from file: /var/lib/logrotate/status
+Allocating hash table for state file, size 64 entries
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+Creating new state
+## the installed file
+-rw-r--r-- root root 300 Dec 6 13:27
+4e7cc76aec80c0e39651d726bbb9917551829a0a6a0edda25e281ca49eb2c64e
+## unit
+ExecStart=/usr/sbin/logrotate /etc/logrotate.conf
+Result=success ExecMainStartTimestamp=Mon 2026-12-07 00:00:00 CST ExecMainExitTimestamp=Mon 2026-12-07 00:00:00 CST ExecMainStatus=0 
+## journal of the run
+Dec 07 00:00:00 VM-0-8-ubuntu systemd[1]: Starting Rotate log files...
+Dec 07 00:00:00 VM-0-8-ubuntu systemd[1]: logrotate.service: Deactivated successfully.
+Dec 07 00:00:00 VM-0-8-ubuntu systemd[1]: Finished Rotate log files.
+## stat of the access log
+mtime 2026-12-07 01:06:10.545178488 +0800 ctime 2026-12-07 01:06:10.545178488 +0800 size 165831 owner www:root mode 644
+dir mode 755 owner root:root
+## activity by day (requests, and the last one of each day)
+   1727 06/Dec/2026
+      2 07/Dec/2026
+## requests since 2026-12-06 19:45 that are not page loads (time method path status)
+sed: -e expression #1, char 15: unknown option to `s'
+## LOGROTATE LOOK DONE
+
+## LOGROTATE VIEW HEADER 2026-12-07 01:08:16 CST
+considering log /var/log/flow-public/access.log
+  Now: 2026-12-07 01:08
+  Last rotated at 2026-12-07 00:00
+  log does not need rotating (log has been rotated at 2026-12-07 00:00, which is less than a day ago)
+considering log /var/log/flow-public/error.log
+  Now: 2026-12-07 01:08
+  Last rotated at 2026-12-07 00:00
+  log does not need rotating (log has been rotated at 2026-12-07 00:00, which is less than a day ago)
+not running postrotate script, since no logs were rotated
+## requests since 2026-12-06 19:45 that are not page loads (time method path status)
+      1 [06/Dec/2026:19:57:15 GET /sfu/health 200
+      1 [06/Dec/2026:19:57:27 GET /api/meeting/ice 200
+      1 [06/Dec/2026:19:57:27 GET /api/meeting/room/N 200
+      1 [06/Dec/2026:19:57:27 POST /api/meeting/create 200
+      1 [06/Dec/2026:19:57:27 POST /api/meeting/join 200
+      1 [06/Dec/2026:19:57:41 GET /api/config/public 200
+      1 [06/Dec/2026:19:57:49 POST /api/auth/login 401
+      1 [06/Dec/2026:19:57:54 POST /api/auth/register 200
+      1 [06/Dec/2026:19:57:57 POST /api/auth/login 200
+      1 [06/Dec/2026:19:57:58 GET /api/meeting/mine 200
+      1 [06/Dec/2026:19:57:58 GET /api/meeting/room/N 404
+      1 [06/Dec/2026:19:57:58 GET /sfu/health 200
+      1 [06/Dec/2026:19:58:02 GET /api/meeting/room/N 404
+      2 [06/Dec/2026:19:58:30 GET /api/meeting/room/N 200
+      1 [06/Dec/2026:19:59:25 GET /api/meeting/ice 200
+      1 [06/Dec/2026:19:59:25 POST /api/meeting/join 200
+      1 [06/Dec/2026:20:00:32 GET /api/meeting/mine 200
+      1 [06/Dec/2026:20:00:32 GET /sfu/health 200
+      1 [06/Dec/2026:20:00:32 POST /api/meeting/leave 200
+      1 [06/Dec/2026:20:00:33 GET /api/meeting/room/N 200
+      1 [06/Dec/2026:20:00:40 GET /api/meeting/mine 200
+      1 [06/Dec/2026:20:00:40 GET /sfu/health 200
+      1 [06/Dec/2026:20:00:40 POST /api/meeting/end/N 200
+      1 [06/Dec/2026:20:00:40 POST /api/meeting/leave 200
+      1 [06/Dec/2026:20:01:19 GET /api/meeting/mine 200
+      1 [06/Dec/2026:20:01:19 GET /api/meeting/room/N 200
+      1 [06/Dec/2026:20:01:19 GET /sfu/health 200
+      1 [06/Dec/2026:20:01:35 GET /api/meeting/ice 200
+      1 [06/Dec/2026:20:01:35 GET /api/meeting/room/N 200
+      1 [06/Dec/2026:20:01:35 POST /api/meeting/create 200
+      1 [06/Dec/2026:20:01:35 POST /api/meeting/join 200
+      1 [06/Dec/2026:20:01:46 GET /api/meeting/room/N 200
+      1 [06/Dec/2026:20:01:50 GET /api/meeting/ice 200
+      1 [06/Dec/2026:20:01:50 POST /api/meeting/join 200
+      1 [06/Dec/2026:20:01:55 POST /api/meeting/leave 200
+      1 [06/Dec/2026:20:01:56 GET /api/meeting/room/N 200
+      1 [06/Dec/2026:20:03:48 GET / 301
+      1 [06/Dec/2026:20:28:56 GET /api/health 200
+      1 [06/Dec/2026:20:28:56 GET /sfu/health 200
+      1 [06/Dec/2026:21:40:25 GET / 301
+      1 [06/Dec/2026:22:27:55 GET / 301
+      1 [06/Dec/2026:22:27:57 GET /wordpress/ 301
+      1 [06/Dec/2026:23:07:20 GET /api/.env 401
+      1 [06/Dec/2026:23:13:33 GET / 301
+      1 [07/Dec/2026:01:06:10 - - 400
+## LOGROTATE VIEW DONE

@@ -1,0 +1,9 @@
+# The first run of deploy/test/admin-page-public.js, 02:05 CST: it stopped on the
+# script. The login page keeps the address it was opened with, so a login started
+# from /admin ends on /admin, where the script waited for the home page. The
+# account it made stays in the database. The second run is call-admin-page.txt.
+[admin-page] ok   without-a-login-the-page-is-not-shown {"path":"/login","search":"?redirect=/admin","secure":true,"protocol":"https:","heading":"登录","refusal":false,"cards":0,"auditRows":0,"role":null,"hasToken":false}
+[admin-page] ok   the-page-is-a-secure-context {"secure":true,"protocol":"https:"}
+[admin-page] stopped: Waiting failed: 15000ms exceeded
+[admin-page] FAILED: 2 checks, 1 failed; evidence in docs/deployment-evidence/rc30-admin-page
+exit 1

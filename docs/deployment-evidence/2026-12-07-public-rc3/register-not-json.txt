@@ -1,0 +1,7 @@
+# Read only, from this computer: a register request whose body is not JSON. On the
+# release before this one the same request was answered 500. The access log of the
+# site has these two requests twice, at 01:50:39 and at 01:54:43 CST (warn-times.txt);
+# this file is of the second time.
+site: https://flow.plainlist.space at 2026-12-06T17:54:42Z
+POST /api/auth/register with the body '{not json': 400 {"code":400,"message":"参数不合法","data":null}
+POST /api/auth/register with no body: 400 {"code":400,"message":"参数不合法","data":null}

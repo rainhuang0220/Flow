@@ -1,0 +1,44 @@
+# Read only, 01:48:48 CST: the log lines of the new release on their own. Its three SQL
+# queries did not run: the script cleared the database password variable before they ran
+# (access denied, no password used or printed). after-calls-3.txt has them.
+01:48:48 the Spring process of the new release: pid 3077225; the SFU process: pid 3077226
+## Spring journal since the start of the new release (01:34:05)
+ERROR lines: 0
+WARN lines:  22
+## the WARN and ERROR lines of the new release by logger and message (first 110 characters), with counts
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/mode ApiException: 参数不合法
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/hand ApiException: 当前会议不�
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/join ApiException: 会议密码错误
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/end/N ApiException: 只有主持人可以�
+      2 WARN c.t.m.config.GlobalExceptionHandler GET /api/meeting/N/floor ApiException: 会议已结束
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /internal/sfu/admissions/verify ApiException: 入会凭证无效
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/screen/grant ApiException: 只有主持�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/mode ApiException: 只有主持人可以�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/yield ApiException: 你没有发言
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/revoke ApiException: 只有主持�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/grant ApiException: 只有主持人
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/join ApiException: 会议已结束
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/create validation
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/register ApiException: 用户名长度需为 2-20 个�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/register ApiException: 用户名已存在
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/register ApiException: 密码长度需为 2-72 个字�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/login ApiException: 用户名或密码错误
+## ERROR lines since 01:20:00 by process: the old release (before 01:34:05) and the new one
+old release: 185
+new release: 0
+## the SFU journal since the start of the new release, lines that are not INFO
+Dec 07 01:34:05 VM-0-8-ubuntu systemd[1]: Started Flow public WebRTC SFU.
+Dec 07 01:38:43 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:38:43.050] [ERROR] WebSocket upgrade failed: websocket: request origin not allowed by Upgrader.CheckOrigin
+Dec 07 01:39:45 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:39:45.220] [WARN] Peer peer-b1de7509 WebSocket error: websocket: close 1005 (no status)
+Dec 07 01:47:36 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:47:36.880] [WARN] Peer peer-eb2654c9 WebSocket error: websocket: close 1005 (no status)
+Dec 07 01:47:41 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:47:41.881] [WARN] Peer peer-afdf5f2b WebSocket error: websocket: close 1005 (no status)
+## rooms with status 1 (not ended)
+## rooms made by the checks since 01:20:00, by outcome
+## reconciliation and mode events since 01:33:00
+ERROR 1045 (28000): Access denied for user 'flow_public'@'localhost' (using password: NO)
+ERROR 1045 (28000): Access denied for user 'flow_public'@'localhost' (using password: NO)
+ERROR 1045 (28000): Access denied for user 'flow_public'@'localhost' (using password: NO)
+## the health of the SFU
+{"max_peers":500,"peers":0,"rooms":2,"service":"flow-sfu","status":"ok"}
+
+exit 0

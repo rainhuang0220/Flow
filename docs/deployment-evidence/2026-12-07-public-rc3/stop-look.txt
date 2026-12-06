@@ -1,0 +1,97 @@
+# Read only, 01:36:57 CST: the journal of the two units around the stop and the start.
+01:36:57 the journal of the Spring unit around the stop (01:34:04) and the start
+Dec 07 01:34:04.489874 VM-0-8-ubuntu systemd[1]: Stopping Flow public Spring control plane...
+Dec 07 01:34:04.503276 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.503+08:00  INFO 2964560 --- [txhy-meeting-server] [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+Dec 07 01:34:04.506505 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.506+08:00  INFO 2964560 --- [txhy-meeting-server] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+Dec 07 01:34:04.519504 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.518+08:00  INFO 2964560 --- [txhy-meeting-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+Dec 07 01:34:04.526977 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.526+08:00  INFO 2964560 --- [txhy-meeting-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+Dec 07 01:34:04.972037 VM-0-8-ubuntu systemd[1]: flow-public-spring.service: Main process exited, code=exited, status=143/n/a
+Dec 07 01:34:04.972141 VM-0-8-ubuntu systemd[1]: flow-public-spring.service: Failed with result 'exit-code'.
+Dec 07 01:34:04.972635 VM-0-8-ubuntu systemd[1]: Stopped Flow public Spring control plane.
+Dec 07 01:34:04.972887 VM-0-8-ubuntu systemd[1]: flow-public-spring.service: Consumed 1min 19.674s CPU time.
+Dec 07 01:34:05.011406 VM-0-8-ubuntu systemd[1]: Started Flow public Spring control plane.
+Dec 07 01:34:07.364976 VM-0-8-ubuntu java[3077225]:   .   ____          _            __ _ _
+Dec 07 01:34:07.364976 VM-0-8-ubuntu java[3077225]:  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+Dec 07 01:34:07.364976 VM-0-8-ubuntu java[3077225]: ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+Dec 07 01:34:07.364976 VM-0-8-ubuntu java[3077225]:  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+Dec 07 01:34:07.364976 VM-0-8-ubuntu java[3077225]:   '  |____| .__|_| |_|_| |_\__, | / / / /
+Dec 07 01:34:07.364976 VM-0-8-ubuntu java[3077225]:  =========|_|==============|___/=/_/_/_/
+Dec 07 01:34:07.365770 VM-0-8-ubuntu java[3077225]:  :: Spring Boot ::               (v3.5.16)
+Dec 07 01:34:07.607682 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:07.604+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Starting TxhyMeetingApplication v1.0.0 using Java 17.0.18 with PID 3077225 (/
+Dec 07 01:34:07.618160 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:07.617+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : No active profile set, falling back to 1 default profile: "default"
+Dec 07 01:34:11.043529 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:11.043+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 18280 (http)
+Dec 07 01:34:11.077884 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:11.077+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+Dec 07 01:34:11.078684 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:11.078+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+Dec 07 01:34:11.128319 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:11.127+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+Dec 07 01:34:11.131116 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:11.130+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 3353 ms
+Dec 07 01:34:13.686373 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:13.686+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 18280 (http) with context path '/'
+Dec 07 01:34:13.730775 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:13.728+08:00  INFO 3077225 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+Dec 07 01:34:13.739778 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:13.739+08:00  INFO 3077225 --- [txhy-meeting-server] [           main] c.txhy.meeting.TxhyMeetingApplication    : Started TxhyMeetingApplication in 7.382 seconds (process running for 8.636)
+Dec 07 01:34:14.024247 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:14.023+08:00  INFO 3077225 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@2a597578
+Dec 07 01:34:14.028015 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:14.027+08:00  INFO 3077225 --- [txhy-meeting-server] [   scheduling-1] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+Dec 07 01:34:14.419424 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:14.419+08:00  INFO 3077225 --- [txhy-meeting-server] [.1-18280-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+Dec 07 01:34:14.420032 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:14.419+08:00  INFO 3077225 --- [txhy-meeting-server] [.1-18280-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+Dec 07 01:34:14.423497 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:14.422+08:00  INFO 3077225 --- [txhy-meeting-server] [.1-18280-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+Dec 07 01:34:16.191522 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:16.191+08:00  WARN 3077225 --- [txhy-meeting-server] [1-18280-exec-10] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/floor/hand ApiException: 当前会议不是主持
+Dec 07 01:34:16.449368 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:16.448+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/floor/grant ApiException: 只有主持人可以�
+Dec 07 01:34:16.627481 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:16.626+08:00  WARN 3077225 --- [txhy-meeting-server] [1-18280-exec-10] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/floor/yield ApiException: 你没有发言权
+Dec 07 01:34:16.637966 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:16.637+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-1] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/floor/revoke ApiException: 只有主持人可以�
+Dec 07 01:34:16.843809 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:16.843+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-7] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/screen/grant ApiException: 只有主持人可以�
+Dec 07 01:34:17.075098 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:17.074+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-6] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/floor/hand ApiException: 当前会议不是主持
+Dec 07 01:34:17.127698 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:17.127+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-9] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/mode ApiException: 只有主持人可以批准或
+Dec 07 01:34:17.132612 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:17.132+08:00  WARN 3077225 --- [txhy-meeting-server] [1-18280-exec-10] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/mode ApiException: 参数不合法
+Dec 07 01:34:17.137432 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:17.137+08:00  WARN 3077225 --- [txhy-meeting-server] [1-18280-exec-10] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/316288428/mode ApiException: 参数不合法
+Dec 07 01:34:17.212140 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:17.211+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-4] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/create validation
+Dec 07 01:34:17.226936 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:17.225+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/end/316288428 ApiException: 只有主持人可以结束会�
+Dec 07 01:34:17.286723 VM-0-8-ubuntu java[3077225]: 2026-12-07T01:34:17.286+08:00  WARN 3077225 --- [txhy-meeting-server] [.1-18280-exec-8] c.t.m.config.GlobalExceptionHandler      : GET /api/meeting/316288428/floor ApiException: 会议已结束
+## the journal of the SFU unit around the stop and the start
+Dec 07 01:34:04.491513 VM-0-8-ubuntu systemd[1]: Stopping Flow public WebRTC SFU...
+Dec 07 01:34:04.493375 VM-0-8-ubuntu systemd[1]: flow-public-sfu.service: Deactivated successfully.
+Dec 07 01:34:04.493919 VM-0-8-ubuntu systemd[1]: Stopped Flow public WebRTC SFU.
+Dec 07 01:34:04.494148 VM-0-8-ubuntu systemd[1]: flow-public-sfu.service: Consumed 22.473s CPU time.
+Dec 07 01:34:05.021202 VM-0-8-ubuntu systemd[1]: Started Flow public WebRTC SFU.
+Dec 07 01:34:05.088701 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.088] [INFO] Starting Flow SFU Server...
+Dec 07 01:34:05.089188 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.089] [INFO] Bind: 127.0.0.1:17300
+Dec 07 01:34:05.089339 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.089] [INFO] Max participants per room: 500
+Dec 07 01:34:05.089418 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.089] [INFO] Admission control plane: http://127.0.0.1:18280
+Dec 07 01:34:05.091817 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.091] [INFO] Advertising NAT IPs: 175.24.134.228
+Dec 07 01:34:05.091971 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.091] [INFO] ICE UDP mux port: 54100
+Dec 07 01:34:05.092078 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.092] [INFO] ICE servers configured: 2
+Dec 07 01:34:05.092765 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:34:05.092] [INFO] Flow SFU Server listening on 127.0.0.1:17300
+## the units now
+flow-public-spring.service
+Result=success
+NRestarts=0
+ExecMainStartTimestamp=Mon 2026-12-07 01:34:05 CST
+ExecMainCode=0
+ExecMainStatus=0
+ActiveState=active
+SubState=running
+FragmentPath=/etc/systemd/system/flow-public-spring.service
+flow-public-sfu.service
+Result=success
+NRestarts=0
+ExecMainStartTimestamp=Mon 2026-12-07 01:34:05 CST
+ExecMainCode=0
+ExecMainStatus=0
+ActiveState=active
+SubState=running
+FragmentPath=/etc/systemd/system/flow-public-sfu.service
+## the exit lines of every stop of the Spring unit since the host was set up
+Dec 07 01:34:04 VM-0-8-ubuntu systemd[1]: flow-public-spring.service: Main process exited, code=exited, status=143/n/a
+Dec 07 01:34:04 VM-0-8-ubuntu systemd[1]: flow-public-spring.service: Failed with result 'exit-code'.
+Dec 07 01:34:04 VM-0-8-ubuntu systemd[1]: Stopped Flow public Spring control plane.
+## the exit lines of every stop of the SFU unit
+Dec 07 01:34:04 VM-0-8-ubuntu systemd[1]: flow-public-sfu.service: Deactivated successfully.
+Dec 07 01:34:04 VM-0-8-ubuntu systemd[1]: Stopped Flow public WebRTC SFU.
+## what the two unit files say about a stop
+/etc/systemd/system/flow-public-spring.service
+13:Restart=on-failure
+/etc/systemd/system/flow-public-sfu.service
+13:Restart=on-failure
+## the Spring application's own lines at the stop
+Dec 07 01:34:04 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.503+08:00  INFO 2964560 --- [txhy-meeting-server] [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+Dec 07 01:34:04 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.506+08:00  INFO 2964560 --- [txhy-meeting-server] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+Dec 07 01:34:04 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.518+08:00  INFO 2964560 --- [txhy-meeting-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+Dec 07 01:34:04 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:34:04.526+08:00  INFO 2964560 --- [txhy-meeting-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+exit 0

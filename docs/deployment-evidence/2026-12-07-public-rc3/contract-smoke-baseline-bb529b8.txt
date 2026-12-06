@@ -1,0 +1,83 @@
+ok   register sm7bbdcca: 200
+ok   login sm7bbdcca with two facts nobody else knows: 200
+ok   register sm7bbdccb: 200
+ok   login sm7bbdccb with two facts nobody else knows: 200
+-- a room that starts as open
+ok   create without a mode: 200
+FAIL   the room view says open: wanted open, got None
+ok     the host joins: 200
+FAIL   the floor view of an open room: mode: wanted open, got None
+FAIL   you are the host: wanted True, got None
+FAIL   a hand in an open room: wanted 409, got 500
+FAIL     message: wanted 当前会议不是主持模式, got 服务器错误
+-- the same room becomes hosted
+FAIL open -> hosted: wanted 200, got 500
+FAIL   mode: wanted hosted, got None
+ok     the participant named in the request holds the floor: None
+FAIL   the SFU has applied the rights: wanted True, got False
+ok     the guest joins: 200
+-- the speaking right: ask, approve, transfer, revoke, deny
+FAIL the guest raises a hand: wanted 200, got 500
+FAIL   one hand is waiting: wanted 1, got 0
+FAIL a member cannot approve: wanted 403, got 500
+FAIL   message: wanted 只有主持人可以批准或撤销, got 服务器错误
+FAIL the host approves the guest: wanted 200, got 500
+FAIL   the guest holds the floor: wanted 28, got None
+ok     nobody waits any more: 0
+FAIL   the SFU has applied it: wanted True, got False
+FAIL the guest transfers the floor to the host: wanted 200, got 500
+ok     the host holds it: None
+FAIL   the SFU has applied it: wanted True, got False
+FAIL a member who holds nothing cannot give it away: wanted 403, got 500
+FAIL   message: wanted 你没有发言权, got 服务器错误
+FAIL a member cannot revoke: wanted 403, got 500
+FAIL the host revokes the floor: wanted 200, got 500
+ok     nobody holds it: None
+FAIL   the SFU has applied it: wanted True, got False
+FAIL the guest raises a hand again: wanted 200, got 500
+FAIL the host denies it: wanted 200, got 500
+ok     no hand is left: 0
+-- the screen right, apart from the floor
+FAIL the guest asks for the screen: wanted 200, got 500
+FAIL   one request is waiting: wanted 1, got 0
+FAIL a member cannot grant the screen: wanted 403, got 500
+FAIL the host grants the screen to the guest: wanted 200, got 500
+FAIL   the guest holds the screen: wanted 28, got None
+ok     the floor is still nobody's: None
+FAIL   the SFU has applied it: wanted True, got False
+FAIL the floor goes to the host while the guest holds the screen: wanted 200, got 500
+FAIL   two different holders: wanted [None, 28], got [None, None]
+FAIL   the SFU has applied it: wanted True, got False
+FAIL the host revokes the screen: wanted 200, got 500
+ok     nobody holds the screen: None
+ok     the floor did not move: None
+FAIL   the SFU has applied it: wanted True, got False
+-- and back
+FAIL hosted -> open in the same room: wanted 200, got 500
+FAIL   mode: wanted open, got None
+FAIL   the SFU has applied it: wanted True, got False
+FAIL   a hand is refused again: wanted 409, got 500
+FAIL open -> hosted a second time: wanted 200, got 500
+FAIL   mode: wanted hosted, got None
+FAIL   the SFU has applied it: wanted True, got False
+FAIL a member cannot switch the mode: wanted 403, got 500
+FAIL another mode value: wanted 400, got 500
+FAIL no mode value: wanted 400, got 500
+-- a room that starts as hosted
+ok   create as hosted: 200
+FAIL   the room view says hosted: wanted hosted, got None
+FAIL create with another mode value: wanted 400, got 200
+-- ending
+ok   a member cannot end the meeting: 403
+ok   the host ends the first room: 200
+FAIL   the floor view of an ended room: wanted 403, got 500
+ok   the host ends the second room: 200
+-- the administrator
+ok   the administrator logs in: 200
+ok     role: ADMIN
+ok   GET /api/admin/health as the administrator: 200
+     {"database": "ok", "databaseName": "flow_public", "lastReconcile": {"ranAt": "2026-12-06T17:21:10.490639696Z", "checked": 0, "ended": 0, "skippedUnreachable": 0, "skippedYoungOrActive": 0, "skippedGrace": 0, "drift": 0}, "mediaRevokeFailed": 0, "sfu": "ok", "sfuPeers": 0, "sfuRooms": 0, "spring": "o
+ok   GET /api/admin/audit as the administrator (what the audit page reads): 200
+     audit answer has 1 records on the first page
+ok   the admin API refuses a USER account: 403
+passed by not every check; failed 48

@@ -1,0 +1,58 @@
+# Read only, 01:48:20 CST, after the two calls: services, memory, disk, listeners, log
+# lines since 01:20:00 (which includes the old release until 01:34:05), rows, other sites.
+## AFTER HEADER 2026-12-07 01:48:20 CST
+NRestarts=0 MemoryCurrent=248512512 TasksCurrent=36 MemoryMax=419430400 ActiveState=active SubState=running ActiveEnterTimestamp=Mon 2026-12-07 01:34:05 CST 
+NRestarts=0 MemoryCurrent=8355840 TasksCurrent=6 MemoryMax=201326592 ActiveState=active SubState=running ActiveEnterTimestamp=Mon 2026-12-07 01:34:05 CST 
+meminfo: MemTotal:        2010712 kB MemAvailable:     555812 kB SwapTotal:       1049596 kB SwapFree:         961556 kB 
+disk: 25G free of 50G (49% used)
+listeners of the two services:
+tcp 127.0.0.1:17300
+tcp [::ffff:127.0.0.1]:18280
+udp 0.0.0.0:54100
+ERROR lines in the Spring journal since the upgrade: 185
+      1 Dec 07 01:21:23 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:23.419+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : GET /api/meeting/001736963/floor NoResourceFoundException: No st
+      1 Dec 07 01:21:23 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:23.344+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-7] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/001736963/mode NoResourceFoundException: No st
+      1 Dec 07 01:21:23 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:23.340+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-4] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/001736963/mode NoResourceFoundException: No st
+      1 Dec 07 01:21:23 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:23.335+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-6] c.t.m.config.GlobalExceptionHandler      : POST /api/meeting/001736963/mode NoResourceFoundException: No st
+      1 Dec 07 01:21:22 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:22.830+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-8] c.t.m.config.GlobalExceptionHandler      : GET /api/meeting/001736963/floor NoResourceFoundException: No st
+      1 Dec 07 01:21:22 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:22.324+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-5] c.t.m.config.GlobalExceptionHandler      : GET /api/meeting/001736963/floor NoResourceFoundException: No st
+      1 Dec 07 01:21:21 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:21.819+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-9] c.t.m.config.GlobalExceptionHandler      : GET /api/meeting/001736963/floor NoResourceFoundException: No st
+      1 Dec 07 01:21:21 VM-0-8-ubuntu java[2964560]: 2026-12-07T01:21:21.313+08:00 ERROR 2964560 --- [txhy-meeting-server] [.1-18280-exec-2] c.t.m.config.GlobalExceptionHandler      : GET /api/meeting/001736963/floor NoResourceFoundException: No st
+error lines in the SFU journal since the upgrade: 4
+Dec 07 01:38:43 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:38:43.050] [ERROR] WebSocket upgrade failed: websocket: request origin not allowed by Upgrader.CheckOrigin
+Dec 07 01:39:45 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:39:45.220] [WARN] Peer peer-b1de7509 WebSocket error: websocket: close 1005 (no status)
+Dec 07 01:47:36 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:47:36.880] [WARN] Peer peer-eb2654c9 WebSocket error: websocket: close 1005 (no status)
+Dec 07 01:47:41 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:47:41.881] [WARN] Peer peer-afdf5f2b WebSocket error: websocket: close 1005 (no status)
+rows admission_ticket 60
+rows audit_event 244
+rows media_grant 64
+rows media_revoke 37
+rows meeting_participant 45
+rows meeting_room 26
+rows transcription 0
+rows user 50
+sha256 of the user rows: da1c39134b75303b61050d906791f5d3096cb6bb7d6418dd66efe06f9d84e889
+accounts made by this upgrade's checks: 27
+rooms with status 1: 4
+last mode switches and reconciliations: 252 MODE_SWITCH 081557850 hosted 2026-12-07 01:47:36|251 MODE_SWITCH 081557850 open 2026-12-07 01:47:31|237 MODE_SWITCH 081557850 hosted 2026-12-07 01:46:53|231 MODE_SWITCH 853755744 hosted 2026-12-07 01:46:07|230 MODE_SWITCH 853755744 open 2026-12-07 01:46:02|216 MODE_SWITCH 853755744 hosted 2026-12-07 01:45:24|
+sfu health: {"max_peers":500,"peers":0,"rooms":2,"service":"flow-sfu","status":"ok"}
+0.default.conf _ -> 503
+175.24.134.228.conf 175.24.134.228 -> 503
+fire.plainlist.space.conf fire.plainlist.space -> 503
+flow.plainlist.space.conf flow.plainlist.space -> 200
+foreshadow-666.conf 175.24.134.228 -> 503
+foreshadow.plainlist.space.conf foreshadow.plainlist.space -> 502
+get.plainlist.space.conf get.plainlist.space -> 503
+html_175.24.134.228_8085.conf 175.24.134.228_8085 -> 503
+html_175.24.134.228_8090.conf 175.24.134.228_8090 -> 503
+kiln.plainlist.space.conf kiln.plainlist.space -> 200
+phpfpm_status.conf 127.0.0.1 -> 503
+plainlist_8086.conf 175.24.134.228 -> 503
+plainlist_8086.conf plainlist.space -> 200
+plainlist_8086.conf www.plainlist.space -> 503
+plainlist.space.conf plainlist.space -> 200
+wepaper.175.24.134.228.sslip.io.conf wepaper.175.24.134.228.sslip.io -> 503
+wepaper.plainlist.space.conf wepaper.plainlist.space -> 200
+wheretoken.plainlist.space.conf wheretoken.plainlist.space -> 200
+## AFTER DONE
+exit 0

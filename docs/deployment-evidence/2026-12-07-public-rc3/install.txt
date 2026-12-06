@@ -1,0 +1,93 @@
+# NOTE, added by hand when this file was committed. Two lines below are
+# wrong as printed and are kept as they came out: line "in the staging
+# directory: 0 of  files equal" compares against a wrongly joined path
+# (it says 0 of nothing), and the lines that name a "._" file are
+# AppleDouble entries that macOS tar put into the archive. The 32 "._"
+# files were removed from the release directory by this session before
+# the check in the final location, which is the one that counts: 29 of
+# 29 files equal to SHA256SUMS, and the 5 files named in the record.
+## INSTALL HEADER 2026-12-07 01:12:58 CST
+archive sha256 equal on both ends
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: in the staging directory: 0 of  files equal
+## the new release in its place
+Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+bash: line 15: ../../SHA256SUMS: No such file or directory
+  REVISION: OK
+  app.jar: OK
+  schema.sql: OK
+  sfu: OK
+  web/assets/AdminPage-BlR_3EZr.css: OK
+  web/assets/AdminPage-r3ljj6lE.js: OK
+  web/assets/HistoryPage-BrDabYCp.js: OK
+  web/assets/HistoryPage-DOBTVw8p.css: OK
+  web/assets/HomePage-DBWFeQJd.js: OK
+  web/assets/HomePage-_z4AroiJ.css: OK
+  web/assets/LoginPage-9ER92eVH.js: OK
+  web/assets/LoginPage-ASPP7dm_.css: OK
+  web/assets/MeetingPage-DSMHzRz6.js: OK
+  web/assets/MeetingPage-cYYub9QU.css: OK
+  web/assets/css-cyJZB4WD.css: OK
+  web/assets/index-DPmrsni8.css: OK
+  web/assets/index-DevtNk8Z.js: OK
+  web/assets/mediaErrors-T9Ck79PQ.js: OK
+  web/assets/meeting-L0az1WIu.js: OK
+  web/assets/public-config-D3ZepUNB.js: OK
+  web/icons/apple-touch-icon.png: OK
+  web/icons/icon-192.png: OK
+  web/icons/icon-512.png: OK
+  web/icons/icon.svg: OK
+  web/icons/maskable-512.png: OK
+  web/icons/maskable.svg: OK
+  web/index.html: OK
+  web/manifest.webmanifest: OK
+  web/sw.js: OK
+drwxr-xr-x root root 4096 .
+drwxr-xr-x root root 4096 ..
+-rw-r--r-- root root 163 ._app.jar
+-rw-r--r-- root root 44994206 app.jar
+-rw-r--r-- root root 163 ._REVISION
+-rw-r--r-- root root 41 REVISION
+-rw-r--r-- root root 163 ._schema.sql
+-rw-r--r-- root root 5646 schema.sql
+-rw-r--r-- root root 163 ._sfu
+-rwxr-xr-x root root 11681976 sfu
+-rw-r--r-- root root 163 ._web
+drwxr-xr-x root root 4096 web
+REVISION: 90f224a77de2fc5569d63075d2c8707916266b84
+the old release is untouched: 2af734dfe240b276583c32eeddad99145a8abebd1eb3241c789b8b53f78af47c 7950c07b6e7176014b80253f5826414fd45c4ed4ef23d1dffb4d5965cd032fc9 80e382567cab7a6333c900b1c15035e9c08c0cd06ace59664c3e2a9984d3fc19 
+current still -> /opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4
+disk: used 23G of 50G, free 25G
+## INSTALL DONE

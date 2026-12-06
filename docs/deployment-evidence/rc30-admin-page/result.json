@@ -1,0 +1,90 @@
+{
+  "site": "https://flow.plainlist.space",
+  "checks": [
+    {
+      "name": "without-a-login-the-page-is-not-shown",
+      "holds": true,
+      "seen": {
+        "path": "/login",
+        "search": "?redirect=/admin",
+        "secure": true,
+        "protocol": "https:",
+        "heading": "登录",
+        "refusal": false,
+        "cards": 0,
+        "auditRows": 0,
+        "role": null,
+        "hasToken": false
+      }
+    },
+    {
+      "name": "the-page-is-a-secure-context",
+      "holds": true,
+      "seen": {
+        "secure": true,
+        "protocol": "https:"
+      }
+    },
+    {
+      "name": "a-user-account-is-refused-in-the-page-s-own-words",
+      "holds": true,
+      "seen": {
+        "path": "/admin",
+        "search": "",
+        "secure": true,
+        "protocol": "https:",
+        "heading": "运行状态",
+        "refusal": true,
+        "cards": 0,
+        "auditRows": 0,
+        "role": "USER",
+        "hasToken": true,
+        "afterLogin": "/admin"
+      }
+    },
+    {
+      "name": "the-refused-page-shows-no-state-of-the-service",
+      "holds": true,
+      "seen": {
+        "cards": 0,
+        "auditRows": 0,
+        "heading": "运行状态"
+      }
+    },
+    {
+      "name": "the-admin-apis-refuse-the-user-account",
+      "holds": true,
+      "seen": {
+        "health": 403,
+        "audit": 403
+      }
+    },
+    {
+      "name": "logged-out-the-page-is-not-shown-again",
+      "holds": true,
+      "seen": {
+        "path": "/login",
+        "search": "?redirect=/admin",
+        "secure": true,
+        "protocol": "https:",
+        "heading": "登录",
+        "refusal": false,
+        "cards": 0,
+        "auditRows": 0,
+        "role": null,
+        "hasToken": false
+      }
+    },
+    {
+      "name": "no-uncaught-error-in-the-page",
+      "holds": true,
+      "seen": []
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 ()",
+    "Failed to load resource: the server responded with a status of 403 ()"
+  ],
+  "ok": true
+}

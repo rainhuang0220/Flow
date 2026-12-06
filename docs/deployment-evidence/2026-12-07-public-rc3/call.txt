@@ -1,0 +1,28 @@
+# The existing two-browser call script (deploy/test/e2e-public.js) on the new release,
+# 01:39:19 - 01:39:57 CST: every step passed, exit 0. Pictures and result.json are in
+# ../rc30-e2e-public/.
+[e2e-public] site {"origin":"https://flow.plainlist.space","siteIp":"175.24.134.228","udpPort":"54100"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"hmxc4lzfz"}
+[e2e-public] tls {"subject":"flow.plainlist.space","issuer":"YR1","protocol":"TLS 1.3","validTo":"2027-03-05T17:50:16.000Z"}
+[e2e-public] secure-context {"secure":true,"media":true,"protocol":"https:"}
+[e2e-public] logged-in {"username":"gmxc4lzfz"}
+[e2e-public] host-joined {"room":"396069453","sockets":["wss://flow.plainlist.space/sfu/ws?ticket=<redacted>"]}
+[e2e-public] wrong-password-rejected 
+[e2e-public] guest-joined 
+[e2e-public] count-two 
+[e2e-public] audio-both-ways {"hostReceived":{"bytes":6478,"packets":114,"framesDecoded":0},"guestReceived":{"bytes":7214,"packets":115,"framesDecoded":0}}
+[e2e-public] ice-pairs {"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:9044 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":74,"bytesSent":24500,"bytesReceived":12999},{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:9067 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":78,"bytesSent":12968,"bytesReceived":12623}],"localCandidates":{"host":{"host":2,"prflx":1},"guest":{"prflx":1,"host":2}}}
+[e2e-public] mute-unmute 
+[e2e-public] screen-video-in-3s {"hostSent":{"bytes":179072,"packets":179,"framesDecoded":0},"guestReceived":{"bytes":169461,"packets":162,"framesDecoded":42}}
+[e2e-public] annotation-synced 
+[e2e-public] reconnect-banner 
+[e2e-public] reconnected {"sockets":1,"pairs":[{"nominated":true,"state":"succeeded","local":"udp x.x.x.x:17417 (prflx)","remote":"udp 175.24.134.228:54100 (host)","roundTripMs":76,"bytesSent":0,"bytesReceived":0}],"localCandidates":{"host":1,"prflx":1},"audioReceived":{"bytes":5047,"packets":84,"framesDecoded":0}}
+[e2e-public] host-migrated {"host":"gmxc4lzfz"}
+[e2e-public] meeting-ended 
+[e2e-public] room-number-rejected 
+[e2e-public] history-shows-ended 
+[e2e-public] evidence-written {"file":"/Users/rainhuang/Desktop/Flow-worktrees/deployment-ci/docs/deployment-evidence/rc30-e2e-public/result.json"}
+[e2e-public] host-browser-closed 
+[e2e-public] guest-browser-closed 
+exit 0

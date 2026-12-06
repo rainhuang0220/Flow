@@ -1,0 +1,12 @@
+# From the developer's computer, 01:38:23 CST, certificate verified, no proxy.
+site: https://flow.plainlist.space at 2026-12-06T17:38:23Z from 26.5 macOS
+GET /api/health: {"status":"ok","service":"txhy-meeting-server"} (status 200)
+GET /sfu/health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+ (status 200)
+sha256 of / : 6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35
+           equals the index of the new release
+certificate: ssl_verify_result 0
+GET /admin: 200
+GET /api/meeting/123456789/floor without a token: 401
+GET /api/meeting/123456789/floor with a made-up token: 401
+exit 0

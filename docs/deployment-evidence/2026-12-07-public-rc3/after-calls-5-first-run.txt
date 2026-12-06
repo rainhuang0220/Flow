@@ -1,0 +1,63 @@
+# Read only, 01:58:09 CST, five seconds too early: the fourth room has its third
+# strike and is not ended yet (it is ended at 01:58:14, after-calls-5.txt). The count
+# of the SFU's lines that are not INFO is empty here: grep refused the pattern as it
+# was written in this run and in the next (the line 'grep: Trailing backslash'); the
+# list under it has the five lines.
+## AFTER CALLS 5 HEADER 2026-12-07 01:58:09 CST
+flow-public-spring.service: Result=success NRestarts=0 MemoryCurrent=245981184 TasksCurrent=36 MemoryMax=419430400 ActiveState=active SubState=running 
+flow-public-sfu.service: Result=success NRestarts=0 MemoryCurrent=5664768 TasksCurrent=6 MemoryMax=201326592 ActiveState=active SubState=running 
+MemTotal:        2010712 kB
+MemAvailable:     570008 kB
+/dev/vda2        50G   23G   25G  49% /
+ERROR lines in the Spring journal of the new release: 0
+WARN lines in it: 26
+## the WARN and ERROR lines of the new release by logger and message (first 110 characters), with counts
+      4 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/register unreadable body
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/mode ApiException: 参数不合法
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/hand ApiException: 当前会议不�
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/join ApiException: 会议密码错误
+      2 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/end/N ApiException: 只有主持人可以�
+      2 WARN c.t.m.config.GlobalExceptionHandler GET /api/meeting/N/floor ApiException: 会议已结束
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /internal/sfu/admissions/verify ApiException: 入会凭证无效
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/screen/grant ApiException: 只有主持�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/mode ApiException: 只有主持人可以�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/yield ApiException: 你没有发言
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/revoke ApiException: 只有主持�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/N/floor/grant ApiException: 只有主持人
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/join ApiException: 会议已结束
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/meeting/create validation
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/register ApiException: 用户名长度需为 2-20 个�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/register ApiException: 用户名已存在
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/register ApiException: 密码长度需为 2-72 个字�
+      1 WARN c.t.m.config.GlobalExceptionHandler POST /api/auth/login ApiException: 用户名或密码错误
+SFU lines that are not INFO since the start: 
+Dec 07 01:34:05 VM-0-8-ubuntu systemd[1]: Started Flow public WebRTC SFU.
+Dec 07 01:38:43 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:38:43.050] [ERROR] WebSocket upgrade failed: websocket: request origin not allowed by Upgrader.CheckOrigin
+Dec 07 01:39:45 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:39:45.220] [WARN] Peer peer-b1de7509 WebSocket error: websocket: close 1005 (no status)
+Dec 07 01:47:36 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:47:36.880] [WARN] Peer peer-eb2654c9 WebSocket error: websocket: close 1005 (no status)
+Dec 07 01:47:41 VM-0-8-ubuntu sfu[3077226]: [2026-12-07 01:47:41.881] [WARN] Peer peer-afdf5f2b WebSocket error: websocket: close 1005 (no status)
+## rooms with status 1 (not ended)
+grep: Trailing backslash
+24	853755744	hosted	2026-12-07 01:45:12
+## what the reconciler did with the fourth room the call script left (room number, action, detail, time)
+853755744	RECONCILE_HOLD	absent:1/3	2026-12-07 01:56:44
+853755744	RECONCILE_HOLD	absent:2/3	2026-12-07 01:57:14
+853755744	RECONCILE_HOLD	absent:3/3	2026-12-07 01:57:44
+## rooms of the checks by outcome (status 0 ended, 1 not ended)
+0	25
+1	1
+## rows of every table
+user=50 meeting_room=26 meeting_participant=45 admission_ticket=60 transcription=0 audit_event=261 media_grant=66 media_revoke=40 
+## participants whose leave is not recorded
+2
+## the rooms the SFU holds (its internal list; the token stays on the host)
+{"rooms":[]}
+
+sfu health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+spring health: {"status":"ok","service":"txhy-meeting-server"}
+## the site on the host itself
+https 200
+maintenance marker files: 0
+current: /opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84
+## AFTER CALLS 5 DONE
+ssh exit 0

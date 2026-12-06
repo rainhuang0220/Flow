@@ -1,0 +1,8 @@
+# The maintenance marker is removed at 01:37:25 CST, after Spring and the SFU answered
+# 200 and the current link pointed at the new release.
+01:37:25 spring 200 sfu 200; current -> /opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84; marker up
+marker absent
+https through nginx on the host: 200
+nginx error log since the marker went: 
+NRestarts=0 ActiveState=active  NRestarts=0 ActiveState=active 
+exit 0

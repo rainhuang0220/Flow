@@ -1,0 +1,18 @@
+# Read only: the audit trail of the room the smoke baseline left active on bb529b8
+# (room 392606546), ended by the application's own reconciler at 01:33:10 CST.
+01:33:57 rooms with status 1: 0
+audit of the stale room (action, detail, time):
+ROOM_CREATE NULL 2026-12-07 01:21:23
+RECONCILE_HOLD absent:1/3 2026-12-07 01:31:40
+RECONCILE_HOLD absent:2/3 2026-12-07 01:32:10
+RECONCILE_HOLD absent:3/3 2026-12-07 01:32:40
+RECONCILE_END idle_and_sfu_empty 2026-12-07 01:33:10
+latest reconcile events of any room:
+RECONCILE_END 392606546 idle_and_sfu_empty 2026-12-07 01:33:10
+RECONCILE_HOLD 392606546 absent:3/3 2026-12-07 01:32:40
+RECONCILE_HOLD 392606546 absent:2/3 2026-12-07 01:32:10
+RECONCILE_HOLD 392606546 absent:1/3 2026-12-07 01:31:40
+RECONCILE_END 131189345 idle_and_sfu_empty 2026-12-06 21:13:39
+RECONCILE_HOLD 131189345 absent:3/3 2026-12-06 21:13:09
+the last audit event of any kind: 138 RECONCILE_END 2026-12-07 01:33:10
+now: 2026-12-07 01:33:57

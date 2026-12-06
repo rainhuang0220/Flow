@@ -1,0 +1,14 @@
+# Kept for the record: the same check one minute before edge-outside.txt. Its line
+# 'is neither' is a typo in the check script's copy of the expected hash (fe766698 for
+# fe796698), not a difference on the site. Every other line is the same in both runs.
+site: https://flow.plainlist.space at 2026-12-06T17:37:26Z from 26.5 macOS
+GET /api/health: {"status":"ok","service":"txhy-meeting-server"} (status 200)
+GET /sfu/health: {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+ (status 200)
+sha256 of / : 6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35
+           is neither
+certificate: ssl_verify_result 0
+GET /admin: 200
+GET /api/meeting/123456789/floor without a token: 401
+GET /api/meeting/123456789/floor with a made-up token: 401
+exit 0

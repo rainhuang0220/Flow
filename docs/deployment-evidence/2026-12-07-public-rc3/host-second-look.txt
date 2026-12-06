@@ -1,0 +1,29 @@
+## SECOND LOOK HEADER 2026-12-07 01:06:54 CST
+## log format
+## three oldest and three newest lines, addresses masked, query strings cut
+lines 1729
+x.x.x.x [06/Dec/2026:02:51:40 +0800] GET / 503 35
+x.x.x.x [06/Dec/2026:02:52:00 +0800] GET /robots.txt 503 35
+x.x.x.x [06/Dec/2026:02:52:10 +0800] GET / 503 35
+...
+x.x.x.x [06/Dec/2026:23:13:33 +0800] GET /index.html 200 1171
+x.x.x.x [07/Dec/2026:00:33:44 +0800] GET /index.html 200 670
+x.x.x.x [07/Dec/2026:01:06:10 +0800] - - 400 0
+## log files
+drwxr-xr-x root root 4096 Dec 6 02:51 .
+drwxrwxr-x root syslog 4096 Dec 6 02:51 ..
+-rw-r--r-- www root 165831 Dec 7 01:06 access.log
+-rw-r--r-- www root 0 Dec 6 02:51 error.log
+## journal lines about logrotate since 2026-12-06 23:50
+Dec 07 00:00:00 VM-0-8-ubuntu systemd[1]: logrotate.service: Deactivated successfully.
+## bandwidth metadata
+instance/bandwidth-limit-egress: 200 1572864
+instance/bandwidth-limit-ingress: 200 1572864
+instance/ keys: bandwidth-limit-egress bandwidth-limit-ingress image-id instance-type security-group/
+network/ keys: interfaces/
+## interface counters (not a purchased bandwidth)
+br-9ad8c5839e0f speed=-1
+docker0 speed=-1
+eth0 speed=-1
+lo speed=
+## SECOND LOOK DONE
