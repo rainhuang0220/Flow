@@ -22,7 +22,12 @@
  *
  * Both windows run on this computer, on one network. They prove the public
  * path from that network. They do not prove a second network, a phone, or
- * cellular data: deploy/test/device-checklist.md is that test, on paper.
+ * cellular data: section 8 of deploy/test/device-checklist.md is that test.
+ *
+ * FLOW_E2E_NO_STUN=1 gives the browsers no STUN server: the hook below
+ * empties the list before each peer connection is made, so no server-reflexive
+ * candidate is learned. That is what a network leaves a browser with when the
+ * two STUN servers the site hands out are unreachable from it.
  */
 const fs = require("fs");
 const path = require("path");
@@ -82,8 +87,10 @@ async function shot(page, name) {
   return file;
 }
 
+const noStun = process.env.FLOW_E2E_NO_STUN === "1";
+
 async function installHooks(page) {
-  await page.evaluateOnNewDocument(() => {
+  await page.evaluateOnNewDocument((noStun) => {
     const sockets = [];
     const pcs = [];
     window.__sockets = sockets;
@@ -98,7 +105,10 @@ async function installHooks(page) {
     });
     window.RTCPeerConnection = new Proxy(window.RTCPeerConnection, {
       construct(target, args) {
-        const pc = new target(...args);
+        // No STUN server: the site's list is dropped here, in this page only.
+        const config =
+          noStun && args[0] && Array.isArray(args[0].iceServers) ? { ...args[0], iceServers: [] } : args[0];
+        const pc = new target(config);
         pcs.push(pc);
         pc.addEventListener("icecandidateerror", (event) => {
           window.__iceErrors.push({ url: event.url, code: event.errorCode, text: event.errorText });
@@ -106,7 +116,7 @@ async function installHooks(page) {
         return pc;
       },
     });
-  });
+  }, noStun);
 }
 
 async function browser() {
@@ -131,7 +141,9 @@ async function browser() {
 }
 
 async function registerAndLogin(page, username) {
-  await page.goto(origin + "/login", { waitUntil: "networkidle0" });
+  // The response of the document itself: its certificate is the one the
+  // browser saw.
+  const response = await page.goto(origin + "/login", { waitUntil: "networkidle0" });
   const context = await page.evaluate(() => ({
     secure: window.isSecureContext,
     media: typeof navigator.mediaDevices?.getUserMedia === "function",
@@ -154,6 +166,7 @@ async function registerAndLogin(page, username) {
   await page.click("button[type=submit]");
   await page.waitForFunction(() => location.pathname === "/");
   log("logged-in", { username });
+  return response;
 }
 
 async function createPrivateRoom(page) {
@@ -213,7 +226,8 @@ async function stats(page, siteIp) {
         const remote = byId.get(item.remoteCandidateId) || {};
         const local = byId.get(item.localCandidateId) || {};
         const describe = (candidate) =>
-          `${candidate.protocol || "?"} ${candidate.address ? shown(candidate.address) : "unknown"}:${candidate.port || "?"} (${candidate.candidateType || "?"})`;        pairs.push({
+          `${candidate.protocol || "?"} ${candidate.address ? shown(candidate.address) : "unknown"}:${candidate.port || "?"} (${candidate.candidateType || "?"})`;
+        pairs.push({
           nominated: Boolean(item.nominated),
           state: item.state,
           local: describe(local),
@@ -224,15 +238,40 @@ async function stats(page, siteIp) {
         });
       }
     });
+    // What the browser gathered, by type only: the addresses are its own.
+    const localCandidateTypes = {};
+    list.forEach((item) => {
+      if (item.type === "local-candidate") {
+        const type = item.candidateType || "?";
+        localCandidateTypes[type] = (localCandidateTypes[type] || 0) + 1;
+      }
+    });
     const candidateErrors = (window.__iceErrors || []).map((item) => ({ url: item.url, code: item.code, text: item.text }));
-    return { state: pc.connectionState, ice: pc.iceConnectionState, rows, pairs, candidateErrors };
+    return { state: pc.connectionState, ice: pc.iceConnectionState, rows, pairs, candidateErrors, localCandidateTypes };
   }, siteIp);
 }
 
-function bytes(snapshot, direction, kind) {
-  return (snapshot?.rows || [])
-    .filter((row) => row.type === direction && row.kind === kind)
-    .reduce((sum, row) => sum + row.bytes, 0);
+// What flowed in one direction and of one kind between two snapshots. A count
+// read once is not a stream: the first frame alone would pass.
+function delta(before, after, direction, kind) {
+  const sum = (snapshot) =>
+    (snapshot?.rows || [])
+      .filter((row) => row.type === direction && row.kind === kind)
+      .reduce(
+        (total, row) => ({
+          bytes: total.bytes + row.bytes,
+          packets: total.packets + row.packets,
+          framesDecoded: total.framesDecoded + row.framesDecoded,
+        }),
+        { bytes: 0, packets: 0, framesDecoded: 0 }
+      );
+  const first = sum(before);
+  const last = sum(after);
+  return {
+    bytes: last.bytes - first.bytes,
+    packets: last.packets - first.packets,
+    framesDecoded: last.framesDecoded - first.framesDecoded,
+  };
 }
 
 async function waitForMedia(page, name, siteIp) {
@@ -259,6 +298,20 @@ function nominatedPairs(snapshot, siteIp) {
   );
 }
 
+// The browser's own report says "succeeded" a moment after the connection is
+// up, and media a moment after that: read until it does, not once.
+async function nominatedSnapshot(page, siteIp, name, timeout) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const snapshot = await stats(page, siteIp);
+    if (nominatedPairs(snapshot, siteIp).length) return snapshot;
+    if (Date.now() >= deadline) {
+      throw new Error("no nominated UDP pair to the published port on the " + name + " in " + timeout / 1000 + " s: " + JSON.stringify(snapshot?.pairs));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
 async function main() {
   const health = await healthStatus();
   if (health !== 200) {
@@ -268,6 +321,7 @@ async function main() {
   fs.mkdirSync(evidence, { recursive: true });
   const siteIp = await siteAddress(siteHost);
   log("site", { origin, siteIp, udpPort });
+  if (noStun) log("no-stun", { servers: ["stun.l.google.com", "stun1.l.google.com"], how: "removed from every peer connection's configuration" });
   const stamp = Date.now().toString(36);
   const hostName = ("h" + stamp).slice(0, 12);
   const guestName = ("g" + stamp).slice(0, 12);
@@ -281,12 +335,18 @@ async function main() {
   await installHooks(guest);
 
   try {
-    await registerAndLogin(host, hostName);
-    try {
-      const details = await host.securityDetails();
-      log("tls", { subject: details.subjectName, issuer: details.issuer, protocol: details.protocol, validTo: new Date(details.validTo * 1000).toISOString() });
-    } catch (error) {
-      log("tls-details-unavailable", { message: error.message });
+    const login = await registerAndLogin(host, hostName);
+    // From the browser's own connection, not from openssl beside it.
+    const details = login?.securityDetails?.();
+    if (details) {
+      log("tls", {
+        subject: details.subjectName(),
+        issuer: details.issuer(),
+        protocol: details.protocol(),
+        validTo: new Date(details.validTo() * 1000).toISOString(),
+      });
+    } else {
+      log("tls-details-unavailable");
     }
     await registerAndLogin(guest, guestName);
     await shot(host, "01-home");
@@ -330,18 +390,21 @@ async function main() {
     const afterHost = await stats(host, siteIp);
     const afterGuest = await stats(guest, siteIp);
     report.stats.push({ phase: "audio", beforeHost, afterHost, beforeGuest, afterGuest });
-    const hostIn = bytes(afterHost, "inbound-rtp", "audio") - bytes(beforeHost, "inbound-rtp", "audio");
-    const guestIn = bytes(afterGuest, "inbound-rtp", "audio") - bytes(beforeGuest, "inbound-rtp", "audio");
-    if (hostIn <= 0 || guestIn <= 0) {
-      throw new Error(`audio RTP did not flow both ways in 2.5 s: host received ${hostIn} bytes, guest received ${guestIn}`);
+    const hostAudio = delta(beforeHost, afterHost, "inbound-rtp", "audio");
+    const guestAudio = delta(beforeGuest, afterGuest, "inbound-rtp", "audio");
+    if (hostAudio.bytes <= 0 || guestAudio.bytes <= 0) {
+      throw new Error(
+        "audio RTP did not flow both ways in 2.5 s: " +
+          `host received ${hostAudio.bytes} bytes and ${hostAudio.packets} packets, ` +
+          `guest received ${guestAudio.bytes} bytes and ${guestAudio.packets} packets`
+      );
     }
-    log("audio-both-ways", { hostReceived: hostIn, guestReceived: guestIn });
+    log("audio-both-ways", { hostReceived: hostAudio, guestReceived: guestAudio });
 
-    const pairs = [...nominatedPairs(afterHost, siteIp), ...nominatedPairs(afterGuest, siteIp)];
-    if (pairs.length < 2) {
-      throw new Error("no nominated UDP pair to the published port on both sides: " + JSON.stringify({ host: afterHost.pairs, guest: afterGuest.pairs }));
-    }
-    log("ice-pairs", { pairs });
+    const pairsHost = await nominatedSnapshot(host, siteIp, "host", 10000);
+    const pairsGuest = await nominatedSnapshot(guest, siteIp, "guest", 10000);
+    const pairs = [...nominatedPairs(pairsHost, siteIp), ...nominatedPairs(pairsGuest, siteIp)];
+    log("ice-pairs", { pairs, localCandidates: { host: pairsHost.localCandidateTypes, guest: pairsGuest.localCandidateTypes } });
     const errors = [...(afterHost.candidateErrors || []), ...(afterGuest.candidateErrors || [])];
     if (errors.length) log("ice-candidate-errors", { errors });
 
@@ -373,9 +436,15 @@ async function main() {
       },
       { timeout: 20000 }
     );
-    const video = await stats(guest, siteIp);
-    report.stats.push({ phase: "screen", guest: video });
-    log("screen-video-received", { bytes: bytes(video, "inbound-rtp", "video") });
+    const screenBefore = { guest: await stats(guest, siteIp), host: await stats(host, siteIp) };
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const screenAfter = { guest: await stats(guest, siteIp), host: await stats(host, siteIp) };
+    const screen = {
+      hostSent: delta(screenBefore.host, screenAfter.host, "outbound-rtp", "video"),
+      guestReceived: delta(screenBefore.guest, screenAfter.guest, "inbound-rtp", "video"),
+    };
+    report.stats.push({ phase: "screen", before: screenBefore, after: screenAfter });
+    log("screen-video-in-3s", screen);
     await shot(host, "05-screen-host");
     await shot(guest, "06-screen-guest");
 
@@ -427,10 +496,15 @@ async function main() {
     await waitForMedia(guest, "guest after reconnect", siteIp);
     const sockets = await guest.evaluate(() => (window.__sockets || []).filter((socket) => socket.readyState === 1 && String(socket.url).includes("/sfu/")).length);
     if (sockets !== 1) throw new Error("the guest has " + sockets + " signaling sockets after reconnecting");
-    const afterReconnect = await stats(guest, siteIp);
-    const again = nominatedPairs(afterReconnect, siteIp);
-    if (!again.length) throw new Error("no nominated UDP pair to the published port after reconnecting: " + JSON.stringify(afterReconnect.pairs));
-    log("reconnected", { sockets, pairs: again });
+    const reconnectStart = await nominatedSnapshot(guest, siteIp, "guest after reconnecting", 15000);
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const reconnectEnd = await stats(guest, siteIp);
+    const resumed = delta(reconnectStart, reconnectEnd, "inbound-rtp", "audio");
+    if (resumed.bytes <= 0) {
+      throw new Error("no audio reached the guest in 2 s after the reconnect: " + JSON.stringify(reconnectEnd.rows));
+    }
+    report.stats.push({ phase: "reconnect", before: reconnectStart, after: reconnectEnd });
+    log("reconnected", { sockets, pairs: nominatedPairs(reconnectStart, siteIp), localCandidates: reconnectStart.localCandidateTypes, audioReceived: resumed });
     await shot(guest, "08-reconnected");
 
     await host.click("button.leave-btn:not(.solid)");
@@ -489,9 +563,17 @@ async function main() {
     // (ICE local candidates) are not evidence.
     const ipv4 = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g;
     fs.writeFileSync(path.join(evidence, "result.json"), JSON.stringify(report, null, 2).replace(ipv4, (ip) => (ip === siteIp ? ip : "x.x.x.x")) + "\n");
+    log("evidence-written", { file: path.join(evidence, "result.json") });
     await hostBrowser.close();
+    log("host-browser-closed");
     await guestBrowser.close();
+    log("guest-browser-closed");
   }
 }
 
-main();
+// The helper processes of the two browsers hold the launcher's pipes for
+// minutes after close(). The report is written by then: the process does not
+// wait for them, only for what it has written.
+main()
+  .then(() => new Promise((resolve) => process.stdout.write("", resolve)))
+  .then(() => process.exit(process.exitCode || 0));
