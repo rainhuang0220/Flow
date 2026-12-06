@@ -1,0 +1,110 @@
+{
+  "at": "2026-12-06T19:12:31.447Z",
+  "room": "936355498",
+  "steps": [
+    {
+      "step": "home",
+      "ok": true,
+      "shot": "01-home.png",
+      "note": "首页加入入口"
+    },
+    {
+      "step": "wait-alone",
+      "ok": true,
+      "shot": "02-solo-waiting.png",
+      "note": "克制等待态居中无营销卡 {\"centered\":true,\"fits\":true,\"left\":474,\"right\":806,\"vw\":1280}"
+    },
+    {
+      "step": "invite-dialog",
+      "ok": true,
+      "shot": "03-invite.png",
+      "note": "点击邀请才展示会议号/链接/复制"
+    },
+    {
+      "step": "open-mic",
+      "ok": true,
+      "shot": null,
+      "note": "localAudioLive=true"
+    },
+    {
+      "step": "share-screen",
+      "ok": true,
+      "shot": "04-share-presenter.png",
+      "note": "本地共享主讲视图"
+    },
+    {
+      "step": "peer-watches",
+      "ok": true,
+      "shot": "05-peer-watch.png",
+      "note": "远端看到共享画面"
+    },
+    {
+      "step": "duo-grid",
+      "ok": true,
+      "shot": "06-duo.png",
+      "note": "双人会中"
+    },
+    {
+      "step": "fullscreen",
+      "ok": true,
+      "shot": "07-fullscreen.png",
+      "note": "全屏共享"
+    },
+    {
+      "step": "annotate",
+      "ok": true,
+      "shot": "08-annotate.png",
+      "note": "全屏批注"
+    },
+    {
+      "step": "stop-share",
+      "ok": true,
+      "shot": null,
+      "note": "停止共享回到网格"
+    },
+    {
+      "step": "mode-drawer",
+      "ok": true,
+      "shot": "09-mode-drawer.png",
+      "note": "会议模式切换入口"
+    },
+    {
+      "step": "switch-hosted",
+      "ok": true,
+      "shot": "10-hosted.png",
+      "note": "切到主持会议"
+    },
+    {
+      "step": "host-speaks",
+      "ok": true,
+      "shot": "11-host-floor.png",
+      "note": "房主点麦克风即发言（自获权）"
+    },
+    {
+      "step": "end-confirm",
+      "ok": true,
+      "shot": "12-end-confirm.png",
+      "note": "结束会议二次确认"
+    },
+    {
+      "step": "mobile-wait",
+      "ok": true,
+      "shot": "m1-solo.png",
+      "note": "移动端等待态居中适配 {\"centered\":true,\"fits\":true,\"left\":27,\"right\":348,\"vw\":375}"
+    },
+    {
+      "step": "mobile-invite",
+      "ok": true,
+      "shot": "m2-invite.png",
+      "note": "移动端邀请弹层适配"
+    },
+    {
+      "step": "mobile-meeting",
+      "ok": true,
+      "shot": "m3-meeting.png",
+      "note": "移动端会中布局"
+    }
+  ],
+  "pageerrors": [],
+  "ok": true
+}

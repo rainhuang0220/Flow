@@ -76,7 +76,7 @@
     <!-- 状态横幅：重连中 -->
     <div v-if="connState === 'reconnecting'" class="banner banner-amber">
       <span class="onair-dot amber"></span>
-      连接中断，正在第 {{ reconnectAttempt }} 次重连…
+      连接中断，正在重新连接…
     </div>
 
     <!-- 麦克风故障：文案由连接诊断契约统一给出（connHint → micHint），不再并行第二套 mic 文案 -->
@@ -98,7 +98,7 @@
          轻触/按键由 useMediaPlayback 全局监听并逐个重试，这里只负责告知。 -->
     <div v-if="blockedCount > 0" class="banner banner-amber" role="status">
       <span class="onair-dot amber"></span>
-      有 {{ blockedCount }} 路声音被浏览器拦截，轻触屏幕任意处即可恢复
+      有 {{ blockedCount }} 个声音被浏览器拦截，轻触屏幕任意处即可恢复
     </div>
 
     <!-- 视频区 -->
@@ -670,7 +670,6 @@ function routeAnno(data) {
 
 // ---- P1 状态系统（设计文档 5.2 状态表）----
 const connState = ref('connecting') // connecting | connected | reconnecting | failed
-const reconnectAttempt = ref(0)
 const micDenied = ref(false)
 const failureTitle = ref('连接已断开')
 const failureDetail = ref('多次重连未成功，请检查网络后重试')
@@ -1361,9 +1360,8 @@ async function initSFUClient() {
       joined.value = false
     },
 
-    onReconnecting: (attempt) => {
+    onReconnecting: () => {
       connState.value = 'reconnecting'
-      reconnectAttempt.value = attempt
     },
 
     onReconnected: () => {
@@ -1448,7 +1446,6 @@ function reloadPage() {
 function manualReconnect() {
   if (!sfuClient) { reloadPage(); return }
   connState.value = 'reconnecting'
-  reconnectAttempt.value = 1
   sfuClient.reconnect()
 }
 
@@ -2090,9 +2087,12 @@ function cleanup() {
 /* ---- 空房等待态（克制，无营销按钮）---- */
 .guide {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 110px;
-  transform: translateX(-50%);
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 32px);
   display: flex;
   flex-direction: column;
   align-items: center;
