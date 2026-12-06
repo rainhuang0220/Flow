@@ -39,6 +39,7 @@ export class SFUClient {
     this.localPeerId = null
     this.remoteStreams = new Map()
     this.videoSender = null // 视频轨 sender（屏幕共享）
+    this.audioSender = null // 音频轨 sender（主持式按需采集，获权不自动开麦）
     this.screenShareProfile = SCREEN_SHARE_PROFILES.auto
     // 远端 description 设置之前收到的下行 ICE 候选先排队
     this.pendingCandidates = []
@@ -274,6 +275,7 @@ export class SFUClient {
     const sender = this.pc?.getSenders().find(s => s.track?.kind === 'audio')
     try {
       if (sender) {
+        this.audioSender = sender
         await sender.replaceTrack(newTrack)
       }
       if (this.localStream) {
@@ -291,6 +293,66 @@ export class SFUClient {
       throw error
     }
     return this.localStream
+  }
+
+  // 主持式：持有发言权后由用户主动开麦。getUserMedia → 复用 audioSender replaceTrack
+  // （无 sender 则加轨重协商）。获权本身不会调用这里——授权不等于远程开麦。
+  async enableMic() {
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      })
+    } catch (error) {
+      error.diagnostic = classifyPermission(error)
+      throw error
+    }
+    const newTrack = stream.getAudioTracks()[0]
+    if (!newTrack) {
+      stream.getTracks().forEach(t => t.stop())
+      throw new Error('该输入设备没有音频轨道')
+    }
+    newTrack.enabled = true
+    const oldTrack = this.localStream?.getAudioTracks?.()[0]
+    if (!this.localStream) {
+      this.localStream = stream
+    } else {
+      if (oldTrack && oldTrack !== newTrack) { this.localStream.removeTrack(oldTrack); oldTrack.stop() }
+      if (!this.localStream.getAudioTracks().includes(newTrack)) this.localStream.addTrack(newTrack)
+    }
+    try {
+      if (this.audioSender) {
+        await this.audioSender.replaceTrack(newTrack)
+      } else if (this.pc) {
+        // 新建 sendonly 收发器，不用 addTrack：addTrack 会复用收听用的 inactive
+        // 通道并翻转其方向，触发 SFU 服务端 offer 与本端相撞（glare），发送轨悬空
+        // 发不出声音。独立 m-line 只发不收，收听通道保持不变。
+        const transceiver = this.pc.addTransceiver(newTrack, { direction: 'sendonly', streams: [this.localStream] })
+        this.audioSender = transceiver.sender
+        await this.renegotiate()
+      } else {
+        await this.publish()
+      }
+    } catch (error) {
+      newTrack.stop()
+      if (this.localStream?.getAudioTracks().includes(newTrack)) this.localStream.removeTrack(newTrack)
+      throw error
+    }
+    return this.localStream
+  }
+
+  // 主持式：关麦或发言权被撤销 → 停止采集并撤下发送轨，不保留 live 麦克风。
+  async disableMic() {
+    if (this.audioSender) {
+      try { await this.audioSender.replaceTrack(null) } catch (_) {}
+    }
+    const t = this.localStream?.getAudioTracks?.()[0]
+    if (t) {
+      t.onended = null
+      t.stop()
+      this.localStream.removeTrack(t)
+    }
   }
 
   createPeerConnection() {
@@ -362,9 +424,18 @@ export class SFUClient {
           this.videoSender = transceiver.sender
           await this.applyScreenShareParams()
         } else {
-          pc.addTrack(track, this.localStream)
+          this.audioSender = pc.addTrack(track, this.localStream)
         }
       }
+    }
+
+    // 主持式默认收听：无本地轨时仍须给出含 m-line 的 offer——pion 拒绝无 ice-ufrag 的空
+    // offer（SetRemoteDescription called with no ice-ufrag）。用 inactive 而非 recvonly：
+    // recvonly 会让 SFU 答出一条无轨的 sendonly 通道，pion 的 negotiationneeded 反复空转
+    // 刷服务端 offer，与本端后续开麦 offer 相撞（glare）致发送轨悬空。inactive 既满足
+    // m-line 要求又不留空 sendonly；持有者发布时 SFU AddTrack 激活该通道推来媒体。
+    if (pc.getTransceivers().length === 0) {
+      pc.addTransceiver('audio', { direction: 'inactive' })
     }
 
     const offer = await pc.createOffer()
@@ -603,6 +674,7 @@ export class SFUClient {
       this.pc.close()
       this.pc = null
       this.videoSender = null
+      this.audioSender = null
     }
     this.remoteStreams.clear()
     this.pendingCandidates = []
