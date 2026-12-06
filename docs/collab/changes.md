@@ -180,6 +180,24 @@ What Qwen should do, and only when `mode` is `hosted`:
 
 `POST /api/auth/register` and every other JSON endpoint now answer a body that is not JSON with 400 `参数不合法`, logged at warn, not 500. No new client field.
 
+## 2026-12-06 — principal — the host can switch open and hosted while the room stays up
+
+Need:
+`POST /api/meeting/{roomId}/mode` with `{"mode":"open"|"hosted"}`. Optional `floorParticipantId` and `screenParticipantId` are used only when switching to hosted. The full rules are in `docs/product/floor-control.md`. This branch still does not edit `frontend/`.
+
+What Qwen should do:
+
+- The host gets one control that calls that endpoint. Do not create a room and do not make people rejoin.
+- On `floor-state`, if `floorGen` or `screenGen` is older than the snapshot already shown, ignore it. Then GET `/floor` as before. `modeGen` on the GET is the mode's own counter.
+- open → hosted: stop sending audio unless `you.holdsFloor`, and stop sending video unless `you.holdsScreen`. The server drops the rest.
+- hosted → open: do not call `getUserMedia` because the mode changed. A microphone starts only from the user's own action. Someone who was already sending may keep that sender.
+- A 409 `自由讨论已验证的人数上限是 20，当前房间不能切回` means the room stays hosted. Do not retry by creating another room.
+- Keep the single full-resolution screen publish. Do not turn simulcast back on. The SFU now keeps one sequence and one VP8 picture id across a layer change and waits for a keyframe, which is covered by `sfu/internal/router/continuity_test.go`. The browser decode that froze at 960×540 / 480×270 / 640×360 (`docs/client/evidence/rc3-quality/` on `feat/cross-platform`, `00b118d`) has not been re-run against this SFU. Until that probe shows `framesDecoded` still climbing and `frameWidth` reaching the new layer, multi-layer publish stays off.
+
+## 2026-12-06 — principal — simulcast layer switch, what was and was not fixed
+
+The failure Qwen measured is real: one subscriber SSRC, the high layer's bytes arriving, and the decoder stuck on the previous layer's dimensions. Pion already rewrites SSRC and payload type in `TrackLocalStaticRTP.writeRTP`. The SFU was still writing each layer's own sequence, timestamp and VP8 picture id into that one track. A switch now continues those three, and a VP8 packet that has a picture id is not forwarded on the new layer until it is a keyframe. Packets with no picture id, which is what `TestSimulcastLayerForward` sends, still switch immediately so that probe is unchanged. NACK is still not forwarded: a rewritten sequence would have to be mapped back to the publisher's sequence first, and that mapping is not in this change.
+
 ## YYYY-MM-DD — author — title
 Need:
 Why the current contract is not enough:
