@@ -1,0 +1,84 @@
+{
+  "at": "2026-12-06T12:34:38.142Z",
+  "results": {
+    "solo-no-silent-banner": true,
+    "solo-guide-visible": true,
+    "unpublished-peer-no-silent-banner": true,
+    "mic-denied-peer-gets-mic-banner": true,
+    "normal-speech-no-banner": true,
+    "normal-speech-packets-flow": true,
+    "mute-ui-toggled": true,
+    "stall-injected": true,
+    "all-muted-no-silent-banner": true,
+    "real-no-media-shows-banner": true,
+    "restore-injected": true,
+    "recovery-clears-banner": true
+  },
+  "report": {
+    "solo": {
+      "banner": null,
+      "receivers": {
+        "receivers": [
+          {
+            "kind": "audio",
+            "muted": true,
+            "readyState": "live"
+          }
+        ],
+        "transceivers": [
+          {
+            "mid": "0",
+            "direction": "sendrecv",
+            "currentDirection": "sendonly",
+            "kind": "audio"
+          }
+        ],
+        "remoteStreams": [],
+        "ice": "connected"
+      },
+      "guide": true
+    },
+    "micDeniedPeer": {
+      "banner": null,
+      "micBannerOnB": true,
+      "receivers": {
+        "receivers": [
+          {
+            "kind": "audio",
+            "muted": true,
+            "readyState": "live"
+          }
+        ],
+        "transceivers": [
+          {
+            "mid": "0",
+            "direction": "sendrecv",
+            "currentDirection": "sendonly",
+            "kind": "audio"
+          }
+        ],
+        "remoteStreams": [],
+        "ice": "connected"
+      }
+    },
+    "normal": {
+      "cBanner": null,
+      "dBanner": null,
+      "cIn": 612,
+      "dIn": 613
+    },
+    "allMuted": {
+      "cBanner": null,
+      "cIn": 628
+    },
+    "realSilence": {
+      "cBanner": "听不到对方的声音。连接正常，但预期中的声音没有到达。请对方确认麦克风没有静音，或展开「测试 → 连接诊断」查看链路读数。",
+      "cIn": 628
+    },
+    "recovery": {
+      "cBanner": null,
+      "cIn": 2242
+    },
+    "ok": true
+  }
+}

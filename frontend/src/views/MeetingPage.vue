@@ -46,6 +46,15 @@
       </div>
       <div class="tb-right">
         <button
+          v-if="techHint"
+          class="conn-chip"
+          data-testid="conn-chip"
+          :title="`${techHint.title}。${techHint.detail}`"
+          @click="openDrawer('test')"
+        >
+          <span class="onair-dot amber"></span>连接详情
+        </button>
+        <button
           v-if="transcriptionUi"
           class="text-btn"
           :class="{ recording: isRecording }"
@@ -72,7 +81,12 @@
       <button class="banner-btn" @click="retryMic">重试</button>
     </div>
 
-    <div v-if="passiveHint" class="banner banner-amber">
+    <div
+      v-if="passiveHint"
+      class="banner banner-amber"
+      data-testid="passive-hint"
+      :data-code="passiveHint.code"
+    >
       {{ passiveHint.title }}。{{ passiveHint.detail }}
     </div>
 
@@ -237,6 +251,7 @@
         <div v-for="p in participants" :key="p.userId" class="p-row">
           <span class="p-avatar">{{ avatarChar(p.displayName) }}</span>
           <span class="p-name">{{ p.displayName }}</span>
+          <el-icon v-if="p.muted" class="p-ico off"><Mute /></el-icon>
         </div>
       </div>
 
@@ -272,6 +287,7 @@
           :sfu="sfuClient"
           :active="drawerOpen && drawerTab === 'test'"
           :room-id="roomId"
+          :notice="techHint"
         />
       </div>
     </aside>
@@ -337,7 +353,7 @@ import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
-import { classifyApiError, problem } from '@/utils/connection-diagnostics'
+import { classifyApiError, countExpectedAudioSenders, problem } from '@/utils/connection-diagnostics'
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
@@ -489,9 +505,18 @@ const micDenied = ref(false)
 const failureTitle = ref('连接已断开')
 const failureDetail = ref('多次重连未成功，请检查网络后重试')
 const connHint = ref(null)
+// 只有实际影响使用的故障才占横幅：媒体静默（状态机已保证存在预期发送者）与
+// 非安全上下文（麦克风被浏览器禁采）。技术性提示收进顶栏「连接详情」入口。
 const passiveHint = computed(() => {
   const code = connHint.value?.code
-  if (code === 'insecure_context' || code === 'media_silent' || code === 'ice_config' || code === 'websocket_dropped') {
+  if (code === 'insecure_context' || code === 'media_silent') {
+    return connHint.value
+  }
+  return null
+})
+const techHint = computed(() => {
+  const code = connHint.value?.code
+  if (code === 'ice_config' || code === 'websocket_dropped') {
     return connHint.value
   }
   return null
@@ -675,6 +700,15 @@ async function initSFUClient() {
       joinToken.value = view.joinToken
       return view.joinToken
     },
+    // 预期音频发送者 = 在会名单 ∩ 已订阅 live 音轨 ∩ 未静音（发言权契约落地后并入 canSpeak）。
+    // 单人房间、成员未发布媒体、全员静音时计数为 0，媒体观测不会误报。
+    expectedAudioSenders: () => countExpectedAudioSenders(
+      participants.value.map(p => ({
+        hasAudioTrack: (remoteStreams.value[p.userId]?.getAudioTracks?.() || []).some(t => t.readyState === 'live'),
+        muted: !!p.muted,
+        canSpeak: p.canSpeak
+      }))
+    ),
     // sfuUrl 缺省走同源 /sfu/ws（vite 代理到 SFU）
 
     onJoined: async (data) => {
@@ -731,6 +765,10 @@ async function initSFUClient() {
       if (isScreenSharing.value) {
         sfuClient?.broadcast('screen-share-start', {})
       }
+      // 迟到者同步静音态：本地已静音则补发一次 mute，避免对方把静音者当预期发送者
+      if (isMuted.value) {
+        sfuClient?.broadcast('mute', {})
+      }
     },
 
     onPeerLeft: (peerId) => {
@@ -773,6 +811,9 @@ async function initSFUClient() {
     onMessage: (from, data) => {
       if (data.type === 'chat') {
         toast.info(`${from}: ${data.message}`)
+      } else if (data.type === 'mute' || data.type === 'unmute') {
+        // 业务静音态：媒体观测据此排除预期发送者（from 由 SFU 覆写为真实 peerID，可信）
+        updateParticipant(from, { muted: data.type === 'mute' })
       } else if (data.type === 'screen-share-start') {
         // 远端开始共享：其磁贴切入主讲视图（contain + amber 角标）
         sharingPeerId.value = from
@@ -807,7 +848,12 @@ async function initSFUClient() {
     },
 
     onDiagnostic: (found) => {
-      if (found) connHint.value = found
+      // null = 媒体恢复/预期归零的主动清除，只针对 media_silent，不动其他提示
+      if (!found) {
+        if (connHint.value?.code === 'media_silent') connHint.value = null
+        return
+      }
+      connHint.value = found
     },
 
     onLeft: () => {
@@ -1364,6 +1410,17 @@ function cleanup() {
 }
 .text-btn:hover { color: var(--text-1); border-color: var(--text-3); }
 .text-btn.recording { color: var(--signal); border-color: var(--signal); }
+/* 技术性连接提示的克制入口：一枚小 chip，点开进测试抽屉，不抢主视觉 */
+.conn-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; border: 1px solid var(--line);
+  color: var(--text-3); border-radius: 999px;
+  padding: 5px 11px; font-size: 12px; cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  white-space: nowrap; flex-shrink: 0;
+}
+.conn-chip:hover { color: var(--text-1); border-color: var(--text-3); }
+.conn-chip .onair-dot { width: 7px; height: 7px; }
 
 /* ---- 视频区 ---- */
 .stage {
