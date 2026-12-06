@@ -160,6 +160,26 @@ Files that would change:
 For whoever cleans the public database, a count and not a change:
 the acceptance and call scripts registered 28 throwaway accounts on 2026-12-06 (`user` has 29 rows: the admin and 28), 11 rooms, 33 tickets and 90 audit events. They are inert. None was deleted: deleting rows of the live database was not asked for.
 
+## 2026-12-06 — cross-platform (Qwen) — the SFU stalls a subscriber's decoder when it switches simulcast layers (open, for the SFU owner)
+
+Need:
+RC3 screen-share quality (client subjective 30/100) was measured layer by layer on the isolated stack (8180/7200/3100, `flow_cross_platform`). The capture and encode side is healthy: the sharer encodes all three simulcast layers at the intended resolution and frame rate. The loss is in the SFU's per-subscriber layer switch: the viewer's decoder freezes on a low layer, or forwarding stops altogether, so the full-resolution layer never reaches the screen. This is the "SFU normalization" item still open from RC2; the client cannot fix it from `frontend/`.
+
+Evidence (baseline, before any client change; `frontend/test/xplat/evidence/rc3-baseline/share-quality-*.json`, screenshots `docs/client/evidence/rc3-quality/baseline-*.png`):
+
+- `canvas-1080-static-desktop`: sharer outbound f=1920×1080@11.6fps/2913kbps, h=960×540, q=480×270, all active. Viewer inbound: one ssrc, frameWidth×frameHeight stuck at 960×540, framesDecoded=4, fps=0, but kbps=2914 — the bytes of the f layer arrive while the decoder stays frozen on the h layer's dimensions. `reachedFullLayer=false` after 15s.
+- `canvas-1080-motion-desktop`: sharer f=1920×1080@29.6fps/2482kbps. Viewer inbound stuck at 480×270, framesDecoded=2, fps=0, kbps=0 — forwarding stopped on the lowest layer.
+- `canvas-1440-static-desktop`: sharer f=2560×1440@15.1fps. Viewer inbound stuck at 640×360, framesDecoded=10, fps=0, kbps=0.
+
+Why the current contract is not enough:
+`sfu/internal/router/router.go` keeps one `TrackLocalStaticRTP` per subscription and pumps raw packets from whichever layer the subscription selects (`forwardLayerLoop`, `sub.local.WriteRTP(pkt)`). Each simulcast layer has its own SSRC and its own sequence/timestamp space. When `upgradeUnpinned` or `SetLayer` moves a subscription to another layer, the packets written into that one local track change SSRC and jump sequence/timestamp, with no rewrite to the subscription's negotiated SSRC and no continuity across the switch. A decoder bound to one SSRC and one sequence space stalls on the change — exactly the frozen-dimensions / kbps-but-no-decode case above. The PLI nudge on switch (`pliToPublisher`) asks for a keyframe on the new layer but does not repair the SSRC/sequence discontinuity, so the keyframe arrives on a stream the subscriber's decoder is no longer following. The kbps=0 cases are a second symptom of the same per-subscription layer handling: the subscription ends up forwarding nothing while the publisher keeps encoding all layers.
+
+What the client did meanwhile (a workaround, not a fix):
+screen share is published as a single full-resolution layer (no simulcast) so there is no switch to stall on — `frontend/src/utils/sfu-client.js` (`publish`, `replaceVideoTrack`, `SCREEN_SHARE_PROFILES`). After this, all four measured variants reach the full capture layer in 2–4ms with live forwarding (`frontend/test/xplat/evidence/share-quality-*.json`, `docs/client/evidence/rc3-quality/after-*.png`). This buys clarity for the presenter's content but gives up adaptive layer selection, which the 200–300-participant capacity goal needs. Simulcast still has to work.
+
+Files that would change (the SFU owner's, not this session's):
+`sfu/internal/router/router.go`: present one continuous RTP stream per subscription regardless of the feeding layer — rewrite each forwarded packet's SSRC to the subscription's local-track SSRC, and keep per-subscription sequence/timestamp continuity (or switch only on a keyframe boundary with a monotonic rewrite) so a layer change is invisible to the decoder; and make the kbps=0 path forward the selected layer rather than stall. A Go test in `sfu/internal/router` that subscribes, switches layers, and asserts the subscriber's inbound framesDecoded keeps climbing and frameWidth reaches the new layer. No file of `frontend/`, `backend/` or `deploy/` is touched by this request.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:
