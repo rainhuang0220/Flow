@@ -13,12 +13,52 @@ export const useMeetingStore = defineStore('meeting', () => {
   const transcriptions = ref([])
   const isRecording = ref(false)
 
-  async function createRoom(roomName, password, maxParticipants = 50) {
+  async function createRoom(roomName, password, maxParticipants = 50, mode = 'open') {
     const response = await api.post('/meeting/create', {
       roomName,
       password,
-      maxParticipants
+      maxParticipants,
+      mode
     })
+    if (response.data.code === 200) {
+      return response.data.data
+    }
+    throw new Error(response.data.message)
+  }
+
+  // 主持式会议发言权/共享权快照（docs/product/floor-control.md）。open 房间也可读。
+  async function getFloor(roomId) {
+    const response = await api.get(`/meeting/${roomId}/floor`)
+    if (response.data.code === 200) {
+      return response.data.data
+    }
+    throw new Error(response.data.message)
+  }
+
+  // 发言权/共享权变更：subpath 如 floor/hand、floor/grant、screen/yield。
+  // 响应 data 都是最新快照；动作方可直接信任本次 HTTP 返回。
+  async function floorPost(roomId, subpath, body) {
+    const response = await api.post(`/meeting/${roomId}/${subpath}`, body ?? {})
+    if (response.data.code === 200) {
+      return response.data.data
+    }
+    throw new Error(response.data.message)
+  }
+
+  // 后端参会者名单（participantId → displayName/state），用于解析持有者姓名。
+  async function getParticipants(roomId) {
+    const response = await api.get(`/meeting/participants/${roomId}`)
+    if (response.data.code === 200) {
+      return response.data.data
+    }
+    throw new Error(response.data.message)
+  }
+
+  // 运行时切换模式（自由讨论 open / 主持会议 hosted）。
+  // 契约提案见 docs/collab/changes.md：当前服务端房间模式创建后不可变，
+  // 此接口待 Grok 落地；客户端按提案接线，服务端拒绝时如实 surfaced。
+  async function setRoomMode(roomId, mode) {
+    const response = await api.post(`/meeting/${roomId}/mode`, { mode })
     if (response.data.code === 200) {
       return response.data.data
     }
@@ -147,6 +187,10 @@ export const useMeetingStore = defineStore('meeting', () => {
     isRecording,
     createRoom,
     getRoom,
+    getFloor,
+    floorPost,
+    getParticipants,
+    setRoomMode,
     getMyMeetings,
     reissueTicket,
     joinRoom,
