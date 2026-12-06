@@ -147,8 +147,10 @@ expect "a username of one character is refused" "400" "$(status_in "$R")"
 R=$(req POST "$BASE/api/auth/register" "" "{\"username\":\"$USER_A\",\"password\":\"$PASS_A\",\"displayName\":\"public acceptance\"}")
 expect "register" "200" "$(status_in "$R")"
 expect "  the new account is a USER" "USER" "$(field_in "$R" '.data.role')"
-expect "registering the same name again" "400" \
-  "$(status_in "$(req POST "$BASE/api/auth/register" "" "{\"username\":\"$USER_A\",\"password\":\"$PASS_A\",\"displayName\":\"again\"}")")"
+# A request stays on a line of its own: nested inside another substitution,
+# a JSON argument with escaped quotes is cut apart by bash 3.2 (macOS).
+R=$(req POST "$BASE/api/auth/register" "" "{\"username\":\"$USER_A\",\"password\":\"$PASS_A\",\"displayName\":\"again\"}")
+expect "registering the same name again" "400" "$(status_in "$R")"
 R=$(req POST "$BASE/api/auth/register" "" "{\"username\":\"$USER_B\",\"password\":\"$PASS_B\",\"displayName\":\"minimum password\"}")
 expect "a password of $MIN characters is accepted" "200" "$(status_in "$R")"
 
@@ -195,14 +197,16 @@ expect "the signaling socket without a ticket" "401" "$(ws_status "$BASE/sfu/ws"
 expect "the signaling socket with a made-up ticket" "401" "$(ws_status "$BASE/sfu/ws?ticket=00000000000000000000000000000000")"
 if [ -z "$TICKET_B" ] || [ -z "$TICKET_A" ]; then fail "a join returned no ticket"; exit 1; fi
 expect "the signaling socket from another origin" "403" "$(ws_status "$BASE/sfu/ws?ticket=$TICKET_B" "https://another.example")"
-TICKET_B=$(field_in "$(req POST "$BASE/api/meeting/ticket" "$TOKEN_B" "{\"roomId\":\"$ROOM\"}")" '.data.ticket')
+R=$(req POST "$BASE/api/meeting/ticket" "$TOKEN_B" "{\"roomId\":\"$ROOM\"}")
+TICKET_B=$(field_in "$R" '.data.ticket')
 expect "a ticket is reissued after the refused socket" "200" "$([ -n "$TICKET_B" ] && echo 200 || echo nothing)"
 expect "the guest's signaling socket is upgraded" "101" "$(ws_status "$BASE/sfu/ws?ticket=$TICKET_B" "$BASE")"
 expect "the same ticket again" "403" "$(ws_status "$BASE/sfu/ws?ticket=$TICKET_B" "$BASE")"
 expect "the host's signaling socket is upgraded" "101" "$(ws_status "$BASE/sfu/ws?ticket=$TICKET_A" "$BASE")"
 
 # --- leaving and ending ---
-expect "the guest leaves" "200" "$(status_in "$(req POST "$BASE/api/meeting/leave" "$TOKEN_B" "{\"participantId\":$PART_B}")")"
+R=$(req POST "$BASE/api/meeting/leave" "$TOKEN_B" "{\"participantId\":$PART_B}")
+expect "the guest leaves" "200" "$(status_in "$R")"
 expect "the host ends the meeting" "200" "$(status_in "$(req POST "$BASE/api/meeting/end/$ROOM" "$TOKEN_A")")"
 R=$(req POST "$BASE/api/meeting/join" "$TOKEN_B" "{\"roomId\":\"$ROOM\",\"password\":\"$ROOM_PW\"}")
 expect "joining an ended meeting" "403" "$(status_in "$R")"
