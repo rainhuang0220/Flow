@@ -138,4 +138,4 @@ async function sampleInbound(page) {
   });
 }
 
-module.exports = { launchChromium, launchWebkit, chromiumExecutable, AUDIO_SHIM, seedAuth, newPage, clickButton, joinViaUI, sampleInbound, BASE };
+module.exports = { launchChromium, launchWebkit, chromiumExecutable, CHROMIUM_ARGS, AUDIO_SHIM, seedAuth, newPage, clickButton, joinViaUI, sampleInbound, BASE };
