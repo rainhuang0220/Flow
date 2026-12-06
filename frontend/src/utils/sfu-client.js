@@ -43,6 +43,9 @@ export class SFUClient {
     this.onReconnected = options.onReconnected || (() => {})
     this.onReconnectFailed = options.onReconnectFailed || (() => {})
     this.onDiagnostic = options.onDiagnostic || (() => {})
+    // 业务侧预期音频发送者计数（在会 ∧ 已订阅 ∧ 未静音 ∧ 有发言权）。
+    // 缺省回退到媒体态：remoteStreams 里有 live 音轨的 peer 数。
+    this.expectedAudioSenders = options.expectedAudioSenders || null
 
     // 断线重连状态
     this._intentionalClose = false
@@ -556,8 +559,7 @@ export class SFUClient {
   async reconnect() {
     if (this._intentionalClose) return
     this._iceReady = false
-    clearTimeout(this._mediaWatch)
-    this._mediaWatch = null
+    this.disarmMediaWatch()
     // 拆除旧 PC；本地流轨道未停，可直接重新发布
     if (this.pc) {
       this.pc.close()
@@ -588,8 +590,7 @@ export class SFUClient {
     this._intentionalClose = true
     clearTimeout(this._reconnectTimer)
     this._reconnectTimer = null
-    clearTimeout(this._mediaWatch)
-    this._mediaWatch = null
+    this.disarmMediaWatch()
   }
 
   report(found, options = {}) {
@@ -618,30 +619,83 @@ export class SFUClient {
     }
   }
 
+  // 媒体观测：ICE 连通后每 2s 采样，预期发送者持续存在且满窗零包才报静默。
+  // 预期归零（单人/全静音/无发言权）或媒体恢复时主动清除已报的 media_silent。
   armMediaWatch() {
     if (this._mediaWatch || !this.pc) return
-    const started = Date.now()
-    this._mediaWatch = setTimeout(async () => {
-      this._mediaWatch = null
-      if (!this.pc || this._intentionalClose) return
-      try {
-        const stats = await this.pc.getStats()
-        let packets = 0
-        stats.forEach(row => {
-          if (row.type === 'inbound-rtp' && row.kind === 'audio') packets += row.packetsReceived || 0
-        })
-        const remoteAudioTracks = this.pc.getReceivers().filter(receiver => receiver.track?.kind === 'audio').length
-        const found = classifyInboundMedia({
-          ice: this.pc.iceConnectionState,
-          inboundAudioPackets: packets,
-          remoteAudioTracks,
-          elapsedMs: Date.now() - started
-        })
-        if (found) this.report(found)
-      } catch {
-        // Stats are a hint. A thrown getter must not end the meeting.
-      }
-    }, 8000)
+    this._mediaWindow = null
+    this._mediaWatch = setInterval(() => this.sampleInboundMedia(), 2000)
+  }
+
+  disarmMediaWatch() {
+    clearInterval(this._mediaWatch)
+    this._mediaWatch = null
+    this._mediaWindow = null
+  }
+
+  defaultExpectedAudioSenders() {
+    let n = 0
+    for (const stream of this.remoteStreams.values()) {
+      if (stream.getAudioTracks().some(t => t.readyState === 'live')) n++
+    }
+    return n
+  }
+
+  async sampleInboundMedia() {
+    if (!this.pc || this._intentionalClose) return
+    const ice = this.pc.iceConnectionState
+    if (ice !== 'connected' && ice !== 'completed') {
+      this._mediaWindow = null
+      return
+    }
+    let expected
+    try {
+      expected = this.expectedAudioSenders ? this.expectedAudioSenders() : this.defaultExpectedAudioSenders()
+    } catch {
+      return
+    }
+    if (!(expected > 0)) {
+      this._mediaWindow = null
+      this.clearMediaSilent()
+      return
+    }
+    let packets = 0
+    try {
+      const stats = await this.pc.getStats()
+      stats.forEach(row => {
+        if (row.type === 'inbound-rtp' && row.kind === 'audio') packets += row.packetsReceived || 0
+      })
+    } catch {
+      // Stats are a hint. A thrown getter must not end the meeting.
+      return
+    }
+    const now = Date.now()
+    if (!this._mediaWindow || packets < this._mediaWindow.packets) {
+      this._mediaWindow = { since: now, packets }
+      return
+    }
+    const delta = packets - this._mediaWindow.packets
+    if (this._mediaSilentReported && delta > 0) this.clearMediaSilent()
+    const found = classifyInboundMedia({
+      ice,
+      expectedAudioSenders: expected,
+      inboundAudioPackets: delta,
+      elapsedMs: now - this._mediaWindow.since
+    })
+    if (found) {
+      this._mediaSilentReported = true
+      this.report(found)
+      return
+    }
+    if (now - this._mediaWindow.since >= 10000) {
+      this._mediaWindow = { since: now, packets }
+    }
+  }
+
+  clearMediaSilent() {
+    if (!this._mediaSilentReported) return
+    this._mediaSilentReported = false
+    this.onDiagnostic(null)
   }
 
   disconnect() {
