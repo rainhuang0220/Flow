@@ -1,0 +1,14 @@
+{
+  "hostedRoom": "806187140",
+  "openRoom": "722894014",
+  "results": {
+    "mode-picker-present": true,
+    "picker-select-hosted": true,
+    "create-hosted-chip": true,
+    "host-mode-entry": true,
+    "runtime-switch-honest-failure": true,
+    "switch-no-rejoin": true,
+    "create-open-chip": true,
+    "open-no-floor-entry": true
+  }
+}

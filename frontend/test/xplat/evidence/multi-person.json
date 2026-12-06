@@ -1,0 +1,13 @@
+{
+  "room": "115317079",
+  "gPid": 435,
+  "oPid": 436,
+  "results": {
+    "three-listen-only": true,
+    "holder-audio-reaches-all": true,
+    "non-holder-no-publish": true,
+    "transfer-floor": true,
+    "old-holder-stops": true,
+    "new-holder-audio-reaches-all": true
+  }
+}

@@ -108,7 +108,7 @@ async function startStack({ buildSfu = true } = {}) {
     cwd: SFU_DIR,
     env: {
       ...process.env,
-      SFU_LOG_LEVEL: "warn",
+      SFU_LOG_LEVEL: process.env.XPLAT_SFU_LOG || "warn",
       SFU_PORT: String(SFU_PORT),
       SFU_BIND: "127.0.0.1",
       SFU_CONTROL_URL: `http://127.0.0.1:${SPRING_PORT}`,

@@ -112,8 +112,9 @@ async function clickButton(page, text, scope) {
   if (!ok) throw new Error(`按钮「${text}」(${scope || "全局"}) 不可点`);
 }
 
-/** HomePage 输入会议号 → 加入 → 等 SFUClient connected。 */
-async function joinViaUI(page, roomId, { connectedTimeout = 25000 } = {}) {
+/** HomePage 输入会议号 → 加入 → 等 SFUClient connected。
+ *  waitPc=false：主持式默认收听，PC 在有发布者前不连接，改以信令 joined（localPeerId）为准。 */
+async function joinViaUI(page, roomId, { connectedTimeout = 25000, waitPc = true } = {}) {
   await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-testid="room-id-input"]', { timeout: 15000 });
   await page.evaluate((room) => {
@@ -123,7 +124,11 @@ async function joinViaUI(page, roomId, { connectedTimeout = 25000 } = {}) {
   }, roomId);
   await clickButton(page, "加入会议", ".actions");
   await page.waitForFunction(() => location.pathname.startsWith("/meeting/"), null, { timeout: 20000, polling: 300 });
-  await page.waitForFunction(() => window.__sfu?.pc?.connectionState === "connected", null, { timeout: connectedTimeout, polling: 300 });
+  if (waitPc) {
+    await page.waitForFunction(() => window.__sfu?.pc?.connectionState === "connected", null, { timeout: connectedTimeout, polling: 300 });
+  } else {
+    await page.waitForFunction(() => !!window.__sfu?.localPeerId, null, { timeout: connectedTimeout, polling: 300 });
+  }
 }
 
 async function sampleInbound(page) {
