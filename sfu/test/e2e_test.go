@@ -234,6 +234,11 @@ func (c *testClient) readLoop() {
 				continue
 			}
 			if err := c.pc.SetLocalDescription(answer); err != nil {
+				// Same teardown race as SetRemoteDescription above: the
+				// PeerConnection can close between CreateAnswer and this call.
+				if c.pc.SignalingState() == webrtc.SignalingStateClosed || strings.Contains(err.Error(), "connection closed") {
+					continue
+				}
 				c.t.Errorf("[%s] SetLocalDescription(answer): %v", c.name, err)
 				continue
 			}
