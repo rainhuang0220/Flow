@@ -24,6 +24,17 @@ public class FloorController {
         return ok(floor.read(roomId, CurrentUser.require().userId()));
     }
 
+    @PostMapping("/{roomId}/mode")
+    public ResponseEntity<ApiResponse<FloorView>> switchMode(@PathVariable String roomId,
+                                                             @RequestBody Map<String, Object> body) {
+        Object mode = body == null ? null : body.get("mode");
+        if (!(mode instanceof String text)) {
+            throw new ApiException(400, "参数不合法");
+        }
+        return ok(floor.switchMode(roomId, CurrentUser.require().userId(), text,
+                optionalKey(body, "floorParticipantId"), optionalKey(body, "screenParticipantId")));
+    }
+
     @PostMapping("/{roomId}/floor/hand")
     public ResponseEntity<ApiResponse<FloorView>> raise(@PathVariable String roomId) {
         return ok(floor.raiseHand(roomId, CurrentUser.require().userId()));
@@ -99,10 +110,14 @@ public class FloorController {
     }
 
     private static Long optionalId(Map<String, Object> body) {
-        if (body == null || !body.containsKey("participantId") || body.get("participantId") == null) {
+        return optionalKey(body, "participantId");
+    }
+
+    private static Long optionalKey(Map<String, Object> body, String key) {
+        if (body == null || !body.containsKey(key) || body.get(key) == null) {
             return null;
         }
-        Object value = body.get("participantId");
+        Object value = body.get(key);
         if (value instanceof Integer || value instanceof Long || value instanceof Short) {
             return ((Number) value).longValue();
         }

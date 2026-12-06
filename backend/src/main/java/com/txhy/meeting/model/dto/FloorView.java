@@ -9,6 +9,7 @@ import java.util.List;
 @Data
 public class FloorView {
     private String mode;
+    private long modeGen;
     private Long floorParticipantId;
     private long floorGen;
     private Long screenParticipantId;

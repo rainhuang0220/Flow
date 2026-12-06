@@ -23,6 +23,12 @@ import java.util.List;
  */
 @Service
 public class FloorService {
+    /**
+     * Full-mesh loadtest passed at 20 publishers. Hosted rooms of 200 and 300
+     * listeners do not raise this: open still forwards every publisher.
+     */
+    static final int OPEN_VERIFIED_PARTICIPANTS = 20;
+
     private final MeetingRoomMapper rooms;
     private final ParticipantMapper participants;
     private final MediaGrants grants;
@@ -49,6 +55,52 @@ public class FloorService {
         }
         FloorView view = snapshot(room.getId(), userId);
         view.setMediaApplied(grants.synced(room.getRoomId()));
+        return view;
+    }
+
+    /**
+     * The host changes the mode of this room. The meeting number stays.
+     * Switching to open does not open anyone's microphone. Switching to
+     * hosted keeps at most the chosen speaker and the chosen screen, and
+     * the SFU drops every other publish path when the newer snapshot arrives.
+     */
+    public FloorView switchMode(String roomCode, long userId, String mode, Long floorPid, Long screenPid) {
+        if (!"open".equals(mode) && !"hosted".equals(mode)) {
+            throw new ApiException(400, "参数不合法");
+        }
+        if (roomCode == null || roomCode.isBlank()) {
+            throw new ApiException(400, "参数不合法");
+        }
+        if (!limiter.allow("floor:" + userId + ":" + roomCode)) {
+            throw new ApiException(429, "尝试过多，请稍后再试");
+        }
+        String[] code = new String[1];
+        FloorView view = tx.execute(status -> {
+            MeetingRoomEntity room = lockLive(roomCode);
+            requireHost(room, userId);
+            if (mode.equals(room.getMeetingMode())) {
+                code[0] = room.getRoomId();
+                return snapshot(room.getId(), userId);
+            }
+            Long nextFloor = room.getFloorPid();
+            Long nextScreen = room.getScreenPid();
+            if ("open".equals(mode)) {
+                if (participants.countActiveFresh(room.getId()) > OPEN_VERIFIED_PARTICIPANTS) {
+                    throw new ApiException(409, "自由讨论已验证的人数上限是 20，当前房间不能切回");
+                }
+            } else {
+                nextFloor = chooseHolder(room, floorPid, true);
+                nextScreen = chooseHolder(room, screenPid, false);
+            }
+            rooms.switchMode(room.getId(), mode, nextFloor, nextScreen);
+            MeetingRoomEntity fresh = rooms.findByIdFresh(room.getId());
+            grants.enqueue(fresh);
+            audit.record(userId, "MODE_SWITCH", room.getRoomId(), mode);
+            code[0] = room.getRoomId();
+            return snapshot(room.getId(), userId);
+        });
+        grants.dispatchRoom(code[0]);
+        view.setMediaApplied(grants.synced(code[0]));
         return view;
     }
 
@@ -311,6 +363,7 @@ public class FloorService {
         MeetingRoomEntity room = rooms.findByIdFresh(roomDbId);
         FloorView view = new FloorView();
         view.setMode(room.getMeetingMode() == null ? "open" : room.getMeetingMode());
+        view.setModeGen(gen(room.getModeGen()));
         view.setFloorParticipantId(room.getFloorPid());
         view.setFloorGen(gen(room.getFloorGen()));
         view.setScreenParticipantId(room.getScreenPid());
@@ -380,6 +433,33 @@ public class FloorService {
             throw new ApiException(403, "会议已结束");
         }
         return room;
+    }
+
+    private Long chooseHolder(MeetingRoomEntity room, Long requested, boolean floor) {
+        if (requested != null) {
+            if (requested <= 0) {
+                throw new ApiException(400, "参数不合法");
+            }
+            requireActive(room, requested);
+            return requested;
+        }
+        Long current = floor ? room.getFloorPid() : room.getScreenPid();
+        if (current != null && stillHere(room, current)) {
+            return current;
+        }
+        if (!floor) {
+            return null;
+        }
+        ParticipantEntity host = participants.findActiveByRoomAndUserFresh(room.getId(), room.getHostId());
+        if (host != null) {
+            return host.getId();
+        }
+        return null;
+    }
+
+    private boolean stillHere(MeetingRoomEntity room, long participantId) {
+        ParticipantEntity row = participants.findByIdFresh(participantId);
+        return row != null && row.getLeaveTime() == null && room.getId().equals(row.getRoomId());
     }
 
     private static boolean hosted(MeetingRoomEntity room) {

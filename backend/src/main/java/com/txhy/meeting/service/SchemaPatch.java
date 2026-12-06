@@ -44,6 +44,8 @@ public class SchemaPatch implements ApplicationRunner {
                 "ALTER TABLE meeting_room ADD COLUMN admit_seq BIGINT NOT NULL DEFAULT 0");
         addColumn("meeting_room", "meeting_mode",
                 "ALTER TABLE meeting_room ADD COLUMN meeting_mode VARCHAR(16) NOT NULL DEFAULT 'open'");
+        addColumn("meeting_room", "mode_gen",
+                "ALTER TABLE meeting_room ADD COLUMN mode_gen BIGINT NOT NULL DEFAULT 0");
         addColumn("meeting_room", "floor_pid",
                 "ALTER TABLE meeting_room ADD COLUMN floor_pid BIGINT DEFAULT NULL");
         addColumn("meeting_room", "floor_gen",

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS `meeting_room` (
     `status` TINYINT NOT NULL DEFAULT 1 COMMENT '1 ACTIVE, 0 ENDED',
     `admit_seq` BIGINT NOT NULL DEFAULT 0,
     `meeting_mode` VARCHAR(16) NOT NULL DEFAULT 'open',
+    `mode_gen` BIGINT NOT NULL DEFAULT 0,
     `floor_pid` BIGINT DEFAULT NULL,
     `floor_gen` BIGINT NOT NULL DEFAULT 0,
     `screen_pid` BIGINT DEFAULT NULL,
