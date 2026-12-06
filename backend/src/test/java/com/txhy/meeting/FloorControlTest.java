@@ -258,6 +258,8 @@ class FloorControlTest {
                         .content("{\"participantId\":" + hostJoin.participantId + "}"))
                 .andExpect(status().isOk());
         assertEquals(bo.userId, jdbc.queryForObject("SELECT host_id FROM meeting_room WHERE room_id = ?", Long.class, room));
+        assertEquals("hosted", jdbc.queryForObject(
+                "SELECT meeting_mode FROM meeting_room WHERE room_id = ?", String.class, room));
         assertNull(jdbc.queryForObject("SELECT floor_pid FROM meeting_room WHERE room_id = ?", Long.class, room));
         assertNotEquals(boPid, floorPidOrZero(room));
     }
@@ -336,6 +338,151 @@ class FloorControlTest {
                 .andExpect(jsonPath("$.data.floorParticipantId").value(hostPid));
         assertEquals("open", SFU.lastMode);
         assertEquals(room, jdbc.queryForObject("SELECT room_id FROM meeting_room WHERE room_id = ?", String.class, room));
+    }
+
+    @Test
+    void aFailedSwitchIsNotAnAppliedPolicy() throws Exception {
+        Session host = session("ada");
+        Session bo = session("bo");
+        String room = create(host, null);
+        long hostPid = join(host, room).participantId;
+        join(bo, room);
+        SFU.result = GrantPush.FAILED;
+
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"hosted\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("hosted"))
+                .andExpect(jsonPath("$.data.modeGen").value(1))
+                .andExpect(jsonPath("$.data.floorGen").value(1))
+                .andExpect(jsonPath("$.data.screenGen").value(1))
+                .andExpect(jsonPath("$.data.floorParticipantId").value(hostPid))
+                .andExpect(jsonPath("$.data.mediaApplied").value(false));
+        assertEquals("hosted", jdbc.queryForObject(
+                "SELECT meeting_mode FROM meeting_room WHERE room_id = ?", String.class, room));
+        assertFalse(grants.synced(room));
+        mvc.perform(get("/api/meeting/" + room + "/floor").header("Authorization", bearer(host)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("hosted"))
+                .andExpect(jsonPath("$.data.mediaApplied").value(false));
+
+        SFU.result = GrantPush.APPLIED;
+        assertEquals(1, grants.retryOnce());
+        mvc.perform(get("/api/meeting/" + room + "/floor").header("Authorization", bearer(host)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mediaApplied").value(true))
+                .andExpect(jsonPath("$.data.mode").value("hosted"));
+        assertEquals("hosted", SFU.lastMode);
+        assertEquals(hostPid, SFU.lastFloor);
+    }
+
+    @Test
+    void reconnectAfterDisconnectStillCarriesTheHostedFloor() throws Exception {
+        Session host = session("ada");
+        Session bo = session("bo");
+        String room = create(host, null);
+        Joined hostJoin = join(host, room);
+        long hostPid = hostJoin.participantId;
+        join(bo, room);
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"hosted\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mediaApplied").value(true));
+
+        MvcResult verified = mvc.perform(post("/internal/sfu/admissions/verify")
+                        .header("X-Flow-Internal", "test-internal-token-do-not-use")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticket\":\"" + hostJoin.ticket + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long gen = json.readTree(verified.getResponse().getContentAsString()).path("gen").asLong();
+        mvc.perform(post("/internal/sfu/peers/disconnected")
+                        .header("X-Flow-Internal", "test-internal-token-do-not-use")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"room\":\"" + room + "\",\"pid\":" + hostPid + ",\"gen\":" + gen + "}"))
+                .andExpect(status().isOk());
+
+        assertEquals("hosted", jdbc.queryForObject(
+                "SELECT meeting_mode FROM meeting_room WHERE room_id = ?", String.class, room));
+        assertEquals(hostPid, floorPid(room));
+        assertEquals(1L, jdbc.queryForObject(
+                "SELECT mode_gen FROM meeting_room WHERE room_id = ?", Long.class, room));
+
+        MvcResult reissued = mvc.perform(post("/api/meeting/ticket").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + room + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String ticket = json.readTree(reissued.getResponse().getContentAsString()).path("data").path("ticket").asText();
+        mvc.perform(post("/internal/sfu/admissions/verify")
+                        .header("X-Flow-Internal", "test-internal-token-do-not-use")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticket\":\"" + ticket + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("hosted"))
+                .andExpect(jsonPath("$.floorParticipantId").value(hostPid))
+                .andExpect(jsonPath("$.floorGen").value(1))
+                .andExpect(jsonPath("$.screenGen").value(1));
+        mvc.perform(get("/api/meeting/" + room + "/floor").header("Authorization", bearer(bo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("hosted"))
+                .andExpect(jsonPath("$.data.floorParticipantId").value(hostPid))
+                .andExpect(jsonPath("$.data.you.holdsFloor").value(false));
+    }
+
+    @Test
+    void createJoinAndSwitchDoNotShareOneCap() throws Exception {
+        Session host = session("ada");
+        for (String body : new String[]{
+                "{\"roomName\":\"too-big\",\"maxParticipants\":51}",
+                "{\"roomName\":\"too-small\",\"maxParticipants\":1}",
+                "{\"roomName\":\"bad-mode\",\"maxParticipants\":8,\"mode\":\"lecture\"}"}) {
+            mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("参数不合法"));
+        }
+
+        mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomName\":\"still-fifty\",\"maxParticipants\":50,\"mode\":\"open\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxParticipants").value(50))
+                .andExpect(jsonPath("$.data.mode").value("open"));
+        mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomName\":\"hosted-fifty\",\"maxParticipants\":50,\"mode\":\"hosted\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxParticipants").value(50))
+                .andExpect(jsonPath("$.data.mode").value("hosted"));
+
+        Session bo = session("bo");
+        Session cy = session("cy");
+        for (String mode : new String[]{"open", "hosted"}) {
+            String room = create(host, mode, 2);
+            join(host, room);
+            join(bo, room);
+            mvc.perform(post("/api/meeting/join").header("Authorization", bearer(cy))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"roomId\":\"" + room + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("会议室人数已满"));
+        }
+
+        String room = create(host, "hosted", 25);
+        join(host, room);
+        for (int i = 0; i < 19; i++) {
+            join(session("t" + i), room);
+        }
+        assertEquals(20, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM meeting_participant p JOIN meeting_room r ON r.id = p.room_id "
+                        + "WHERE r.room_id = ? AND p.leave_time IS NULL",
+                Integer.class, room));
+        mvc.perform(post("/api/meeting/" + room + "/mode").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"open\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("open"))
+                .andExpect(jsonPath("$.data.modeGen").value(1));
     }
 
     @Test
