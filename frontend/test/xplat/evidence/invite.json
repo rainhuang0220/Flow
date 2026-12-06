@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-06T19:04:18.194Z",
+  "at": "2026-12-06T19:28:22.281Z",
   "results": {
     "invite-entry-visible": true,
     "invite-entry-labeled": true,
@@ -23,7 +23,7 @@
     "mobile-no-overflow": true
   },
   "report": {
-    "room": "738239618",
+    "room": "266957860",
     "guide": {
       "guide": true,
       "btnCopy": false,
@@ -32,8 +32,8 @@
     },
     "dialog": {
       "open": true,
-      "num": "738 239 618",
-      "link": "http://localhost:3100/meeting/738239618",
+      "num": "266 957 860",
+      "link": "http://localhost:3100/meeting/266957860",
       "copies": [
         "复制",
         "复制"
@@ -60,8 +60,8 @@
       "overflow": false
     },
     "copies": {
-      "numCopy": "738239618",
-      "linkCopy": "http://localhost:3100/meeting/738239618"
+      "numCopy": "266957860",
+      "linkCopy": "http://localhost:3100/meeting/266957860"
     },
     "mobileChip": {
       "w": 68,
@@ -71,8 +71,8 @@
     },
     "mobileDialog": {
       "open": true,
-      "num": "738 239 618",
-      "link": "http://localhost:3100/meeting/738239618",
+      "num": "266 957 860",
+      "link": "http://localhost:3100/meeting/266957860",
       "copies": [
         "复制",
         "复制"
