@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-06T15:19:25.031Z",
+  "at": "2026-12-06T15:41:36.291Z",
   "results": {
     "create-hosted-chip": true,
     "mode-picker-present": true,
@@ -30,14 +30,14 @@
     "capacity-409-stays-hosted": true
   },
   "report": {
-    "openRoom": "961065938",
-    "createdHostedRoom": "512779300",
+    "openRoom": "280927316",
+    "createdHostedRoom": "963960026",
     "pids": {
-      "host": 546,
-      "guest": 547
+      "host": 620,
+      "guest": 621
     },
     "hosted": {
-      "floor": 546,
+      "floor": 620,
       "hostMedia": {
         "localAudio": 1,
         "localVideo": 0,
@@ -59,7 +59,7 @@
       "syncToast": "已切换为主持会议，策略同步中…",
       "warnText": "策略同步中：媒体限制尚未生效"
     },
-    "capacityRoom": "166688995",
+    "capacityRoom": "400289253",
     "capacity": {
       "joined": 21,
       "capCount": 21,

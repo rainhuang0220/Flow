@@ -1,0 +1,11 @@
+MySQL 5.7.44 in a throwaway container, collation utf8mb4_general_ci.
+The container was removed after this run. It did not use flow_capstone, flow_public, or txhy_meeting.
+
+Loaded sql/flow_capstone.sql from bb529b8, inserted one user, one room and one participant, then ran the SchemaPatch statements that RC3 adds: six columns on meeting_room, two columns on meeting_participant, and CREATE TABLE media_grant.
+
+The row that already existed read back as meeting_mode=open, mode_gen=0, floor_pid NULL, floor_gen=0, screen_pid NULL, screen_gen=0.
+An INSERT that lists only the bb529b8 columns (room_id, room_name, host_id, password, max_participants, status, start_time) succeeded and also read back as open with every generation at 0.
+media_grant existed and had 0 rows.
+hand_raised_at and screen_requested_at were added at the end of meeting_participant.
+
+On 5.7 the new meeting_room columns land after update_time. A fresh import of the current sql/flow_capstone.sql places them before start_time. Named inserts do not depend on that order.
