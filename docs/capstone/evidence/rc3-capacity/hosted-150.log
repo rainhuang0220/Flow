@@ -1,0 +1,1066 @@
+host darwin/arm64 cpus=10 mode=hosted rooms=1 clients_per_room=150 window=8s
+goroutines_before=4 heap_before=0MiB maxrss_before=13MiB
+[2026-12-06 20:52:19.317] [INFO] Room created: cap-0 (cap-0), total rooms: 1
+[2026-12-06 20:52:19.317] [INFO] Room cap-0: participant c6 (peer-c296e5c0) joined, total: 1
+[2026-12-06 20:52:19.321] [INFO] Room cap-0: participant c7 (peer-1d844790) joined, total: 2
+[2026-12-06 20:52:19.323] [INFO] Room cap-0: participant c77 (peer-063b605e) joined, total: 3
+[2026-12-06 20:52:19.328] [INFO] Room cap-0: participant c10 (peer-ddc443c3) joined, total: 4
+[2026-12-06 20:52:19.328] [INFO] Room cap-0: participant c137 (peer-08ed308f) joined, total: 5
+[2026-12-06 20:52:19.328] [INFO] Room cap-0: participant c113 (peer-99634417) joined, total: 6
+[2026-12-06 20:52:19.328] [INFO] Room cap-0: participant c78 (peer-ad7d30e3) joined, total: 7
+[2026-12-06 20:52:19.329] [INFO] Room cap-0: participant c109 (peer-95f44840) joined, total: 8
+[2026-12-06 20:52:19.329] [INFO] Room cap-0: participant c115 (peer-0c8d1e2b) joined, total: 9
+[2026-12-06 20:52:19.329] [INFO] Room cap-0: participant c104 (peer-3d3141d6) joined, total: 10
+[2026-12-06 20:52:19.329] [INFO] Room cap-0: participant c95 (peer-5231a078) joined, total: 11
+[2026-12-06 20:52:19.329] [INFO] Room cap-0: participant c108 (peer-28ca7970) joined, total: 12
+[2026-12-06 20:52:19.329] [INFO] Room cap-0: participant c81 (peer-5be8aff2) joined, total: 13
+[2026-12-06 20:52:19.329] [INFO] Room cap-0: participant c149 (peer-2c21f5d2) joined, total: 14
+[2026-12-06 20:52:19.330] [INFO] Room cap-0: participant c9 (peer-ca4d9ec7) joined, total: 15
+[2026-12-06 20:52:19.330] [INFO] Room cap-0: participant c21 (peer-f5d01270) joined, total: 16
+[2026-12-06 20:52:19.330] [INFO] Room cap-0: participant c8 (peer-373bfa93) joined, total: 17
+[2026-12-06 20:52:19.330] [INFO] Room cap-0: participant c49 (peer-48144768) joined, total: 18
+[2026-12-06 20:52:19.331] [INFO] Room cap-0: participant c146 (peer-df601917) joined, total: 19
+[2026-12-06 20:52:19.331] [INFO] Room cap-0: participant c132 (peer-10bcf91f) joined, total: 20
+[2026-12-06 20:52:19.333] [INFO] Peer peer-ddc443c3 (c10) state: connecting
+[2026-12-06 20:52:19.333] [INFO] Peer peer-48144768 (c49) state: connecting
+[2026-12-06 20:52:19.333] [INFO] Peer peer-0c8d1e2b (c115) state: connecting
+[2026-12-06 20:52:19.333] [INFO] Peer peer-5be8aff2 (c81) state: connecting
+[2026-12-06 20:52:19.333] [INFO] Peer peer-df601917 (c146) state: connecting
+[2026-12-06 20:52:19.334] [INFO] Peer peer-5231a078 (c95) state: connecting
+[2026-12-06 20:52:19.337] [INFO] Peer peer-48144768 (c49) state: connected
+[2026-12-06 20:52:19.337] [INFO] Peer peer-0c8d1e2b (c115) state: connected
+[2026-12-06 20:52:19.338] [INFO] Peer peer-5231a078 (c95) state: connected
+[2026-12-06 20:52:19.338] [INFO] Peer peer-df601917 (c146) state: connected
+[2026-12-06 20:52:19.338] [INFO] Peer peer-ddc443c3 (c10) state: connected
+[2026-12-06 20:52:19.338] [INFO] Peer peer-5be8aff2 (c81) state: connected
+[2026-12-06 20:52:19.339] [INFO] Peer peer-1d844790 (c7) state: connecting
+[2026-12-06 20:52:19.343] [INFO] Peer peer-c296e5c0 (c6) state: connecting
+[2026-12-06 20:52:19.345] [INFO] Peer peer-063b605e (c77) state: connecting
+[2026-12-06 20:52:19.345] [INFO] Peer peer-ad7d30e3 (c78) state: connecting
+[2026-12-06 20:52:19.345] [INFO] Peer peer-1d844790 (c7) state: connected
+[2026-12-06 20:52:19.346] [INFO] Peer peer-f5d01270 (c21) state: connecting
+[2026-12-06 20:52:19.346] [INFO] Peer peer-99634417 (c113) state: connecting
+[2026-12-06 20:52:19.347] [INFO] Peer peer-ca4d9ec7 (c9) state: connecting
+[2026-12-06 20:52:19.349] [INFO] Peer peer-c296e5c0 (c6) state: connected
+[2026-12-06 20:52:19.350] [INFO] Room cap-0: participant c105 (peer-cff3ba08) joined, total: 21
+[2026-12-06 20:52:19.350] [INFO] Room cap-0: participant c0 (peer-d488ac6d) joined, total: 22
+[2026-12-06 20:52:19.351] [INFO] Room cap-0: participant c107 (peer-bcdca8e8) joined, total: 23
+[2026-12-06 20:52:19.351] [INFO] Room cap-0: participant c24 (peer-ec2a7fcc) joined, total: 24
+[2026-12-06 20:52:19.351] [INFO] Room cap-0: participant c110 (peer-83ef69ab) joined, total: 25
+[2026-12-06 20:52:19.352] [INFO] Peer peer-ca4d9ec7 (c9) state: connected
+[2026-12-06 20:52:19.352] [INFO] Room cap-0: participant c76 (peer-e9315714) joined, total: 26
+[2026-12-06 20:52:19.353] [INFO] Peer peer-10bcf91f (c132) state: connecting
+[2026-12-06 20:52:19.353] [INFO] Peer peer-bcdca8e8 (c107) state: connecting
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c129 (peer-aacfedd1) joined, total: 27
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c15 (peer-a849b793) joined, total: 28
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c26 (peer-189ffabf) joined, total: 29
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c135 (peer-c9de7b40) joined, total: 30
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c46 (peer-227e9864) joined, total: 31
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c119 (peer-faad8777) joined, total: 32
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c19 (peer-ed981d6f) joined, total: 33
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c114 (peer-6f23aac0) joined, total: 34
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c56 (peer-9638739d) joined, total: 35
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c71 (peer-822c1ec4) joined, total: 36
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c126 (peer-1dc121cd) joined, total: 37
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c22 (peer-b7559e6c) joined, total: 38
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c2 (peer-35cb9055) joined, total: 39
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c1 (peer-c45a5a26) joined, total: 40
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c16 (peer-628524c6) joined, total: 41
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c82 (peer-a726f47e) joined, total: 42
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c143 (peer-ca700e2a) joined, total: 43
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c37 (peer-2c615460) joined, total: 44
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c58 (peer-92a9a5b5) joined, total: 45
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c122 (peer-de1a9ea8) joined, total: 46
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c67 (peer-9aed4cab) joined, total: 47
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c70 (peer-aede6e03) joined, total: 48
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c139 (peer-2c1a06f5) joined, total: 49
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c97 (peer-15ee653b) joined, total: 50
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c61 (peer-d8dd082f) joined, total: 51
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c140 (peer-7cea442a) joined, total: 52
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c68 (peer-8f867116) joined, total: 53
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c29 (peer-0c41d997) joined, total: 54
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c34 (peer-3aacfcce) joined, total: 55
+[2026-12-06 20:52:19.353] [INFO] Room cap-0: participant c59 (peer-efea509e) joined, total: 56
+[2026-12-06 20:52:19.354] [INFO] Peer peer-f5d01270 (c21) state: connected
+[2026-12-06 20:52:19.354] [INFO] Room cap-0: participant c75 (peer-3fa33a76) joined, total: 57
+[2026-12-06 20:52:19.354] [INFO] Peer peer-373bfa93 (c8) state: connecting
+[2026-12-06 20:52:19.354] [INFO] Room cap-0: participant c106 (peer-baf0127c) joined, total: 58
+[2026-12-06 20:52:19.354] [INFO] Room cap-0: participant c11 (peer-1f72f996) joined, total: 59
+[2026-12-06 20:52:19.354] [INFO] Room cap-0: participant c148 (peer-27ecd993) joined, total: 60
+[2026-12-06 20:52:19.354] [INFO] Peer peer-ec2a7fcc (c24) state: connecting
+[2026-12-06 20:52:19.355] [INFO] Room cap-0: participant c51 (peer-ff522431) joined, total: 61
+[2026-12-06 20:52:19.355] [INFO] Peer peer-28ca7970 (c108) state: connecting
+[2026-12-06 20:52:19.355] [INFO] Room cap-0: participant c79 (peer-7559cd74) joined, total: 62
+[2026-12-06 20:52:19.355] [INFO] Peer peer-83ef69ab (c110) state: connecting
+[2026-12-06 20:52:19.355] [INFO] Room cap-0: participant c142 (peer-030727f3) joined, total: 63
+[2026-12-06 20:52:19.356] [INFO] Peer peer-cff3ba08 (c105) state: connecting
+[2026-12-06 20:52:19.356] [INFO] Room cap-0: participant c80 (peer-e54b2d4e) joined, total: 64
+[2026-12-06 20:52:19.356] [INFO] Room cap-0: participant c73 (peer-3e5805ed) joined, total: 65
+[2026-12-06 20:52:19.357] [INFO] Room cap-0: participant c4 (peer-aaa67815) joined, total: 66
+[2026-12-06 20:52:19.357] [INFO] Room cap-0: participant c74 (peer-4a25fdce) joined, total: 67
+[2026-12-06 20:52:19.357] [INFO] Peer peer-08ed308f (c137) state: connecting
+[2026-12-06 20:52:19.357] [INFO] Room cap-0: participant c91 (peer-d8a3e024) joined, total: 68
+[2026-12-06 20:52:19.355] [INFO] Peer peer-d488ac6d (c0) state: connecting
+[2026-12-06 20:52:19.358] [INFO] Peer peer-2c21f5d2 (c149) state: connecting
+[2026-12-06 20:52:19.362] [INFO] Peer peer-faad8777 (c119) state: connecting
+[2026-12-06 20:52:19.363] [INFO] Peer peer-189ffabf (c26) state: connecting
+[2026-12-06 20:52:19.364] [INFO] Room cap-0: participant c39 (peer-719ae782) joined, total: 69
+[2026-12-06 20:52:19.365] [INFO] Peer peer-373bfa93 (c8) state: connected
+[2026-12-06 20:52:19.367] [INFO] Peer peer-9aed4cab (c67) state: connecting
+[2026-12-06 20:52:19.367] [INFO] Peer peer-b7559e6c (c22) state: connecting
+[2026-12-06 20:52:19.367] [INFO] Peer peer-8f867116 (c68) state: connecting
+[2026-12-06 20:52:19.369] [INFO] Peer peer-c9de7b40 (c135) state: connecting
+[2026-12-06 20:52:19.369] [INFO] Peer peer-aacfedd1 (c129) state: connecting
+[2026-12-06 20:52:19.369] [INFO] Peer peer-ca700e2a (c143) state: connecting
+[2026-12-06 20:52:19.369] [INFO] Peer peer-c45a5a26 (c1) state: connecting
+[2026-12-06 20:52:19.370] [INFO] Peer peer-a849b793 (c15) state: connecting
+[2026-12-06 20:52:19.370] [INFO] Peer peer-227e9864 (c46) state: connecting
+[2026-12-06 20:52:19.370] [INFO] Peer peer-bcdca8e8 (c107) state: connected
+[2026-12-06 20:52:19.371] [INFO] Peer peer-de1a9ea8 (c122) state: connecting
+[2026-12-06 20:52:19.371] [INFO] Peer peer-95f44840 (c109) state: connecting
+[2026-12-06 20:52:19.371] [INFO] Peer peer-822c1ec4 (c71) state: connecting
+[2026-12-06 20:52:19.372] [INFO] Peer peer-ed981d6f (c19) state: connecting
+[2026-12-06 20:52:19.372] [INFO] Peer peer-ad7d30e3 (c78) state: connected
+[2026-12-06 20:52:19.372] [INFO] Peer peer-10bcf91f (c132) state: connected
+[2026-12-06 20:52:19.372] [INFO] Peer peer-d488ac6d (c0) state: connected
+[2026-12-06 20:52:19.373] [INFO] Peer peer-3d3141d6 (c104) state: connecting
+[2026-12-06 20:52:19.373] [INFO] Peer peer-d8a3e024 (c91) state: connecting
+[2026-12-06 20:52:19.374] [INFO] Peer peer-628524c6 (c16) state: connecting
+[2026-12-06 20:52:19.376] [INFO] Peer peer-1dc121cd (c126) state: connecting
+[2026-12-06 20:52:19.374] [INFO] Peer peer-7559cd74 (c79) state: connecting
+[2026-12-06 20:52:19.380] [INFO] Peer peer-b7559e6c (c22) state: connected
+[2026-12-06 20:52:19.381] [INFO] Peer peer-aaa67815 (c4) state: connecting
+[2026-12-06 20:52:19.382] [INFO] Peer peer-c9de7b40 (c135) state: connected
+[2026-12-06 20:52:19.382] [INFO] Peer peer-189ffabf (c26) state: connected
+[2026-12-06 20:52:19.382] [INFO] Peer peer-faad8777 (c119) state: connected
+[2026-12-06 20:52:19.382] [INFO] Peer peer-28ca7970 (c108) state: connected
+[2026-12-06 20:52:19.383] [INFO] Peer peer-a849b793 (c15) state: connected
+[2026-12-06 20:52:19.384] [INFO] Peer peer-063b605e (c77) state: connected
+[2026-12-06 20:52:19.384] [INFO] Peer peer-7559cd74 (c79) state: connected
+[2026-12-06 20:52:19.384] [INFO] Peer peer-c45a5a26 (c1) state: connected
+[2026-12-06 20:52:19.384] [INFO] Peer peer-ca700e2a (c143) state: connected
+[2026-12-06 20:52:19.384] [INFO] Peer peer-227e9864 (c46) state: connected
+[2026-12-06 20:52:19.384] [INFO] Peer peer-ec2a7fcc (c24) state: connected
+[2026-12-06 20:52:19.386] [INFO] Peer peer-aacfedd1 (c129) state: connected
+[2026-12-06 20:52:19.386] [INFO] Peer peer-d8a3e024 (c91) state: connected
+[2026-12-06 20:52:19.387] [INFO] Peer peer-a726f47e (c82) state: connecting
+[2026-12-06 20:52:19.387] [INFO] Peer peer-35cb9055 (c2) state: connecting
+[2026-12-06 20:52:19.388] [INFO] Peer peer-1dc121cd (c126) state: connected
+[2026-12-06 20:52:19.392] [INFO] Peer peer-aaa67815 (c4) state: connected
+[2026-12-06 20:52:19.392] [INFO] Peer peer-9638739d (c56) state: connecting
+[2026-12-06 20:52:19.393] [INFO] Peer peer-030727f3 (c142) state: connecting
+[2026-12-06 20:52:19.396] [INFO] Peer peer-822c1ec4 (c71) state: connected
+[2026-12-06 20:52:19.397] [INFO] Peer peer-ff522431 (c51) state: connecting
+[2026-12-06 20:52:19.397] [INFO] Peer peer-d8dd082f (c61) state: connecting
+[2026-12-06 20:52:19.397] [INFO] Peer peer-efea509e (c59) state: connecting
+[2026-12-06 20:52:19.397] [INFO] Peer peer-1f72f996 (c11) state: connecting
+[2026-12-06 20:52:19.399] [INFO] Peer peer-2c21f5d2 (c149) state: connected
+[2026-12-06 20:52:19.399] [INFO] Peer peer-2c615460 (c37) state: connecting
+[2026-12-06 20:52:19.399] [INFO] Peer peer-cff3ba08 (c105) state: connected
+[2026-12-06 20:52:19.399] [INFO] Peer peer-15ee653b (c97) state: connecting
+[2026-12-06 20:52:19.400] [INFO] Peer peer-3e5805ed (c73) state: connecting
+[2026-12-06 20:52:19.400] [INFO] Peer peer-e54b2d4e (c80) state: connecting
+[2026-12-06 20:52:19.400] [INFO] Peer peer-92a9a5b5 (c58) state: connecting
+[2026-12-06 20:52:19.401] [INFO] Peer peer-aede6e03 (c70) state: connecting
+[2026-12-06 20:52:19.401] [INFO] Peer peer-a726f47e (c82) state: connected
+[2026-12-06 20:52:19.401] [INFO] Peer peer-99634417 (c113) state: connected
+[2026-12-06 20:52:19.402] [INFO] Peer peer-6f23aac0 (c114) state: connecting
+[2026-12-06 20:52:19.403] [INFO] Peer peer-2c1a06f5 (c139) state: connecting
+[2026-12-06 20:52:19.403] [INFO] Peer peer-4a25fdce (c74) state: connecting
+[2026-12-06 20:52:19.404] [INFO] Peer peer-d8dd082f (c61) state: connected
+[2026-12-06 20:52:19.404] [INFO] Peer peer-0c41d997 (c29) state: connecting
+[2026-12-06 20:52:19.405] [INFO] Peer peer-9638739d (c56) state: connected
+[2026-12-06 20:52:19.405] [INFO] Peer peer-7cea442a (c140) state: connecting
+[2026-12-06 20:52:19.406] [INFO] Peer peer-27ecd993 (c148) state: connecting
+[2026-12-06 20:52:19.407] [INFO] Peer peer-ff522431 (c51) state: connected
+[2026-12-06 20:52:19.407] [INFO] Peer peer-2c615460 (c37) state: connected
+[2026-12-06 20:52:19.407] [INFO] Peer peer-3fa33a76 (c75) state: connecting
+[2026-12-06 20:52:19.407] [INFO] Peer peer-efea509e (c59) state: connected
+[2026-12-06 20:52:19.407] [INFO] Peer peer-1f72f996 (c11) state: connected
+[2026-12-06 20:52:19.408] [INFO] Peer peer-baf0127c (c106) state: connecting
+[2026-12-06 20:52:19.412] [INFO] Peer peer-15ee653b (c97) state: connected
+[2026-12-06 20:52:19.413] [INFO] Peer peer-3aacfcce (c34) state: connecting
+[2026-12-06 20:52:19.415] [INFO] Peer peer-e9315714 (c76) state: connecting
+[2026-12-06 20:52:19.417] [INFO] Peer peer-3e5805ed (c73) state: connected
+[2026-12-06 20:52:19.417] [INFO] Peer peer-92a9a5b5 (c58) state: connected
+[2026-12-06 20:52:19.417] [INFO] Peer peer-08ed308f (c137) state: connected
+[2026-12-06 20:52:19.417] [INFO] Peer peer-6f23aac0 (c114) state: connected
+[2026-12-06 20:52:19.418] [INFO] Peer peer-2c1a06f5 (c139) state: connected
+[2026-12-06 20:52:19.418] [INFO] Peer peer-95f44840 (c109) state: connected
+[2026-12-06 20:52:19.418] [INFO] Peer peer-628524c6 (c16) state: connected
+[2026-12-06 20:52:19.418] [INFO] Peer peer-e54b2d4e (c80) state: connected
+[2026-12-06 20:52:19.418] [INFO] Peer peer-0c41d997 (c29) state: connected
+[2026-12-06 20:52:19.419] [INFO] Peer peer-3fa33a76 (c75) state: connected
+[2026-12-06 20:52:19.419] [INFO] Peer peer-aede6e03 (c70) state: connected
+[2026-12-06 20:52:19.419] [INFO] Peer peer-4a25fdce (c74) state: connected
+[2026-12-06 20:52:19.421] [INFO] Peer peer-ed981d6f (c19) state: connected
+[2026-12-06 20:52:19.421] [INFO] Peer peer-de1a9ea8 (c122) state: connected
+[2026-12-06 20:52:19.422] [INFO] Peer peer-9aed4cab (c67) state: connected
+[2026-12-06 20:52:19.422] [INFO] Peer peer-8f867116 (c68) state: connected
+[2026-12-06 20:52:19.424] [INFO] Peer peer-7cea442a (c140) state: connected
+[2026-12-06 20:52:19.425] [INFO] Peer peer-27ecd993 (c148) state: connected
+[2026-12-06 20:52:19.425] [INFO] Peer peer-baf0127c (c106) state: connected
+[2026-12-06 20:52:19.425] [INFO] Peer peer-3aacfcce (c34) state: connected
+[2026-12-06 20:52:19.426] [INFO] Peer peer-83ef69ab (c110) state: connected
+[2026-12-06 20:52:19.426] [INFO] Router cap-0: track peer-d488ac6d-2282617092 (audio) published by peer-d488ac6d, 47 subscriber(s)
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c53 (peer-439438dc) joined, total: 70
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c145 (peer-4b5fc44b) joined, total: 71
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c23 (peer-1b06012f) joined, total: 72
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c112 (peer-0568dd57) joined, total: 73
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c33 (peer-1c83e98a) joined, total: 74
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c57 (peer-da8c5a2f) joined, total: 75
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c89 (peer-5ce208a5) joined, total: 76
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c72 (peer-7d2d0a98) joined, total: 77
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c144 (peer-6c9e4002) joined, total: 78
+[2026-12-06 20:52:19.428] [INFO] Room cap-0: participant c102 (peer-a5c35b3b) joined, total: 79
+[2026-12-06 20:52:19.430] [INFO] Room cap-0: participant c42 (peer-23db6875) joined, total: 80
+[2026-12-06 20:52:19.430] [INFO] Room cap-0: participant c88 (peer-b2746b6b) joined, total: 81
+[2026-12-06 20:52:19.430] [INFO] Room cap-0: participant c62 (peer-b66170ee) joined, total: 82
+[2026-12-06 20:52:19.431] [INFO] Room cap-0: participant c14 (peer-988743d9) joined, total: 83
+[2026-12-06 20:52:19.431] [INFO] Room cap-0: participant c136 (peer-525f7399) joined, total: 84
+[2026-12-06 20:52:19.431] [INFO] Room cap-0: participant c52 (peer-765995c6) joined, total: 85
+[2026-12-06 20:52:19.431] [INFO] Room cap-0: participant c90 (peer-2c27946b) joined, total: 86
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c147 (peer-aca09984) joined, total: 87
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c98 (peer-15efb16f) joined, total: 88
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c25 (peer-9d150b36) joined, total: 89
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c103 (peer-95d4a969) joined, total: 90
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c84 (peer-6c7c3842) joined, total: 91
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c41 (peer-82553890) joined, total: 92
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c50 (peer-b26ebebe) joined, total: 93
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c127 (peer-f5d878e6) joined, total: 94
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c96 (peer-4c0f57f2) joined, total: 95
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c121 (peer-dadd27ed) joined, total: 96
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c47 (peer-d2273127) joined, total: 97
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c48 (peer-e9f4f9c5) joined, total: 98
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c40 (peer-da7c97c0) joined, total: 99
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c100 (peer-214d0826) joined, total: 100
+[2026-12-06 20:52:19.434] [INFO] Room cap-0: participant c111 (peer-86944e1d) joined, total: 101
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c131 (peer-1049b111) joined, total: 102
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c83 (peer-6d42019e) joined, total: 103
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c117 (peer-00ea2f5d) joined, total: 104
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c55 (peer-b6e175ed) joined, total: 105
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c134 (peer-fd3da970) joined, total: 106
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c45 (peer-7859e7c0) joined, total: 107
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c118 (peer-6ab5c732) joined, total: 108
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c30 (peer-bb013f3f) joined, total: 109
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c66 (peer-c8fd0ac6) joined, total: 110
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c65 (peer-7430424b) joined, total: 111
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c5 (peer-011a3a12) joined, total: 112
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c93 (peer-8b4a941d) joined, total: 113
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c87 (peer-a82f99a1) joined, total: 114
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c69 (peer-ccccdd11) joined, total: 115
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c138 (peer-7f4e5612) joined, total: 116
+[2026-12-06 20:52:19.435] [INFO] Room cap-0: participant c43 (peer-57d86d9b) joined, total: 117
+[2026-12-06 20:52:19.436] [INFO] Room cap-0: participant c86 (peer-44734df8) joined, total: 118
+[2026-12-06 20:52:19.436] [INFO] Room cap-0: participant c101 (peer-c0cbe2a0) joined, total: 119
+[2026-12-06 20:52:19.436] [INFO] Room cap-0: participant c17 (peer-3c6c8a07) joined, total: 120
+[2026-12-06 20:52:19.436] [INFO] Room cap-0: participant c18 (peer-a36307fc) joined, total: 121
+[2026-12-06 20:52:19.436] [INFO] Room cap-0: participant c85 (peer-242248ff) joined, total: 122
+[2026-12-06 20:52:19.437] [INFO] Room cap-0: participant c94 (peer-18f278f2) joined, total: 123
+[2026-12-06 20:52:19.449] [INFO] Room cap-0: participant c92 (peer-1f24c468) joined, total: 124
+[2026-12-06 20:52:19.449] [INFO] Room cap-0: participant c116 (peer-ab6a86f6) joined, total: 125
+[2026-12-06 20:52:19.449] [INFO] Room cap-0: participant c63 (peer-a02fe502) joined, total: 126
+[2026-12-06 20:52:19.449] [INFO] Room cap-0: participant c99 (peer-cf01f316) joined, total: 127
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c31 (peer-44ab5f7c) joined, total: 128
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c32 (peer-1241a95a) joined, total: 129
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c124 (peer-14d14fb2) joined, total: 130
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c38 (peer-61bda9ec) joined, total: 131
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c27 (peer-c4847450) joined, total: 132
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c125 (peer-2e0faf3f) joined, total: 133
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c123 (peer-d394644b) joined, total: 134
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c12 (peer-da349040) joined, total: 135
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c130 (peer-08f95779) joined, total: 136
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c120 (peer-1dbb93a4) joined, total: 137
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c141 (peer-364a3d31) joined, total: 138
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c3 (peer-f781a049) joined, total: 139
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c36 (peer-8fe40ffe) joined, total: 140
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c128 (peer-97711e4e) joined, total: 141
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c28 (peer-428f5eb8) joined, total: 142
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c35 (peer-22fa2f8a) joined, total: 143
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c60 (peer-76fbae4d) joined, total: 144
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c54 (peer-93b6567f) joined, total: 145
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c133 (peer-90b7ee95) joined, total: 146
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c44 (peer-9095466e) joined, total: 147
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c64 (peer-1a5cead9) joined, total: 148
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c13 (peer-2d6e944d) joined, total: 149
+[2026-12-06 20:52:19.450] [INFO] Room cap-0: participant c20 (peer-70f68c4a) joined, total: 150
+[2026-12-06 20:52:19.456] [INFO] Peer peer-3d3141d6 (c104) state: connected
+[2026-12-06 20:52:19.458] [INFO] Peer peer-b2746b6b (c88) state: connecting
+[2026-12-06 20:52:19.459] [INFO] Peer peer-aca09984 (c147) state: connecting
+[2026-12-06 20:52:19.460] [INFO] Peer peer-214d0826 (c100) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-765995c6 (c52) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-988743d9 (c14) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-719ae782 (c39) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-7f4e5612 (c138) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-b6e175ed (c55) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-7d2d0a98 (c72) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-15efb16f (c98) state: connecting
+[2026-12-06 20:52:19.461] [INFO] Peer peer-6d42019e (c83) state: connecting
+[2026-12-06 20:52:19.462] [INFO] Peer peer-525f7399 (c136) state: connecting
+[2026-12-06 20:52:19.462] [INFO] Peer peer-23db6875 (c42) state: connecting
+[2026-12-06 20:52:19.462] [INFO] Peer peer-a5c35b3b (c102) state: connecting
+[2026-12-06 20:52:19.463] [INFO] Peer peer-5ce208a5 (c89) state: connecting
+[2026-12-06 20:52:19.463] [INFO] Peer peer-1c83e98a (c33) state: connecting
+[2026-12-06 20:52:19.464] [INFO] Peer peer-6ab5c732 (c118) state: connecting
+[2026-12-06 20:52:19.464] [INFO] Peer peer-439438dc (c53) state: connecting
+[2026-12-06 20:52:19.464] [INFO] Peer peer-3c6c8a07 (c17) state: connecting
+[2026-12-06 20:52:19.465] [INFO] Peer peer-9d150b36 (c25) state: connecting
+[2026-12-06 20:52:19.465] [INFO] Peer peer-d2273127 (c47) state: connecting
+[2026-12-06 20:52:19.465] [INFO] Peer peer-c8fd0ac6 (c66) state: connecting
+[2026-12-06 20:52:19.466] [INFO] Peer peer-dadd27ed (c121) state: connecting
+[2026-12-06 20:52:19.466] [INFO] Peer peer-6c9e4002 (c144) state: connecting
+[2026-12-06 20:52:19.466] [INFO] Peer peer-6c7c3842 (c84) state: connecting
+[2026-12-06 20:52:19.466] [INFO] Peer peer-fd3da970 (c134) state: connecting
+[2026-12-06 20:52:19.466] [INFO] Peer peer-b26ebebe (c50) state: connecting
+[2026-12-06 20:52:19.467] [INFO] Peer peer-c0cbe2a0 (c101) state: connecting
+[2026-12-06 20:52:19.467] [INFO] Peer peer-a82f99a1 (c87) state: connecting
+[2026-12-06 20:52:19.467] [INFO] Peer peer-b66170ee (c62) state: connecting
+[2026-12-06 20:52:19.467] [INFO] Peer peer-95d4a969 (c103) state: connecting
+[2026-12-06 20:52:19.468] [INFO] Peer peer-ccccdd11 (c69) state: connecting
+[2026-12-06 20:52:19.468] [INFO] Peer peer-0568dd57 (c112) state: connecting
+[2026-12-06 20:52:19.468] [INFO] Peer peer-da8c5a2f (c57) state: connecting
+[2026-12-06 20:52:19.469] [INFO] Peer peer-7859e7c0 (c45) state: connecting
+[2026-12-06 20:52:19.470] [INFO] Peer peer-a36307fc (c18) state: connecting
+[2026-12-06 20:52:19.472] [INFO] Peer peer-1b06012f (c23) state: connecting
+[2026-12-06 20:52:19.472] [INFO] Peer peer-7430424b (c65) state: connecting
+[2026-12-06 20:52:19.484] [INFO] Peer peer-18f278f2 (c94) state: connecting
+[2026-12-06 20:52:19.484] [INFO] Peer peer-1049b111 (c131) state: connecting
+[2026-12-06 20:52:19.485] [INFO] Peer peer-4c0f57f2 (c96) state: connecting
+[2026-12-06 20:52:19.485] [INFO] Peer peer-82553890 (c41) state: connecting
+[2026-12-06 20:52:19.485] [INFO] Peer peer-242248ff (c85) state: connecting
+[2026-12-06 20:52:19.486] [INFO] Peer peer-4b5fc44b (c145) state: connecting
+[2026-12-06 20:52:19.486] [INFO] Peer peer-44734df8 (c86) state: connecting
+[2026-12-06 20:52:19.486] [INFO] Peer peer-86944e1d (c111) state: connecting
+[2026-12-06 20:52:19.487] [INFO] Peer peer-da7c97c0 (c40) state: connecting
+[2026-12-06 20:52:19.487] [INFO] Peer peer-00ea2f5d (c117) state: connecting
+[2026-12-06 20:52:19.487] [INFO] Peer peer-011a3a12 (c5) state: connecting
+[2026-12-06 20:52:19.488] [INFO] Peer peer-57d86d9b (c43) state: connecting
+[2026-12-06 20:52:19.488] [INFO] Peer peer-8b4a941d (c93) state: connecting
+[2026-12-06 20:52:19.488] [INFO] Peer peer-bb013f3f (c30) state: connecting
+[2026-12-06 20:52:19.489] [INFO] Peer peer-f5d878e6 (c127) state: connecting
+[2026-12-06 20:52:19.490] [INFO] Peer peer-e9f4f9c5 (c48) state: connecting
+[2026-12-06 20:52:19.491] [INFO] Peer peer-2c27946b (c90) state: connecting
+[2026-12-06 20:52:19.491] [INFO] Peer peer-93b6567f (c54) state: connecting
+[2026-12-06 20:52:19.494] [INFO] Peer peer-e9315714 (c76) state: connected
+[2026-12-06 20:52:19.497] [INFO] Peer peer-d394644b (c123) state: connecting
+[2026-12-06 20:52:19.497] [INFO] Peer peer-2d6e944d (c13) state: connecting
+[2026-12-06 20:52:19.497] [INFO] Peer peer-90b7ee95 (c133) state: connecting
+[2026-12-06 20:52:19.500] [INFO] Peer peer-35cb9055 (c2) state: connected
+[2026-12-06 20:52:19.503] [INFO] Peer peer-70f68c4a (c20) state: connecting
+[2026-12-06 20:52:19.505] [INFO] Peer peer-9d150b36 (c25) state: connected
+[2026-12-06 20:52:19.507] [INFO] Peer peer-030727f3 (c142) state: connected
+[2026-12-06 20:52:19.510] [INFO] Peer peer-00ea2f5d (c117) state: connected
+[2026-12-06 20:52:19.511] [INFO] Peer peer-1dbb93a4 (c120) state: connecting
+[2026-12-06 20:52:19.530] [INFO] Peer peer-08f95779 (c130) state: connecting
+[2026-12-06 20:52:19.533] [INFO] Peer peer-8fe40ffe (c36) state: connecting
+[2026-12-06 20:52:19.541] [INFO] Peer peer-2e0faf3f (c125) state: connecting
+[2026-12-06 20:52:19.543] [INFO] Peer peer-2c27946b (c90) state: connected
+[2026-12-06 20:52:19.543] [INFO] Peer peer-c8fd0ac6 (c66) state: connected
+[2026-12-06 20:52:19.543] [INFO] Peer peer-5ce208a5 (c89) state: connected
+[2026-12-06 20:52:19.543] [INFO] Peer peer-a5c35b3b (c102) state: connected
+[2026-12-06 20:52:19.544] [INFO] Peer peer-da349040 (c12) state: connecting
+[2026-12-06 20:52:19.545] [INFO] Peer peer-cf01f316 (c99) state: connecting
+[2026-12-06 20:52:19.546] [INFO] Peer peer-23db6875 (c42) state: connected
+[2026-12-06 20:52:19.547] [INFO] Peer peer-76fbae4d (c60) state: connecting
+[2026-12-06 20:52:19.547] [INFO] Peer peer-90b7ee95 (c133) state: connected
+[2026-12-06 20:52:19.547] [INFO] Peer peer-988743d9 (c14) state: connected
+[2026-12-06 20:52:19.548] [INFO] Peer peer-b2746b6b (c88) state: connected
+[2026-12-06 20:52:19.549] [INFO] Peer peer-1c83e98a (c33) state: connected
+[2026-12-06 20:52:19.549] [INFO] Peer peer-61bda9ec (c38) state: connecting
+[2026-12-06 20:52:19.549] [INFO] Peer peer-44ab5f7c (c31) state: connecting
+[2026-12-06 20:52:19.552] [INFO] Peer peer-c0cbe2a0 (c101) state: connected
+[2026-12-06 20:52:19.553] [INFO] Peer peer-ccccdd11 (c69) state: connected
+[2026-12-06 20:52:19.553] [INFO] Peer peer-bb013f3f (c30) state: connected
+[2026-12-06 20:52:19.553] [INFO] Peer peer-22fa2f8a (c35) state: connecting
+[2026-12-06 20:52:19.553] [INFO] Peer peer-ab6a86f6 (c116) state: connecting
+[2026-12-06 20:52:19.553] [INFO] Peer peer-1a5cead9 (c64) state: connecting
+[2026-12-06 20:52:19.553] [INFO] Peer peer-9095466e (c44) state: connecting
+[2026-12-06 20:52:19.553] [INFO] Peer peer-364a3d31 (c141) state: connecting
+[2026-12-06 20:52:19.553] [INFO] Peer peer-f781a049 (c3) state: connecting
+[2026-12-06 20:52:19.553] [INFO] Peer peer-a02fe502 (c63) state: connecting
+[2026-12-06 20:52:19.553] [INFO] Peer peer-428f5eb8 (c28) state: connecting
+[2026-12-06 20:52:19.554] [INFO] Peer peer-439438dc (c53) state: connected
+[2026-12-06 20:52:19.557] [INFO] Peer peer-1f24c468 (c92) state: connecting
+[2026-12-06 20:52:19.557] [INFO] Peer peer-7430424b (c65) state: connected
+[2026-12-06 20:52:19.558] [INFO] Peer peer-f5d878e6 (c127) state: connected
+[2026-12-06 20:52:19.558] [INFO] Peer peer-719ae782 (c39) state: connected
+[2026-12-06 20:52:19.559] [INFO] Peer peer-a82f99a1 (c87) state: connected
+[2026-12-06 20:52:19.559] [INFO] Peer peer-93b6567f (c54) state: connected
+[2026-12-06 20:52:19.559] [INFO] Peer peer-14d14fb2 (c124) state: connecting
+[2026-12-06 20:52:19.559] [INFO] Peer peer-1241a95a (c32) state: connecting
+[2026-12-06 20:52:19.559] [INFO] Peer peer-c4847450 (c27) state: connecting
+[2026-12-06 20:52:19.560] [INFO] Peer peer-d394644b (c123) state: connected
+[2026-12-06 20:52:19.561] [INFO] Peer peer-242248ff (c85) state: connected
+[2026-12-06 20:52:19.562] [INFO] Peer peer-82553890 (c41) state: connected
+[2026-12-06 20:52:19.564] [INFO] Peer peer-4b5fc44b (c145) state: connected
+[2026-12-06 20:52:19.565] [INFO] Peer peer-18f278f2 (c94) state: connected
+[2026-12-06 20:52:19.565] [INFO] Peer peer-3c6c8a07 (c17) state: connected
+[2026-12-06 20:52:19.565] [INFO] Peer peer-61bda9ec (c38) state: connected
+[2026-12-06 20:52:19.565] [INFO] Peer peer-6ab5c732 (c118) state: connected
+[2026-12-06 20:52:19.565] [INFO] Peer peer-15efb16f (c98) state: connected
+[2026-12-06 20:52:19.566] [INFO] Peer peer-d2273127 (c47) state: connected
+[2026-12-06 20:52:19.570] [INFO] Peer peer-86944e1d (c111) state: connected
+[2026-12-06 20:52:19.571] [INFO] Peer peer-7d2d0a98 (c72) state: connected
+[2026-12-06 20:52:19.573] [INFO] Peer peer-765995c6 (c52) state: connected
+[2026-12-06 20:52:19.574] [INFO] Peer peer-8b4a941d (c93) state: connected
+[2026-12-06 20:52:19.575] [INFO] Peer peer-e9f4f9c5 (c48) state: connected
+[2026-12-06 20:52:19.575] [INFO] Peer peer-44734df8 (c86) state: connected
+[2026-12-06 20:52:19.575] [INFO] Peer peer-97711e4e (c128) state: connecting
+[2026-12-06 20:52:19.576] [INFO] Peer peer-dadd27ed (c121) state: connected
+[2026-12-06 20:52:19.580] [INFO] Peer peer-95d4a969 (c103) state: connected
+[2026-12-06 20:52:19.583] [INFO] Peer peer-da7c97c0 (c40) state: connected
+[2026-12-06 20:52:19.584] [INFO] Peer peer-aca09984 (c147) state: connected
+[2026-12-06 20:52:19.584] [INFO] Peer peer-b6e175ed (c55) state: connected
+[2026-12-06 20:52:19.586] [INFO] Peer peer-011a3a12 (c5) state: connected
+[2026-12-06 20:52:19.588] [INFO] Peer peer-1049b111 (c131) state: connected
+[2026-12-06 20:52:19.588] [INFO] Peer peer-525f7399 (c136) state: connected
+[2026-12-06 20:52:19.588] [INFO] Peer peer-6c9e4002 (c144) state: connected
+[2026-12-06 20:52:19.589] [INFO] Peer peer-214d0826 (c100) state: connected
+[2026-12-06 20:52:19.589] [INFO] Peer peer-364a3d31 (c141) state: connected
+[2026-12-06 20:52:19.590] [INFO] Peer peer-22fa2f8a (c35) state: connected
+[2026-12-06 20:52:19.590] [INFO] Peer peer-ab6a86f6 (c116) state: connected
+[2026-12-06 20:52:19.590] [INFO] Peer peer-da8c5a2f (c57) state: connected
+[2026-12-06 20:52:19.590] [INFO] Peer peer-da349040 (c12) state: connected
+[2026-12-06 20:52:19.590] [INFO] Peer peer-fd3da970 (c134) state: connected
+[2026-12-06 20:52:19.590] [INFO] Peer peer-b66170ee (c62) state: connected
+[2026-12-06 20:52:19.590] [INFO] Peer peer-1dbb93a4 (c120) state: connected
+[2026-12-06 20:52:19.591] [INFO] Peer peer-a36307fc (c18) state: connected
+[2026-12-06 20:52:19.592] [INFO] Peer peer-7f4e5612 (c138) state: connected
+[2026-12-06 20:52:19.592] [INFO] Peer peer-428f5eb8 (c28) state: connected
+[2026-12-06 20:52:19.592] [INFO] Peer peer-2d6e944d (c13) state: connected
+[2026-12-06 20:52:19.596] [INFO] Peer peer-44ab5f7c (c31) state: connected
+[2026-12-06 20:52:19.596] [INFO] Peer peer-7859e7c0 (c45) state: connected
+[2026-12-06 20:52:19.596] [INFO] Peer peer-b26ebebe (c50) state: connected
+[2026-12-06 20:52:19.596] [INFO] Peer peer-70f68c4a (c20) state: connected
+[2026-12-06 20:52:19.596] [INFO] Peer peer-1a5cead9 (c64) state: connected
+[2026-12-06 20:52:19.597] [INFO] Peer peer-57d86d9b (c43) state: connected
+[2026-12-06 20:52:19.598] [INFO] Peer peer-cf01f316 (c99) state: connected
+[2026-12-06 20:52:19.598] [INFO] Peer peer-4c0f57f2 (c96) state: connected
+[2026-12-06 20:52:19.598] [INFO] Peer peer-1b06012f (c23) state: connected
+[2026-12-06 20:52:19.599] [INFO] Peer peer-6c7c3842 (c84) state: connected
+[2026-12-06 20:52:19.599] [INFO] Peer peer-f781a049 (c3) state: connected
+[2026-12-06 20:52:19.599] [INFO] Peer peer-9095466e (c44) state: connected
+[2026-12-06 20:52:19.600] [INFO] Peer peer-8fe40ffe (c36) state: connected
+[2026-12-06 20:52:19.600] [INFO] Peer peer-76fbae4d (c60) state: connected
+[2026-12-06 20:52:19.600] [INFO] Peer peer-2e0faf3f (c125) state: connected
+[2026-12-06 20:52:19.601] [INFO] Peer peer-14d14fb2 (c124) state: connected
+[2026-12-06 20:52:19.604] [INFO] Peer peer-1241a95a (c32) state: connected
+[2026-12-06 20:52:19.607] [INFO] Peer peer-1f24c468 (c92) state: connected
+[2026-12-06 20:52:19.608] [INFO] Peer peer-c4847450 (c27) state: connected
+[2026-12-06 20:52:19.608] [INFO] Peer peer-a02fe502 (c63) state: connected
+[2026-12-06 20:52:19.612] [INFO] Peer peer-97711e4e (c128) state: connected
+[2026-12-06 20:52:19.613] [INFO] Peer peer-08f95779 (c130) state: connected
+[2026-12-06 20:52:19.616] [INFO] Peer peer-0568dd57 (c112) state: connected
+[2026-12-06 20:52:19.624] [INFO] Peer peer-6d42019e (c83) state: connected
+connected 150/150 in 316ms p50=213ms p95=285ms p99=294ms
+peers=150 published=1 subscriptions=149 forwarded_writes=58972 dropped_by_grant=0
+goroutines_during=9057 heap_during=194MiB maxrss=346MiB cpu_user=49.8s cpu_sys=4.9s
+[2026-12-06 20:52:27.642] [INFO] Peer peer-c296e5c0 (c6) state: closed
+[2026-12-06 20:52:27.643] [INFO] Router cap-0: peer peer-c296e5c0 removed (149 peers left)
+[2026-12-06 20:52:27.644] [INFO] Room cap-0: participant c6 (peer-c296e5c0) left, total: 147
+[2026-12-06 20:52:27.644] [INFO] Peer peer-c296e5c0 (c6) closed
+[2026-12-06 20:52:27.644] [INFO] Router cap-0: peer peer-ddc443c3 removed (146 peers left)
+[2026-12-06 20:52:27.645] [INFO] Room cap-0: participant c10 (peer-ddc443c3) left, total: 146
+[2026-12-06 20:52:27.644] [INFO] Router cap-0: peer peer-0c8d1e2b removed (148 peers left)
+[2026-12-06 20:52:27.645] [INFO] Room cap-0: participant c115 (peer-0c8d1e2b) left, total: 146
+[2026-12-06 20:52:27.644] [INFO] Router cap-0: peer peer-ca4d9ec7 removed (147 peers left)
+[2026-12-06 20:52:27.645] [INFO] Room cap-0: participant c9 (peer-ca4d9ec7) left, total: 146
+[2026-12-06 20:52:27.645] [INFO] Peer peer-ca4d9ec7 (c9) closed
+[2026-12-06 20:52:27.645] [INFO] Router cap-0: peer peer-1d844790 removed (145 peers left)
+[2026-12-06 20:52:27.645] [INFO] Room cap-0: participant c7 (peer-1d844790) left, total: 145
+[2026-12-06 20:52:27.645] [INFO] Peer peer-1d844790 (c7) closed
+[2026-12-06 20:52:27.646] [INFO] Router cap-0: peer peer-5be8aff2 removed (144 peers left)
+[2026-12-06 20:52:27.646] [INFO] Room cap-0: participant c81 (peer-5be8aff2) left, total: 144
+[2026-12-06 20:52:27.646] [INFO] Peer peer-5be8aff2 (c81) closed
+[2026-12-06 20:52:27.646] [INFO] Router cap-0: peer peer-f5d01270 removed (143 peers left)
+[2026-12-06 20:52:27.646] [INFO] Room cap-0: participant c21 (peer-f5d01270) left, total: 143
+[2026-12-06 20:52:27.646] [INFO] Peer peer-f5d01270 (c21) closed
+[2026-12-06 20:52:27.648] [INFO] Router cap-0: peer peer-5231a078 removed (142 peers left)
+[2026-12-06 20:52:27.648] [INFO] Room cap-0: participant c95 (peer-5231a078) left, total: 142
+[2026-12-06 20:52:27.649] [INFO] Router cap-0: peer peer-10bcf91f removed (141 peers left)
+[2026-12-06 20:52:27.649] [INFO] Room cap-0: participant c132 (peer-10bcf91f) left, total: 141
+[2026-12-06 20:52:27.649] [INFO] Router cap-0: peer peer-df601917 removed (140 peers left)
+[2026-12-06 20:52:27.649] [INFO] Room cap-0: participant c146 (peer-df601917) left, total: 140
+[2026-12-06 20:52:27.650] [INFO] Peer peer-5be8aff2 (c81) state: closed
+[2026-12-06 20:52:27.651] [INFO] Peer peer-0c8d1e2b (c115) closed
+[2026-12-06 20:52:27.651] [INFO] Peer peer-0c8d1e2b (c115) state: closed
+[2026-12-06 20:52:27.652] [INFO] Peer peer-10bcf91f (c132) closed
+[2026-12-06 20:52:27.652] [INFO] Peer peer-1d844790 (c7) state: closed
+[2026-12-06 20:52:27.652] [INFO] Peer peer-ca4d9ec7 (c9) state: closed
+[2026-12-06 20:52:27.652] [INFO] Peer peer-5231a078 (c95) closed
+[2026-12-06 20:52:27.652] [INFO] Peer peer-5231a078 (c95) state: closed
+[2026-12-06 20:52:27.652] [INFO] Peer peer-10bcf91f (c132) state: closed
+[2026-12-06 20:52:27.653] [INFO] Peer peer-48144768 (c49) state: closed
+[2026-12-06 20:52:27.653] [INFO] Peer peer-ddc443c3 (c10) closed
+[2026-12-06 20:52:27.653] [INFO] Peer peer-f5d01270 (c21) state: closed
+[2026-12-06 20:52:27.653] [INFO] Peer peer-ddc443c3 (c10) state: closed
+[2026-12-06 20:52:27.653] [ERROR] Peer peer-48144768: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 20:52:27.653] [INFO] Router cap-0: peer peer-48144768 removed (139 peers left)
+[2026-12-06 20:52:27.653] [INFO] Room cap-0: participant c49 (peer-48144768) left, total: 139
+[2026-12-06 20:52:27.654] [INFO] Peer peer-48144768 (c49) closed
+[2026-12-06 20:52:27.654] [INFO] Peer peer-d488ac6d (c0) state: closed
+[2026-12-06 20:52:27.656] [INFO] Peer peer-bcdca8e8 (c107) state: closed
+[2026-12-06 20:52:27.656] [INFO] Peer peer-df601917 (c146) closed
+[2026-12-06 20:52:27.656] [INFO] Peer peer-df601917 (c146) state: closed
+[2026-12-06 20:52:27.656] [INFO] Router cap-0: peer peer-d488ac6d removed (138 peers left)
+[2026-12-06 20:52:27.656] [INFO] Room cap-0: participant c0 (peer-d488ac6d) left, total: 135
+[2026-12-06 20:52:27.656] [INFO] Peer peer-d488ac6d (c0) closed
+[2026-12-06 20:52:27.656] [INFO] Peer peer-b7559e6c (c22) state: closed
+[2026-12-06 20:52:27.656] [INFO] Peer peer-063b605e (c77) state: closed
+[2026-12-06 20:52:27.657] [INFO] Peer peer-ca700e2a (c143) state: closed
+[2026-12-06 20:52:27.657] [INFO] Peer peer-ad7d30e3 (c78) state: closed
+[2026-12-06 20:52:27.657] [ERROR] Peer peer-ad7d30e3: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 20:52:27.658] [INFO] Router cap-0: peer peer-ad7d30e3 removed (133 peers left)
+[2026-12-06 20:52:27.658] [INFO] Room cap-0: participant c78 (peer-ad7d30e3) left, total: 133
+[2026-12-06 20:52:27.658] [INFO] Peer peer-ad7d30e3 (c78) closed
+[2026-12-06 20:52:27.658] [INFO] Router cap-0: peer peer-ca700e2a removed (137 peers left)
+[2026-12-06 20:52:27.658] [INFO] Room cap-0: participant c143 (peer-ca700e2a) left, total: 133
+[2026-12-06 20:52:27.658] [INFO] Peer peer-ca700e2a (c143) closed
+[2026-12-06 20:52:27.658] [INFO] Router cap-0: peer peer-bcdca8e8 removed (136 peers left)
+[2026-12-06 20:52:27.658] [INFO] Room cap-0: participant c107 (peer-bcdca8e8) left, total: 133
+[2026-12-06 20:52:27.658] [INFO] Peer peer-bcdca8e8 (c107) closed
+[2026-12-06 20:52:27.658] [INFO] Router cap-0: peer peer-b7559e6c removed (135 peers left)
+[2026-12-06 20:52:27.658] [INFO] Room cap-0: participant c22 (peer-b7559e6c) left, total: 133
+[2026-12-06 20:52:27.658] [INFO] Peer peer-b7559e6c (c22) closed
+[2026-12-06 20:52:27.659] [INFO] Router cap-0: peer peer-063b605e removed (134 peers left)
+[2026-12-06 20:52:27.659] [INFO] Room cap-0: participant c77 (peer-063b605e) left, total: 133
+[2026-12-06 20:52:27.659] [INFO] Peer peer-063b605e (c77) closed
+[2026-12-06 20:52:27.659] [INFO] Peer peer-a849b793 (c15) state: closed
+[2026-12-06 20:52:27.659] [INFO] Router cap-0: peer peer-a849b793 removed (132 peers left)
+[2026-12-06 20:52:27.659] [INFO] Room cap-0: participant c15 (peer-a849b793) left, total: 132
+[2026-12-06 20:52:27.659] [INFO] Peer peer-a849b793 (c15) closed
+[2026-12-06 20:52:27.662] [INFO] Router cap-0: peer peer-1dc121cd removed (131 peers left)
+[2026-12-06 20:52:27.662] [INFO] Room cap-0: participant c126 (peer-1dc121cd) left, total: 131
+[2026-12-06 20:52:27.663] [INFO] Router cap-0: peer peer-c45a5a26 removed (130 peers left)
+[2026-12-06 20:52:27.663] [INFO] Room cap-0: participant c1 (peer-c45a5a26) left, total: 130
+[2026-12-06 20:52:27.663] [INFO] Peer peer-c45a5a26 (c1) closed
+[2026-12-06 20:52:27.664] [INFO] Peer peer-1dc121cd (c126) closed
+[2026-12-06 20:52:27.665] [INFO] Peer peer-c45a5a26 (c1) state: closed
+[2026-12-06 20:52:27.665] [INFO] Peer peer-1dc121cd (c126) state: closed
+[2026-12-06 20:52:27.665] [INFO] Router cap-0: peer peer-28ca7970 removed (129 peers left)
+[2026-12-06 20:52:27.665] [INFO] Room cap-0: participant c108 (peer-28ca7970) left, total: 129
+[2026-12-06 20:52:27.665] [INFO] Router cap-0: peer peer-aaa67815 removed (128 peers left)
+[2026-12-06 20:52:27.665] [INFO] Room cap-0: participant c4 (peer-aaa67815) left, total: 128
+[2026-12-06 20:52:27.666] [INFO] Router cap-0: peer peer-d8a3e024 removed (127 peers left)
+[2026-12-06 20:52:27.666] [INFO] Room cap-0: participant c91 (peer-d8a3e024) left, total: 127
+[2026-12-06 20:52:27.666] [INFO] Peer peer-d8a3e024 (c91) closed
+[2026-12-06 20:52:27.666] [INFO] Router cap-0: peer peer-7559cd74 removed (126 peers left)
+[2026-12-06 20:52:27.666] [INFO] Room cap-0: participant c79 (peer-7559cd74) left, total: 126
+[2026-12-06 20:52:27.666] [INFO] Router cap-0: peer peer-ec2a7fcc removed (125 peers left)
+[2026-12-06 20:52:27.666] [INFO] Room cap-0: participant c24 (peer-ec2a7fcc) left, total: 125
+[2026-12-06 20:52:27.666] [INFO] Peer peer-ec2a7fcc (c24) closed
+[2026-12-06 20:52:27.667] [INFO] Peer peer-7559cd74 (c79) closed
+[2026-12-06 20:52:27.667] [INFO] Peer peer-faad8777 (c119) state: closed
+[2026-12-06 20:52:27.667] [INFO] Peer peer-28ca7970 (c108) closed
+[2026-12-06 20:52:27.667] [INFO] Peer peer-7559cd74 (c79) state: closed
+[2026-12-06 20:52:27.667] [INFO] Peer peer-28ca7970 (c108) state: closed
+[2026-12-06 20:52:27.667] [INFO] Router cap-0: peer peer-189ffabf removed (124 peers left)
+[2026-12-06 20:52:27.667] [INFO] Room cap-0: participant c26 (peer-189ffabf) left, total: 124
+[2026-12-06 20:52:27.667] [INFO] Router cap-0: peer peer-faad8777 removed (123 peers left)
+[2026-12-06 20:52:27.667] [INFO] Room cap-0: participant c119 (peer-faad8777) left, total: 123
+[2026-12-06 20:52:27.667] [INFO] Peer peer-faad8777 (c119) closed
+[2026-12-06 20:52:27.667] [INFO] Router cap-0: peer peer-2c21f5d2 removed (122 peers left)
+[2026-12-06 20:52:27.667] [INFO] Room cap-0: participant c149 (peer-2c21f5d2) left, total: 122
+[2026-12-06 20:52:27.667] [INFO] Peer peer-2c21f5d2 (c149) closed
+[2026-12-06 20:52:27.667] [INFO] Router cap-0: peer peer-227e9864 removed (121 peers left)
+[2026-12-06 20:52:27.667] [INFO] Room cap-0: participant c46 (peer-227e9864) left, total: 121
+[2026-12-06 20:52:27.668] [INFO] Router cap-0: peer peer-c9de7b40 removed (120 peers left)
+[2026-12-06 20:52:27.668] [INFO] Room cap-0: participant c135 (peer-c9de7b40) left, total: 120
+[2026-12-06 20:52:27.668] [INFO] Peer peer-c9de7b40 (c135) closed
+[2026-12-06 20:52:27.668] [INFO] Peer peer-ec2a7fcc (c24) state: closed
+[2026-12-06 20:52:27.668] [INFO] Router cap-0: peer peer-aacfedd1 removed (119 peers left)
+[2026-12-06 20:52:27.668] [INFO] Room cap-0: participant c129 (peer-aacfedd1) left, total: 119
+[2026-12-06 20:52:27.668] [INFO] Peer peer-aacfedd1 (c129) closed
+[2026-12-06 20:52:27.668] [INFO] Router cap-0: peer peer-a726f47e removed (118 peers left)
+[2026-12-06 20:52:27.668] [INFO] Room cap-0: participant c82 (peer-a726f47e) left, total: 118
+[2026-12-06 20:52:27.668] [INFO] Peer peer-a726f47e (c82) closed
+[2026-12-06 20:52:27.668] [INFO] Peer peer-aaa67815 (c4) closed
+[2026-12-06 20:52:27.669] [INFO] Peer peer-c9de7b40 (c135) state: closed
+[2026-12-06 20:52:27.669] [INFO] Peer peer-a726f47e (c82) state: closed
+[2026-12-06 20:52:27.669] [INFO] Peer peer-d8a3e024 (c91) state: closed
+[2026-12-06 20:52:27.669] [INFO] Peer peer-aaa67815 (c4) state: closed
+[2026-12-06 20:52:27.669] [INFO] Peer peer-227e9864 (c46) closed
+[2026-12-06 20:52:27.670] [INFO] Peer peer-aacfedd1 (c129) state: closed
+[2026-12-06 20:52:27.670] [INFO] Peer peer-227e9864 (c46) state: closed
+[2026-12-06 20:52:27.670] [INFO] Router cap-0: peer peer-373bfa93 removed (117 peers left)
+[2026-12-06 20:52:27.670] [INFO] Room cap-0: participant c8 (peer-373bfa93) left, total: 117
+[2026-12-06 20:52:27.670] [INFO] Peer peer-373bfa93 (c8) closed
+[2026-12-06 20:52:27.670] [INFO] Peer peer-373bfa93 (c8) state: closed
+[2026-12-06 20:52:27.670] [INFO] Router cap-0: peer peer-efea509e removed (116 peers left)
+[2026-12-06 20:52:27.670] [INFO] Room cap-0: participant c59 (peer-efea509e) left, total: 116
+[2026-12-06 20:52:27.670] [INFO] Peer peer-efea509e (c59) closed
+[2026-12-06 20:52:27.670] [INFO] Peer peer-189ffabf (c26) closed
+[2026-12-06 20:52:27.671] [INFO] Peer peer-2c21f5d2 (c149) state: closed
+[2026-12-06 20:52:27.671] [INFO] Peer peer-189ffabf (c26) state: closed
+[2026-12-06 20:52:27.671] [INFO] Peer peer-efea509e (c59) state: closed
+[2026-12-06 20:52:27.671] [INFO] Router cap-0: peer peer-9638739d removed (115 peers left)
+[2026-12-06 20:52:27.671] [INFO] Room cap-0: participant c56 (peer-9638739d) left, total: 115
+[2026-12-06 20:52:27.671] [INFO] Router cap-0: peer peer-1f72f996 removed (114 peers left)
+[2026-12-06 20:52:27.671] [INFO] Room cap-0: participant c11 (peer-1f72f996) left, total: 114
+[2026-12-06 20:52:27.671] [INFO] Peer peer-1f72f996 (c11) closed
+[2026-12-06 20:52:27.671] [INFO] Peer peer-9638739d (c56) closed
+[2026-12-06 20:52:27.671] [INFO] Peer peer-9638739d (c56) state: closed
+[2026-12-06 20:52:27.671] [INFO] Peer peer-1f72f996 (c11) state: closed
+[2026-12-06 20:52:27.672] [INFO] Peer peer-cff3ba08 (c105) state: closed
+[2026-12-06 20:52:27.672] [INFO] Router cap-0: peer peer-99634417 removed (113 peers left)
+[2026-12-06 20:52:27.672] [INFO] Room cap-0: participant c113 (peer-99634417) left, total: 113
+[2026-12-06 20:52:27.672] [ERROR] Peer peer-cff3ba08: ProcessAnswer failed: InvalidStateError: connection closed
+[2026-12-06 20:52:27.672] [INFO] Router cap-0: peer peer-cff3ba08 removed (112 peers left)
+[2026-12-06 20:52:27.672] [INFO] Room cap-0: participant c105 (peer-cff3ba08) left, total: 112
+[2026-12-06 20:52:27.672] [INFO] Peer peer-cff3ba08 (c105) closed
+[2026-12-06 20:52:27.672] [INFO] Peer peer-99634417 (c113) closed
+[2026-12-06 20:52:27.672] [INFO] Peer peer-99634417 (c113) state: closed
+[2026-12-06 20:52:27.672] [INFO] Router cap-0: peer peer-d8dd082f removed (111 peers left)
+[2026-12-06 20:52:27.672] [INFO] Room cap-0: participant c61 (peer-d8dd082f) left, total: 111
+[2026-12-06 20:52:27.673] [INFO] Peer peer-d8dd082f (c61) closed
+[2026-12-06 20:52:27.673] [INFO] Router cap-0: peer peer-ff522431 removed (110 peers left)
+[2026-12-06 20:52:27.673] [INFO] Room cap-0: participant c51 (peer-ff522431) left, total: 110
+[2026-12-06 20:52:27.673] [INFO] Peer peer-ff522431 (c51) closed
+[2026-12-06 20:52:27.673] [INFO] Peer peer-d8dd082f (c61) state: closed
+[2026-12-06 20:52:27.673] [INFO] Peer peer-ff522431 (c51) state: closed
+[2026-12-06 20:52:27.673] [INFO] Router cap-0: peer peer-2c615460 removed (109 peers left)
+[2026-12-06 20:52:27.673] [INFO] Room cap-0: participant c37 (peer-2c615460) left, total: 109
+[2026-12-06 20:52:27.673] [INFO] Router cap-0: peer peer-92a9a5b5 removed (108 peers left)
+[2026-12-06 20:52:27.673] [INFO] Room cap-0: participant c58 (peer-92a9a5b5) left, total: 108
+[2026-12-06 20:52:27.674] [INFO] Router cap-0: peer peer-15ee653b removed (107 peers left)
+[2026-12-06 20:52:27.674] [INFO] Room cap-0: participant c97 (peer-15ee653b) left, total: 107
+[2026-12-06 20:52:27.674] [INFO] Peer peer-15ee653b (c97) closed
+[2026-12-06 20:52:27.674] [INFO] Router cap-0: peer peer-08ed308f removed (106 peers left)
+[2026-12-06 20:52:27.674] [INFO] Router cap-0: peer peer-aede6e03 removed (105 peers left)
+[2026-12-06 20:52:27.674] [INFO] Room cap-0: participant c70 (peer-aede6e03) left, total: 105
+[2026-12-06 20:52:27.674] [INFO] Peer peer-aede6e03 (c70) closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-08ed308f (c137) state: closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-aede6e03 (c70) state: closed
+[2026-12-06 20:52:27.674] [INFO] Room cap-0: participant c137 (peer-08ed308f) left, total: 105
+[2026-12-06 20:52:27.674] [INFO] Peer peer-08ed308f (c137) closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-15ee653b (c97) state: closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-2c615460 (c37) closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-2c615460 (c37) state: closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-92a9a5b5 (c58) closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-3e5805ed (c73) state: closed
+[2026-12-06 20:52:27.674] [INFO] Peer peer-92a9a5b5 (c58) state: closed
+[2026-12-06 20:52:27.675] [INFO] Router cap-0: peer peer-3e5805ed removed (104 peers left)
+[2026-12-06 20:52:27.675] [INFO] Room cap-0: participant c73 (peer-3e5805ed) left, total: 104
+[2026-12-06 20:52:27.675] [INFO] Peer peer-3e5805ed (c73) closed
+[2026-12-06 20:52:27.675] [INFO] Router cap-0: peer peer-2c1a06f5 removed (103 peers left)
+[2026-12-06 20:52:27.675] [INFO] Room cap-0: participant c139 (peer-2c1a06f5) left, total: 103
+[2026-12-06 20:52:27.676] [INFO] Peer peer-2c1a06f5 (c139) state: closed
+[2026-12-06 20:52:27.676] [INFO] Peer peer-2c1a06f5 (c139) closed
+[2026-12-06 20:52:27.676] [INFO] Router cap-0: peer peer-6f23aac0 removed (102 peers left)
+[2026-12-06 20:52:27.676] [INFO] Room cap-0: participant c114 (peer-6f23aac0) left, total: 102
+[2026-12-06 20:52:27.676] [INFO] Peer peer-6f23aac0 (c114) closed
+[2026-12-06 20:52:27.676] [INFO] Router cap-0: peer peer-4a25fdce removed (101 peers left)
+[2026-12-06 20:52:27.676] [INFO] Room cap-0: participant c74 (peer-4a25fdce) left, total: 101
+[2026-12-06 20:52:27.676] [INFO] Peer peer-6f23aac0 (c114) state: closed
+[2026-12-06 20:52:27.676] [INFO] Router cap-0: peer peer-0c41d997 removed (100 peers left)
+[2026-12-06 20:52:27.676] [INFO] Room cap-0: participant c29 (peer-0c41d997) left, total: 100
+[2026-12-06 20:52:27.676] [INFO] Peer peer-4a25fdce (c74) closed
+[2026-12-06 20:52:27.676] [INFO] Peer peer-0c41d997 (c29) closed
+[2026-12-06 20:52:27.676] [INFO] Peer peer-4a25fdce (c74) state: closed
+[2026-12-06 20:52:27.676] [INFO] Peer peer-0c41d997 (c29) state: closed
+[2026-12-06 20:52:27.676] [INFO] Router cap-0: peer peer-27ecd993 removed (99 peers left)
+[2026-12-06 20:52:27.676] [INFO] Room cap-0: participant c148 (peer-27ecd993) left, total: 99
+[2026-12-06 20:52:27.676] [INFO] Peer peer-27ecd993 (c148) closed
+[2026-12-06 20:52:27.677] [INFO] Peer peer-27ecd993 (c148) state: closed
+[2026-12-06 20:52:27.677] [INFO] Router cap-0: peer peer-3fa33a76 removed (98 peers left)
+[2026-12-06 20:52:27.677] [INFO] Room cap-0: participant c75 (peer-3fa33a76) left, total: 98
+[2026-12-06 20:52:27.677] [INFO] Peer peer-3fa33a76 (c75) closed
+[2026-12-06 20:52:27.678] [INFO] Peer peer-3fa33a76 (c75) state: closed
+[2026-12-06 20:52:27.678] [INFO] Router cap-0: peer peer-95f44840 removed (97 peers left)
+[2026-12-06 20:52:27.678] [INFO] Room cap-0: participant c109 (peer-95f44840) left, total: 97
+[2026-12-06 20:52:27.678] [WARN] Peer peer-95f44840: failed to send renegotiation offer: peer is closed
+[2026-12-06 20:52:27.678] [INFO] Router cap-0: peer peer-9aed4cab removed (96 peers left)
+[2026-12-06 20:52:27.678] [INFO] Room cap-0: participant c67 (peer-9aed4cab) left, total: 96
+[2026-12-06 20:52:27.678] [INFO] Peer peer-9aed4cab (c67) closed
+[2026-12-06 20:52:27.678] [INFO] Peer peer-95f44840 (c109) closed
+[2026-12-06 20:52:27.678] [INFO] Router cap-0: peer peer-de1a9ea8 removed (95 peers left)
+[2026-12-06 20:52:27.678] [INFO] Room cap-0: participant c122 (peer-de1a9ea8) left, total: 95
+[2026-12-06 20:52:27.678] [INFO] Peer peer-9aed4cab (c67) state: closed
+[2026-12-06 20:52:27.678] [INFO] Peer peer-95f44840 (c109) state: closed
+[2026-12-06 20:52:27.679] [INFO] Router cap-0: peer peer-ed981d6f removed (94 peers left)
+[2026-12-06 20:52:27.679] [INFO] Room cap-0: participant c19 (peer-ed981d6f) left, total: 94
+[2026-12-06 20:52:27.679] [INFO] Peer peer-ed981d6f (c19) closed
+[2026-12-06 20:52:27.679] [INFO] Peer peer-de1a9ea8 (c122) closed
+[2026-12-06 20:52:27.679] [INFO] Peer peer-ed981d6f (c19) state: closed
+[2026-12-06 20:52:27.679] [INFO] Peer peer-de1a9ea8 (c122) state: closed
+[2026-12-06 20:52:27.680] [INFO] Router cap-0: peer peer-628524c6 removed (93 peers left)
+[2026-12-06 20:52:27.680] [INFO] Room cap-0: participant c16 (peer-628524c6) left, total: 93
+[2026-12-06 20:52:27.680] [INFO] Peer peer-628524c6 (c16) closed
+[2026-12-06 20:52:27.680] [INFO] Peer peer-628524c6 (c16) state: closed
+[2026-12-06 20:52:27.680] [INFO] Router cap-0: peer peer-3aacfcce removed (92 peers left)
+[2026-12-06 20:52:27.680] [INFO] Room cap-0: participant c34 (peer-3aacfcce) left, total: 92
+[2026-12-06 20:52:27.680] [INFO] Peer peer-3aacfcce (c34) state: closed
+[2026-12-06 20:52:27.680] [INFO] Peer peer-3aacfcce (c34) closed
+[2026-12-06 20:52:27.680] [INFO] Router cap-0: peer peer-822c1ec4 removed (91 peers left)
+[2026-12-06 20:52:27.680] [INFO] Room cap-0: participant c71 (peer-822c1ec4) left, total: 91
+[2026-12-06 20:52:27.680] [INFO] Peer peer-822c1ec4 (c71) closed
+[2026-12-06 20:52:27.680] [INFO] Peer peer-822c1ec4 (c71) state: closed
+[2026-12-06 20:52:27.681] [INFO] Router cap-0: peer peer-83ef69ab removed (90 peers left)
+[2026-12-06 20:52:27.681] [INFO] Room cap-0: participant c110 (peer-83ef69ab) left, total: 89
+[2026-12-06 20:52:27.681] [INFO] Router cap-0: peer peer-baf0127c removed (89 peers left)
+[2026-12-06 20:52:27.681] [INFO] Room cap-0: participant c106 (peer-baf0127c) left, total: 89
+[2026-12-06 20:52:27.681] [INFO] Peer peer-baf0127c (c106) closed
+[2026-12-06 20:52:27.681] [INFO] Peer peer-baf0127c (c106) state: closed
+[2026-12-06 20:52:27.681] [INFO] Peer peer-83ef69ab (c110) closed
+[2026-12-06 20:52:27.681] [INFO] Peer peer-83ef69ab (c110) state: closed
+[2026-12-06 20:52:27.681] [INFO] Router cap-0: peer peer-8f867116 removed (88 peers left)
+[2026-12-06 20:52:27.681] [INFO] Room cap-0: participant c68 (peer-8f867116) left, total: 88
+[2026-12-06 20:52:27.682] [INFO] Peer peer-8f867116 (c68) state: closed
+[2026-12-06 20:52:27.682] [INFO] Peer peer-8f867116 (c68) closed
+[2026-12-06 20:52:27.682] [INFO] Router cap-0: peer peer-e54b2d4e removed (87 peers left)
+[2026-12-06 20:52:27.682] [INFO] Room cap-0: participant c80 (peer-e54b2d4e) left, total: 87
+[2026-12-06 20:52:27.682] [INFO] Peer peer-e54b2d4e (c80) state: closed
+[2026-12-06 20:52:27.682] [INFO] Peer peer-e54b2d4e (c80) closed
+[2026-12-06 20:52:27.682] [INFO] Router cap-0: peer peer-3d3141d6 removed (86 peers left)
+[2026-12-06 20:52:27.682] [INFO] Room cap-0: participant c104 (peer-3d3141d6) left, total: 86
+[2026-12-06 20:52:27.682] [INFO] Router cap-0: peer peer-7cea442a removed (85 peers left)
+[2026-12-06 20:52:27.682] [INFO] Room cap-0: participant c140 (peer-7cea442a) left, total: 85
+[2026-12-06 20:52:27.683] [INFO] Peer peer-7cea442a (c140) closed
+[2026-12-06 20:52:27.683] [INFO] Peer peer-7cea442a (c140) state: closed
+[2026-12-06 20:52:27.683] [INFO] Peer peer-3d3141d6 (c104) state: closed
+[2026-12-06 20:52:27.683] [INFO] Peer peer-3d3141d6 (c104) closed
+[2026-12-06 20:52:27.683] [INFO] Router cap-0: peer peer-e9315714 removed (84 peers left)
+[2026-12-06 20:52:27.683] [INFO] Room cap-0: participant c76 (peer-e9315714) left, total: 84
+[2026-12-06 20:52:27.683] [INFO] Router cap-0: peer peer-35cb9055 removed (83 peers left)
+[2026-12-06 20:52:27.683] [INFO] Room cap-0: participant c2 (peer-35cb9055) left, total: 83
+[2026-12-06 20:52:27.683] [INFO] Peer peer-35cb9055 (c2) closed
+[2026-12-06 20:52:27.683] [INFO] Router cap-0: peer peer-c8fd0ac6 removed (82 peers left)
+[2026-12-06 20:52:27.683] [INFO] Room cap-0: participant c66 (peer-c8fd0ac6) left, total: 82
+[2026-12-06 20:52:27.683] [INFO] Peer peer-e9315714 (c76) closed
+[2026-12-06 20:52:27.683] [INFO] Peer peer-e9315714 (c76) state: closed
+[2026-12-06 20:52:27.683] [INFO] Peer peer-35cb9055 (c2) state: closed
+[2026-12-06 20:52:27.683] [INFO] Peer peer-c8fd0ac6 (c66) state: closed
+[2026-12-06 20:52:27.683] [INFO] Peer peer-c8fd0ac6 (c66) closed
+[2026-12-06 20:52:27.684] [INFO] Router cap-0: peer peer-9d150b36 removed (81 peers left)
+[2026-12-06 20:52:27.684] [INFO] Room cap-0: participant c25 (peer-9d150b36) left, total: 81
+[2026-12-06 20:52:27.684] [INFO] Router cap-0: peer peer-00ea2f5d removed (80 peers left)
+[2026-12-06 20:52:27.684] [INFO] Room cap-0: participant c117 (peer-00ea2f5d) left, total: 79
+[2026-12-06 20:52:27.684] [INFO] Router cap-0: peer peer-030727f3 removed (79 peers left)
+[2026-12-06 20:52:27.684] [INFO] Room cap-0: participant c142 (peer-030727f3) left, total: 79
+[2026-12-06 20:52:27.684] [INFO] Peer peer-030727f3 (c142) closed
+[2026-12-06 20:52:27.684] [INFO] Peer peer-030727f3 (c142) state: closed
+[2026-12-06 20:52:27.684] [INFO] Peer peer-9d150b36 (c25) closed
+[2026-12-06 20:52:27.684] [INFO] Peer peer-9d150b36 (c25) state: closed
+[2026-12-06 20:52:27.684] [INFO] Peer peer-00ea2f5d (c117) closed
+[2026-12-06 20:52:27.684] [INFO] Peer peer-00ea2f5d (c117) state: closed
+[2026-12-06 20:52:27.685] [INFO] Router cap-0: peer peer-23db6875 removed (78 peers left)
+[2026-12-06 20:52:27.685] [INFO] Room cap-0: participant c42 (peer-23db6875) left, total: 78
+[2026-12-06 20:52:27.685] [INFO] Peer peer-23db6875 (c42) closed
+[2026-12-06 20:52:27.685] [INFO] Peer peer-23db6875 (c42) state: closed
+[2026-12-06 20:52:27.685] [INFO] Router cap-0: peer peer-5ce208a5 removed (77 peers left)
+[2026-12-06 20:52:27.685] [INFO] Room cap-0: participant c89 (peer-5ce208a5) left, total: 77
+[2026-12-06 20:52:27.685] [INFO] Router cap-0: peer peer-2c27946b removed (76 peers left)
+[2026-12-06 20:52:27.685] [INFO] Room cap-0: participant c90 (peer-2c27946b) left, total: 76
+[2026-12-06 20:52:27.685] [INFO] Peer peer-5ce208a5 (c89) state: closed
+[2026-12-06 20:52:27.685] [INFO] Peer peer-5ce208a5 (c89) closed
+[2026-12-06 20:52:27.686] [INFO] Peer peer-2c27946b (c90) closed
+[2026-12-06 20:52:27.686] [INFO] Peer peer-2c27946b (c90) state: closed
+[2026-12-06 20:52:27.686] [INFO] Router cap-0: peer peer-b2746b6b removed (75 peers left)
+[2026-12-06 20:52:27.686] [INFO] Room cap-0: participant c88 (peer-b2746b6b) left, total: 75
+[2026-12-06 20:52:27.686] [INFO] Peer peer-b2746b6b (c88) state: closed
+[2026-12-06 20:52:27.686] [INFO] Peer peer-b2746b6b (c88) closed
+[2026-12-06 20:52:27.686] [INFO] Router cap-0: peer peer-a5c35b3b removed (74 peers left)
+[2026-12-06 20:52:27.686] [INFO] Router cap-0: peer peer-4b5fc44b removed (73 peers left)
+[2026-12-06 20:52:27.686] [INFO] Room cap-0: participant c145 (peer-4b5fc44b) left, total: 73
+[2026-12-06 20:52:27.686] [INFO] Room cap-0: participant c102 (peer-a5c35b3b) left, total: 73
+[2026-12-06 20:52:27.686] [INFO] Peer peer-a5c35b3b (c102) closed
+[2026-12-06 20:52:27.687] [INFO] Peer peer-4b5fc44b (c145) state: closed
+[2026-12-06 20:52:27.687] [INFO] Peer peer-4b5fc44b (c145) closed
+[2026-12-06 20:52:27.687] [INFO] Router cap-0: peer peer-c0cbe2a0 removed (72 peers left)
+[2026-12-06 20:52:27.687] [INFO] Room cap-0: participant c101 (peer-c0cbe2a0) left, total: 72
+[2026-12-06 20:52:27.687] [INFO] Peer peer-a5c35b3b (c102) state: closed
+[2026-12-06 20:52:27.687] [INFO] Router cap-0: peer peer-7d2d0a98 removed (71 peers left)
+[2026-12-06 20:52:27.687] [INFO] Room cap-0: participant c72 (peer-7d2d0a98) left, total: 71
+[2026-12-06 20:52:27.687] [INFO] Peer peer-c0cbe2a0 (c101) closed
+[2026-12-06 20:52:27.687] [INFO] Peer peer-7d2d0a98 (c72) closed
+[2026-12-06 20:52:27.687] [INFO] Peer peer-c0cbe2a0 (c101) state: closed
+[2026-12-06 20:52:27.687] [INFO] Router cap-0: peer peer-ccccdd11 removed (70 peers left)
+[2026-12-06 20:52:27.687] [INFO] Room cap-0: participant c69 (peer-ccccdd11) left, total: 70
+[2026-12-06 20:52:27.687] [INFO] Peer peer-7d2d0a98 (c72) state: closed
+[2026-12-06 20:52:27.687] [INFO] Peer peer-ccccdd11 (c69) closed
+[2026-12-06 20:52:27.688] [INFO] Peer peer-ccccdd11 (c69) state: closed
+[2026-12-06 20:52:27.688] [INFO] Router cap-0: peer peer-988743d9 removed (69 peers left)
+[2026-12-06 20:52:27.688] [INFO] Room cap-0: participant c14 (peer-988743d9) left, total: 69
+[2026-12-06 20:52:27.688] [INFO] Peer peer-988743d9 (c14) state: closed
+[2026-12-06 20:52:27.688] [INFO] Router cap-0: peer peer-765995c6 removed (68 peers left)
+[2026-12-06 20:52:27.688] [INFO] Peer peer-988743d9 (c14) closed
+[2026-12-06 20:52:27.688] [INFO] Room cap-0: participant c52 (peer-765995c6) left, total: 68
+[2026-12-06 20:52:27.688] [INFO] Peer peer-765995c6 (c52) closed
+[2026-12-06 20:52:27.688] [INFO] Router cap-0: peer peer-439438dc removed (67 peers left)
+[2026-12-06 20:52:27.688] [INFO] Room cap-0: participant c53 (peer-439438dc) left, total: 67
+[2026-12-06 20:52:27.688] [INFO] Peer peer-765995c6 (c52) state: closed
+[2026-12-06 20:52:27.688] [INFO] Peer peer-439438dc (c53) closed
+[2026-12-06 20:52:27.688] [INFO] Peer peer-439438dc (c53) state: closed
+[2026-12-06 20:52:27.689] [INFO] Router cap-0: peer peer-90b7ee95 removed (66 peers left)
+[2026-12-06 20:52:27.689] [INFO] Room cap-0: participant c133 (peer-90b7ee95) left, total: 66
+[2026-12-06 20:52:27.689] [INFO] Router cap-0: peer peer-1c83e98a removed (65 peers left)
+[2026-12-06 20:52:27.689] [INFO] Room cap-0: participant c33 (peer-1c83e98a) left, total: 65
+[2026-12-06 20:52:27.689] [INFO] Peer peer-90b7ee95 (c133) state: closed
+[2026-12-06 20:52:27.689] [INFO] Peer peer-90b7ee95 (c133) closed
+[2026-12-06 20:52:27.689] [INFO] Peer peer-1c83e98a (c33) closed
+[2026-12-06 20:52:27.689] [INFO] Router cap-0: peer peer-719ae782 removed (64 peers left)
+[2026-12-06 20:52:27.689] [INFO] Room cap-0: participant c39 (peer-719ae782) left, total: 64
+[2026-12-06 20:52:27.689] [INFO] Peer peer-1c83e98a (c33) state: closed
+[2026-12-06 20:52:27.689] [INFO] Peer peer-719ae782 (c39) closed
+[2026-12-06 20:52:27.689] [INFO] Peer peer-719ae782 (c39) state: closed
+[2026-12-06 20:52:27.689] [INFO] Router cap-0: peer peer-7430424b removed (62 peers left)
+[2026-12-06 20:52:27.689] [INFO] Room cap-0: participant c65 (peer-7430424b) left, total: 62
+[2026-12-06 20:52:27.689] [INFO] Router cap-0: peer peer-15efb16f removed (63 peers left)
+[2026-12-06 20:52:27.689] [INFO] Room cap-0: participant c98 (peer-15efb16f) left, total: 62
+[2026-12-06 20:52:27.689] [INFO] Peer peer-15efb16f (c98) closed
+[2026-12-06 20:52:27.689] [INFO] Peer peer-15efb16f (c98) state: closed
+[2026-12-06 20:52:27.690] [INFO] Peer peer-7430424b (c65) closed
+[2026-12-06 20:52:27.690] [INFO] Router cap-0: peer peer-3c6c8a07 removed (61 peers left)
+[2026-12-06 20:52:27.690] [INFO] Room cap-0: participant c17 (peer-3c6c8a07) left, total: 61
+[2026-12-06 20:52:27.690] [INFO] Peer peer-7430424b (c65) state: closed
+[2026-12-06 20:52:27.690] [INFO] Peer peer-3c6c8a07 (c17) closed
+[2026-12-06 20:52:27.690] [INFO] Router cap-0: peer peer-61bda9ec removed (60 peers left)
+[2026-12-06 20:52:27.690] [INFO] Room cap-0: participant c38 (peer-61bda9ec) left, total: 60
+[2026-12-06 20:52:27.690] [INFO] Peer peer-3c6c8a07 (c17) state: closed
+[2026-12-06 20:52:27.690] [INFO] Router cap-0: peer peer-f5d878e6 removed (59 peers left)
+[2026-12-06 20:52:27.690] [INFO] Room cap-0: participant c127 (peer-f5d878e6) left, total: 59
+[2026-12-06 20:52:27.690] [INFO] Peer peer-61bda9ec (c38) closed
+[2026-12-06 20:52:27.690] [INFO] Peer peer-61bda9ec (c38) state: closed
+[2026-12-06 20:52:27.691] [INFO] Peer peer-f5d878e6 (c127) closed
+[2026-12-06 20:52:27.691] [INFO] Router cap-0: peer peer-82553890 removed (58 peers left)
+[2026-12-06 20:52:27.691] [INFO] Room cap-0: participant c41 (peer-82553890) left, total: 58
+[2026-12-06 20:52:27.691] [INFO] Peer peer-f5d878e6 (c127) state: closed
+[2026-12-06 20:52:27.691] [INFO] Router cap-0: peer peer-e9f4f9c5 removed (57 peers left)
+[2026-12-06 20:52:27.691] [INFO] Room cap-0: participant c48 (peer-e9f4f9c5) left, total: 57
+[2026-12-06 20:52:27.691] [INFO] Peer peer-e9f4f9c5 (c48) closed
+[2026-12-06 20:52:27.691] [INFO] Peer peer-82553890 (c41) state: closed
+[2026-12-06 20:52:27.691] [INFO] Peer peer-e9f4f9c5 (c48) state: closed
+[2026-12-06 20:52:27.691] [INFO] Peer peer-82553890 (c41) closed
+[2026-12-06 20:52:27.691] [INFO] Router cap-0: peer peer-a82f99a1 removed (56 peers left)
+[2026-12-06 20:52:27.691] [INFO] Room cap-0: participant c87 (peer-a82f99a1) left, total: 56
+[2026-12-06 20:52:27.691] [INFO] Router cap-0: peer peer-da7c97c0 removed (55 peers left)
+[2026-12-06 20:52:27.691] [INFO] Room cap-0: participant c40 (peer-da7c97c0) left, total: 55
+[2026-12-06 20:52:27.691] [INFO] Peer peer-da7c97c0 (c40) closed
+[2026-12-06 20:52:27.691] [INFO] Router cap-0: peer peer-bb013f3f removed (54 peers left)
+[2026-12-06 20:52:27.691] [INFO] Room cap-0: participant c30 (peer-bb013f3f) left, total: 54
+[2026-12-06 20:52:27.692] [INFO] Peer peer-a82f99a1 (c87) closed
+[2026-12-06 20:52:27.692] [INFO] Peer peer-a82f99a1 (c87) state: closed
+[2026-12-06 20:52:27.692] [INFO] Peer peer-bb013f3f (c30) state: closed
+[2026-12-06 20:52:27.692] [INFO] Peer peer-bb013f3f (c30) closed
+[2026-12-06 20:52:27.692] [INFO] Peer peer-da7c97c0 (c40) state: closed
+[2026-12-06 20:52:27.692] [INFO] Router cap-0: peer peer-242248ff removed (53 peers left)
+[2026-12-06 20:52:27.692] [INFO] Room cap-0: participant c85 (peer-242248ff) left, total: 53
+[2026-12-06 20:52:27.692] [INFO] Peer peer-242248ff (c85) closed
+[2026-12-06 20:52:27.692] [INFO] Peer peer-242248ff (c85) state: closed
+[2026-12-06 20:52:27.692] [INFO] Router cap-0: peer peer-d394644b removed (52 peers left)
+[2026-12-06 20:52:27.692] [INFO] Room cap-0: participant c123 (peer-d394644b) left, total: 52
+[2026-12-06 20:52:27.692] [INFO] Peer peer-d394644b (c123) closed
+[2026-12-06 20:52:27.692] [INFO] Router cap-0: peer peer-aca09984 removed (51 peers left)
+[2026-12-06 20:52:27.692] [INFO] Room cap-0: participant c147 (peer-aca09984) left, total: 51
+[2026-12-06 20:52:27.692] [INFO] Peer peer-d394644b (c123) state: closed
+[2026-12-06 20:52:27.693] [INFO] Peer peer-aca09984 (c147) state: closed
+[2026-12-06 20:52:27.693] [INFO] Peer peer-aca09984 (c147) closed
+[2026-12-06 20:52:27.693] [INFO] Router cap-0: peer peer-93b6567f removed (50 peers left)
+[2026-12-06 20:52:27.693] [INFO] Room cap-0: participant c54 (peer-93b6567f) left, total: 50
+[2026-12-06 20:52:27.693] [INFO] Router cap-0: peer peer-44734df8 removed (49 peers left)
+[2026-12-06 20:52:27.693] [INFO] Room cap-0: participant c86 (peer-44734df8) left, total: 49
+[2026-12-06 20:52:27.693] [INFO] Router cap-0: peer peer-6ab5c732 removed (48 peers left)
+[2026-12-06 20:52:27.693] [INFO] Room cap-0: participant c118 (peer-6ab5c732) left, total: 48
+[2026-12-06 20:52:27.693] [INFO] Peer peer-93b6567f (c54) closed
+[2026-12-06 20:52:27.693] [INFO] Peer peer-93b6567f (c54) state: closed
+[2026-12-06 20:52:27.693] [INFO] Peer peer-6ab5c732 (c118) closed
+[2026-12-06 20:52:27.693] [INFO] Peer peer-6ab5c732 (c118) state: closed
+[2026-12-06 20:52:27.693] [INFO] Peer peer-44734df8 (c86) closed
+[2026-12-06 20:52:27.693] [INFO] Peer peer-44734df8 (c86) state: closed
+[2026-12-06 20:52:27.694] [INFO] Router cap-0: peer peer-86944e1d removed (47 peers left)
+[2026-12-06 20:52:27.694] [INFO] Room cap-0: participant c111 (peer-86944e1d) left, total: 47
+[2026-12-06 20:52:27.694] [INFO] Peer peer-86944e1d (c111) state: closed
+[2026-12-06 20:52:27.694] [INFO] Peer peer-86944e1d (c111) closed
+[2026-12-06 20:52:27.694] [INFO] Router cap-0: peer peer-8b4a941d removed (46 peers left)
+[2026-12-06 20:52:27.694] [INFO] Room cap-0: participant c93 (peer-8b4a941d) left, total: 46
+[2026-12-06 20:52:27.694] [INFO] Peer peer-8b4a941d (c93) closed
+[2026-12-06 20:52:27.694] [INFO] Peer peer-8b4a941d (c93) state: closed
+[2026-12-06 20:52:27.694] [INFO] Router cap-0: peer peer-d2273127 removed (45 peers left)
+[2026-12-06 20:52:27.694] [INFO] Room cap-0: participant c47 (peer-d2273127) left, total: 45
+[2026-12-06 20:52:27.695] [INFO] Peer peer-d2273127 (c47) closed
+[2026-12-06 20:52:27.695] [INFO] Router cap-0: peer peer-18f278f2 removed (44 peers left)
+[2026-12-06 20:52:27.695] [INFO] Room cap-0: participant c94 (peer-18f278f2) left, total: 44
+[2026-12-06 20:52:27.695] [INFO] Peer peer-d2273127 (c47) state: closed
+[2026-12-06 20:52:27.695] [INFO] Peer peer-18f278f2 (c94) closed
+[2026-12-06 20:52:27.695] [INFO] Peer peer-18f278f2 (c94) state: closed
+[2026-12-06 20:52:27.695] [INFO] Router cap-0: peer peer-dadd27ed removed (43 peers left)
+[2026-12-06 20:52:27.695] [INFO] Room cap-0: participant c121 (peer-dadd27ed) left, total: 43
+[2026-12-06 20:52:27.695] [INFO] Peer peer-dadd27ed (c121) closed
+[2026-12-06 20:52:27.695] [INFO] Router cap-0: peer peer-1dbb93a4 removed (42 peers left)
+[2026-12-06 20:52:27.695] [INFO] Room cap-0: participant c120 (peer-1dbb93a4) left, total: 42
+[2026-12-06 20:52:27.695] [INFO] Peer peer-1dbb93a4 (c120) closed
+[2026-12-06 20:52:27.695] [INFO] Router cap-0: peer peer-95d4a969 removed (41 peers left)
+[2026-12-06 20:52:27.695] [INFO] Room cap-0: participant c103 (peer-95d4a969) left, total: 41
+[2026-12-06 20:52:27.695] [INFO] Peer peer-1dbb93a4 (c120) state: closed
+[2026-12-06 20:52:27.696] [INFO] Router cap-0: peer peer-1049b111 removed (40 peers left)
+[2026-12-06 20:52:27.696] [INFO] Peer peer-95d4a969 (c103) closed
+[2026-12-06 20:52:27.696] [INFO] Peer peer-95d4a969 (c103) state: closed
+[2026-12-06 20:52:27.696] [INFO] Room cap-0: participant c131 (peer-1049b111) left, total: 40
+[2026-12-06 20:52:27.696] [INFO] Peer peer-dadd27ed (c121) state: closed
+[2026-12-06 20:52:27.696] [INFO] Peer peer-1049b111 (c131) state: closed
+[2026-12-06 20:52:27.696] [INFO] Peer peer-1049b111 (c131) closed
+[2026-12-06 20:52:27.696] [INFO] Router cap-0: peer peer-b66170ee removed (39 peers left)
+[2026-12-06 20:52:27.696] [INFO] Room cap-0: participant c62 (peer-b66170ee) left, total: 39
+[2026-12-06 20:52:27.696] [INFO] Peer peer-b66170ee (c62) closed
+[2026-12-06 20:52:27.696] [INFO] Peer peer-b66170ee (c62) state: closed
+[2026-12-06 20:52:27.696] [INFO] Router cap-0: peer peer-a36307fc removed (38 peers left)
+[2026-12-06 20:52:27.696] [INFO] Room cap-0: participant c18 (peer-a36307fc) left, total: 38
+[2026-12-06 20:52:27.696] [INFO] Peer peer-a36307fc (c18) state: closed
+[2026-12-06 20:52:27.696] [INFO] Peer peer-a36307fc (c18) closed
+[2026-12-06 20:52:27.697] [INFO] Router cap-0: peer peer-011a3a12 removed (37 peers left)
+[2026-12-06 20:52:27.697] [INFO] Room cap-0: participant c5 (peer-011a3a12) left, total: 37
+[2026-12-06 20:52:27.697] [INFO] Router cap-0: peer peer-428f5eb8 removed (36 peers left)
+[2026-12-06 20:52:27.697] [INFO] Room cap-0: participant c28 (peer-428f5eb8) left, total: 36
+[2026-12-06 20:52:27.697] [INFO] Peer peer-011a3a12 (c5) closed
+[2026-12-06 20:52:27.697] [INFO] Peer peer-011a3a12 (c5) state: closed
+[2026-12-06 20:52:27.697] [INFO] Router cap-0: peer peer-b26ebebe removed (35 peers left)
+[2026-12-06 20:52:27.697] [INFO] Room cap-0: participant c50 (peer-b26ebebe) left, total: 35
+[2026-12-06 20:52:27.697] [INFO] Peer peer-428f5eb8 (c28) state: closed
+[2026-12-06 20:52:27.697] [INFO] Peer peer-428f5eb8 (c28) closed
+[2026-12-06 20:52:27.697] [INFO] Router cap-0: peer peer-6c7c3842 removed (34 peers left)
+[2026-12-06 20:52:27.697] [INFO] Room cap-0: participant c84 (peer-6c7c3842) left, total: 34
+[2026-12-06 20:52:27.697] [INFO] Peer peer-b26ebebe (c50) state: closed
+[2026-12-06 20:52:27.697] [INFO] Peer peer-b26ebebe (c50) closed
+[2026-12-06 20:52:27.697] [INFO] Peer peer-6c7c3842 (c84) closed
+[2026-12-06 20:52:27.697] [INFO] Peer peer-6c7c3842 (c84) state: closed
+[2026-12-06 20:52:27.698] [INFO] Router cap-0: peer peer-364a3d31 removed (33 peers left)
+[2026-12-06 20:52:27.698] [INFO] Room cap-0: participant c141 (peer-364a3d31) left, total: 33
+[2026-12-06 20:52:27.698] [INFO] Router cap-0: peer peer-57d86d9b removed (32 peers left)
+[2026-12-06 20:52:27.698] [INFO] Room cap-0: participant c43 (peer-57d86d9b) left, total: 32
+[2026-12-06 20:52:27.698] [INFO] Peer peer-364a3d31 (c141) state: closed
+[2026-12-06 20:52:27.698] [INFO] Peer peer-364a3d31 (c141) closed
+[2026-12-06 20:52:27.698] [INFO] Router cap-0: peer peer-2e0faf3f removed (31 peers left)
+[2026-12-06 20:52:27.698] [INFO] Room cap-0: participant c125 (peer-2e0faf3f) left, total: 31
+[2026-12-06 20:52:27.698] [INFO] Peer peer-57d86d9b (c43) state: closed
+[2026-12-06 20:52:27.698] [INFO] Peer peer-57d86d9b (c43) closed
+[2026-12-06 20:52:27.698] [INFO] Peer peer-2e0faf3f (c125) closed
+[2026-12-06 20:52:27.698] [INFO] Peer peer-2e0faf3f (c125) state: closed
+[2026-12-06 20:52:27.698] [INFO] Router cap-0: peer peer-da8c5a2f removed (30 peers left)
+[2026-12-06 20:52:27.698] [INFO] Room cap-0: participant c57 (peer-da8c5a2f) left, total: 30
+[2026-12-06 20:52:27.698] [INFO] Peer peer-da8c5a2f (c57) closed
+[2026-12-06 20:52:27.698] [INFO] Peer peer-da8c5a2f (c57) state: closed
+[2026-12-06 20:52:27.698] [INFO] Router cap-0: peer peer-214d0826 removed (29 peers left)
+[2026-12-06 20:52:27.698] [INFO] Room cap-0: participant c100 (peer-214d0826) left, total: 29
+[2026-12-06 20:52:27.699] [INFO] Peer peer-214d0826 (c100) state: closed
+[2026-12-06 20:52:27.699] [INFO] Peer peer-214d0826 (c100) closed
+[2026-12-06 20:52:27.699] [INFO] Router cap-0: peer peer-525f7399 removed (28 peers left)
+[2026-12-06 20:52:27.699] [INFO] Room cap-0: participant c136 (peer-525f7399) left, total: 28
+[2026-12-06 20:52:27.699] [INFO] Peer peer-525f7399 (c136) closed
+[2026-12-06 20:52:27.699] [INFO] Peer peer-525f7399 (c136) state: closed
+[2026-12-06 20:52:27.699] [INFO] Router cap-0: peer peer-f781a049 removed (27 peers left)
+[2026-12-06 20:52:27.699] [INFO] Room cap-0: participant c3 (peer-f781a049) left, total: 27
+[2026-12-06 20:52:27.699] [INFO] Router cap-0: peer peer-fd3da970 removed (26 peers left)
+[2026-12-06 20:52:27.699] [INFO] Room cap-0: participant c134 (peer-fd3da970) left, total: 26
+[2026-12-06 20:52:27.699] [INFO] Peer peer-f781a049 (c3) closed
+[2026-12-06 20:52:27.699] [INFO] Peer peer-fd3da970 (c134) closed
+[2026-12-06 20:52:27.699] [INFO] Peer peer-fd3da970 (c134) state: closed
+[2026-12-06 20:52:27.699] [INFO] Peer peer-f781a049 (c3) state: closed
+[2026-12-06 20:52:27.699] [INFO] Router cap-0: peer peer-7859e7c0 removed (25 peers left)
+[2026-12-06 20:52:27.699] [INFO] Room cap-0: participant c45 (peer-7859e7c0) left, total: 25
+[2026-12-06 20:52:27.699] [INFO] Peer peer-7859e7c0 (c45) closed
+[2026-12-06 20:52:27.699] [INFO] Router cap-0: peer peer-cf01f316 removed (24 peers left)
+[2026-12-06 20:52:27.699] [INFO] Room cap-0: participant c99 (peer-cf01f316) left, total: 24
+[2026-12-06 20:52:27.699] [INFO] Peer peer-7859e7c0 (c45) state: closed
+[2026-12-06 20:52:27.700] [INFO] Peer peer-cf01f316 (c99) state: closed
+[2026-12-06 20:52:27.700] [INFO] Router cap-0: peer peer-44ab5f7c removed (23 peers left)
+[2026-12-06 20:52:27.700] [INFO] Room cap-0: participant c31 (peer-44ab5f7c) left, total: 23
+[2026-12-06 20:52:27.700] [INFO] Peer peer-cf01f316 (c99) closed
+[2026-12-06 20:52:27.700] [INFO] Peer peer-44ab5f7c (c31) closed
+[2026-12-06 20:52:27.700] [INFO] Peer peer-44ab5f7c (c31) state: closed
+[2026-12-06 20:52:27.700] [INFO] Router cap-0: peer peer-2d6e944d removed (22 peers left)
+[2026-12-06 20:52:27.700] [INFO] Room cap-0: participant c13 (peer-2d6e944d) left, total: 22
+[2026-12-06 20:52:27.700] [INFO] Router cap-0: peer peer-7f4e5612 removed (21 peers left)
+[2026-12-06 20:52:27.700] [INFO] Room cap-0: participant c138 (peer-7f4e5612) left, total: 21
+[2026-12-06 20:52:27.700] [INFO] Peer peer-2d6e944d (c13) state: closed
+[2026-12-06 20:52:27.700] [INFO] Peer peer-2d6e944d (c13) closed
+[2026-12-06 20:52:27.700] [INFO] Peer peer-7f4e5612 (c138) closed
+[2026-12-06 20:52:27.700] [INFO] Peer peer-7f4e5612 (c138) state: closed
+[2026-12-06 20:52:27.700] [INFO] Router cap-0: peer peer-70f68c4a removed (20 peers left)
+[2026-12-06 20:52:27.700] [INFO] Room cap-0: participant c20 (peer-70f68c4a) left, total: 20
+[2026-12-06 20:52:27.700] [INFO] Peer peer-70f68c4a (c20) state: closed
+[2026-12-06 20:52:27.700] [INFO] Peer peer-70f68c4a (c20) closed
+[2026-12-06 20:52:27.700] [INFO] Router cap-0: peer peer-76fbae4d removed (19 peers left)
+[2026-12-06 20:52:27.700] [INFO] Room cap-0: participant c60 (peer-76fbae4d) left, total: 19
+[2026-12-06 20:52:27.701] [INFO] Router cap-0: peer peer-b6e175ed removed (18 peers left)
+[2026-12-06 20:52:27.701] [INFO] Room cap-0: participant c55 (peer-b6e175ed) left, total: 18
+[2026-12-06 20:52:27.701] [INFO] Peer peer-76fbae4d (c60) closed
+[2026-12-06 20:52:27.701] [INFO] Peer peer-76fbae4d (c60) state: closed
+[2026-12-06 20:52:27.701] [INFO] Router cap-0: peer peer-da349040 removed (17 peers left)
+[2026-12-06 20:52:27.701] [INFO] Room cap-0: participant c12 (peer-da349040) left, total: 17
+[2026-12-06 20:52:27.701] [INFO] Peer peer-b6e175ed (c55) state: closed
+[2026-12-06 20:52:27.701] [INFO] Peer peer-b6e175ed (c55) closed
+[2026-12-06 20:52:27.701] [INFO] Router cap-0: peer peer-97711e4e removed (16 peers left)
+[2026-12-06 20:52:27.701] [INFO] Room cap-0: participant c128 (peer-97711e4e) left, total: 16
+[2026-12-06 20:52:27.701] [INFO] Peer peer-da349040 (c12) closed
+[2026-12-06 20:52:27.701] [INFO] Peer peer-da349040 (c12) state: closed
+[2026-12-06 20:52:27.701] [INFO] Router cap-0: peer peer-08f95779 removed (15 peers left)
+[2026-12-06 20:52:27.701] [INFO] Room cap-0: participant c130 (peer-08f95779) left, total: 15
+[2026-12-06 20:52:27.701] [INFO] Peer peer-97711e4e (c128) closed
+[2026-12-06 20:52:27.701] [INFO] Peer peer-97711e4e (c128) state: closed
+[2026-12-06 20:52:27.701] [INFO] Peer peer-08f95779 (c130) closed
+[2026-12-06 20:52:27.701] [INFO] Peer peer-08f95779 (c130) state: closed
+[2026-12-06 20:52:27.702] [INFO] Router cap-0: peer peer-6c9e4002 removed (14 peers left)
+[2026-12-06 20:52:27.702] [INFO] Room cap-0: participant c144 (peer-6c9e4002) left, total: 14
+[2026-12-06 20:52:27.702] [INFO] Router cap-0: peer peer-8fe40ffe removed (13 peers left)
+[2026-12-06 20:52:27.702] [INFO] Room cap-0: participant c36 (peer-8fe40ffe) left, total: 13
+[2026-12-06 20:52:27.702] [INFO] Peer peer-6c9e4002 (c144) closed
+[2026-12-06 20:52:27.702] [INFO] Peer peer-6c9e4002 (c144) state: closed
+[2026-12-06 20:52:27.702] [INFO] Peer peer-8fe40ffe (c36) state: closed
+[2026-12-06 20:52:27.702] [INFO] Peer peer-8fe40ffe (c36) closed
+[2026-12-06 20:52:27.702] [INFO] Router cap-0: peer peer-ab6a86f6 removed (12 peers left)
+[2026-12-06 20:52:27.702] [INFO] Room cap-0: participant c116 (peer-ab6a86f6) left, total: 12
+[2026-12-06 20:52:27.702] [INFO] Peer peer-ab6a86f6 (c116) state: closed
+[2026-12-06 20:52:27.702] [INFO] Peer peer-ab6a86f6 (c116) closed
+[2026-12-06 20:52:27.702] [INFO] Router cap-0: peer peer-1b06012f removed (11 peers left)
+[2026-12-06 20:52:27.702] [INFO] Room cap-0: participant c23 (peer-1b06012f) left, total: 11
+[2026-12-06 20:52:27.703] [INFO] Router cap-0: peer peer-1f24c468 removed (10 peers left)
+[2026-12-06 20:52:27.703] [INFO] Room cap-0: participant c92 (peer-1f24c468) left, total: 10
+[2026-12-06 20:52:27.703] [INFO] Peer peer-1b06012f (c23) state: closed
+[2026-12-06 20:52:27.703] [INFO] Peer peer-1b06012f (c23) closed
+[2026-12-06 20:52:27.703] [INFO] Router cap-0: peer peer-4c0f57f2 removed (9 peers left)
+[2026-12-06 20:52:27.703] [INFO] Room cap-0: participant c96 (peer-4c0f57f2) left, total: 9
+[2026-12-06 20:52:27.703] [INFO] Peer peer-1f24c468 (c92) closed
+[2026-12-06 20:52:27.703] [INFO] Peer peer-1f24c468 (c92) state: closed
+[2026-12-06 20:52:27.703] [INFO] Router cap-0: peer peer-14d14fb2 removed (8 peers left)
+[2026-12-06 20:52:27.703] [INFO] Room cap-0: participant c124 (peer-14d14fb2) left, total: 8
+[2026-12-06 20:52:27.703] [INFO] Peer peer-4c0f57f2 (c96) state: closed
+[2026-12-06 20:52:27.703] [INFO] Peer peer-4c0f57f2 (c96) closed
+[2026-12-06 20:52:27.703] [INFO] Peer peer-14d14fb2 (c124) closed
+[2026-12-06 20:52:27.703] [INFO] Peer peer-14d14fb2 (c124) state: closed
+[2026-12-06 20:52:27.703] [INFO] Router cap-0: peer peer-1241a95a removed (7 peers left)
+[2026-12-06 20:52:27.703] [INFO] Room cap-0: participant c32 (peer-1241a95a) left, total: 7
+[2026-12-06 20:52:27.703] [INFO] Router cap-0: peer peer-9095466e removed (6 peers left)
+[2026-12-06 20:52:27.703] [INFO] Room cap-0: participant c44 (peer-9095466e) left, total: 6
+[2026-12-06 20:52:27.703] [INFO] Peer peer-1241a95a (c32) state: closed
+[2026-12-06 20:52:27.703] [INFO] Peer peer-1241a95a (c32) closed
+[2026-12-06 20:52:27.704] [INFO] Router cap-0: peer peer-22fa2f8a removed (5 peers left)
+[2026-12-06 20:52:27.704] [INFO] Room cap-0: participant c35 (peer-22fa2f8a) left, total: 5
+[2026-12-06 20:52:27.704] [INFO] Peer peer-9095466e (c44) state: closed
+[2026-12-06 20:52:27.704] [INFO] Peer peer-9095466e (c44) closed
+[2026-12-06 20:52:27.704] [INFO] Peer peer-22fa2f8a (c35) closed
+[2026-12-06 20:52:27.704] [INFO] Peer peer-22fa2f8a (c35) state: closed
+[2026-12-06 20:52:27.704] [INFO] Router cap-0: peer peer-c4847450 removed (4 peers left)
+[2026-12-06 20:52:27.704] [INFO] Room cap-0: participant c27 (peer-c4847450) left, total: 4
+[2026-12-06 20:52:27.704] [INFO] Peer peer-c4847450 (c27) closed
+[2026-12-06 20:52:27.704] [INFO] Peer peer-c4847450 (c27) state: closed
+[2026-12-06 20:52:27.704] [INFO] Router cap-0: peer peer-a02fe502 removed (3 peers left)
+[2026-12-06 20:52:27.704] [INFO] Room cap-0: participant c63 (peer-a02fe502) left, total: 3
+[2026-12-06 20:52:27.704] [INFO] Peer peer-a02fe502 (c63) state: closed
+[2026-12-06 20:52:27.704] [INFO] Peer peer-a02fe502 (c63) closed
+[2026-12-06 20:52:27.704] [INFO] Router cap-0: peer peer-1a5cead9 removed (2 peers left)
+[2026-12-06 20:52:27.704] [INFO] Room cap-0: participant c64 (peer-1a5cead9) left, total: 2
+[2026-12-06 20:52:27.704] [INFO] Peer peer-1a5cead9 (c64) state: closed
+[2026-12-06 20:52:27.704] [INFO] Peer peer-1a5cead9 (c64) closed
+[2026-12-06 20:52:27.704] [INFO] Router cap-0: peer peer-0568dd57 removed (1 peers left)
+[2026-12-06 20:52:27.704] [INFO] Room cap-0: participant c112 (peer-0568dd57) left, total: 1
+[2026-12-06 20:52:27.704] [INFO] Peer peer-0568dd57 (c112) closed
+[2026-12-06 20:52:27.704] [INFO] Router cap-0: peer peer-6d42019e removed (0 peers left)
+[2026-12-06 20:52:27.704] [INFO] Room cap-0: participant c83 (peer-6d42019e) left, total: 0
+[2026-12-06 20:52:27.704] [INFO] Peer peer-0568dd57 (c112) state: closed
+[2026-12-06 20:52:27.705] [INFO] Peer peer-6d42019e (c83) state: closed
+[2026-12-06 20:52:27.705] [INFO] Peer peer-6d42019e (c83) closed
+goroutines_after_close=9 heap_after=43MiB maxrss=346MiB
+[2026-12-06 20:52:29.725] [INFO] Router cap-0 closed
+[2026-12-06 20:52:29.725] [INFO] Room cap-0 closed
+[2026-12-06 20:52:29.725] [INFO] Room manager closed
+[2026-12-06 20:52:29.725] [INFO] SFU server closed

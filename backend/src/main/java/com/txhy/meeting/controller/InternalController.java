@@ -6,6 +6,7 @@ import com.txhy.meeting.service.RoomReconciler;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -22,11 +23,17 @@ public class InternalController {
     @PostMapping("/sfu/admissions/verify")
     public ResponseEntity<Map<String, Object>> verify(@RequestBody Map<String, String> body) {
         MeetingService.Admission admission = meetingService.verifyTicket(body.get("ticket"));
-        return ResponseEntity.ok(Map.of(
-                "allow", true,
-                "gen", admission.gen(),
-                "pid", admission.pid(),
-                "room", admission.room()));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("allow", true);
+        payload.put("gen", admission.gen());
+        payload.put("pid", admission.pid());
+        payload.put("room", admission.room());
+        payload.put("mode", admission.mode());
+        payload.put("floorParticipantId", admission.floorPid());
+        payload.put("floorGen", admission.floorGen());
+        payload.put("screenParticipantId", admission.screenPid());
+        payload.put("screenGen", admission.screenGen());
+        return ResponseEntity.ok(payload);
     }
 
     @PostMapping("/sfu/peers/connected")

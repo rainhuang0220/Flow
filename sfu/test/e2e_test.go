@@ -56,6 +56,7 @@ type testClient struct {
 
 	id   string
 	room string
+	pid  int64
 
 	writeMu sync.Mutex
 
@@ -114,6 +115,7 @@ func newTestClient(t *testing.T, wsBase, room, name string) *testClient {
 		ws:           ws,
 		pc:           pc,
 		room:         room,
+		pid:          seq,
 		joined:       make(chan []participantInfo, 1),
 		peerJoined:   make(chan string, 8),
 		peerLeft:     make(chan string, 8),

@@ -8,6 +8,16 @@ public interface SfuGateway {
     /** Drop one participant generation. True when the SFU accepted the request. */
     boolean dropParticipant(String roomCode, long participantId, long generation);
 
+    /**
+     * Push one floor and screen snapshot. A null holder means nobody.
+     * The default accepts it so a test double that does not care about grants
+     * still lets an open meeting finish.
+     */
+    default GrantPush pushGrant(String roomCode, String mode, Long floorPid, long floorGen,
+                                Long screenPid, long screenGen) {
+        return GrantPush.APPLIED;
+    }
+
     SfuHealth ping();
 
     /**

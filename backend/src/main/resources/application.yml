@@ -63,6 +63,7 @@ flow:
     register-global-per-minute: ${FLOW_REGISTER_GLOBAL_PER_MINUTE:30}
     login-per-source-per-minute: ${FLOW_LOGIN_PER_SOURCE_PER_MINUTE:60}
     login-per-account-per-minute: ${FLOW_LOGIN_PER_ACCOUNT_PER_MINUTE:8}
+    floor-per-minute: ${FLOW_FLOOR_PER_MINUTE:120}
     max-keys: ${FLOW_RATE_LIMIT_MAX_KEYS:4096}
   reconcile:
     enabled: true
@@ -76,6 +77,9 @@ flow:
     delay-ms: 5000
     compensate-ms: 600000
     compensate-after-seconds: 600
+  grant:
+    enabled: true
+    delay-ms: 5000
   legacy-stomp:
     enabled: false
   legacy-signaling:

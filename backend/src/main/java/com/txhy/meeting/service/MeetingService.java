@@ -43,6 +43,8 @@ public class MeetingService {
     private final RateLimiter passwordLimiter;
     private final AuditService auditService;
     private final MediaRevoker mediaRevoker;
+    private final MediaGrants mediaGrants;
+    private final FloorService floor;
     private final TransactionTemplate tx;
     private final TransactionTemplate readCommitted;
     private final String admissionSecret;
@@ -68,7 +70,8 @@ public class MeetingService {
     public MeetingService(MeetingRoomMapper meetingRoomMapper, ParticipantMapper participantMapper,
                           AdmissionTicketMapper ticketMapper, UserMapper userMapper, Passwords passwords,
                           @Qualifier("rateLimiter") RateLimiter rateLimiter, AuditService auditService,
-                          MediaRevoker mediaRevoker, PlatformTransactionManager transactionManager,
+                          MediaRevoker mediaRevoker, MediaGrants mediaGrants, FloorService floor,
+                          PlatformTransactionManager transactionManager,
                           @Value("${flow.admission-secret}") String admissionSecret,
                           @Value("${flow.rate-limit.password-per-minute:5}") int passwordLimit) {
         this.meetingRoomMapper = meetingRoomMapper;
@@ -80,6 +83,8 @@ public class MeetingService {
         this.passwordLimiter = new RateLimiter(passwordLimit, Duration.ofMinutes(1));
         this.auditService = auditService;
         this.mediaRevoker = mediaRevoker;
+        this.mediaGrants = mediaGrants;
+        this.floor = floor;
         this.tx = new TransactionTemplate(transactionManager);
         this.readCommitted = new TransactionTemplate(transactionManager);
         this.readCommitted.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -93,13 +98,14 @@ public class MeetingService {
         String rawPassword = request.getPassword();
         room.setPassword(rawPassword == null || rawPassword.isBlank() ? null : passwords.hash(rawPassword));
         room.setMaxParticipants(request.getMaxParticipants() != null ? request.getMaxParticipants() : 50);
+        room.setMeetingMode(request.getMode() == null ? "open" : request.getMode());
         room.setIsRecording(0);
         room.setStatus(1);
         for (int attempt = 0; attempt < 8; attempt++) {
             room.setRoomId(String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000)));
             try {
                 meetingRoomMapper.insert(room);
-                auditService.record(hostId, "ROOM_CREATE", room.getRoomId(), null);
+                auditService.record(hostId, "ROOM_CREATE", room.getRoomId(), room.getMeetingMode());
                 return RoomView.from(meetingRoomMapper.findByRoomId(room.getRoomId()));
             } catch (DuplicateKeyException ignored) {
                 // room_id collision; try another
@@ -219,6 +225,7 @@ public class MeetingService {
                 enqueueRoom(room.getRoomId());
                 return new LeaveEffect(room.getRoomId(), participantId, gen, true);
             }
+            floor.releaseParticipant(room, participantId);
             if (room.getHostId().equals(userId)) {
                 ParticipantEntity successor = participantMapper.findOldestActiveFresh(room.getId());
                 if (successor != null && successor.getUserId() != null) {
@@ -256,6 +263,7 @@ public class MeetingService {
         if (skipMediaDispatch) {
             return false;
         }
+        mediaGrants.dispatchRoom(roomCode);
         return mediaRevoker.dispatchRoom(roomCode);
     }
 
@@ -319,11 +327,15 @@ public class MeetingService {
                 throw new ApiException(403, "已离开会议");
             }
             long gen = participantMapper.connGen(participant.getId());
-            return new Admission(gen, participant.getId(), room.getRoomId());
+            String mode = room.getMeetingMode() == null ? "open" : room.getMeetingMode();
+            return new Admission(gen, participant.getId(), room.getRoomId(), mode,
+                    room.getFloorPid(), room.getFloorGen() == null ? 0 : room.getFloorGen(),
+                    room.getScreenPid(), room.getScreenGen() == null ? 0 : room.getScreenGen());
         });
     }
 
-    public record Admission(long gen, long pid, String room) {
+    public record Admission(long gen, long pid, String room, String mode,
+                            Long floorPid, long floorGen, Long screenPid, long screenGen) {
     }
 
     private record LeaveEffect(String roomCode, long participantId, long generation, boolean roomEnded) {
@@ -427,6 +439,7 @@ public class MeetingService {
     }
 
     private void finishRoom(MeetingRoomEntity room, Long actorId, String action, String detail) {
+        floor.clearRoom(room);
         meetingRoomMapper.endIfActive(room.getId());
         participantMapper.leaveAllByRoomId(room.getId());
         ticketMapper.revokeRoom(room.getId());

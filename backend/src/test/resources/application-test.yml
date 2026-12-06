@@ -27,6 +27,7 @@ flow:
     register-global-per-minute: 100000
     login-per-source-per-minute: 100000
     login-per-account-per-minute: 100000
+    floor-per-minute: 100000
     max-keys: 100000
   reconcile:
     enabled: false
@@ -37,6 +38,8 @@ flow:
   revoke:
     enabled: false
     compensate-after-seconds: 600
+  grant:
+    enabled: false
   legacy-stomp:
     enabled: false
   legacy-signaling:

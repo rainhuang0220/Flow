@@ -1,0 +1,52 @@
+=== SFU load test ===
+mode=in-process SFU ws://127.0.0.1:55951 room=loadtest n=8 dur=10.0s
+[setup] 8/8 clients joined in 218ms (failed: 0)
+[connect] 8/8 PeerConnections connected
+[mesh] 56/56 subscriber-publisher pairs established (complete: true)
+[measure] window open, running 10.0s...
+
+--- per-client ------------------------------------------------
+client       sent     recv  expected  delivery%   recv_bytes
+lt-000        500     3500      3500    100.00%       560000
+lt-001        500     3500      3500    100.00%       560000
+lt-002        500     3500      3500    100.00%       560000
+lt-003        500     3500      3500    100.00%       560000
+lt-004        500     3500      3500    100.00%       560000
+lt-005        500     3500      3500    100.00%       560000
+lt-006        500     3500      3500    100.00%       560000
+lt-007        500     3500      3500    100.00%       560000
+
+--- per-publisher ---------------------------------------------
+publisher                  sent  delivered  expected  delivery%
+lt-000(peer-1cf5dc0a)       500       3500      3500    100.00%
+lt-001(peer-efec75dc)       500       3500      3500    100.00%
+lt-002(peer-d1c19828)       500       3500      3500    100.00%
+lt-003(peer-8815209f)       500       3500      3500    100.00%
+lt-004(peer-f416d494)       500       3500      3500    100.00%
+lt-005(peer-68245552)       500       3500      3500    100.00%
+lt-006(peer-d821a6d0)       500       3500      3500    100.00%
+lt-007(peer-0042124e)       500       3500      3500    100.00%
+[2026-12-06 20:54:02.659] [WARN] Peer peer-f416d494: failed to send renegotiation offer: peer is closed
+
+================= summary =================
+mode:               in-process SFU ws://127.0.0.1:55951
+clients:            target=8 joined=8 active=8 failed=0
+room:               loadtest
+measurement window: 10.0s
+subscription mesh:  56/56 pairs (complete: true)
+total sent:         4000
+send failures:      0 (in-window writes that returned an error)
+total recv:         28000 (distinct packets sent inside the window)
+total expected:     28000 (= sum over pairs of publisher sent)
+excluded pre-window:7
+excluded duplicates:0
+excluded too late:  0
+rejected corrupt:   0
+rejected wrong pub: 0
+delivery rate:      100.00%
+total recv bytes:   4480000
+dedupe span:        16384 packets/pair requested, 16384 allocated (328s of history at 20ms), 2048 bytes/pair, ~114688 bytes total
+jitter RMS vs 20ms: mean=0.649ms max=0.929ms (sampled 3 clients, 21 tracks, 10479 intervals)
+server error msgs:  0
+goroutines:         baseline=1 steady=613 final=2
+result:             PASS (in-window delivery >= 99% and <= 100%)

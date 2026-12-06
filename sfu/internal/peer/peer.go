@@ -29,6 +29,10 @@ type Peer struct {
 	ID     string
 	RoomID string
 	Name   string
+	// ParticipantID is the control-plane participant. Hosted grants match it.
+	// Zero means this peer was not admitted with one, and a hosted room will
+	// not forward its media.
+	ParticipantID int64
 
 	pc *webrtc.PeerConnection
 

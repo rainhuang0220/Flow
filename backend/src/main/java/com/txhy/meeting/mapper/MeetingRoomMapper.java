@@ -29,8 +29,8 @@ public interface MeetingRoomMapper {
     @Select("SELECT * FROM meeting_room ORDER BY create_time DESC LIMIT 10")
     List<MeetingRoomEntity> findRecent();
 
-    @Insert("INSERT INTO meeting_room(room_id, room_name, host_id, password, max_participants, status, start_time) " +
-            "VALUES(#{roomId}, #{roomName}, #{hostId}, #{password}, #{maxParticipants}, 1, NOW())")
+    @Insert("INSERT INTO meeting_room(room_id, room_name, host_id, password, max_participants, status, meeting_mode, start_time) " +
+            "VALUES(#{roomId}, #{roomName}, #{hostId}, #{password}, #{maxParticipants}, 1, #{meetingMode}, NOW())")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(MeetingRoomEntity room);
 
@@ -51,4 +51,43 @@ public interface MeetingRoomMapper {
 
     @Update("UPDATE meeting_room SET is_recording = #{isRecording} WHERE id = #{id}")
     int updateRecordingStatus(@Param("id") Long id, @Param("isRecording") Integer isRecording);
+
+    @Select("SELECT * FROM meeting_room WHERE id = #{id}")
+    @Options(flushCache = Options.FlushCachePolicy.TRUE)
+    MeetingRoomEntity findByIdFresh(@Param("id") Long id);
+
+    /** Generation first, then the holder, so the bump sees the previous row. */
+    @Update("""
+            UPDATE meeting_room
+            SET floor_gen = floor_gen + 1, floor_pid = #{pid,jdbcType=BIGINT}
+            WHERE id = #{id}
+            """)
+    int assignFloor(@Param("id") long id, @Param("pid") Long pid);
+
+    @Update("""
+            UPDATE meeting_room
+            SET screen_gen = screen_gen + 1, screen_pid = #{pid,jdbcType=BIGINT}
+            WHERE id = #{id}
+            """)
+    int assignScreen(@Param("id") long id, @Param("pid") Long pid);
+
+    @Update("""
+            UPDATE meeting_room
+            SET floor_gen = floor_gen + IF(floor_pid = #{pid}, 1, 0),
+                screen_gen = screen_gen + IF(screen_pid = #{pid}, 1, 0),
+                floor_pid = IF(floor_pid = #{pid}, NULL, floor_pid),
+                screen_pid = IF(screen_pid = #{pid}, NULL, screen_pid)
+            WHERE id = #{id}
+            """)
+    int releaseHolder(@Param("id") long id, @Param("pid") long pid);
+
+    @Update("""
+            UPDATE meeting_room
+            SET floor_gen = floor_gen + IF(floor_pid IS NULL, 0, 1),
+                screen_gen = screen_gen + IF(screen_pid IS NULL, 0, 1),
+                floor_pid = NULL,
+                screen_pid = NULL
+            WHERE id = #{id}
+            """)
+    int clearHolders(@Param("id") long id);
 }

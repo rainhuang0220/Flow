@@ -2,6 +2,7 @@ package com.txhy.meeting.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -100,6 +101,43 @@ public class HttpSfuGateway implements SfuGateway {
             return res.statusCode() >= 200 && res.statusCode() < 300;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    @Override
+    public GrantPush pushGrant(String roomCode, String mode, Long floorPid, long floorGen,
+                               Long screenPid, long screenGen) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("mode", mode);
+        if (floorPid == null) {
+            body.putNull("floorParticipantId");
+        } else {
+            body.put("floorParticipantId", floorPid);
+        }
+        body.put("floorGen", floorGen);
+        if (screenPid == null) {
+            body.putNull("screenParticipantId");
+        } else {
+            body.put("screenParticipantId", screenPid);
+        }
+        body.put("screenGen", screenGen);
+        try {
+            HttpResponse<String> res = client.send(
+                    request("POST", "/internal/rooms/" + enc(roomCode) + "/grant", body.toString()),
+                    HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() < 200 || res.statusCode() >= 300) {
+                return GrantPush.FAILED;
+            }
+            JsonNode node = mapper.readTree(res.body());
+            if (node.path("stale").asBoolean(false)) {
+                return GrantPush.STALE;
+            }
+            if (node.path("applied").asBoolean(false)) {
+                return GrantPush.APPLIED;
+            }
+            return GrantPush.FAILED;
+        } catch (Exception e) {
+            return GrantPush.FAILED;
         }
     }
 

@@ -28,6 +28,7 @@ import (
 	"github.com/txhy/sfu/internal/ice"
 	"github.com/txhy/sfu/internal/peer"
 	"github.com/txhy/sfu/internal/room"
+	"github.com/txhy/sfu/internal/router"
 	"github.com/txhy/sfu/pkg/logger"
 )
 
@@ -59,6 +60,7 @@ type Server struct {
 	admitMu   sync.Mutex
 	endedAt   map[string]time.Time
 	seen      map[string]map[int64]int64
+	grants    map[string]router.MediaPolicy
 	byPID     map[string]*livePeer
 	stopSweep chan struct{}
 	stopOnce  sync.Once
@@ -95,6 +97,7 @@ func NewServer(cfg *config.Config) *Server {
 		conns:         make(map[string]*websocket.Conn),
 		endedAt:       map[string]time.Time{},
 		seen:          map[string]map[int64]int64{},
+		grants:        map[string]router.MediaPolicy{},
 		byPID:         map[string]*livePeer{},
 		stopSweep:     make(chan struct{}),
 	}
@@ -252,11 +255,12 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		s.notifyDisconnected(claims, gen)
 		return
 	}
+	p.ParticipantID = claims.PID
 
 	if s.beforeAdmit != nil {
 		s.beforeAdmit()
 	}
-	rm, replaced, err := s.admit(roomID, claims.PID, gen, p, conn)
+	rm, replaced, err := s.admit(roomID, claims.PID, gen, p, conn, decision.Grant)
 	for _, old := range replaced {
 		_ = old.Close()
 	}
@@ -311,7 +315,7 @@ func pidKey(room string, pid int64) string {
 // is newer than every generation already admitted or revoked. Disconnecting
 // the live socket does not lower that floor. The check and the room create
 // share admitMu.
-func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websocket.Conn) (*room.Room, []*websocket.Conn, error) {
+func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websocket.Conn, grant *admission.Grant) (*room.Room, []*websocket.Conn, error) {
 	s.admitMu.Lock()
 	defer s.admitMu.Unlock()
 	s.sweepLocked(time.Now())
@@ -343,7 +347,29 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 	s.peers[p.ID] = p
 	s.conns[p.ID] = conn
 	s.byPID[key] = &livePeer{id: p.ID, conn: conn, peer: p, room: roomID, pid: pid, gen: gen}
+	if grant != nil {
+		s.mergeGrantLocked(roomID, *grant)
+	}
+	if policy, ok := s.grants[roomID]; ok {
+		rm.Router.SetPolicy(policy)
+	}
 	return rm, replaced, nil
+}
+
+// mergeGrantLocked keeps the newer snapshot. admitMu is held.
+func (s *Server) mergeGrantLocked(roomID string, grant admission.Grant) {
+	next := router.MediaPolicy{
+		Hosted:    grant.Hosted,
+		AudioPID:  grant.AudioPID,
+		AudioGen:  grant.AudioGen,
+		ScreenPID: grant.ScreenPID,
+		ScreenGen: grant.ScreenGen,
+	}
+	accepted, stale, changed := router.Accept(s.grants[roomID], next)
+	if stale || !changed {
+		return
+	}
+	s.grants[roomID] = accepted
 }
 
 func (s *Server) generationSeen(roomID string, pid int64) int64 {
@@ -374,6 +400,7 @@ func (s *Server) sweepLocked(now time.Time) {
 		if now.Sub(at) > tombstoneGrace {
 			delete(s.endedAt, room)
 			delete(s.seen, room)
+			delete(s.grants, room)
 		}
 	}
 }
@@ -643,6 +670,10 @@ func (s *Server) handleInternalRoom(w http.ResponseWriter, r *http.Request) {
 		s.closeRoomHTTP(w, strings.Trim(strings.TrimSuffix(path, "/close"), "/"))
 		return
 	}
+	if strings.HasSuffix(path, "/grant") && r.Method == http.MethodPost {
+		s.grantHTTP(w, r, strings.Trim(strings.TrimSuffix(path, "/grant"), "/"))
+		return
+	}
 	if r.Method == http.MethodGet && path != "" && !strings.Contains(path, "/") {
 		s.describeRoom(w, path)
 		return
@@ -658,16 +689,22 @@ func (s *Server) describeRoom(w http.ResponseWriter, roomID string) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"peers": 0, "present": false})
 		return
 	}
+	_, tracks, subscriptions, forwarded, dropped := rm.Router.Stats()
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"id":      rm.ID,
-		"peers":   rm.GetParticipantCount(),
-		"present": true,
+		"id":            rm.ID,
+		"peers":         rm.GetParticipantCount(),
+		"present":       true,
+		"published":     tracks,
+		"subscriptions": subscriptions,
+		"forwarded":     forwarded,
+		"dropped":       dropped,
 	})
 }
 
 func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {
 	s.admitMu.Lock()
 	s.endedAt[roomID] = time.Now()
+	delete(s.grants, roomID)
 	s.sweepLocked(time.Now())
 	if mem, ok := s.verifier.(*admission.Memory); ok {
 		mem.End(roomID)
@@ -703,6 +740,93 @@ func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {
 	}
 	_ = s.rooms.CloseRoom(roomID)
 	_ = json.NewEncoder(w).Encode(map[string]any{"closed": true, "present": present, "peers": 0})
+}
+
+func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string) {
+	var body struct {
+		Mode                string `json:"mode"`
+		FloorParticipantID  *int64 `json:"floorParticipantId"`
+		FloorGen            int64  `json:"floorGen"`
+		ScreenParticipantID *int64 `json:"screenParticipantId"`
+		ScreenGen           int64  `json:"screenGen"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || (body.Mode != "open" && body.Mode != "hosted") || body.FloorGen < 0 || body.ScreenGen < 0 {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	next := router.MediaPolicy{
+		Hosted:    body.Mode == "hosted",
+		AudioPID:  nonNegative(body.FloorParticipantID),
+		AudioGen:  body.FloorGen,
+		ScreenPID: nonNegative(body.ScreenParticipantID),
+		ScreenGen: body.ScreenGen,
+	}
+
+	s.admitMu.Lock()
+	if _, dead := s.endedAt[roomID]; dead {
+		s.admitMu.Unlock()
+		writeGrant(w, true, false, false)
+		return
+	}
+	accepted, stale, changed := router.Accept(s.grants[roomID], next)
+	if !stale && changed {
+		s.grants[roomID] = accepted
+	}
+	policy := s.grants[roomID]
+	s.admitMu.Unlock()
+
+	if stale {
+		writeGrant(w, false, true, false)
+		return
+	}
+	rm, err := s.rooms.GetRoom(roomID)
+	present := err == nil
+	if present {
+		if changed {
+			rm.Router.SetPolicy(policy)
+		}
+		rm.Router.BroadcastExcept("", "broadcast", floorBroadcast(policy))
+	}
+	writeGrant(w, true, false, present)
+}
+
+func floorBroadcast(policy router.MediaPolicy) controlFloorState {
+	mode := "open"
+	if policy.Hosted {
+		mode = "hosted"
+	}
+	return controlFloorState{
+		Type:                "floor-state",
+		Source:              "sfu",
+		Mode:                mode,
+		FloorParticipantID:  positive(policy.AudioPID),
+		FloorGen:            policy.AudioGen,
+		ScreenParticipantID: positive(policy.ScreenPID),
+		ScreenGen:           policy.ScreenGen,
+	}
+}
+
+func positive(pid int64) *int64 {
+	if pid <= 0 {
+		return nil
+	}
+	return &pid
+}
+
+func nonNegative(pid *int64) int64 {
+	if pid == nil || *pid < 0 {
+		return 0
+	}
+	return *pid
+}
+
+func writeGrant(w http.ResponseWriter, applied, stale, present bool) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"applied": applied,
+		"stale":   stale,
+		"present": present,
+	})
 }
 
 func (s *Server) handleDropPeer(w http.ResponseWriter, r *http.Request) {

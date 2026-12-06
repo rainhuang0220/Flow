@@ -19,6 +19,7 @@ import (
 	"io"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
@@ -50,10 +51,11 @@ type subscription struct {
 // trackState is one published source (all its simulcast layers) and all
 // its subscriptions.
 type trackState struct {
-	id          string // subscriber-visible track id: <publisherID>-<first layer ssrc>
-	publisherID string
-	kind        webrtc.RTPCodecType
-	codec       webrtc.RTPCodecCapability
+	id           string // subscriber-visible track id: <publisherID>-<first layer ssrc>
+	publisherID  string
+	publisherPID int64
+	kind         webrtc.RTPCodecType
+	codec        webrtc.RTPCodecCapability
 
 	mu     sync.RWMutex // guards subs + layers
 	subs   map[string]*subscription
@@ -68,15 +70,22 @@ type Router struct {
 	peers  map[string]*peer.Peer
 	tracks map[string]*trackState
 	closed bool
+
+	// policy is read on the forward path and replaced as a whole value.
+	policy    atomic.Value // MediaPolicy
+	dropped   atomic.Uint64
+	forwarded atomic.Uint64
 }
 
 // NewRouter creates an empty room router.
 func NewRouter(id string) *Router {
-	return &Router{
+	r := &Router{
 		ID:     id,
 		peers:  make(map[string]*peer.Peer),
 		tracks: make(map[string]*trackState),
 	}
+	r.policy.Store(MediaPolicy{})
+	return r
 }
 
 // AddPeer registers a peer. Existing tracks are NOT subscribed
@@ -145,6 +154,9 @@ func (r *Router) SubscribePeer(p *peer.Peer) {
 	r.mu.RUnlock()
 
 	for _, ts := range tracks {
+		if !r.current().Allows(ts.kind, ts.publisherPID) {
+			continue
+		}
 		r.addSubscription(ts, p)
 	}
 }
@@ -165,12 +177,13 @@ func (r *Router) AddTrack(publisher *peer.Peer, remote *webrtc.TrackRemote, rece
 	ts, exists := r.tracks[key]
 	if !exists {
 		ts = &trackState{
-			id:          trackID(publisher.ID, remote.SSRC()),
-			publisherID: publisher.ID,
-			kind:        remote.Kind(),
-			codec:       remoteCodec(remote),
-			subs:        make(map[string]*subscription),
-			layers:      make(map[string]*layerState),
+			id:           trackID(publisher.ID, remote.SSRC()),
+			publisherID:  publisher.ID,
+			publisherPID: publisher.ParticipantID,
+			kind:         remote.Kind(),
+			codec:        remoteCodec(remote),
+			subs:         make(map[string]*subscription),
+			layers:       make(map[string]*layerState),
 		}
 		r.tracks[key] = ts
 	}
@@ -187,21 +200,24 @@ func (r *Router) AddTrack(publisher *peer.Peer, remote *webrtc.TrackRemote, rece
 	ts.mu.Unlock()
 
 	if !exists {
-		r.mu.RLock()
-		peers := make([]*peer.Peer, 0, len(r.peers))
-		for id, other := range r.peers {
-			// Skip peers that have not finished their initial negotiation:
-			// pushing a server offer now would glare with their first offer.
-			// SubscribePeer (run right after their answer) attaches every
-			// existing track, so they miss nothing.
-			if id != publisher.ID && other.InitialNegotiated() {
-				peers = append(peers, other)
+		peers := []*peer.Peer{}
+		if r.current().Allows(ts.kind, ts.publisherPID) {
+			r.mu.RLock()
+			peers = make([]*peer.Peer, 0, len(r.peers))
+			for id, other := range r.peers {
+				// Skip peers that have not finished their initial negotiation:
+				// pushing a server offer now would glare with their first offer.
+				// SubscribePeer (run right after their answer) attaches every
+				// existing track, so they miss nothing.
+				if id != publisher.ID && other.InitialNegotiated() {
+					peers = append(peers, other)
+				}
 			}
-		}
-		r.mu.RUnlock()
+			r.mu.RUnlock()
 
-		for _, other := range peers {
-			r.addSubscription(ts, other)
+			for _, other := range peers {
+				r.addSubscription(ts, other)
+			}
 		}
 
 		logger.Info("Router %s: track %s (%s) published by %s, %d subscriber(s)",
@@ -377,14 +393,26 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 			return
 		}
 
+		// Check the grant for this packet. A holder change detaches the old
+		// subscriptions before it attaches the new ones, so this drop and that
+		// detach do not both write.
+		if !r.current().Allows(ts.kind, ts.publisherPID) {
+			r.dropped.Add(1)
+			continue
+		}
+
 		ts.mu.RLock()
 		for subID, sub := range ts.subs {
 			if sub.layer != ls.rid {
 				continue
 			}
-			if err := sub.local.WriteRTP(pkt); err != nil && err != io.ErrClosedPipe {
-				logger.Debug("Router %s: write to %s failed: %v", r.ID, subID, err)
+			if err := sub.local.WriteRTP(pkt); err != nil {
+				if err != io.ErrClosedPipe {
+					logger.Debug("Router %s: write to %s failed: %v", r.ID, subID, err)
+				}
+				continue
 			}
+			r.forwarded.Add(1)
 		}
 		ts.mu.RUnlock()
 	}
@@ -401,6 +429,12 @@ func (r *Router) forwardRTCP(ts *trackState, subPeer *peer.Peer, sub *subscripti
 		}
 		if subPeer.IsClosed() {
 			return
+		}
+
+		// NACK is not in this switch. A subscriber cannot pull an unauthorized
+		// publisher back onto the forward path by asking for a retransmission.
+		if !r.current().Allows(ts.kind, ts.publisherPID) {
+			continue
 		}
 
 		ts.mu.RLock()
@@ -492,6 +526,94 @@ func (r *Router) BroadcastExcept(excludeID, msgType string, data any) {
 		}
 		if err := p.SendJSON(msgType, data); err != nil {
 			logger.Debug("Router %s: broadcast to %s failed: %v", r.ID, p.ID, err)
+		}
+	}
+}
+
+// Stats is a point-in-time count of the forward path. Forwarded counts
+// subscriber writes. Dropped counts packets read and not forwarded because
+// the publisher does not hold the grant.
+func (r *Router) Stats() (peers, tracks, subscriptions int, forwarded, dropped uint64) {
+	r.mu.RLock()
+	peers = len(r.peers)
+	list := make([]*trackState, 0, len(r.tracks))
+	for _, ts := range r.tracks {
+		list = append(list, ts)
+	}
+	r.mu.RUnlock()
+	tracks = len(list)
+	for _, ts := range list {
+		ts.mu.RLock()
+		subscriptions += len(ts.subs)
+		ts.mu.RUnlock()
+	}
+	return peers, tracks, subscriptions, r.forwarded.Load(), r.dropped.Load()
+}
+
+// SetPolicy enforces a grant. Subscriptions the new policy does not allow are
+// removed before the policy becomes visible to the forward loop, and the new
+// holder's subscriptions are added only after that. The gap is silence, not
+// two publishers.
+func (r *Router) SetPolicy(next MediaPolicy) {
+	r.detachDenied(next)
+	next.Set = true
+	r.policy.Store(next)
+	r.attachAllowed(next)
+}
+
+func (r *Router) current() MediaPolicy {
+	policy, ok := r.policy.Load().(MediaPolicy)
+	if !ok {
+		return MediaPolicy{}
+	}
+	return policy
+}
+
+func (r *Router) snapshot() ([]*trackState, map[string]*peer.Peer) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	tracks := make([]*trackState, 0, len(r.tracks))
+	for _, ts := range r.tracks {
+		tracks = append(tracks, ts)
+	}
+	peers := make(map[string]*peer.Peer, len(r.peers))
+	for id, p := range r.peers {
+		peers[id] = p
+	}
+	return tracks, peers
+}
+
+func (r *Router) detachDenied(next MediaPolicy) {
+	tracks, peers := r.snapshot()
+	for _, ts := range tracks {
+		if next.Allows(ts.kind, ts.publisherPID) {
+			continue
+		}
+		ts.mu.Lock()
+		subs := ts.subs
+		ts.subs = make(map[string]*subscription)
+		ts.mu.Unlock()
+		for id, sub := range subs {
+			if p := peers[id]; p != nil {
+				if err := p.RemoveTrack(sub.sender); err != nil {
+					logger.Debug("Router %s: RemoveTrack on %s failed: %v", r.ID, id, err)
+				}
+			}
+		}
+	}
+}
+
+func (r *Router) attachAllowed(next MediaPolicy) {
+	tracks, peers := r.snapshot()
+	for _, ts := range tracks {
+		if !next.Allows(ts.kind, ts.publisherPID) {
+			continue
+		}
+		for id, p := range peers {
+			if id == ts.publisherID || !p.InitialNegotiated() {
+				continue
+			}
+			r.addSubscription(ts, p)
 		}
 	}
 }

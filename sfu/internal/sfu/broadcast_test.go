@@ -13,6 +13,7 @@ func TestCanonicalBroadcastRejectsTheMeetingEndedAlias(t *testing.T) {
 		`{"TYPE":"mute"}`,
 		`{"type":"mute","source":"sfu"}`,
 		`{"type":"meeting-ended"}`,
+		`{"type":"floor-state","source":"sfu"}`,
 		`{"type":"anno-bogus"}`,
 		`{"type":"chat","message":"ok","extra":1}`,
 		`["type","chat"]`,

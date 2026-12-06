@@ -41,8 +41,20 @@ var (
 // Decision is the control-plane result of a successful verify.
 // Gen is the participant connection generation. A later disconnect or a
 // superseded socket must present this same value or it is ignored.
+// Grant is the publish policy Spring reported with a successful verify.
+// A nil Grant on Decision means the control plane did not say, and the SFU
+// keeps whatever it already enforces (open, until a grant push arrives).
+type Grant struct {
+	Hosted    bool
+	AudioPID  int64
+	AudioGen  int64
+	ScreenPID int64
+	ScreenGen int64
+}
+
 type Decision struct {
-	Gen int64
+	Gen   int64
+	Grant *Grant
 }
 
 // Verifier decides whether a signature-valid ticket may still be used.

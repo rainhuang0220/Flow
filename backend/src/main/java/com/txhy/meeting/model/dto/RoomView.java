@@ -14,6 +14,8 @@ public class RoomView {
     private Integer maxParticipants;
     private Integer isRecording;
     private Integer status;
+    /** open or hosted. Absent on an old client is ignored. */
+    private String mode;
     private Boolean hasPassword;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
@@ -27,6 +29,7 @@ public class RoomView {
         view.maxParticipants = room.getMaxParticipants();
         view.isRecording = room.getIsRecording();
         view.status = room.getStatus();
+        view.mode = room.getMeetingMode() == null ? "open" : room.getMeetingMode();
         view.hasPassword = room.getPassword() != null && !room.getPassword().isBlank();
         view.startTime = room.getStartTime();
         view.endTime = room.getEndTime();

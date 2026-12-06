@@ -25,6 +25,18 @@ func serverMeetingEnded() controlMeetingEnded {
 	return controlMeetingEnded{Type: "meeting-ended", Source: "sfu"}
 }
 
+// controlFloorState is emitted by the SFU after it applies a grant snapshot.
+// Members cannot send it: floor-state is not on the member allowlist.
+type controlFloorState struct {
+	Type                string `json:"type"`
+	Source              string `json:"source"`
+	Mode                string `json:"mode"`
+	FloorParticipantID  *int64 `json:"floorParticipantId"`
+	FloorGen            int64  `json:"floorGen"`
+	ScreenParticipantID *int64 `json:"screenParticipantId"`
+	ScreenGen           int64  `json:"screenGen"`
+}
+
 // canonicalMemberBroadcast checks one member payload and returns the object
 // the SFU may forward. The original bytes are never forwarded: encoding/json
 // matches field names without regard to case and keeps the last duplicate key,

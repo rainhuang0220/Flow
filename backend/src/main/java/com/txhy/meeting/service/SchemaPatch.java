@@ -42,8 +42,22 @@ public class SchemaPatch implements ApplicationRunner {
         }
         addColumn("meeting_room", "admit_seq",
                 "ALTER TABLE meeting_room ADD COLUMN admit_seq BIGINT NOT NULL DEFAULT 0");
+        addColumn("meeting_room", "meeting_mode",
+                "ALTER TABLE meeting_room ADD COLUMN meeting_mode VARCHAR(16) NOT NULL DEFAULT 'open'");
+        addColumn("meeting_room", "floor_pid",
+                "ALTER TABLE meeting_room ADD COLUMN floor_pid BIGINT DEFAULT NULL");
+        addColumn("meeting_room", "floor_gen",
+                "ALTER TABLE meeting_room ADD COLUMN floor_gen BIGINT NOT NULL DEFAULT 0");
+        addColumn("meeting_room", "screen_pid",
+                "ALTER TABLE meeting_room ADD COLUMN screen_pid BIGINT DEFAULT NULL");
+        addColumn("meeting_room", "screen_gen",
+                "ALTER TABLE meeting_room ADD COLUMN screen_gen BIGINT NOT NULL DEFAULT 0");
         addColumn("meeting_participant", "conn_gen",
                 "ALTER TABLE meeting_participant ADD COLUMN conn_gen BIGINT NOT NULL DEFAULT 0");
+        addColumn("meeting_participant", "hand_raised_at",
+                "ALTER TABLE meeting_participant ADD COLUMN hand_raised_at DATETIME DEFAULT NULL");
+        addColumn("meeting_participant", "screen_requested_at",
+                "ALTER TABLE meeting_participant ADD COLUMN screen_requested_at DATETIME DEFAULT NULL");
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS media_revoke (
                     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -58,6 +72,21 @@ public class SchemaPatch implements ApplicationRunner {
                 """);
         addColumn("media_revoke", "failed_at",
                 "ALTER TABLE media_revoke ADD COLUMN failed_at DATETIME DEFAULT NULL");
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS media_grant (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    room_code VARCHAR(32) NOT NULL,
+                    meeting_mode VARCHAR(16) NOT NULL,
+                    floor_pid BIGINT DEFAULT NULL,
+                    floor_gen BIGINT NOT NULL,
+                    screen_pid BIGINT DEFAULT NULL,
+                    screen_gen BIGINT NOT NULL,
+                    attempts INT NOT NULL DEFAULT 0,
+                    done_at DATETIME DEFAULT NULL,
+                    failed_at DATETIME DEFAULT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
     }
 
     private void addColumn(String table, String column, String ddl) {

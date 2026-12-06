@@ -30,6 +30,9 @@ func TestHTTPVerifierMatchesControlPlaneContract(t *testing.T) {
 	if decision.Gen != 4 {
 		t.Fatalf("gen = %d", decision.Gen)
 	}
+	if decision.Grant != nil {
+		t.Fatal("a verify without a mode must not invent a grant")
+	}
 	if method != http.MethodPost || path != "/internal/sfu/admissions/verify" {
 		t.Fatalf("request = %s %s", method, path)
 	}

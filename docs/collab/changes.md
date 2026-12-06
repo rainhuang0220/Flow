@@ -160,6 +160,26 @@ Files that would change:
 For whoever cleans the public database, a count and not a change:
 the acceptance and call scripts registered 28 throwaway accounts on 2026-12-06 (`user` has 29 rows: the admin and 28), 11 rooms, 33 tickets and 90 audit events. They are inert. None was deleted: deleting rows of the live database was not asked for.
 
+## 2026-12-06 — principal — hosted floor and screen grants (for Qwen, do not edit frontend here)
+
+Need:
+a hosted meeting has one audio publisher and one screen publisher. The two grants are independent. An open meeting stays the meeting that ships today. The full contract, error codes and the migration order are in `docs/product/floor-control.md`. This branch does not edit `frontend/`.
+
+What Qwen should do, and only when `mode` is `hosted`:
+
+- Read `mode` from `GET /api/meeting/room/{roomId}` and from the floor snapshot. Omitted on create still means `open`. Do not send `hosted` until this server and the SFU that enforces grants are both deployed. The public site is still RC2.1 and must keep working as an open meeting.
+- Do not call `getUserMedia` and do not add an audio send track until `you.holdsFloor` is true and the person turns the microphone on. A grant is not a remote unmute.
+- Do not call `getDisplayMedia` until `you.holdsScreen` is true and the person starts the share. A screen grant is not a capture.
+- Audio that rides along with a screen capture is audio. It needs the floor as well.
+- `mute` and `unmute` stay member broadcasts. They do not grant or revoke the floor.
+- After a broadcast whose envelope has no `from`, `data.type` is `floor-state`, `data.source` is `sfu`, and `data` has only `type`, `source`, `mode`, `floorParticipantId`, `floorGen`, `screenParticipantId`, `screenGen`, refetch `GET /api/meeting/{roomId}/floor`. A `floor-state` is not a meeting end.
+- Hands and screen requests are on that GET. The broadcast does not list them.
+- The actor can trust the HTTP body of the call they just made. `mediaApplied: false` means the SFU has not caught up yet. Publishing in that gap is dropped, not doubled.
+- Host buttons: grant, deny, revoke, for floor and for screen. A member raises a hand or requests the screen, cancels either, and the holder may yield, with or without a `participantId`.
+- Do not raise `maxParticipants`. The API still accepts 2–50. 50 is not a capacity result.
+
+`POST /api/auth/register` and every other JSON endpoint now answer a body that is not JSON with 400 `参数不合法`, logged at warn, not 500. No new client field.
+
 ## 2026-12-06 — cross-platform (Qwen) — the SFU stalls a subscriber's decoder when it switches simulcast layers (open, for the SFU owner)
 
 Need:
