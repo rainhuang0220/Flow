@@ -259,6 +259,20 @@ Why the current contract is not enough:
 Files that would change:
 `deploy/native/flow-public-spring.service`: `SuccessExitStatus=143` under `[Service]`, and a `daemon-reload` on a host that already has the file. Nothing of `backend/`, `frontend/` or `sfu/`. Neither the file in the repository nor the one on the host was changed in the round that found this: the upgrade had just been made, and the unit was not to be reloaded behind it. Until the line is there, a planned stop of the Spring service reads `failed`.
 
+## 2026-12-07 — Qwen (cross-platform) — the screen-share client fix touched sfu-client.js (principal-owned)
+
+Need:
+RC3.0 failed on first real use. A hosted member who has not opened a mic has `localStream === null`, and `replaceVideoTrack` published with `streams: [this.localStream]`, so `addTransceiver` threw the native `Failed to convert value to 'MediaStream'` — screen share was impossible without a mic. Separately, a host alone in a hosted room had to request share and approve their own request.
+
+What changed (frontend only; no backend, sfu, or contract change):
+`frontend/src/utils/sfu-client.js`: `replaceVideoTrack` builds a real `MediaStream` when `localStream` is null, stops and removes the old video track, adds the new one; `startScreenShare` gains a `publish` flag (capture inside the user gesture, publish after the self-grant) and releases every capture track on failure. One full-resolution layer is kept; simulcast is NOT turned on. `frontend/src/views/MeetingPage.vue`: the host self-grant reuses the frozen `floor/grant` and `screen/grant` with `participantId = self` (grant-to-self is already legal — `requireHost + requireActive`, no self-exclusion), so no endpoint or transaction semantics changed; capture stays in the gesture and a grant never auto-opens a device; `onShareButton` defers the start/stop decision into the share queue so a rapid double-click is start→stop, not two starts.
+
+Why this is in changes.md:
+The session boundary listed `sfu-client.js` as principal-owned. The user's P0 emergency required the `replaceVideoTrack` fix and the handoff note ceded `frontend/src/**` to this session during the baseline, so there was no concurrent edit. Flagging it so the principal reconciles `replaceVideoTrack` / `startScreenShare` against the simulcast / continuity work when integrating — the single-layer publish and the renegotiation path are unchanged in intent.
+
+Files that would change:
+Nothing further is asked of the principal. The change is on `feat/cross-platform` at `1398490` (P0 `337713e`, invite `10db3d5`, walk `38d1f05`, toggle determinism `c13dd19`, evidence `1398490`). Acceptance: 30/30 browser matrix, control-plane 13/13, mobile history/admin 5/5, diagnostics unit 7/7, `vite build` ok. P0 native-crash RED at `frontend/test/xplat/evidence/red/share-no-mic.json`. Not verified: the real OS `getDisplayMedia` picker (manual gate), physical iPhone/Safari (webkit here is playwright WebKit), subjective 60/75. Simulcast stays off.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:
