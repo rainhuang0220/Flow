@@ -1,0 +1,11 @@
+MySQL 5.7.44 in a throwaway container, collation utf8mb4_general_ci, database flow_rollback_57.
+The container listened on 127.0.0.1:13316 and was removed after this run.
+It did not use port 3306, flow_capstone, flow_public, or txhy_meeting.
+
+Loaded sql/flow_capstone.sql from bb529b8, inserted one user, one room and one participant with the column lists that release inserts, then applied the columns and the media_grant table that SchemaPatch adds for 90f224a. One existing room was then set to hosted, which is what a rollback would find.
+
+The bb529b8 INSERT into meeting_room (room_id, room_name, host_id, password, max_participants, status, start_time) succeeded. The new row read back as meeting_mode=open and every generation 0.
+The bb529b8 INSERT into meeting_participant succeeded. admit_seq, end, host, password, is_recording, media_revoke, user and admission_ticket statements from that release succeeded.
+The hosted row stayed hosted with floor_gen=4 after those updates. SELECT * on both tables succeeded.
+meeting_mode and mode_gen have defaults, and floor_pid is nullable, so a strict-mode INSERT that omits them is accepted.
+Old code does not read meeting_mode. A room left hosted is an ordinary open meeting for bb529b8.

@@ -1,0 +1,10 @@
+MySQL 5.7.44 in the same throwaway container, database flow_cleanup_57.
+The container was removed after this run. It did not use port 3306, flow_capstone, flow_public, or txhy_meeting.
+deploy/test/cleanup-marked.sh was not pointed at any other database.
+
+--self-test refused flow_public, flow_capstone and txhy_meeting without connecting.
+--apply without FLOW_CLEANUP_APPLY=yes exited 2 and deleted nothing.
+A dry-run against the fixture left the marked user in place.
+--apply with FLOW_CLEANUP_APPLY=yes removed users whose names match ^ft-[0-9a-z]{4,16}$ and the rooms those users host.
+It left owner, acc1234abcd, ft-ab, FT-zzzz, the room hosted by owner (including one whose name starts with ft-), and the marked guest who had joined that room.
+The username unique index is case-insensitive, so the uppercase row is a different name, not a second spelling of ft-abcd. The delete predicate itself is case-sensitive.

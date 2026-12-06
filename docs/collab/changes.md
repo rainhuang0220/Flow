@@ -248,7 +248,7 @@ What Qwen should do:
 
 The failure Qwen measured is real: one subscriber SSRC, the high layer's bytes arriving, and the decoder stuck on the previous layer's dimensions. Pion already rewrites SSRC and payload type in `TrackLocalStaticRTP.writeRTP`. The SFU was still writing each layer's own sequence, timestamp and VP8 picture id into that one track. A switch now continues those three, and a VP8 packet that has a picture id is not forwarded on the new layer until it is a keyframe. Packets with no picture id, which is what `TestSimulcastLayerForward` sends, still switch immediately so that probe is unchanged. NACK is still not forwarded: a rewritten sequence would have to be mapped back to the publisher's sequence first, and that mapping is not in this change.
 
-## 2026-12-07 — deployment and CI — the Spring unit reads `failed` after a stop that went well (open: one line in a unit file)
+## 2026-12-07 — deployment and CI — the Spring unit reads `failed` after a stop that went well (resolved in the repository template; the host unit is unchanged)
 
 Need:
 `deploy/native/flow-public-spring.service` lists no exit status as a clean one. When `systemctl stop` sends SIGTERM, the application shuts down gracefully and the Java process leaves with status 143, so systemd writes `Main process exited, code=exited, status=143/n/a` and `Failed with result 'exit-code'`, and the unit reads `failed` until the next start. It was seen on the public host on 2026-12-07 at 01:34:04 CST, at the first stop of the unit since the host was set up, during the upgrade to `90f224a`: `Graceful shutdown complete` and the closing of the connection pool come before the exit, and the unit was `active` with `Result=success` nine seconds after the start (`docs/deployment-evidence/2026-12-07-public-rc3/stop-look.txt`, and `upgrade.txt` in the same directory). The restart policy plays no part: a stop by `systemctl` does not start the service again.
@@ -258,6 +258,29 @@ Why the current contract is not enough:
 
 Files that would change:
 `deploy/native/flow-public-spring.service`: `SuccessExitStatus=143` under `[Service]`, and a `daemon-reload` on a host that already has the file. Nothing of `backend/`, `frontend/` or `sfu/`. Neither the file in the repository nor the one on the host was changed in the round that found this: the upgrade had just been made, and the unit was not to be reloaded behind it. Until the line is there, a planned stop of the Spring service reads `failed`.
+
+Status on 2026-12-07, later the same day:
+the repository unit now has `SuccessExitStatus=143`. Exit status 1 is still a failure, so `Restart=on-failure` still restarts a crash. `deploy/test/spring-unit.sh` reads the file and does not call `systemctl`. The unit installed on the public host was not reloaded, and the service was not restarted. A planned stop of that installed unit still reads `failed` until somebody reloads it on purpose.
+
+## 2026-12-07 — principal — free discussion cannot be opened past the verified 20
+
+Need:
+Creating an open room accepted `maxParticipants` 50, and joining used only that stored number. A hosted room of 25 could switch to open at 20 people and then take a 21st. The switch itself already refused the 21st person who was already inside. The other two paths did not.
+
+What changed:
+Config ceiling stays 2–50. Hosted rooms still use it, and an omitted size on hosted is 50. That 50 is the product support limit for hosted, not the local 200-listener measurement. Open create above 20 is 400 `自由讨论已验证的人数上限是 20`. Open join stops at 20 even when the stored maximum is higher. Switching back to hosted uses the stored maximum again. The home page sends 20 for open and 50 for hosted.
+
+## 2026-12-07 — deployment and CI — test accounts are marked, and cleanup refuses the public database
+
+Need:
+Acceptance and call scripts leave accounts and rooms behind. On 2026-12-07 the public database had 52 users and 26 rooms. Nothing there was deleted.
+
+What changed:
+New test usernames match `^ft-[0-9a-z]{4,16}$`. `deploy/test/cleanup-marked.sh` deletes only those users and the rooms they host. A marked user who joined somebody else's room stays, and so does that room. Dry-run is the default. `--apply` also needs `FLOW_CLEANUP_APPLY=yes`. `flow_public`, `flow_capstone` and `txhy_meeting` are refused before a connection. The script was not run against the public database. Rows already there do not carry the marker.
+
+## 2026-12-07 — principal — RC3.0 is on the public host; RC3.1 is not in this branch
+
+`90f224a` is what `https://flow.plainlist.space` runs. `feat/rc3-media-engine` at `0d2f676` is still separate. It was not merged and not deployed. Rollback of the application onto the added columns was checked on a throwaway MySQL 5.7 (`docs/capstone/evidence/rc3-rollback-mysql57/result.txt`), not on the public database.
 
 ```
 ## YYYY-MM-DD — author — title

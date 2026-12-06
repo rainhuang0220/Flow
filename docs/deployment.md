@@ -300,7 +300,11 @@ what lets `90f224a` start on the database of `bb529b84`; a meeting that is
 hosted on `90f224a` is an open one for `bb529b84`, which has no hosted
 mode and no floor. This path was not run on the host: it is the same link
 and restart that the upgrade's own rollback would have made, and nothing
-else. The dump of the database as it was at 01:09:36 is in
+else. The statements `bb529b8` actually inserts and updates were run on a
+throwaway MySQL 5.7 after those columns and `media_grant` were added
+(`docs/capstone/evidence/rc3-rollback-mysql57/result.txt`). That container
+was removed. It was not the public database. The dump of the database as
+it was at 01:09:36 is in
 `/opt/flow-public/backups/20261207-0115-before-90f224a/flow_public.sql.gz`
 with `SHA256SUMS`; it would be read into the database by hand, which this
 round had no reason to try.
