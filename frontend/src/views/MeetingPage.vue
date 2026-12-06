@@ -39,9 +39,9 @@
       <div class="tb-left">
         <span v-if="joined" class="onair-dot"></span>
         <span class="room-name">{{ room?.roomName || '会议' }}</span>
-        <button class="room-chip" title="点击复制会议号" aria-label="复制会议号" @click="copyRoomId">
-          <span class="rc-label">会议号</span>
-          <span class="rc-value">{{ formatRoomId(roomId) }}</span>
+        <button v-if="joined" class="invite-chip" title="邀请伙伴加入" aria-label="邀请" @click="openInvite">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+          <span class="ic-label">邀请</span>
         </button>
         <span v-if="joined" class="mode-chip" :class="{ hosted: isHosted }">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
       </div>
@@ -190,14 +190,10 @@
         </div>
       </div>
 
-      <!-- 空房引导卡 -->
+      <!-- 空房等待态：克制，不常驻营销卡；邀请操作统一收进顶栏「邀请」入口 -->
       <div v-if="isAlone && connState === 'connected'" class="guide">
-        <p class="guide-title">你已接入频道</p>
-        <p class="guide-sub">把邀请发给伙伴，会议马上开始</p>
-        <button class="btn-copy" @click="copyInvite">
-          <el-icon v-if="inviteCopied" class="ok"><Check /></el-icon>
-          {{ inviteCopied ? '已复制' : '复制邀请' }}
-        </button>
+        <p class="guide-title">等待伙伴加入</p>
+        <p class="guide-sub">点上方「邀请」把会议分享出去</p>
         <div class="mic-test" v-if="!micDenied && (!isHosted || holdsFloor)">
           <span class="mic-test-label">麦克风测试</span>
           <div class="meter"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
@@ -486,6 +482,33 @@
           >批注</button>
           <button class="fs-act strong" @click="closeFullscreen">退出全屏</button>
         </div>
+      </div>
+    </div>
+
+    <!-- 邀请弹层：点顶栏「邀请」后才展示会议号 / 链接 / 复制（唯一邀请操作面，不常驻） -->
+    <div v-if="inviteOpen" class="invite-overlay" @click.self="closeInvite">
+      <div class="invite-dialog" role="dialog" aria-modal="true" aria-label="邀请伙伴加入">
+        <div class="invite-head">
+          <h3 class="invite-title">邀请伙伴加入</h3>
+          <button class="invite-x" aria-label="关闭" @click="closeInvite">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="invite-row">
+          <span class="ir-label">会议号</span>
+          <span class="ir-value mono">{{ formatRoomId(roomId) }}</span>
+          <button class="ir-copy" :class="{ ok: roomIdCopied }" @click="copyRoomId">
+            <el-icon v-if="roomIdCopied"><Check /></el-icon>{{ roomIdCopied ? '已复制' : '复制' }}
+          </button>
+        </div>
+        <div class="invite-row">
+          <span class="ir-label">邀请链接</span>
+          <span class="ir-value link" :title="inviteLink">{{ inviteLink || '生成中…' }}</span>
+          <button class="ir-copy" :class="{ ok: inviteCopied }" :disabled="!inviteLink" @click="copyInvite">
+            <el-icon v-if="inviteCopied"><Check /></el-icon>{{ inviteCopied ? '已复制' : '复制' }}
+          </button>
+        </div>
+        <p class="invite-tip">把会议号或链接发给伙伴，对方打开即可加入。</p>
       </div>
     </div>
   </div>
@@ -1411,7 +1434,7 @@ function toggleMute() {
 
 function copyRoomId() {
   navigator.clipboard?.writeText(String(roomId.value)).then(
-    () => toast.success('会议号已复制'),
+    () => { flashCopied(roomIdCopied); toast.success('会议号已复制') },
     () => toast.info(`会议号：${roomId.value}`)
   )
 }
@@ -1438,8 +1461,20 @@ function hasVideo(stream) {
   return !!stream && stream.getVideoTracks().length > 0
 }
 
-// ---- P1：空态引导卡（复制邀请 + 麦克风测试音柱）----
+// ---- P1：邀请入口（顶栏「邀请」→ 弹层展示会议号/链接/复制）+ 空房等待态音柱 ----
+const inviteOpen = ref(false)
+const inviteLink = ref('')
 const inviteCopied = ref(false)
+const roomIdCopied = ref(false)
+function flashCopied(flag) {
+  flag.value = true
+  setTimeout(() => (flag.value = false), 1500)
+}
+async function openInvite() {
+  inviteOpen.value = true
+  if (!inviteLink.value) inviteLink.value = inviteUrl(roomId.value, await loadPublicConfig())
+}
+function closeInvite() { inviteOpen.value = false }
 function joinErrorText(error) {
   if (error?.diagnostic?.title) return error.diagnostic.title
   if (!error?.response) {
@@ -1450,14 +1485,9 @@ function joinErrorText(error) {
 }
 
 async function copyInvite() {
-  const cfg = await loadPublicConfig()
-  const link = inviteUrl(roomId.value, cfg)
+  const link = inviteLink.value || inviteUrl(roomId.value, await loadPublicConfig())
   navigator.clipboard?.writeText(link).then(
-    () => {
-      inviteCopied.value = true
-      setTimeout(() => (inviteCopied.value = false), 1500)
-      toast.success('邀请链接已复制')
-    },
+    () => { flashCopied(inviteCopied); toast.success('邀请链接已复制') },
     () => toast.info(`邀请链接：${link}`)
   )
 }
@@ -1524,8 +1554,13 @@ function onKeydown(e) {
     case 'p':
       toggleDrawer('participants')
       break
+    case 'i':
+      openInvite()
+      break
     case 'escape':
-      if (fullscreenShare.value) {
+      if (inviteOpen.value) {
+        closeInvite()
+      } else if (fullscreenShare.value) {
         closeFullscreen()
       } else if (annoEnabled.value) {
         annoEnabled.value = false
@@ -1871,27 +1906,23 @@ function cleanup() {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.room-chip {
+.invite-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: var(--ink-2);
+  gap: 6px;
+  background: var(--signal-soft);
   border: 1px solid var(--line);
+  color: var(--signal);
   border-radius: 999px;
   padding: 5px 12px;
   cursor: pointer;
-  transition: border-color 0.2s;
+  font-weight: 600;
+  transition: border-color 0.2s, background 0.2s;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.room-chip:hover { border-color: var(--text-3); }
-.rc-label { font-size: 11px; color: var(--text-3); }
-.rc-value {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text-1);
-  letter-spacing: 0.08em;
-}
+.invite-chip:hover { border-color: var(--signal); background: rgba(37, 99, 235, 0.16); }
+.ic-label { font-size: 12.5px; }
 .tb-right { display: flex; align-items: center; gap: 10px; }
 .text-btn {
   background: transparent;
@@ -2056,7 +2087,7 @@ function cleanup() {
 .banner-action { font-size: 11.5px; opacity: 0.82; line-height: 1.45; }
 .banner-signal .banner-btn { margin-left: auto; flex-shrink: 0; align-self: center; }
 
-/* ---- 空房引导卡 ---- */
+/* ---- 空房等待态（克制，无营销按钮）---- */
 .guide {
   position: absolute;
   left: 50%;
@@ -2070,29 +2101,64 @@ function cleanup() {
   backdrop-filter: blur(14px);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
-  padding: 22px 30px 18px;
+  padding: 20px 28px 16px;
   z-index: 10;
   box-shadow: 0 16px 44px rgba(15, 23, 42, 0.12);
   animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .guide-title { font-size: 15px; font-weight: 600; }
-.guide-sub { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; }
-.btn-copy {
+.guide-sub { font-size: 12.5px; color: var(--text-2); }
+
+/* ---- 邀请弹层（点击顶栏「邀请」后出现）---- */
+.invite-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--signal);
-  border: none;
-  color: #fff;
-  border-radius: var(--radius-s);
-  padding: 10px 22px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.15s;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.18s ease both;
 }
-.btn-copy:hover { background: #3b74f0; transform: translateY(-1px); }
-.btn-copy .ok { color: #b6ffce; }
+.invite-dialog {
+  width: min(420px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  padding: 20px 22px 18px;
+  animation: rise-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.invite-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.invite-title { font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--text-1); }
+.invite-x {
+  display: grid; place-items: center;
+  width: 30px; height: 30px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--ink-2); color: var(--text-2);
+  cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.invite-x:hover { background: var(--ink-3); color: var(--text-1); }
+.invite-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+.ir-label { font-size: 12px; color: var(--text-3); width: 56px; flex-shrink: 0; }
+.ir-value { flex: 1; min-width: 0; font-size: 14px; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-value.mono { font-family: var(--font-mono); letter-spacing: 0.08em; }
+.ir-value.link { font-size: 12.5px; color: var(--text-2); }
+.ir-copy {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  background: var(--signal); border: none; color: #fff;
+  border-radius: var(--radius-s); padding: 7px 14px;
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s;
+}
+.ir-copy:hover { background: #3b74f0; }
+.ir-copy:disabled { opacity: 0.5; cursor: default; }
+.ir-copy.ok { background: var(--green); }
+.invite-tip { margin-top: 12px; font-size: 12px; color: var(--text-3); line-height: 1.5; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .mic-test {
   display: flex;
   align-items: center;
@@ -2562,10 +2628,12 @@ function cleanup() {
 }
 
 @media (max-width: 768px) {
-  /* 顶栏：房名让位给会议号 chip，文本按钮收紧，避免 375px 横向溢出 */
+  /* 顶栏：房名隐藏，邀请入口与文本按钮收紧，避免 375px 横向溢出 */
   .topbar { padding-left: 12px; padding-right: 12px; }
   .room-name { display: none; }
-  .room-chip .rc-label { display: none; }
+  .invite-chip { padding: 5px 10px; }
+  .invite-dialog { padding: 18px 18px 16px; }
+  .ir-label { width: 50px; }
   .tb-left { gap: 8px; }
   .tb-right { gap: 6px; }
   .text-btn { padding: 6px 9px; font-size: 12px; }

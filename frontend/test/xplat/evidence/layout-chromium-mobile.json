@@ -1,24 +1,24 @@
 {
   "label": "chromium-mobile",
   "engine": "chromium",
-  "viewport": "390x844",
+  "viewport": "375x812",
   "mobile": true,
   "touch": true,
-  "room": "082940314",
+  "room": "250753833",
   "joined": {
     "onair": true,
-    "roomChip": "082 940 314",
+    "inviteEntry": true,
     "conn": "connected"
   },
   "overflow": {
-    "scrollWidth": 390,
-    "innerWidth": 390,
+    "scrollWidth": 375,
+    "innerWidth": 375,
     "offenders": []
   },
   "dock": {
     "visible": true,
-    "bottom": 834,
-    "right": 382,
+    "bottom": 802,
+    "right": 367,
     "withinViewport": true,
     "btns": [
       {
@@ -38,10 +38,10 @@
   "drawer": {
     "open": true,
     "left": 0,
-    "right": 390,
-    "top": 424,
-    "bottom": 844,
-    "width": 390,
+    "right": 375,
+    "top": 406,
+    "bottom": 812,
+    "width": 375,
     "withinViewport": true,
     "bottomSheet": true,
     "diag": true

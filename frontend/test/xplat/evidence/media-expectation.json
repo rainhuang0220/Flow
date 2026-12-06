@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-06T15:18:10.052Z",
+  "at": "2026-12-06T19:06:16.264Z",
   "results": {
     "solo-no-silent-banner": true,
     "solo-guide-visible": true,
@@ -77,7 +77,7 @@
     },
     "recovery": {
       "cBanner": null,
-      "cIn": 2244
+      "cIn": 2246
     },
     "ok": true
   }

@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-06T19:04:18.194Z",
+  "results": {
+    "invite-entry-visible": true,
+    "invite-entry-labeled": true,
+    "guide-restrained": true,
+    "no-duplicate-invite": true,
+    "dialog-opens": true,
+    "dialog-shows-number": true,
+    "dialog-shows-link": true,
+    "dialog-two-copies": true,
+    "copy-number-correct": true,
+    "copy-number-feedback": true,
+    "copy-link-correct": true,
+    "copy-link-feedback": true,
+    "close-via-x": true,
+    "keyboard-i-opens": true,
+    "escape-closes": true,
+    "scrim-closes": true,
+    "mobile-entry-visible": true,
+    "mobile-dialog-fits": true,
+    "mobile-copy-works": true,
+    "mobile-no-overflow": true
+  },
+  "report": {
+    "room": "738239618",
+    "guide": {
+      "guide": true,
+      "btnCopy": false,
+      "rcValue": false,
+      "title": "等待伙伴加入"
+    },
+    "dialog": {
+      "open": true,
+      "num": "738 239 618",
+      "link": "http://localhost:3100/meeting/738239618",
+      "copies": [
+        "复制",
+        "复制"
+      ],
+      "rect": {
+        "top": 339,
+        "bottom": 561,
+        "left": 430,
+        "right": 850,
+        "h": 222
+      },
+      "overlay": {
+        "top": 0,
+        "bottom": 900,
+        "h": 900
+      },
+      "vp": {
+        "innerW": 1280,
+        "innerH": 900,
+        "vvh": "900px",
+        "docH": 900
+      },
+      "fits": true,
+      "overflow": false
+    },
+    "copies": {
+      "numCopy": "738239618",
+      "linkCopy": "http://localhost:3100/meeting/738239618"
+    },
+    "mobileChip": {
+      "w": 68,
+      "h": 29,
+      "right": 96,
+      "within": true
+    },
+    "mobileDialog": {
+      "open": true,
+      "num": "738 239 618",
+      "link": "http://localhost:3100/meeting/738239618",
+      "copies": [
+        "复制",
+        "复制"
+      ],
+      "rect": {
+        "top": 297,
+        "bottom": 515,
+        "left": 20,
+        "right": 355,
+        "h": 218
+      },
+      "overlay": {
+        "top": 0,
+        "bottom": 812,
+        "h": 812
+      },
+      "vp": {
+        "innerW": 375,
+        "innerH": 812,
+        "vvh": "812px",
+        "docH": 812
+      },
+      "fits": true,
+      "overflow": false
+    },
+    "ok": true
+  }
+}
