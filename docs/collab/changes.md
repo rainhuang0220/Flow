@@ -260,7 +260,10 @@ Files that would change:
 `deploy/native/flow-public-spring.service`: `SuccessExitStatus=143` under `[Service]`, and a `daemon-reload` on a host that already has the file. Nothing of `backend/`, `frontend/` or `sfu/`. Neither the file in the repository nor the one on the host was changed in the round that found this: the upgrade had just been made, and the unit was not to be reloaded behind it. Until the line is there, a planned stop of the Spring service reads `failed`.
 
 Status on 2026-12-07, later the same day:
-the repository unit now has `SuccessExitStatus=143`. Exit status 1 is still a failure, so `Restart=on-failure` still restarts a crash. `deploy/test/spring-unit.sh` reads the file and does not call `systemctl`. The unit installed on the public host was not reloaded, and the service was not restarted. A planned stop of that installed unit still reads `failed` until somebody reloads it on purpose.
+the repository unit now has `SuccessExitStatus=143`. Exit status 1 is still a failure, so `Restart=on-failure` still restarts a crash. `deploy/test/spring-unit.sh` reads the file and does not call `systemctl`. The unit installed on the public host was not reloaded in that pass, and the service was not restarted then.
+
+Status on 2026-12-07, at the RC3.0.1 upgrade (12:09 CST):
+the host unit was replaced with the repository file, `systemd-analyze verify` passed, and `daemon-reload` ran. `SuccessExitStatus` reads `143`. The stop in that upgrade was `inactive` / `success`. `docs/deployment.md`, RC3.0.1.
 
 ## 2026-12-07 — principal — free discussion cannot be opened past the verified 20
 
@@ -280,7 +283,11 @@ New test usernames match `^ft-[0-9a-z]{4,16}$`. `deploy/test/cleanup-marked.sh` 
 
 ## 2026-12-07 — principal — RC3.0 is on the public host; RC3.1 is not in this branch
 
-`90f224a` is what `https://flow.plainlist.space` runs. `feat/rc3-media-engine` at `0d2f676` is still separate. It was not merged and not deployed. Rollback of the application onto the added columns was checked on a throwaway MySQL 5.7 (`docs/capstone/evidence/rc3-rollback-mysql57/result.txt`), not on the public database.
+`90f224a` is what `https://flow.plainlist.space` ran from 01:37 CST. `feat/rc3-media-engine` at `0d2f676` is still separate. It was not merged and not deployed. Rollback of the application onto the added columns was checked on a throwaway MySQL 5.7 (`docs/capstone/evidence/rc3-rollback-mysql57/result.txt`), not on the public database.
+
+## 2026-12-07 — principal — RC3.0.1 is on the public host
+
+`9dd6d7e45c40d15ee61d1d1e4107eb72724a1486` is what `https://flow.plainlist.space` runs since 12:10:07 CST. `18ec49e` is not in it. `90f224a` stays on the host for a rollback. The record is `docs/deployment.md`, RC3.0.1. The operating-system screen picker, an IDE or a slide deck, and Android viewing are still for a person on a device.
 
 ## 2026-12-07 — Qwen (cross-platform) — the screen-share client fix touched sfu-client.js (principal-owned)
 

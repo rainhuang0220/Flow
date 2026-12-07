@@ -1,0 +1,31 @@
+# Host after the public calls. No secrets.
+## AFTER 2026-12-07 12:37:13 CST
+current /opt/flow-public/releases/9dd6d7e45c40d15ee61d1d1e4107eb72724a1486
+revision 9dd6d7e45c40d15ee61d1d1e4107eb72724a1486
+spring active result=success SuccessExitStatus=143 pid=3227413 MemoryCurrent=241483776 NRestarts=0
+sfu active result=success pid=3227508 MemoryCurrent=8364032 NRestarts=0
+spring-health {"status":"ok","service":"txhy-meeting-server"}
+sfu-health {"max_peers":500,"peers":0,"rooms":3,"service":"flow-sfu","status":"ok"}
+spring error-priority lines since 12:09: 0
+sfu error-priority lines since 12:09: 0
+marker absent
+spring jar and sfu exe are that release
+MemAvailable: 531716 kB
+user 102
+meeting_room 60
+live_rooms 5
+present 9
+
+# Other sites from the host at 12:28:45 CST, same answers as before the upgrade.
+flow.plainlist.space 200
+foreshadow.plainlist.space 502
+kiln.plainlist.space 200
+plainlist.space 200
+wepaper.plainlist.space 200
+wheretoken.plainlist.space 200
+fire.plainlist.space 503
+get.plainlist.space 503
+
+# Backup /opt/flow-public/backups/20261207-1208-before-9dd6d7e/
+# sha256sum -c as root: every file OK, including the dump and the 90f224a release copy.
+# gzip -t OK. Dump has 8 CREATE TABLE and 0 CREATE DATABASE.

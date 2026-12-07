@@ -1,0 +1,20 @@
+ok   GET /api/health: txhy-meeting-server
+ok   the account made before the upgrade logs in: 200
+ok   GET /api/auth/me is the same account
+ok   still a USER
+ok   GET /api/meeting/mine: 200
+ok   open create of 50 is refused
+ok   hosted create of 50 is accepted
+ok   open create of 20 is accepted
+ok   host joins the hosted room
+ok   host grants the floor to itself, nobody is waiting
+ok   the floor grant is applied
+ok   host grants the screen to itself, no request
+ok   the screen grant is applied
+ok   a member joins
+ok   a member raises a hand and does not hold the floor
+ok   a member requests the screen and does not hold it
+ok   a member cannot grant the screen: 403
+ok   sfu is empty after the checks
+failed 0
+SMOKE_EXIT:0

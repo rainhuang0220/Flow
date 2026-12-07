@@ -2,7 +2,7 @@
 
 ## RC3.0.1
 
-这一节是联合检查点。记录它的提交在 `feat/capstone-control-plane` 上。没有合并 `main`，没有打 Release，没有部署。公网仍是 `90f224a`。`feat/rc3-media-engine` 的 `18ec49e` 没有合进来。屏幕共享仍是单层全分辨率，simulcast 没有打开。
+这一节是联合检查点。记录它的提交在 `feat/capstone-control-plane` 上。没有合并 `main`，没有打 Release。写下这一节时还没有部署，公网当时是 `90f224a`。同一天的公网升级写在这一节末尾的「公网」。`feat/rc3-media-engine` 的 `18ec49e` 没有合进来。屏幕共享仍是单层全分辨率，simulcast 没有打开。
 
 合并提交是 `436a972`。两个父提交是 `af25a64` 和 `7a5523d`。Qwen 的六次提交按原历史留着，没有压扁：`337713e` 无麦共享和房主自获权，`10db3d5` 邀请入口，`38d1f05` 等待卡，`c13dd19` 双击，`1398490` 回归证据，`7a5523d` 交接说明。`af25a64` 这一支也留着：自由讨论创建和加入停在已验证的 20，主持会议仍用配置上限 2–50，Spring 单元把 143 记为成功，以及只删带标记的测试账号。
 
@@ -31,7 +31,7 @@ Java `mvn test` 是 103/103，JDK 17.0.18，库 `flow_capstone_test`。这里面
 
 ### 还不能当成已经通过的
 
-真实操作系统的屏幕选择器没有人点过。主观画质、1080p 的 IDE 或 PPT、手机上的观看，这一轮都没有做。Playwright 的 WebKit 没有重跑，不能把它写成一部 iPhone。公网单元文件里的 `SuccessExitStatus=143` 还没有 reload。没有人把这一版装到 `https://flow.plainlist.space`。
+真实操作系统的屏幕选择器没有人点过。主观画质、1080p 的 IDE 或 PPT、手机上的观看，这一轮都没有做。Playwright 的 WebKit 没有重跑，不能把它写成一部 iPhone。公网单元当时还没有 reload，这一版当时也还没有装到 `https://flow.plainlist.space`。这两件在「公网」里做完了。系统选择器、IDE/PPT 和 Android 仍然要人在设备上验收。
 
 ### 相对公网 `90f224a` 还没部署的
 
@@ -42,9 +42,13 @@ Java `mvn test` 是 103/103，JDK 17.0.18，库 `flow_capstone_test`。这里面
 - `c4b3e10`、`af25a64` 只清理带标记的测试数据，并在一次性的 MySQL 5.7 上核对回滚。没有碰 `flow_public`。
 - `337713e` 到 `7a5523d`，以及 `5e4944e`：无麦共享、房主直接要发言权和共享权、邀请入口、采集窗口。单层共享。
 
+### 公网
+
+2026-12-07 12:09–12:10 CST，`https://flow.plainlist.space` 换成 `9dd6d7e45c40d15ee61d1d1e4107eb72724a1486`。入口：登录后创建会议，选主持会议，不开麦克风，点屏幕共享。邀请在顶栏「邀请」，点开才出现。回滚目录仍是 `90f224a`。Spring 单元已 `daemon-reload`，`SuccessExitStatus=143`，这次停止记为 success。过程、通话和没有做的事写在 `docs/deployment.md` 的 RC3.0.1。浏览器里的屏幕是画布 `MediaStream` 或 Chrome 的假采集界面，不是操作系统的屏幕选择器。
+
 ## 2026-12-07 状态
 
-RC3.0 已经在公网。`https://flow.plainlist.space` 跑的是 `90f224a`，2026-12-07 01:34–01:37 CST 从 `bb529b84` 换上去的。过程、通话和没有做的事写在 `docs/deployment.md` 的 RC3.0。`main` 仍是 `860bf22`。没有打 Release。
+RC3.0.1 已经在公网。`https://flow.plainlist.space` 跑的是 `9dd6d7e`，2026-12-07 12:10:07 CST 从 `90f224a` 换上去的。`90f224a` 是当天 01:34–01:37 CST 从 `bb529b84` 换上去的，并留在主机上作回滚。过程写在 `docs/deployment.md`。`main` 仍是 `860bf22`。没有打 Release。
 
 RC3.1 的媒体工作在 `feat/rc3-media-engine`（`0d2f676`），没有并进 `feat/capstone-control-plane`，也没有部署。单层屏幕共享仍是发布路径。不要为了收尾去合那条分支。
 

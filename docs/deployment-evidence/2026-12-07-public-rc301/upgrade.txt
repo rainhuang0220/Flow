@@ -1,0 +1,34 @@
+12:09:56 HEADER upgrade to 9dd6d7e45c40d15ee61d1d1e4107eb72724a1486 from 90f224a77de2fc5569d63075d2c8707916266b84
+12:09:56 ## no meeting in progress
+12:09:56 sfu rooms=0 peers=0; rooms with status 1: 0; participants not left: 0
+12:09:56 ## the rows before the change
+user	53
+meeting_room	27
+meeting_participant	46
+12:09:56 ## the unit, verified, then reloaded
+12:09:57 ok   SuccessExitStatus=143 is loaded
+12:09:57 ## the maintenance marker
+12:09:57 ok   the site answers 503 to the host itself: 503
+12:09:57 ## the schema of the new release
+12:09:57 ok   schema import exit 0
+12:09:57 ok   tables: 8
+12:09:57 ## stop, link, start
+12:09:58 spring after stop: inactive success
+12:09:58 sfu after stop: inactive success
+12:09:58 ok   both stops are success
+12:09:58 ok   current points at the new release
+12:10:07 ok   both healthy
+12:10:07 spring {"status":"ok","service":"txhy-meeting-server"}
+12:10:07 sfu {"max_peers":500,"peers":0,"rooms":0,"service":"flow-sfu","status":"ok"}
+12:10:07 ## what runs
+12:10:07 current /opt/flow-public/releases/9dd6d7e45c40d15ee61d1d1e4107eb72724a1486
+12:10:07 spring pid 3227413
+12:10:07 sfu pid 3227508
+12:10:07 spring jar fds 2
+12:10:07 sfu exe /opt/flow-public/releases/9dd6d7e45c40d15ee61d1d1e4107eb72724a1486/sfu
+12:10:08 spring ERROR lines since the start: 0
+12:10:08 sfu ERROR lines since the start: 0
+12:10:08 ok   hash of the user rows is unchanged
+12:10:08 users 53
+12:10:08 marker stays up
+12:10:08 UPGRADE_SCRIPT_DONE

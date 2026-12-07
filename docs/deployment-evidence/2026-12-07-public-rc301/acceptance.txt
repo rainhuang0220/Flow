@@ -1,0 +1,64 @@
+site: https://flow.plainlist.space  at 2026-12-07T04:28:44Z
+ok   http:// redirects to https://: 301 https://flow.plainlist.space/
+ok   a deep path keeps its path in the redirect: 301 https://flow.plainlist.space/meeting/123456789
+ok   the certificate verifies against the system roots: 0
+     certificate: subject=CN=flow.plainlist.space issuer=C=US, O=Let's Encrypt, CN=YR1 notAfter=Mar  5 17:50:16 2027 GMT 
+ok   the certificate is for flow.plainlist.space
+ok   strict-transport-security: max-age=31536000
+ok   x-content-type-options: nosniff
+ok   x-frame-options: DENY
+ok   referrer-policy: same-origin
+ok   permissions-policy: camera=(), microphone=(self), display-capture=(self)
+ok   / serves the app's index
+ok   the app's script: 200
+ok   assets are cached for a year: max-age=31536000
+ok   the service worker: 200
+ok   the service worker is not cached
+ok   a client route falls back to the index: 200
+ok   /api/health: 200
+ok   /sfu/health: 200
+ok   /sfu/ is not routed: 404
+ok   /sfu/api/rooms is not routed: 404
+ok   /internal/ is not routed: 404
+ok   an API call without a token: 401
+ok   GET /api/config/public: 200
+ok     the public base URL is the site: https://flow.plainlist.space
+ok     registration is open: open
+ok     the minimum password length is 2
+ok   a password of 1 character(s) is refused: 400
+     message: 密码长度需为 2-72 个字符
+ok   a username of one character is refused: 400
+ok   register: 200
+ok     the new account is a USER: USER
+ok   registering the same name again: 400
+ok   a password of 2 characters is accepted: 200
+ok   login with a wrong password: 401
+ok   login: 200
+ok   login with the minimum-length password: 200
+ok   both logins return a token (not printed)
+ok   GET /api/auth/me names the account: ft-a6d19667f
+ok   the admin API refuses a USER account: 403
+ok   GET /api/meeting/ice: 200
+     ICE servers: stun:stun.l.google.com:19302 stun:stun1.l.google.com:19302  turnEnabled=false
+ok     the ICE answer carries no credentials (no TURN is configured): 0
+ok   the host creates a private room: 200
+ok   room 243537362
+ok     the room is listed with a password: true
+ok     ending the room as a guest: 403
+ok   joining with a wrong room password: 403
+     message: 会议密码错误
+ok   joining with the room password: 200
+ok   the host joins without the password: 200
+ok   two participants are listed: 2
+ok   the signaling socket without a ticket: 401
+ok   the signaling socket with a made-up ticket: 401
+ok   the signaling socket from another origin: 403
+ok   a ticket is reissued after the refused socket: 200
+ok   the guest's signaling socket is upgraded: 101
+ok   the same ticket again: 403
+ok   the host's signaling socket is upgraded: 101
+ok   the guest leaves: 200
+ok   the host ends the meeting: 200
+ok   joining an ended meeting: 403
+     message: 会议已结束
+passed 57, failed 0

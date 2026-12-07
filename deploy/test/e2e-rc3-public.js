@@ -740,21 +740,23 @@ async function main() {
     await waitGone(host, ".floor-warn", 15000);
     await must("screen-granted", (await floorPanel(host)).holders["共享"]?.name === guestName, await floorPanel(host));
 
-    // The host holds no screen right: the button asks for it, and nothing is captured.
+    // The host no longer files a request for their own share. Another member
+    // already holds the screen, so the click asks to take it over. Cancelling
+    // must leave that member's grant, and must not start a capture.
     const requestsBefore = (await localState(host)).displayRequests.length;
     await host.click("[aria-label='屏幕共享']");
-    await waitText(host, ".floor-me .floor-state", "已申请共享");
+    await host.waitForSelector(".fb-dialog", { timeout: 8000 });
+    await host.evaluate(() => [...document.querySelectorAll(".fb-btn")].find((button) => button.textContent.trim() === "取消").click());
+    await sleep(600);
+    const afterCancel = await floorPanel(host);
+    const hostLocal = await localState(host);
     await must(
-      "one-screen-holder",
-      (await localState(host)).displayRequests.length === requestsBefore && !(await localState(host)).sendsVideo,
-      await localState(host)
+      "takeover-cancel-keeps-the-holder",
+      afterCancel.holders["共享"]?.name === guestName &&
+        hostLocal.displayRequests.length === requestsBefore &&
+        !hostLocal.sendsVideo,
+      { holder: afterCancel.holders["共享"], hostLocal }
     );
-    await host.click("[aria-label='屏幕共享']");
-    await host.waitForFunction(
-      () => ![...document.querySelectorAll(".floor-me .floor-state")].some((node) => node.textContent.trim() === "已申请共享"),
-      { timeout: 10000 }
-    );
-    log("screen-request-cancelled", { states: (await floorPanel(host)).states });
 
     // --- the screen itself, 1920x1080, one layer ---
     await guest.click("[aria-label='屏幕共享']");
@@ -984,17 +986,16 @@ async function main() {
     // --- a room created as hosted, from the home page ---
     const hostedRoom = await createRoom(guest, { mode: "hosted" });
     await waitForMedia(guest, "host alone in a hosted room", siteIp);
+    const alonePanel = await floorPanel(guest);
     await must(
       "hosted-room-from-home",
-      (await floorPanel(guest)).chip === "主持会议" && (await floorPanel(guest)).states.join() === "收听中" && (await floorPanel(guest)).dock.some((button) => button.label === "举手发言"),
-      await floorPanel(guest)
+      alonePanel.chip === "主持会议" &&
+        alonePanel.states.join() === "收听中" &&
+        alonePanel.dock.some((button) => button.label === "麦克风") &&
+        !alonePanel.dock.some((button) => button.label === "举手发言"),
+      alonePanel
     );
-    await guest.click("[aria-label='举手发言']");
-    await waitText(guest, ".floor-me .floor-state", "已举手");
-    await openFloor(guest);
-    await guest.waitForFunction(() => document.querySelectorAll(".floor-req").length === 1, { timeout: 10000 });
-    await clickText(guest, ".floor-req button", "批准");
-    await waitText(guest, ".floor-me .floor-state", "已获发言权");
+    // The host speaks by taking the floor directly. There is no request to approve.
     await guest.click("[aria-label='麦克风']");
     await waitText(guest, ".floor-me .floor-state", "发言中");
     await sleep(3000);

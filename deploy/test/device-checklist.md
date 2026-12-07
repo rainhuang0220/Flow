@@ -389,10 +389,10 @@ Not run, by anyone, in this round:
 ## 8. The public site: macOS, Windows and Android on any network
 
 `https://flow.plainlist.space` is the same product on a public host, on
-release `90f224a` (RC3.0) since 2026-12-07 01:37:25 CST (`docs/deployment.md`,
-RC3.0; the release `bb529b84` of RC2.1 was live from 2026-12-06 18:02:25 CST
-and stays on the host for a rollback). Three things differ from sections 1
-to 6:
+release `9dd6d7e` (RC3.0.1) since 2026-12-07 12:10:07 CST (`docs/deployment.md`,
+RC3.0.1). `90f224a` (RC3.0, from 01:37:25 the same day) stays on the host for
+a rollback, and so does `bb529b84` (RC2.1, from 2026-12-06 18:02:25). Three
+things differ from sections 1 to 6:
 
 - **Nothing to install.** The certificate is Let's Encrypt's and chains to
   ISRG Root X1, which Apple, Google and Microsoft trust. No root to download

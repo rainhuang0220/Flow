@@ -6,11 +6,18 @@ deployment only: Dockerfiles, the compose project, the `deploy/flow` helper,
 its tests, and the CI workflows; since RC2.1 the layout without Docker under
 systemd as well (`deploy/native/`). Five parts:
 
+- **RC3.0.1** (2026-12-07, on top of RC3.0, at `9dd6d7e`): the public host
+  moved from `90f224a` to the joint checkpoint that lets a host share the
+  screen without opening a microphone and without approving their own
+  request. The schema file did not change. Both services stopped cleanly
+  (`SuccessExitStatus=143` is loaded), and the site serves `9dd6d7e` since
+  12:10:07 CST.
 - **RC3.0** (2026-12-07, on top of RC2.1, at `90f224a`): the first upgrade of
   the public host, to the joint checkpoint that brings the hosted meeting.
   With the maintenance marker up, the schema extended, the two services
   stopped before the link moved, and the checks of the contract and of two
-  calls through the public site, the site serves `90f224a` since 01:37:25 CST.
+  calls through the public site, the site served `90f224a` from 01:37:25 CST
+  until the RC3.0.1 upgrade the same day.
 - **RC2.1** (2026-12-06, on top of RC2, at `bb529b8`): one public host,
   without Docker. Its first part took over an instance that was mostly laid
   out already, and stopped at a database the owner makes and a port the cloud
@@ -25,7 +32,74 @@ systemd as well (`deploy/native/`). Five parts:
 - **Round 1** (the first delivery, baseline `8e0f43f`): further down, as it
   was written then. Where round 2 changed something, a line says so.
 
+## RC3.0.1: the public host on 9dd6d7e
+
+**The site serves `9dd6d7e45c40d15ee61d1d1e4107eb72724a1486` since 2026-12-07 12:10:07 CST: `https://flow.plainlist.space`.** Open a meeting, choose 主持会议, leave the microphone off, and click 屏幕共享. The invite card stays closed until the 邀请 chip in the top bar is clicked. `90f224a77de2fc5569d63075d2c8707916266b84` remains on the host as the rollback. `feat/rc3-media-engine` at `18ec49e` is not an ancestor of this commit. `main` is still `860bf22`. No release was tagged, and this round did not change product source: the binaries are the tree of `9dd6d7e`.
+
+The screen in the browser checks is a canvas `MediaStream` of the size the page asks for, or Chrome's fake media UI. Neither is the operating system's screen picker. Picture quality of an IDE or a slide deck, and watching on Android, are still for a person on a device.
+
+### Where it ran
+
+| | |
+| --- | --- |
+| Host | the same VM: Tencent Cloud, Ubuntu 22.04.5, the panel's nginx and MySQL, OpenJDK 17 |
+| Release | `/opt/flow-public/releases/9dd6d7e45c40d15ee61d1d1e4107eb72724a1486`, linked as `/opt/flow-public/current`: 29 files, hashes in `SHA256SUMS` and again on the host. `app.jar` `1bdcf2a8e6f6e0f0c8532e94fb2ad84696da536d832d6a782cf03f07b139fe3a`; `sfu` `cf0a07abaec7bdb72e50e07327a61d34fde0deef0075659877409fdbe3f45377`; `schema.sql` `2d56498c804c86b312f9c22e8e443fe2f107a3503968f65198c48755b8f8b5b0`, the same bytes as the `90f224a` schema file; `REVISION` text is the commit; `web/index.html` `e0c7ab2070c7b4c70c1e2f5988cfc496b28a4e83f16fd2245edb301e92a1dd0f`, which is also the hash of the live index |
+| Rollback | `/opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84` stays whole. `bb529b84c9c56116d5a252f021169288446826e4` stays beside it |
+| Run from | this computer, over SSH as `ubuntu`. Secrets stayed on the host. The certificate, the nginx vhost, and the database password were not replaced |
+| Evidence | `docs/deployment-evidence/2026-12-07-public-rc301/`. Calls: `docs/deployment-evidence/e2e-public/`, `e2e-rc3-public/`, `rc301-share/` |
+
+### The switch
+
+At 12:09:56 CST the SFU had 0 rooms and 0 peers, the database had 0 rooms of status 1, and 0 participants with no leave time. The backup is `/opt/flow-public/backups/20261207-1208-before-9dd6d7e/`. As root, `sha256sum -c SHA256SUMS` matched every file, including the dump, the previous release, and the configuration copies. `gzip -t` passed. The dump has 8 `CREATE TABLE` and 0 `CREATE DATABASE`. `mysqldump` warned that it lacks `PROCESS` for tablespaces; the dump still completed.
+
+The Spring unit file from this tree was installed, `systemd-analyze verify` passed, and `daemon-reload` ran. `SuccessExitStatus` reads `143`. The maintenance marker then answered 503. The schema import, as `flow_public` over TCP, exited 0 and left 8 tables. Both units stopped `inactive` / `success` — a planned stop is a success once 143 is listed. The link moved only after that. Both health checks passed at 12:10:07. Spring's process has held `/opt/flow-public/releases/9dd6d7e45c40d15ee61d1d1e4107eb72724a1486/app.jar` since then (pid 3227413). The SFU executable is that release's `sfu` (pid 3227508). The hash of the user rows, taken with `group_concat_max_len=1000000`, was the same before the stop and after the start. The marker stayed up through the loopback smoke and was gone by 12:28:45, when the public health check answered 200.
+
+The loopback smoke, against `127.0.0.1:18280` while the marker was up, failed 0 checks: the account made before the upgrade logged in and `/me` was that same USER; an open room of 50 was refused; a hosted room of 50 was accepted; an open room of 20 was accepted; the host granted the floor and the screen to itself, with the grant applied and nobody waiting; a member raised a hand and requested the screen and held neither; that member's grant was 403; the SFU was empty after those rooms were ended.
+
+`deploy/test/public-accept.sh` passed 57 of 57 at 2026-12-07T04:10:43Z and again at 2026-12-07T04:28:44Z. The second transcript is `acceptance.txt`.
+
+### Calls through the public site
+
+All three ran from this computer against `https://flow.plainlist.space`. None of them is an operating-system screen capture.
+
+`e2e-public.js` uses Chrome's fake media UI, not a canvas shim and not the system picker. It exited 0. Audio both ways (6136 and 7334 bytes), ICE nominated to `175.24.134.228:54100`, the guest decoded 41 frames of the screen in 3 seconds, the annotation matched, reconnect, host handover, history shows the meeting ended.
+
+`e2e-rc3-public.js` labels its screen as a canvas shim. It exited 0. Open-room audio both ways, switch to hosted without opening a microphone by itself, one speaker, hand raised and denied and granted, floor transferred, screen granted to the member, the host's takeover dialog cancelled with that member still the holder and the host sending no video, one 1920×1080 layer (host decoded 30 frames; no second layer), annotation, stop leaves the capture ended and the host receives 0 bytes of video, back to open without a microphone opening by itself, audio again, reconnect, history. A hosted room created from the home page shows 收听中 and a 麦克风 button, and the host speaks by clicking that button. There is no request for the host to approve.
+
+`e2e-rc301-public.js` is the regression for the null `MediaStream`. The header says the screen is a canvas shim. It exited 0 (`RC301_SHARE_PASS`). The host is alone in a hosted room, `localStream` is null, `getUserMedia` has not been called, and the invite dialog is closed. Clicking 邀请 shows a link that contains the room id. Clicking 屏幕共享 publishes a real `MediaStream` with a live video sender, the panel says 共享中, there is no 已申请共享, and the audio count stays 0. Stop ends the capture. Sharing again leaves one live display track. A member joins with no microphone, asks for the floor, and asks for the screen without capturing. The host grants the screen. The host's screen tile reaches `videoWidth > 0`. Cancelling the takeover leaves the member's live video sender in place. On a second hosted room the microphone permission throws `NotAllowedError`: `getUserMedia` was called once for audio, `localStream` stays null, and no audio sender appears. The following 屏幕共享 still publishes video, and `getUserMedia` is still not called for a camera. The script does not open the microphone in order to make the share succeed. Those rooms were left for the reconciler. No account was deleted.
+
+### After the calls, 12:37:13 CST
+
+Both units `active`, `Result=success`, `NRestarts=0`, the same pids as 12:10. Spring 241483776 bytes of its 400 MiB, the SFU 8364032 bytes of its 192 MiB, MemAvailable 531716 kB. Spring and SFU journals since 12:09: 0 lines at error priority. The other sites, checked at 12:28:45 from the host, answered as before the upgrade: flow, kiln, plainlist, wepaper and wheretoken 200, foreshadow 502, fire and get 503. The SFU then held 3 rooms and 0 peers. The database had 5 rooms of status 1 and 9 participants not marked left: rooms the checks did not end. They were not ended by hand and no row was deleted. `user` had 102 rows and `meeting_room` 60. At the switch, before these checks, `user` had 53.
+
+Free discussion stays at the verified 20. A hosted room's configured ceiling stays 2–50. No capacity test was run on the public host. `max_peers` is still 500.
+
+### Rollback
+
+The schema file matches the previous release, so the older binaries already know these tables. To go back, on the host as root:
+
+```
+touch /var/www/flow-public-acme/maintenance
+systemctl stop flow-public-spring.service flow-public-sfu.service
+ln -sfn /opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84 /opt/flow-public/current
+systemctl start flow-public-spring.service flow-public-sfu.service
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18280/api/health
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:17300/health
+rm /var/www/flow-public-acme/maintenance
+```
+
+Both answers must be 200 before the marker is removed. This path was not run. The dump at `/opt/flow-public/backups/20261207-1208-before-9dd6d7e/flow_public.sql.gz` was not restored.
+
+### Not verified
+
+- The operating system's screen picker, the look of an IDE or a slide deck, and an Android phone watching. The checks above say so in the script headers.
+- A rollback on the host.
+- A meeting large enough to press the room cap, and a long run past this afternoon.
+- The administrator's page in a browser, as the administrator. That was already open after RC3.0.
+
 ## RC3.0: the hosted meeting on the public host
+
+RC3.0.1 replaced this release on the same day. This section is the record of the upgrade to `90f224a`.
 
 Branch `feat/deployment-ci`, fast-forwarded to `90f224a77de2fc5569d63075d2c8707916266b84`,
 the joint checkpoint that `feat/capstone-control-plane` holds. The release on
@@ -44,7 +118,7 @@ marker answered 503 to every request, and before that the site served
 | | |
 | --- | --- |
 | Host | the VM of RC2.1: Tencent Cloud, Ubuntu 22.04.5, the panel's nginx 1.28.1 and MySQL 5.7.43, OpenJDK 17.0.18 |
-| Release | `/opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84`, linked as `/opt/flow-public/current`: 29 files. `app.jar` `0460a276dc07a4b8cc383c35a5f5e03a439408cb0c10c68cdffd5ddde4ad8ede`; `sfu` `eb47ec6670b2b55413f7a1ee90a5f7b79fac6689cb32ba1b493229e5156d017c`; `schema.sql` `2d56498c804c86b312f9c22e8e443fe2f107a3503968f65198c48755b8b8b5b0`; `REVISION` `8e01a2acaa40ddef2cb27b5da494ea596e7e3004854b535f4ea4800ed26aa38a`, whose text is the commit; `web/index.html` `6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35` |
+| Release | `/opt/flow-public/releases/90f224a77de2fc5569d63075d2c8707916266b84`, linked as `/opt/flow-public/current`: 29 files. `app.jar` `0460a276dc07a4b8cc383c35a5f5e03a439408cb0c10c68cdffd5ddde4ad8ede`; `sfu` `eb47ec6670b2b55413f7a1ee90a5f7b79fac6689cb32ba1b493229e5156d017c`; `schema.sql` `2d56498c804c86b312f9c22e8e443fe2f107a3503968f65198c48755b8f8b5b0` (the same file as in `docs/deployment-evidence/2026-12-07-public-rc3/artifacts.txt`; an earlier draft of this sentence mistyped one character); `REVISION` `8e01a2acaa40ddef2cb27b5da494ea596e7e3004854b535f4ea4800ed26aa38a`, whose text is the commit; `web/index.html` `6be6c83a8051920d6f025952fe796698e6d8772531c5be7cf8cb5d9e58a39e35` |
 | The release before | `/opt/flow-public/releases/bb529b84c9c56116d5a252f021169288446826e4` stays on the host, whole: the rollback is the link and a restart of the two units |
 | Run from | this computer, over SSH as `ubuntu` with sudo and the owner's key. The key, the database password, the two environment files and the tokens were read on the host where they are used and never printed, copied or uploaded. The round left two directories on the host (the backup and the new release) and made the changes of the upgrade's table below (the schema, the link, the two units stopped and started, the marker on and off); no unit file, no nginx file and no password was changed |
 | Evidence | `docs/deployment-evidence/2026-12-07-public-rc3/`: the text files named below. `docs/deployment-evidence/rc30-e2e-public/` and `rc30-e2e-rc3/`: nine and eight screenshots with the results of the two calls. `docs/deployment-evidence/rc30-admin-page/`: one screenshot and the result of the administrator's page as a user account |

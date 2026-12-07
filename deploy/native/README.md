@@ -10,26 +10,22 @@ The host is a Tencent Cloud CVM with Ubuntu 22.04.5, 2 GiB of memory and a
 50 GiB disk, managed with the BT panel (宝塔): its nginx 1.28.1 serves every
 site, its MySQL 5.7.43 holds the databases of other projects beside Flow's,
 `flow_public`. OpenJDK 17.0.18 is the host's own. The release serving
-`flow.plainlist.space` is `90f224a77de2fc5569d63075d2c8707916266b84` (RC3.0)
-since 2026-12-07 01:37:25 CST. `bb529b84c9c56116d5a252f021169288446826e4`
-(RC2.1), which it served from 2026-12-06 18:02:25, stays beside it for a
-rollback.
+`flow.plainlist.space` is `9dd6d7e45c40d15ee61d1d1e4107eb72724a1486` (RC3.0.1)
+since 2026-12-07 12:10:07 CST. `90f224a77de2fc5569d63075d2c8707916266b84`
+(RC3.0), which it served from 01:37:25 the same day, stays beside it for a
+rollback, and so does `bb529b84c9c56116d5a252f021169288446826e4` (RC2.1).
 
 This page is the record of that host: what is where, how to do it again, and
 what was run and what was not. `docs/deployment.md` has the commands and the
 evidence.
 
-**Where it stands on 2026-12-07 (02:06 CST).** **The site is live:
-`https://flow.plainlist.space`, on `90f224a` since 01:37:25 CST**, and was on
-`bb529b84` from 18:02:25 the day before. The owner made the database and its
-account, and the cloud lets UDP 54100 in. The first upgrade of the release
-ran behind the maintenance marker from 01:34:04: the schema extended, the
-two services stopped before the link moved, and both healthy nine seconds
-after the start. The acceptance script passed 57 of 57 checks on the new
-release, two calls ran between two browsers through the public domain (the
-second in the hosted meeting), and the administrator's page was opened in a
-browser as an ordinary account. What is verified, and what still is not, is
-in the last two sections.
+**Where it stands on 2026-12-07 (12:37 CST).** **The site is live:
+`https://flow.plainlist.space`, on `9dd6d7e` since 12:10:07 CST.** It was on
+`90f224a` from 01:37:25, and on `bb529b84` from 18:02:25 the day before.
+The second upgrade stopped both services before the link moved. The Spring
+unit lists `SuccessExitStatus=143`, and that stop read `inactive` /
+`success`. The acceptance script passed 57 of 57. What a person still has
+to try on a device is in `docs/deployment.md`, RC3.0.1.
 
 | File here | On the host |
 | --- | --- |
@@ -503,7 +499,12 @@ RC3.0):
   SIGTERM, which the unit file does not list as a clean exit. Until
   `SuccessExitStatus=143` is in `flow-public-spring.service`, `systemctl
   is-failed` says `failed` after every planned stop. The unit on the host was
-  not changed.
+  not changed in this upgrade. It was reloaded at the next one.
+
+**The second upgrade, as run on 2026-12-07 (`90f224a` to `9dd6d7e`, 12:09:56
+to 12:10:07 CST).** `docs/deployment.md`, RC3.0.1. The schema file is the
+same. The unit was installed and reloaded before the stop, and both stops
+read `success`. `90f224a` stays as the rollback link.
 - An archive made on macOS carries `._*` files unless `COPYFILE_DISABLE=1
   tar` makes it. Thirty-two of them were removed from the host's staging
   directory before the hashes were compared.

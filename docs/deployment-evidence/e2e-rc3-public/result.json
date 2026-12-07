@@ -1,0 +1,3545 @@
+{
+  "steps": [
+    {
+      "step": "site",
+      "at": "2026-12-07T04:23:54.534Z",
+      "origin": "https://flow.plainlist.space",
+      "siteIp": "175.24.134.228",
+      "udpPort": "54100"
+    },
+    {
+      "step": "room-created",
+      "at": "2026-12-07T04:24:01.910Z",
+      "room": "089677496",
+      "mode": "open",
+      "password": false
+    },
+    {
+      "step": "open-room-alone",
+      "at": "2026-12-07T04:24:07.365Z",
+      "chip": "自由讨论",
+      "banners": {
+        "all": [],
+        "alerts": [],
+        "passive": [],
+        "failed": false,
+        "reconnecting": false
+      }
+    },
+    {
+      "step": "joined",
+      "at": "2026-12-07T04:24:09.269Z",
+      "room": "089677496",
+      "password": false
+    },
+    {
+      "step": "audio-both-ways-in-open",
+      "at": "2026-12-07T04:24:12.811Z",
+      "hostReceived": {
+        "bytes": 7374,
+        "packets": 126,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceived": {
+        "bytes": 7593,
+        "packets": 126,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      }
+    },
+    {
+      "step": "switched-to-hosted",
+      "at": "2026-12-07T04:24:14.534Z",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "发言中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rgmxcrmso7"
+        ],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "true"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "举手发言",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "hostLocal": {
+        "localAudioLive": true,
+        "sendsAudio": true,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "step": "one-speaker-after-the-switch",
+      "at": "2026-12-07T04:24:17.651Z",
+      "guestReceived": {
+        "bytes": 8976,
+        "packets": 150,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "hostReceived": null
+    },
+    {
+      "step": "hand-raised",
+      "at": "2026-12-07T04:24:17.894Z",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "发言中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [
+          {
+            "name": "ft-rgmxcrmso7",
+            "buttons": [
+              "批准",
+              "拒绝"
+            ]
+          }
+        ],
+        "transfer": [
+          "ft-rgmxcrmso7"
+        ],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "true"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      }
+    },
+    {
+      "step": "hand-denied",
+      "at": "2026-12-07T04:24:18.115Z",
+      "chip": "主持会议",
+      "states": [
+        "发言中"
+      ],
+      "holders": {
+        "发言": {
+          "name": "ft-rhmxcrmso7",
+          "canRevoke": true
+        },
+        "共享": {
+          "name": "无人",
+          "canRevoke": false
+        }
+      },
+      "syncing": false,
+      "requests": [],
+      "transfer": [
+        "ft-rgmxcrmso7"
+      ],
+      "modeOptions": [
+        {
+          "text": "自由讨论",
+          "on": false
+        },
+        {
+          "text": "主持会议",
+          "on": true
+        }
+      ],
+      "dock": [
+        {
+          "label": "麦克风",
+          "off": false,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "true"
+        },
+        {
+          "label": "屏幕共享",
+          "off": false,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        }
+      ]
+    },
+    {
+      "step": "floor-granted",
+      "at": "2026-12-07T04:24:20.104Z",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rgmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "已获发言权"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rgmxcrmso7",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rhmxcrmso7"
+        ],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "step": "one-speaker-in-hosted",
+      "at": "2026-12-07T04:24:22.972Z",
+      "hostReceived": {
+        "bytes": 6713,
+        "packets": 125,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceived": null
+    },
+    {
+      "step": "floor-transferred",
+      "at": "2026-12-07T04:24:24.720Z",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "已获发言权"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rgmxcrmso7"
+        ],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "举手发言",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "step": "audio-after-the-transfer",
+      "at": "2026-12-07T04:24:27.589Z",
+      "guestReceived": {
+        "bytes": 6826,
+        "packets": 125,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "hostReceived": null
+    },
+    {
+      "step": "floor-revoked",
+      "at": "2026-12-07T04:24:33.312Z",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "无人",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "无人",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "举手发言",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "hostReceived": null
+    },
+    {
+      "step": "nobody-speaks-without-an-alarm",
+      "at": "2026-12-07T04:24:37.318Z",
+      "host": {
+        "all": [],
+        "alerts": [],
+        "passive": [],
+        "failed": false,
+        "reconnecting": false
+      },
+      "guest": {
+        "all": [],
+        "alerts": [],
+        "passive": [],
+        "failed": false,
+        "reconnecting": false
+      },
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "step": "screen-granted",
+      "at": "2026-12-07T04:24:37.816Z",
+      "chip": "主持会议",
+      "states": [
+        "收听中"
+      ],
+      "holders": {
+        "发言": {
+          "name": "无人",
+          "canRevoke": false
+        },
+        "共享": {
+          "name": "ft-rgmxcrmso7",
+          "canRevoke": true
+        }
+      },
+      "syncing": false,
+      "requests": [],
+      "transfer": [],
+      "modeOptions": [
+        {
+          "text": "自由讨论",
+          "on": false
+        },
+        {
+          "text": "主持会议",
+          "on": true
+        }
+      ],
+      "dock": [
+        {
+          "label": "麦克风",
+          "off": true,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        },
+        {
+          "label": "屏幕共享",
+          "off": false,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        }
+      ]
+    },
+    {
+      "step": "takeover-cancel-keeps-the-holder",
+      "at": "2026-12-07T04:24:38.433Z",
+      "holder": {
+        "name": "ft-rgmxcrmso7",
+        "canRevoke": true
+      },
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "step": "screen-1080p-one-layer",
+      "at": "2026-12-07T04:24:45.116Z",
+      "asked": {
+        "width": 1920,
+        "height": 1080,
+        "frameRate": 15,
+        "audio": false
+      },
+      "sent": [
+        {
+          "frameWidth": 1920,
+          "frameHeight": 1080,
+          "bytes": 153556,
+          "frames": 34,
+          "limitedBy": "none"
+        }
+      ],
+      "received": [
+        {
+          "frameWidth": 1920,
+          "frameHeight": 1080,
+          "bytes": 126295,
+          "frames": 31,
+          "limitedBy": null
+        }
+      ],
+      "hostReceived": {
+        "bytes": 113044,
+        "packets": 109,
+        "framesDecoded": 30,
+        "framesEncoded": 0
+      },
+      "hostRemoteVideos": [
+        {
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "pairs": 1
+    },
+    {
+      "step": "annotation-synced",
+      "at": "2026-12-07T04:24:45.812Z"
+    },
+    {
+      "step": "screen-stopped",
+      "at": "2026-12-07T04:24:51.037Z",
+      "host": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guest": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 15,
+            "audio": false
+          }
+        ],
+        "displayTracks": [
+          "ended"
+        ]
+      },
+      "hostReceived": {
+        "bytes": 0,
+        "packets": 0,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      }
+    },
+    {
+      "step": "screen-revoked",
+      "at": "2026-12-07T04:24:51.299Z",
+      "chip": "主持会议",
+      "states": [
+        "收听中"
+      ],
+      "holders": {
+        "发言": {
+          "name": "无人",
+          "canRevoke": false
+        },
+        "共享": {
+          "name": "无人",
+          "canRevoke": false
+        }
+      },
+      "syncing": false,
+      "requests": [],
+      "transfer": [],
+      "modeOptions": [
+        {
+          "text": "自由讨论",
+          "on": false
+        },
+        {
+          "text": "主持会议",
+          "on": true
+        }
+      ],
+      "dock": [
+        {
+          "label": "麦克风",
+          "off": true,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        },
+        {
+          "label": "屏幕共享",
+          "off": false,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        },
+        {
+          "label": "互动批注",
+          "off": false,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        }
+      ]
+    },
+    {
+      "step": "back-to-open-without-a-microphone",
+      "at": "2026-12-07T04:24:53.554Z",
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 15,
+            "audio": false
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 15,
+            "audio": false
+          }
+        ],
+        "displayTracks": [
+          "ended",
+          "ended"
+        ]
+      },
+      "host": {
+        "chip": "自由讨论",
+        "states": [],
+        "holders": {},
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": true
+          },
+          {
+            "text": "主持会议",
+            "on": false
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "自由讨论",
+        "states": [],
+        "holders": {},
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      }
+    },
+    {
+      "step": "audio-both-ways-after-the-switch-back",
+      "at": "2026-12-07T04:24:56.490Z",
+      "hostReceived": {
+        "bytes": 6766,
+        "packets": 126,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceived": {
+        "bytes": 7075,
+        "packets": 127,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      }
+    },
+    {
+      "step": "listener-hears-again-after-a-reconnect",
+      "at": "2026-12-07T04:25:01.811Z",
+      "guestReceived": {
+        "bytes": 7742,
+        "packets": 125,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "举手发言",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      }
+    },
+    {
+      "step": "the-right-survives-the-holder-s-reconnect",
+      "at": "2026-12-07T04:25:08.383Z",
+      "holderPanel": {
+        "chip": "主持会议",
+        "states": [
+          "已获发言权"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rgmxcrmso7"
+        ],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guestReceived": null
+    },
+    {
+      "step": "host-handed-over",
+      "at": "2026-12-07T04:25:09.412Z",
+      "chip": "主持会议",
+      "states": [
+        "收听中"
+      ],
+      "holders": {
+        "发言": {
+          "name": "无人",
+          "canRevoke": false
+        },
+        "共享": {
+          "name": "无人",
+          "canRevoke": false
+        }
+      },
+      "syncing": false,
+      "requests": [],
+      "transfer": [],
+      "modeOptions": [
+        {
+          "text": "自由讨论",
+          "on": false
+        },
+        {
+          "text": "主持会议",
+          "on": true
+        }
+      ],
+      "dock": [
+        {
+          "label": "麦克风",
+          "off": true,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        },
+        {
+          "label": "屏幕共享",
+          "off": false,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        }
+      ]
+    },
+    {
+      "step": "meeting-ended",
+      "at": "2026-12-07T04:25:09.650Z"
+    },
+    {
+      "step": "history-shows-ended",
+      "at": "2026-12-07T04:25:10.702Z"
+    },
+    {
+      "step": "room-created",
+      "at": "2026-12-07T04:25:12.295Z",
+      "room": "903009745",
+      "mode": "hosted",
+      "password": false
+    },
+    {
+      "step": "hosted-room-from-home",
+      "at": "2026-12-07T04:25:12.678Z",
+      "chip": "主持会议",
+      "states": [
+        "收听中"
+      ],
+      "holders": {
+        "发言": {
+          "name": "无人",
+          "canRevoke": false
+        },
+        "共享": {
+          "name": "无人",
+          "canRevoke": false
+        }
+      },
+      "syncing": false,
+      "requests": [],
+      "transfer": [],
+      "modeOptions": [
+        {
+          "text": "自由讨论",
+          "on": false
+        },
+        {
+          "text": "主持会议",
+          "on": true
+        }
+      ],
+      "dock": [
+        {
+          "label": "麦克风",
+          "off": true,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        },
+        {
+          "label": "屏幕共享",
+          "off": false,
+          "warn": false,
+          "blocked": false,
+          "on": false,
+          "pressed": "false"
+        }
+      ]
+    },
+    {
+      "step": "speaking-alone-in-a-hosted-room",
+      "at": "2026-12-07T04:25:15.865Z",
+      "banners": {
+        "all": [],
+        "alerts": [],
+        "passive": [],
+        "failed": false,
+        "reconnecting": false
+      }
+    },
+    {
+      "step": "hosted-room-ended",
+      "at": "2026-12-07T04:25:16.095Z",
+      "room": "903009745"
+    }
+  ],
+  "stats": [
+    {
+      "phase": "alone",
+      "alone": {
+        "localAudioLive": true,
+        "sendsAudio": true,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "alonePanels": {
+        "chip": "自由讨论",
+        "states": [],
+        "holders": {},
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": true
+          },
+          {
+            "text": "主持会议",
+            "on": false
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "true"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "aloneBanners": {
+        "all": [],
+        "alerts": [],
+        "passive": [],
+        "failed": false,
+        "reconnecting": false
+      }
+    },
+    {
+      "phase": "open-audio",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 535,
+              "packets": 10,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 23246,
+              "packets": 390,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:61875 (host)",
+              "remote": "udp 175.24.134.228:38822 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:61875 (host)",
+              "remote": "udp 175.24.134.228:45747 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 89
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 638,
+              "packets": 11,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 1082,
+              "packets": 21,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:53504 (host)",
+              "remote": "udp 175.24.134.228:47887 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 88
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 7909,
+              "packets": 136,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 30855,
+              "packets": 516,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 84
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 8231,
+              "packets": 137,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 8586,
+              "packets": 146,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:53504 (host)",
+              "remote": "udp 175.24.134.228:47887 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 85
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": {
+        "bytes": 7374,
+        "packets": 126,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceivesAudio": {
+        "bytes": 7593,
+        "packets": 126,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "hostReceivesVideo": null,
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": null
+    },
+    {
+      "phase": "hosted",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "发言中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rgmxcrmso7"
+        ],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "true"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "举手发言",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "hostLocal": {
+        "localAudioLive": true,
+        "sendsAudio": true,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "phase": "hosted-audio",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 36264,
+              "packets": 610,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 84
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 13595,
+              "packets": 231,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 9078,
+              "packets": 157,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:53504 (host)",
+              "remote": "udp 175.24.134.228:47887 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 91
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 45240,
+              "packets": 760,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 90
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 22571,
+              "packets": 381,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 9078,
+              "packets": 157,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:53504 (host)",
+              "remote": "udp 175.24.134.228:47887 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 87
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": null,
+      "guestReceivesAudio": {
+        "bytes": 8976,
+        "packets": 150,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "hostReceivesVideo": null,
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": null
+    },
+    {
+      "phase": "granted",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rgmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "已获发言权"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rgmxcrmso7",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rhmxcrmso7"
+        ],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "phase": "speaking",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 200,
+              "packets": 15,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 47900,
+              "packets": 804,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 86
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 9293,
+              "packets": 177,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 95
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 6913,
+              "packets": 140,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 47900,
+              "packets": 804,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 85
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16396,
+              "packets": 302,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 89
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": {
+        "bytes": 6713,
+        "packets": 125,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceivesAudio": null,
+      "hostReceivesVideo": null,
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": null
+    },
+    {
+      "phase": "transferred",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "已获发言权"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rgmxcrmso7"
+        ],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "举手发言",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "phase": "transferred-audio",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 47945,
+              "packets": 822,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 84
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 33,
+              "packets": 14,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16581,
+              "packets": 308,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 89
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 55024,
+              "packets": 947,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 105
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 6859,
+              "packets": 139,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16581,
+              "packets": 308,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 109
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": null,
+      "guestReceivesAudio": {
+        "bytes": 6826,
+        "packets": 125,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "hostReceivesVideo": null,
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": null
+    },
+    {
+      "phase": "revoked",
+      "host": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "无人",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "主持会议",
+        "states": [
+          "收听中"
+        ],
+        "holders": {
+          "发言": {
+            "name": "无人",
+            "canRevoke": false
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "举手发言",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 56021,
+              "packets": 967,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 89
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16611,
+              "packets": 321,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 92
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 56021,
+              "packets": 967,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 87
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16611,
+              "packets": 321,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 101
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": null,
+      "guestReceivesAudio": null,
+      "hostReceivesVideo": null,
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": null
+    },
+    {
+      "phase": "quiet",
+      "host": {
+        "all": [],
+        "alerts": [],
+        "passive": [],
+        "failed": false,
+        "reconnecting": false
+      },
+      "guest": {
+        "all": [],
+        "alerts": [],
+        "passive": [],
+        "failed": false,
+        "reconnecting": false
+      },
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      }
+    },
+    {
+      "phase": "screen",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 13251,
+              "packets": 12,
+              "framesDecoded": 1,
+              "framesEncoded": 0,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 56021,
+              "packets": 967,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 82
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16611,
+              "packets": 321,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 17650,
+              "packets": 18,
+              "framesDecoded": 0,
+              "framesEncoded": 4,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": "bandwidth"
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 105
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 126295,
+              "packets": 121,
+              "framesDecoded": 31,
+              "framesEncoded": 0,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 56021,
+              "packets": 967,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 89
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16611,
+              "packets": 321,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 153556,
+              "packets": 158,
+              "framesDecoded": 0,
+              "framesEncoded": 34,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": "none"
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 91
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": null,
+      "guestReceivesAudio": null,
+      "hostReceivesVideo": {
+        "bytes": 113044,
+        "packets": 109,
+        "framesDecoded": 30,
+        "framesEncoded": 0
+      },
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": {
+        "bytes": 135906,
+        "packets": 140,
+        "framesDecoded": 0,
+        "framesEncoded": 30
+      },
+      "host": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guest": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": true,
+        "screenTile": true,
+        "remoteVideos": [],
+        "displayRequests": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 15,
+            "audio": false
+          }
+        ],
+        "displayTracks": [
+          "live"
+        ]
+      },
+      "pairs": [
+        {
+          "nominated": true,
+          "state": "succeeded",
+          "local": "udp x.x.x.x:35251 (prflx)",
+          "remote": "udp 175.24.134.228:54100 (host)",
+          "roundTripMs": 91
+        }
+      ]
+    },
+    {
+      "phase": "screen-stopped",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 197163,
+              "packets": 189,
+              "framesDecoded": 45,
+              "framesEncoded": 0,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 56021,
+              "packets": 967,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 90
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16611,
+              "packets": 321,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 206228,
+              "packets": 278,
+              "framesDecoded": 0,
+              "framesEncoded": 46,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": "none"
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 92
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 197163,
+              "packets": 189,
+              "framesDecoded": 45,
+              "framesEncoded": 0,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 56021,
+              "packets": 967,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 92
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16611,
+              "packets": 321,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 206228,
+              "packets": 301,
+              "framesDecoded": 0,
+              "framesEncoded": 46,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": "none"
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 90
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": null,
+      "guestReceivesAudio": null,
+      "hostReceivesVideo": {
+        "bytes": 0,
+        "packets": 0,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": {
+        "bytes": 0,
+        "packets": 23,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "host": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guest": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 15,
+            "audio": false
+          }
+        ],
+        "displayTracks": [
+          "ended"
+        ]
+      }
+    },
+    {
+      "phase": "open-again",
+      "hostLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [],
+        "displayTracks": []
+      },
+      "guestLocal": {
+        "localAudioLive": false,
+        "sendsAudio": false,
+        "sendsVideo": false,
+        "screenTile": false,
+        "remoteVideos": [],
+        "displayRequests": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 15,
+            "audio": false
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 15,
+            "audio": false
+          }
+        ],
+        "displayTracks": [
+          "ended",
+          "ended"
+        ]
+      },
+      "host": {
+        "chip": "自由讨论",
+        "states": [],
+        "holders": {},
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": true
+          },
+          {
+            "text": "主持会议",
+            "on": false
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      },
+      "guest": {
+        "chip": "自由讨论",
+        "states": [],
+        "holders": {},
+        "syncing": false,
+        "requests": [],
+        "transfer": [],
+        "modeOptions": [],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      }
+    },
+    {
+      "phase": "open-again-audio",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 30,
+              "packets": 10,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 1030,
+              "packets": 1,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 56231,
+              "packets": 987,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 105
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 195,
+              "packets": 15,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 16656,
+              "packets": 336,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 239805,
+              "packets": 331,
+              "framesDecoded": 0,
+              "framesEncoded": 50,
+              "frameWidth": 1920,
+              "frameHeight": 1080,
+              "limitedBy": "none"
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 103
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 6796,
+              "packets": 136,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "inbound-rtp",
+              "kind": "video",
+              "bytes": 3090,
+              "packets": 3,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 63621,
+              "packets": 1113,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 87
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 7270,
+              "packets": 142,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 23687,
+              "packets": 461,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            },
+            {
+              "type": "outbound-rtp",
+              "kind": "video",
+              "bytes": 240835,
+              "packets": 341,
+              "framesDecoded": 0,
+              "framesEncoded": 50,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": "none"
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35251 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 90
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": {
+        "bytes": 6766,
+        "packets": 126,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceivesAudio": {
+        "bytes": 7075,
+        "packets": 127,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "hostReceivesVideo": {
+        "bytes": 2060,
+        "packets": 2,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": {
+        "bytes": 1030,
+        "packets": 10,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      }
+    },
+    {
+      "phase": "guest-reconnected",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 72178,
+              "packets": 1256,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 97
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 425,
+              "packets": 11,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35252 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 90
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:43420 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:60283 (srflx)",
+              "roundTripMs": 0
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "outbound-rtp",
+              "kind": "audio",
+              "bytes": 79992,
+              "packets": 1382,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35250 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 83
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [
+            {
+              "type": "inbound-rtp",
+              "kind": "audio",
+              "bytes": 8167,
+              "packets": 136,
+              "framesDecoded": 0,
+              "framesEncoded": 0,
+              "frameWidth": 0,
+              "frameHeight": 0,
+              "limitedBy": null
+            }
+          ],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35252 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 86
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:43420 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:60283 (srflx)",
+              "roundTripMs": 0
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": null,
+      "guestReceivesAudio": {
+        "bytes": 7742,
+        "packets": 125,
+        "framesDecoded": 0,
+        "framesEncoded": 0
+      },
+      "hostReceivesVideo": null,
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": null
+    },
+    {
+      "phase": "holder-reconnected",
+      "before": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [],
+          "pairs": [
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:58632 (host)",
+              "remote": "udp 175.24.134.228:51991 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:58632 (host)",
+              "remote": "udp 175.24.134.228:35791 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35253 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 103
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35252 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 103
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:43420 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:60283 (srflx)",
+              "roundTripMs": 0
+            }
+          ]
+        }
+      },
+      "after": {
+        "host": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [],
+          "pairs": [
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:58632 (host)",
+              "remote": "udp 175.24.134.228:51991 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:58632 (host)",
+              "remote": "udp 175.24.134.228:35791 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35253 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 95
+            }
+          ]
+        },
+        "guest": {
+          "state": "connected",
+          "ice": "connected",
+          "rows": [],
+          "pairs": [
+            {
+              "nominated": true,
+              "state": "succeeded",
+              "local": "udp x.x.x.x:35252 (prflx)",
+              "remote": "udp 175.24.134.228:54100 (host)",
+              "roundTripMs": 97
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:43420 (srflx)",
+              "roundTripMs": 0
+            },
+            {
+              "nominated": false,
+              "state": "waiting",
+              "local": "udp x.x.x.x:57613 (host)",
+              "remote": "udp 175.24.134.228:60283 (srflx)",
+              "roundTripMs": 0
+            }
+          ]
+        }
+      },
+      "hostReceivesAudio": null,
+      "guestReceivesAudio": null,
+      "hostReceivesVideo": null,
+      "guestReceivesVideo": null,
+      "hostSendsVideo": null,
+      "guestSendsVideo": null,
+      "holderPanel": {
+        "chip": "主持会议",
+        "states": [
+          "已获发言权"
+        ],
+        "holders": {
+          "发言": {
+            "name": "ft-rhmxcrmso7",
+            "canRevoke": true
+          },
+          "共享": {
+            "name": "无人",
+            "canRevoke": false
+          }
+        },
+        "syncing": false,
+        "requests": [],
+        "transfer": [
+          "ft-rgmxcrmso7"
+        ],
+        "modeOptions": [
+          {
+            "text": "自由讨论",
+            "on": false
+          },
+          {
+            "text": "主持会议",
+            "on": true
+          }
+        ],
+        "dock": [
+          {
+            "label": "麦克风",
+            "off": true,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          },
+          {
+            "label": "屏幕共享",
+            "off": false,
+            "warn": false,
+            "blocked": false,
+            "on": false,
+            "pressed": "false"
+          }
+        ]
+      }
+    }
+  ],
+  "ok": true,
+  "site": "https://flow.plainlist.space"
+}
