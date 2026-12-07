@@ -36,21 +36,41 @@ async function main() {
     const b = await newPage(browser, { user: peer });
     b.on("pageerror", (e) => console.error("[pageerror B]", e.message));
     console.error("[step] join B"); await joinViaUI(b, roomId); console.error("[step] B connected");
-    await a.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000 });
-    await sleep(1500);
-    const inspect = (p) => p.evaluate(() => {
-      const els = [...document.querySelectorAll("audio,video")].map((e) => ({
-        tag: e.tagName, hasSrc: !!e.srcObject, paused: e.paused, muted: e.muted,
-        tracks: e.srcObject ? e.srcObject.getTracks().map((t) => t.kind) : []
-      }));
-      let remoteAudioTracks = 0;
-      window.__sfu.remoteStreams.forEach((s) => { remoteAudioTracks += s.getAudioTracks().length; });
-      return { els, remoteStreams: window.__sfu.remoteStreams.size, remoteAudioTracks };
-    });
-    const A = await inspect(a), B = await inspect(b);
-    console.log(JSON.stringify({ room: roomId, A, B }, null, 2));
-    const audibleA = A.els.some((e) => e.hasSrc && !e.paused && !e.muted && e.tracks.includes("audio"));
-    console.log("A_HAS_PLAYING_AUDIO_OUTPUT:", audibleA);
+    const assert = require("node:assert/strict");
+    for (const page of [a, b]) {
+      assert.equal(await page.evaluate(() => window.__sfu.localStream?.getAudioTracks().length || 0), 0);
+    }
+    const mic = '[aria-label="麦克风"]';
+    async function receivedEnergy(page) {
+      return page.evaluate(async () => {
+        let energy = 0;
+        (await window.__sfu.pc.getStats()).forEach(r => {
+          if (r.type === "inbound-rtp" && r.kind === "audio") energy += r.totalAudioEnergy || 0;
+        });
+        return energy;
+      });
+    }
+    async function verifyVoice(sender, listener, label) {
+      const before = await receivedEnergy(listener);
+      await sender.click(mic);
+      const end = Date.now() + 15000;
+      let energy, playing;
+      do {
+        await sleep(250);
+        energy = await receivedEnergy(listener);
+        playing = await listener.evaluate(() => [...document.querySelectorAll("audio")].some(el =>
+          !el.paused && !el.muted && el.srcObject?.getAudioTracks().some(t => t.readyState === "live")));
+      } while ((!playing || energy - before < 0.001) && Date.now() < end);
+      assert.ok(playing && energy - before >= 0.001, label + ": no playing remote audio with rising energy");
+      console.log(label, "received energy", before, "->", energy);
+    }
+    await verifyVoice(a, b, "host first unmute");
+    await a.click(mic);
+    assert.equal(await a.evaluate(() => window.__sfu.audioSender.track.enabled), false);
+    await sleep(600);
+    await verifyVoice(a, b, "host unmute again");
+    await verifyVoice(b, a, "guest first unmute");
+    console.log("OPEN_AUDIO_PATH_PASS");
   } finally { clearTimeout(watchdog); await Promise.race([browser.close(), sleep(5000)]); cleanup(); }
 }
 main().catch((e) => { console.error("ERR", e.message); process.exit(1); });

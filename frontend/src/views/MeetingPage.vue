@@ -367,7 +367,7 @@
           :diag-ctx="diagCtx"
           :diag-track="diagTrack"
           :diag-device="diagDevice"
-          :is-muted="isMuted"
+          :is-muted="!micLive"
           :mic-denied="micDenied"
           :get-audio-ctx="ensureLevelCtx"
           @mic-switched="onMicSwitched"
@@ -588,7 +588,7 @@ function videoRefFor(userId) {
   return fn
 }
 
-const isMuted = ref(false)
+const isMuted = ref(true)
 const isScreenSharing = ref(false)
 const currentScreenShare = ref(null)
 const screenStream = ref(null)
@@ -926,9 +926,13 @@ function onMicButton() {
   if (!live) { openMicFromStopped(); return }
   toggleMute()
 }
+let openingMic = false
 async function openMicFromStopped() {
+  if (openingMic) return
+  openingMic = true
   try {
     await sfuClient.enableMic()
+    if (transcriptionUi && room.value?.isRecording) startAudioRecording(sfuClient.localStream)
     isMuted.value = false
     micDenied.value = false
     if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) connHint.value = null
@@ -939,6 +943,8 @@ async function openMicFromStopped() {
     micDenied.value = true
     if (e.diagnostic) connHint.value = e.diagnostic
     toast.warning(e.diagnostic?.title || '无法打开麦克风')
+  } finally {
+    openingMic = false
   }
 }
 function onShareButton() {
@@ -1005,7 +1011,7 @@ watch(isHosted, (hosted, was) => {
     }
     if (!holdsScreen.value && isScreenSharing.value) enqueueShare(() => stopScreenShare())
   } else {
-    isMuted.value = !live
+    isMuted.value = !(sfuClient.localStream?.getAudioTracks() || []).some(t => t.readyState === 'live' && t.enabled)
     hostedMicOn.value = false
     // 成员在 open 下没有发言权页：若正停在该页，退回参与者，避免空抽屉
     if (!isHost.value && drawerTab.value === 'floor') drawerTab.value = 'participants'
@@ -1215,16 +1221,16 @@ async function initSFUClient() {
           // 空 offer：仍须建立订阅，才能收到当前发言者/共享者（SFU 在首个 answer 后订阅）
           await sfuClient.publish()
         } else {
-          if (!sfuClient.localStream) {
-            await sfuClient.initLocalStream(false, true)
-          }
+          // 首次入会只收听；重连仅复用已有轨道。
           await sfuClient.publish()
+
+          if (isMuted.value) sfuClient.broadcast('mute', {})
 
           // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
           attachLocalMeter(sfuClient.localStream)
           armMicEndedWatch()
 
-          if (transcriptionUi && room.value?.isRecording) {
+          if (transcriptionUi && room.value?.isRecording && sfuClient.localStream?.getAudioTracks().length) {
             startAudioRecording(sfuClient.localStream)
           }
         }
@@ -1260,7 +1266,7 @@ async function initSFUClient() {
         sfuClient?.broadcast('screen-share-start', {})
       }
       // 迟到者同步静音态：本地已静音则补发一次 mute，避免对方把静音者当预期发送者
-      if (isMuted.value) {
+      if (!micLive.value) {
         sfuClient?.broadcast('mute', {})
       }
     },
@@ -1511,6 +1517,7 @@ function onMicSwitched(stream) {
 // 麦克风故障后的重试：单发送轨替换（有 sender 走 replaceTrack 不重协商，
 // 无 sender 才 publish），旧采集由 sfu-client 释放，避免重复音轨与重复协商
 async function retryMic() {
+  if (!isHosted.value && !sfuClient?.localStream?.getAudioTracks().length) return openMicFromStopped()
   try {
     await sfuClient.retryMic()
     micDenied.value = false

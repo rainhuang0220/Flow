@@ -23,6 +23,24 @@ export const SCREEN_SHARE_PROFILES = {
   smooth: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-framerate', maxBitrate: 4_000_000 }
 }
 
+const MIC_DEVICE_KEY = 'flow.preferredMic'
+
+function preferredMic() {
+  try { return localStorage.getItem(MIC_DEVICE_KEY) || '' } catch { return '' }
+}
+
+function rememberMic(id) {
+  try { localStorage.setItem(MIC_DEVICE_KEY, id) } catch { /* storage unavailable */ }
+}
+
+function audioConstraints() {
+  const id = preferredMic()
+  return {
+    echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+    ...(id ? { deviceId: { ideal: id } } : {})
+  }
+}
+
 export class SFUClient {
   constructor(options = {}) {
     this.roomId = options.roomId
@@ -192,11 +210,7 @@ export class SFUClient {
   async initLocalStream(videoEnabled = false, audioEnabled = true) {
     try {
       const constraints = {
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        },
+        audio: audioConstraints(),
         video: videoEnabled ? {
           width: { ideal: 1280 },
           height: { ideal: 720 },
@@ -215,7 +229,14 @@ export class SFUClient {
 
   // 切换麦克风：新 getUserMedia → 对发送端 replaceTrack（通话不断线）→ 停旧轨。
   // 用于测试面板的设备选择；静音态随旧轨继承
+  get preferredMicId() { return preferredMic() }
+
   async switchMic(deviceId) {
+    const oldTrack = this.localStream?.getAudioTracks?.()[0]
+    if (!oldTrack || oldTrack.readyState !== 'live') {
+      rememberMic(deviceId)
+      return null
+    }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -228,12 +249,16 @@ export class SFUClient {
     const newTrack = stream.getAudioTracks()[0]
     if (!newTrack) throw new Error('该输入设备没有音频轨道')
 
-    const oldTrack = this.localStream?.getAudioTracks?.()[0]
-    if (oldTrack) newTrack.enabled = oldTrack.enabled
+    newTrack.enabled = oldTrack.enabled
 
     if (this.pc) {
       const sender = this.pc.getSenders().find(s => s.track?.kind === 'audio')
-      if (sender) await sender.replaceTrack(newTrack)
+      try {
+        if (sender) await sender.replaceTrack(newTrack)
+      } catch (error) {
+        newTrack.stop()
+        throw error
+      }
     }
     if (this.localStream) {
       if (oldTrack) {
@@ -244,6 +269,7 @@ export class SFUClient {
     } else {
       this.localStream = stream
     }
+    rememberMic(deviceId)
     return this.localStream
   }
 
@@ -253,11 +279,7 @@ export class SFUClient {
     let stream
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        },
+        audio: audioConstraints(),
         video: false
       })
     } catch (error) {
@@ -301,7 +323,7 @@ export class SFUClient {
     let stream
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: audioConstraints(),
         video: false
       })
     } catch (error) {
