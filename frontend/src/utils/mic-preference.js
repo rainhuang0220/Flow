@@ -60,12 +60,26 @@ export function saveMicPreference(storage, choice) {
   return loadMicPreference(storage)
 }
 
-export function audioCaptureConstraints(preference) {
-  // 不写 channelCount。不请求时内置麦已经是单声道，没有外放对照说明 ideal:1 能减轻回声。
+export const AUDIO_PROFILE_KEY = 'flow.audioProfile'
+
+export function loadAudioProfile(storage) {
+  return storage?.getItem?.(AUDIO_PROFILE_KEY) === 'denoise' ? 'denoise' : 'standard'
+}
+
+export function saveAudioProfile(storage, profile) {
+  const next = profile === 'denoise' ? 'denoise' : 'standard'
+  storage?.setItem?.(AUDIO_PROFILE_KEY, next)
+  return next
+}
+
+export function audioCaptureConstraints(preference, profile = 'standard') {
+  // 2026-12-08 这台 MacBook 的安静对照：显式选中的内置麦在自动增益打开时
+  // 峰值接近满幅；关掉自动增益后峰值明显回落。显式 channelCount 配上自动增益
+  // 会拉出持续窄带。回声消除保持打开。增强降噪时关掉浏览器降噪，避免两级叠加。
   const audio = {
     echoCancellation: true,
-    noiseSuppression: true,
-    autoGainControl: true
+    noiseSuppression: profile !== 'denoise',
+    autoGainControl: false
   }
   if (preference?.mode === 'explicit' && isExplicitDevice(preference.deviceId)) {
     // ideal 会在打不开时悄悄换一台。手动点过的设备必须就是这一台。
