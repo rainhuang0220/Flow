@@ -370,9 +370,15 @@
           :is-muted="!micLive"
           :device-line="inputDeviceText"
           :mic-denied="micDenied"
+          :profile="audioProfile"
+          :speaker-muted="speakerMuted"
+          :watch-mode="watchMode"
           :get-audio-ctx="ensureLevelCtx"
           @mic-switched="onMicSwitched"
           @retry-mic="retryMic"
+          @set-profile="onAudioProfile"
+          @toggle-speaker="toggleSpeaker"
+          @toggle-watch="toggleWatch"
         />
         <ConnectionDiagnostics
           :sfu="sfuClient"
@@ -411,6 +417,16 @@
           <el-icon :size="20"><Mute v-if="!micLive" /><Microphone v-else /></el-icon>
         </button>
         <span class="dock-device">{{ inputDeviceText }}</span>
+        <button
+          class="dock-btn"
+          :class="{ on: speakerMuted }"
+          :title="speakerMuted ? '打开扬声器' : '扬声器静音'"
+          :aria-pressed="speakerMuted"
+          aria-label="扬声器静音"
+          @click="toggleSpeaker"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path v-if="!speakerMuted" d="M16 9a5 5 0 0 1 0 6"/><path v-if="speakerMuted" d="m17 9 5 6M22 9l-5 6"/></svg>
+        </button>
         <button
           class="dock-btn"
           :class="{ warn: isScreenSharing, blocked: screenShareBlocked, on: isHosted && !holdsScreen && screenRequested }"
@@ -536,8 +552,9 @@ import { useViewport } from '@/composables/useViewport'
 import { useMediaPlayback } from '@/composables/useMediaPlayback'
 import { detectCapabilities } from '@/utils/capabilities'
 import { mediaErrorInfo } from '@/utils/mediaErrors'
-import { loadMicPreference, micStatusLine, rejoinAudioPlan } from '@/utils/mic-preference'
-import { onTranscriptionAudioProcess, routeMuted, stopTranscriptionGraph, transcriptionSinkGain } from '@/utils/playback-routes'
+import { loadAudioProfile, loadMicPreference, micStatusLine, rejoinAudioPlan, saveAudioProfile } from '@/utils/mic-preference'
+import { onTranscriptionAudioProcess, remoteAudioElement, routeMuted, stopTranscriptionGraph, transcriptionSinkGain } from '@/utils/playback-routes'
+import { createHowlGuard } from '@/utils/howl-guard'
 import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
@@ -596,6 +613,11 @@ function videoRefFor(userId) {
 }
 
 const isMuted = ref(true)
+const audioProfile = ref(loadAudioProfile(localStorage))
+const speakerMuted = ref(false)
+const watchMode = ref(false)
+const howlGain = ref(1)
+const howlGuard = createHowlGuard()
 const isScreenSharing = ref(false)
 const currentScreenShare = ref(null)
 const screenStream = ref(null)
@@ -849,8 +871,60 @@ const micTitle = computed(() => {
 const inputDeviceText = ref('下次开麦：跟随系统/浏览器默认')
 function refreshInputDevice() {
   const preference = sfuClient?.preference?.() || loadMicPreference(localStorage)
-  const track = sfuClient?.localStream?.getAudioTracks?.().find((t) => t.readyState === 'live')
+  const capture = sfuClient?.captureTrack?.()
+  const sent = sfuClient?.localStream?.getAudioTracks?.().find((t) => t.readyState === 'live')
+  const track = capture && sent
+    ? { enabled: sent.enabled, readyState: capture.readyState, label: capture.label || sent.label }
+    : sent
   inputDeviceText.value = micStatusLine({ preference, track }).text
+}
+
+function syncRemoteAudio() {
+  const next = remoteAudioElement({
+    speakerMuted: speakerMuted.value,
+    watchMode: watchMode.value,
+    howlGain: howlGain.value
+  })
+  for (const el of Object.values(audioEls)) {
+    if (!el) continue
+    el.muted = next.muted
+    el.volume = next.volume
+  }
+  sfuClient?.setSendGain?.(watchMode.value ? 1 : howlGain.value)
+}
+
+function leaveWatchForMic() {
+  if (!watchMode.value) return
+  watchMode.value = false
+  syncRemoteAudio()
+}
+
+function toggleSpeaker() {
+  speakerMuted.value = !speakerMuted.value
+  syncRemoteAudio()
+}
+
+async function onAudioProfile(profile) {
+  audioProfile.value = saveAudioProfile(localStorage, profile)
+  try {
+    const stream = await sfuClient?.setAudioProfile?.(audioProfile.value)
+    if (stream) onMicSwitched(stream)
+  } catch (e) {
+    toast.warning(e?.message || '没能切换通话音质')
+  }
+}
+
+async function toggleWatch() {
+  watchMode.value = !watchMode.value
+  syncRemoteAudio()
+  if (!watchMode.value) return
+  const live = (sfuClient?.localStream?.getAudioTracks?.() || []).some((track) => track.readyState === 'live')
+  if (!live && isMuted.value && !hostedMicOn.value) return
+  await sfuClient?.disableMic()
+  if (isHosted.value) hostedMicOn.value = false
+  isMuted.value = true
+  sfuClient?.broadcast('mute', {})
+  refreshInputDevice()
 }
 function onDevicesChanged() { refreshInputDevice() }
 const shareTitle = computed(() => {
@@ -917,6 +991,7 @@ async function toggleHostedMic() {
     sfuClient?.broadcast('mute', {})
     refreshInputDevice()
   } else {
+    leaveWatchForMic()
     try {
       await sfuClient.enableMic()
       hostedMicOn.value = true
@@ -945,6 +1020,7 @@ let openingMic = false
 async function openMicFromStopped() {
   if (openingMic) return
   openingMic = true
+  leaveWatchForMic()
   try {
     await sfuClient.enableMic()
     if (transcriptionUi && room.value?.isRecording) startAudioRecording(sfuClient.localStream)
@@ -1332,6 +1408,7 @@ async function initSFUClient() {
         // 流更新（含 replaceTrack 后的共享切换）：重挂音频/视频输出并接管播放
         if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: routeMuted('remote-audio') })
         if (videoEls[peerId]) attachPlayback(`v-${peerId}`, videoEls[peerId], stream, { muted: routeMuted('remote-video') })
+        syncRemoteAudio()
       })
     },
 
@@ -1457,6 +1534,7 @@ function setAudioRef(userId, el) {
     audioEls[userId] = el
     const stream = remoteStreams.value[userId]
     if (stream) attachPlayback(`a-${userId}`, el, stream, { muted: routeMuted('remote-audio') })
+    syncRemoteAudio()
   } else {
     if (!audioEls[userId]) return
     delete audioEls[userId]
@@ -1473,8 +1551,10 @@ async function toggleMute() {
     if (nextMuted) {
       sfuClient?.toggleMute(true)
     } else if (sfuClient?.needsReopen?.()) {
+      leaveWatchForMic()
       await sfuClient.reopenMic()
     } else {
+      leaveWatchForMic()
       sfuClient?.toggleMute(false)
     }
     isMuted.value = nextMuted
@@ -1561,7 +1641,15 @@ const {
   micLevel, micPeak, remoteLevels, diagCtx, diagTrack, diagDevice,
   ensureLevelCtx, resumeLevelCtx, attachLocalMeter, attachRemoteMeter,
   detachRemoteMeter, resetPeak
-} = useAudioLevels({ getLocalTrack: () => sfuClient?.localStream?.getAudioTracks?.()[0] })
+} = useAudioLevels({
+  getLocalTrack: () => sfuClient?.captureTrack?.() || sfuClient?.localStream?.getAudioTracks?.()[0],
+  onLocalSpectrum: (frame) => {
+    const decision = howlGuard.push(frame, 100)
+    if (decision.gain === howlGain.value) return
+    howlGain.value = decision.gain
+    syncRemoteAudio()
+  }
+})
 
 // 设备切换后由父组件重挂电平（枚举与 switchMic 在 DeviceTestPanel 内）
 function onMicSwitched(stream) {

@@ -2,6 +2,19 @@
   <!-- 设备自检面板（从 MeetingPage 抽出）：麦克风能不能用、扬声器能不能听，开会前自助确诊 -->
   <div class="device-test">
     <div class="test-sec">
+      <div class="test-title">通话</div>
+      <div class="audio-modes" role="group" aria-label="通话音质">
+        <button type="button" class="test-btn" :class="{ on: profile === 'standard' }" :aria-pressed="profile === 'standard'" @click="$emit('set-profile', 'standard')">标准通话</button>
+        <button type="button" class="test-btn" :class="{ on: profile === 'denoise' }" :aria-pressed="profile === 'denoise'" @click="$emit('set-profile', 'denoise')">增强降噪</button>
+      </div>
+      <p class="test-hint">标准通话保留回声消除，并关闭自动增益。增强降噪在本机再处理一次，加载失败就自动回到原来的声音。</p>
+      <div class="audio-modes">
+        <button type="button" class="test-btn" :class="{ on: speakerMuted }" :aria-pressed="speakerMuted" @click="$emit('toggle-speaker')">{{ speakerMuted ? '打开扬声器' : '扬声器静音' }}</button>
+        <button type="button" class="test-btn" :class="{ on: watchMode }" :aria-pressed="watchMode" @click="$emit('toggle-watch')">{{ watchMode ? '退出仅观看' : '仅观看' }}</button>
+      </div>
+      <p class="test-hint">扬声器静音只关掉别人的声音。仅观看同时停止本机采集。</p>
+    </div>
+    <div class="test-sec">
       <div class="test-title">麦克风</div>
       <select class="dev-select" v-model="selectedMicId" aria-label="选择麦克风" @change="switchMic">
         <option v-for="d in selectOptions" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
@@ -32,6 +45,12 @@ import {
   selectedMicId as selectedFromPreference
 } from '@/utils/mic-preference'
 
+const PROCESSING_LABELS = {
+  echoCancellation: '回声消除',
+  noiseSuppression: '浏览器降噪',
+  autoGainControl: '自动增益'
+}
+
 const props = defineProps({
   sfu: { type: Object, default: null },
   active: { type: Boolean, default: false },
@@ -43,9 +62,12 @@ const props = defineProps({
   isMuted: { type: Boolean, default: false },
   micDenied: { type: Boolean, default: false },
   deviceLine: { type: String, default: '' },
+  profile: { type: String, default: 'standard' },
+  speakerMuted: { type: Boolean, default: false },
+  watchMode: { type: Boolean, default: false },
   getAudioCtx: { type: Function, required: true }
 })
-const emit = defineEmits(['mic-switched', 'retry-mic'])
+const emit = defineEmits(['mic-switched', 'retry-mic', 'set-profile', 'toggle-speaker', 'toggle-watch'])
 
 const micDevices = ref([])
 const selectedMicId = ref(FOLLOW_DEFAULT_ID)
@@ -60,16 +82,18 @@ const selectOptions = computed(() => micOptions(micDevices.value, currentPrefere
 const processingText = computed(() => {
   void props.deviceLine
   void props.diagTrack
-  const track = props.sfu?.localStream?.getAudioTracks?.().find((item) => item.readyState === 'live' && item.enabled)
-  const requested = audioCaptureConstraints(currentPreference())
+  const track = props.sfu?.captureTrack?.() || props.sfu?.localStream?.getAudioTracks?.().find((item) => item.readyState === 'live')
+  const requested = audioCaptureConstraints(currentPreference(), props.profile)
   let settings = null
   let supported = null
   try { settings = track?.getSettings?.() || null } catch { settings = null }
   try { supported = navigator.mediaDevices?.getSupportedConstraints?.() || null } catch { supported = null }
-  const aec = describeProcessing({ requested, settings, supported }).echoCancellation
-  const asked = aec.requested === true ? '已请求' : aec.requested === false ? '未请求' : '未知'
-  const applied = aec.applied === true ? '已启用' : aec.applied === false ? '未启用' : '未知'
-  return `回声消除 ${asked} · 浏览器报告 ${applied}`
+  const report = describeProcessing({ requested, settings, supported })
+  return Object.entries(PROCESSING_LABELS).map(([key, label]) => {
+    const applied = report[key].applied
+    const state = applied === true ? '已启用' : applied === false ? '关闭' : '未知'
+    return `${label} ${state}`
+  }).join(' · ')
 })
 
 // 打开测试面板即枚举输入设备（设备可能热插拔，每次打开都刷新）。
@@ -170,6 +194,8 @@ defineExpose({ refresh: loadMicDevices })
 
 <style scoped>
 .test-sec { padding: 16px 18px; border-bottom: 1px solid var(--line-soft); }
+.audio-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.test-btn.on { background: var(--signal-soft); color: var(--signal); border: 1px solid var(--signal); }
 .test-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; letter-spacing: 0.04em; }
 .meter {
   width: 100%;

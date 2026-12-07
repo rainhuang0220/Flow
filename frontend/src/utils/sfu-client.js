@@ -18,14 +18,17 @@ import {
   audioCaptureConstraints,
   createMicGeneration,
   isExplicitDevice,
+  loadAudioProfile,
   loadMicPreference,
   micSwitchFailure,
+  saveAudioProfile,
   saveMicPreference,
   selectMicrophone,
   settingsDeviceId,
   switchCapturingMic,
   trackAlreadySent
 } from './mic-preference.js'
+import { createSendChain } from './audio-chain.js'
 
 // 屏幕共享画质档位（克制入口：自动 / 清晰 / 流畅）。约束均为 ideal，设备/网络
 // 不足时浏览器自动降级，不硬性强求。屏幕共享是主讲内容，所有观看者都要最大清晰度，
@@ -62,6 +65,7 @@ export class SFUClient {
     this.videoSender = null // 视频轨 sender（屏幕共享）
     this.audioSender = null // 音频轨 sender（主持式按需采集，获权不自动开麦）
     this.storage = options.storage || browserStorage()
+    this._audioChain = options.audioChain || createSendChain()
     this._reopenOnUnmute = false
     this._micGen = createMicGeneration()
     this._bindMeter = options.bindMeter || null
@@ -225,8 +229,27 @@ export class SFUClient {
     return loadMicPreference(this.storage)
   }
 
+  audioProfile() {
+    return loadAudioProfile(this.storage)
+  }
+
   audioConstraints() {
-    return audioCaptureConstraints(this.preference())
+    return audioCaptureConstraints(this.preference(), this.audioProfile())
+  }
+
+  captureTrack() {
+    return this._audioChain.captureTrack() || this.localStream?.getAudioTracks?.().find((track) => track.readyState === 'live') || null
+  }
+
+  setSendGain(value) {
+    this._audioChain.setGain(value)
+  }
+
+  async setAudioProfile(profile) {
+    saveAudioProfile(this.storage, profile)
+    const live = this.localStream?.getAudioTracks?.().find((track) => track.readyState === 'live')
+    if (!live) return null
+    return this._openAndInstall(this.audioConstraints(), { enabled: live.enabled !== false })
   }
 
   isCapturing() {
@@ -294,7 +317,7 @@ export class SFUClient {
         oldTrack,
         sender: this._resolveAudioSender(),
         localStream: this.localStream,
-        constraints: audioCaptureConstraints(choice),
+        constraints: audioCaptureConstraints(choice, this.audioProfile()),
         token,
         isCurrent: (issued) => this._micGen.current(issued),
         open: (constraints) => this._openedTrack(constraints, oldTrack.enabled),
@@ -317,8 +340,15 @@ export class SFUClient {
       stream.getTracks().forEach((item) => item.stop())
       throw new Error('该输入设备没有音频轨道')
     }
-    track.enabled = enabled
-    return track
+    const profile = this.audioProfile()
+    const send = await this._audioChain.prepare(track, profile)
+    if (!send) {
+      track.stop()
+      throw new Error('该输入设备没有音频轨道')
+    }
+    send.enabled = enabled !== false
+    this._audioChain.setMuted(enabled === false)
+    return send
   }
 
   _meterTrack(stream) {
@@ -363,33 +393,43 @@ export class SFUClient {
         open: (next) => this._openedTrack(next, enabled == null ? old.enabled : enabled),
         bindMeter: (stream) => this._meterTrack(stream)
       })
+      this._audioChain.commit()
       return this.localStream
     }
     const token = this._micGen.issue()
-    const stream = await this._getMicStream(constraints)
+    const opened = await this._getMicStream(constraints)
     if (!this._micGen.current(token)) {
-      stream.getTracks().forEach((track) => track.stop())
+      opened.getTracks().forEach((track) => track.stop())
       const stale = new Error('stale mic open')
       stale.code = 'mic_stale'
       throw stale
     }
-    const newTrack = stream.getAudioTracks()[0]
-    if (!newTrack) {
-      stream.getTracks().forEach((track) => track.stop())
+    const raw = opened.getAudioTracks()[0]
+    if (!raw) {
+      opened.getTracks().forEach((track) => track.stop())
       throw new Error('该输入设备没有音频轨道')
     }
-    if (requestedId && settingsDeviceId(newTrack) !== requestedId) {
-      newTrack.stop()
+    if (requestedId && settingsDeviceId(raw) !== requestedId) {
+      raw.stop()
       throw Object.assign(new Error(micSwitchFailure(pref.label || '', '')), { code: 'mic_mismatch' })
     }
-    newTrack.enabled = enabled !== false
-    if (!this.localStream) this.localStream = stream
+    const send = await this._audioChain.prepare(raw, this.audioProfile())
+    if (!this._micGen.current(token)) {
+      this._audioChain.abandon()
+      try { raw.stop() } catch { /* abandon already stopped a processed capture */ }
+      const stale = new Error('stale mic open')
+      stale.code = 'mic_stale'
+      throw stale
+    }
+    send.enabled = enabled !== false
+    this._audioChain.setMuted(enabled === false)
+    if (!this.localStream) this.localStream = new MediaStream()
     try {
       const applied = await applyOpenMic({
         audioSender: this._resolveAudioSender(),
         pc: this.pc,
         localStream: this.localStream,
-        open: async () => newTrack,
+        open: async () => send,
         renegotiate: () => this.renegotiate(),
         publish: async () => {
           await this.publish()
@@ -397,14 +437,19 @@ export class SFUClient {
         }
       })
       this.audioSender = applied.audioSender || this.audioSender
+      this._audioChain.commit()
     } catch (error) {
-      if (this.localStream === stream) this.localStream = null
+      this._audioChain.abandon()
+      try { send.stop() } catch { /* already stopped */ }
+      if (this.localStream?.getAudioTracks?.().includes(send)) this.localStream.removeTrack(send)
+      if (!this.localStream?.getTracks?.().length) this.localStream = null
       throw error
     }
     const bound = this._meterTrack(this.localStream)
-    if (this._bindMeter && bound !== newTrack) {
-      newTrack.stop()
-      if (this.localStream?.getAudioTracks().includes(newTrack)) this.localStream.removeTrack(newTrack)
+    if (this._bindMeter && bound !== send) {
+      this._audioChain.release()
+      try { send.stop() } catch { /* already stopped */ }
+      if (this.localStream?.getAudioTracks().includes(send)) this.localStream.removeTrack(send)
       throw Object.assign(new Error(micSwitchFailure(pref.label || '', '')), { code: 'mic_mismatch' })
     }
     return this.localStream
@@ -436,6 +481,7 @@ export class SFUClient {
 
   // 主持式：关麦或发言权被撤销 → 停止采集并撤下发送轨，不保留 live 麦克风。
   async disableMic() {
+    this._audioChain.release()
     if (this.audioSender) {
       try { await this.audioSender.replaceTrack(null) } catch (_) {}
     }
@@ -641,6 +687,7 @@ export class SFUClient {
   }
 
   toggleMute(muted) {
+    this._audioChain.setMuted(!!muted)
     if (this.localStream) {
       this.localStream.getAudioTracks().forEach(track => {
         track.enabled = !muted
@@ -961,6 +1008,7 @@ export class SFUClient {
 
   disconnect() {
     this.suppressReconnect()
+    this._audioChain.release()
     this.send({ type: 'leave' })
 
     if (this.pc) {

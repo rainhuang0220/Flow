@@ -1,6 +1,12 @@
 // 远端语音只有 remote-audio 这一条不静音的出口。
 // 画面、本地共享预览和全屏都静音，避免同一条远端流被放两次。
 
+export function remoteAudioElement({ speakerMuted = false, watchMode = false, howlGain = 1 } = {}) {
+  if (speakerMuted || watchMode) return { muted: true, volume: 0 }
+  const volume = howlGain > 0 && howlGain < 1 ? howlGain : 1
+  return { muted: false, volume }
+}
+
 export function routeMuted(route) {
   switch (route) {
     case 'remote-audio':

@@ -6,7 +6,7 @@
  */
 import { ref, onUnmounted } from 'vue'
 
-export function useAudioLevels({ getLocalTrack } = {}) {
+export function useAudioLevels({ getLocalTrack, onLocalSpectrum } = {}) {
   const micLevel = ref(0)
   const micPeak = ref(0)
   const remoteLevels = ref({})
@@ -18,6 +18,7 @@ export function useAudioLevels({ getLocalTrack } = {}) {
   let levelTimer = null
   let localSource = null
   let localAnalyser = null
+  let localSpectrum = null
   let diagCounter = 0
   const remoteNodes = {} // peerId -> { source, analyser }
 
@@ -46,9 +47,47 @@ export function useAudioLevels({ getLocalTrack } = {}) {
     return Math.min(1, Math.sqrt(sum / buf.length) * 6.0)
   }
 
+  function rawRms(analyser, buf) {
+    analyser.getByteTimeDomainData(buf)
+    let sum = 0
+    let peak = 0
+    for (let i = 0; i < buf.length; i++) {
+      const v = (buf[i] - 128) / 128
+      const a = v < 0 ? -v : v
+      sum += v * v
+      if (a > peak) peak = a
+    }
+    return { rms: Math.sqrt(sum / buf.length), peak }
+  }
+
+  function linearSpectrum(analyser, bins) {
+    if (typeof analyser.getFloatFrequencyData !== 'function') return null
+    analyser.getFloatFrequencyData(bins)
+    let max = 0
+    let maxK = 1
+    const magnitudes = []
+    for (let k = 1; k < bins.length; k++) {
+      const db = bins[k]
+      const mag = db < -120 ? 0 : 10 ** (db / 20)
+      magnitudes.push(mag)
+      if (mag > max) {
+        max = mag
+        maxK = k
+      }
+    }
+    magnitudes.sort((a, b) => a - b)
+    const median = magnitudes[magnitudes.length >> 1] || 0
+    const rate = analyser.context?.sampleRate || 48000
+    return {
+      peakHz: Math.round(maxK * rate / analyser.fftSize),
+      peakToMedian: median > 0 ? max / median : 0
+    }
+  }
+
   function startLevelLoop() {
     if (levelTimer) return
     const buf = new Uint8Array(256) // fftSize=256，时域数据长度同为 256
+    const freq = new Float32Array(1024)
     let resumeTriedAt = 0
     levelTimer = setInterval(() => {
       if (levelCtx && levelCtx.state !== 'running') {
@@ -60,6 +99,11 @@ export function useAudioLevels({ getLocalTrack } = {}) {
       }
       if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
       micPeak.value = Math.max(micLevel.value, micPeak.value * 0.9) // 峰值缓降，状态文案不抖动
+      if (localSpectrum && onLocalSpectrum && diagCounter % 2 === 0) {
+        const level = rawRms(localAnalyser || localSpectrum, buf)
+        const tone = linearSpectrum(localSpectrum, freq)
+        if (tone) onLocalSpectrum({ ...level, ...tone })
+      }
       if (++diagCounter % 10 === 0) updateDiag()
       for (const [pid, n] of Object.entries(remoteNodes)) {
         remoteLevels.value[pid] = rmsOf(n.analyser, buf)
@@ -86,6 +130,9 @@ export function useAudioLevels({ getLocalTrack } = {}) {
     localAnalyser = ctx.createAnalyser()
     localAnalyser.fftSize = 256
     localSource.connect(localAnalyser)
+    localSpectrum = ctx.createAnalyser()
+    localSpectrum.fftSize = 2048
+    localSource.connect(localSpectrum)
     startLevelLoop()
     updateDiag()
     return track
@@ -117,6 +164,7 @@ export function useAudioLevels({ getLocalTrack } = {}) {
     levelTimer = null
     localSource = null
     localAnalyser = null
+    localSpectrum = null
     for (const pid of Object.keys(remoteNodes)) detachRemoteMeter(pid)
     if (levelCtx) levelCtx.close().catch(() => {})
     levelCtx = null
