@@ -35,6 +35,12 @@ type layerState struct {
 	rid    string
 	ssrc   webrtc.SSRC
 	remote *webrtc.TrackRemote
+
+	// Read counters for this publisher layer. Grant drops are packets read
+	// and then discarded because the room policy does not allow the publisher.
+	readN     atomic.Uint64
+	grantDrop atomic.Uint64
+	lastSeq   atomic.Uint32
 }
 
 // subscription is one subscriber's view of a published track.
@@ -50,6 +56,23 @@ type subscription struct {
 	wanted string
 	pinned bool
 	cont   streamContinuity
+
+	// Per-subscriber forward counters. handed is a packet accepted for this
+	// subscriber; skipped is one read but not handed (sequence or layer).
+	// wrote and writeErr are the TrackLocal write results.
+	handed   atomic.Uint64
+	skipped  atomic.Uint64
+	wrote    atomic.Uint64
+	writeErr atomic.Uint64
+	lastIn   atomic.Uint32
+	lastOut  atomic.Uint32
+	fail     atomic.Value // writeFail, set on the first write error only
+}
+
+type writeFail struct {
+	At    int64
+	Text  string
+	State string
 }
 
 // trackState is one published source (all its simulcast layers) and all
@@ -82,6 +105,17 @@ type Router struct {
 
 	pliMu   sync.Mutex
 	lastPLI map[webrtc.SSRC]time.Time
+
+	// Trace is off until EnableTrace. The forward path only loads traceUntil.
+	// Buckets and events use traceMu, never r.mu, and never do I/O.
+	traceUntil atomic.Int64
+	traceGen   atomic.Uint64
+	traceMu    sync.Mutex
+	buckets    []TraceTick
+	events     []TraceEvent
+	firstFail  writeFail
+	failTrack  string
+	failSub    string
 }
 
 // NewRouter creates an empty room router.
@@ -115,6 +149,11 @@ func (r *Router) RemovePeer(peerID string) {
 	}
 	delete(r.peers, peerID)
 
+	// Copy the lifecycle facts under the lock, then record them after the
+	// lock is released. The trace buffer must not be touched while r.mu is held.
+	var events []TraceEvent
+	now := time.Now().UnixMilli()
+
 	// Tracks published by the leaving peer: detach from all subscribers.
 	// All layers of the source go away with the trackState; the per-layer
 	// read pumps end when the publisher's connection is closed by its owner.
@@ -129,6 +168,11 @@ func (r *Router) RemovePeer(peerID string) {
 					logger.Debug("Router %s: RemoveTrack on %s failed: %v", r.ID, subID, err)
 				}
 			}
+			events = append(events, TraceEvent{At: now, Kind: "sub-removed", Track: ts.id, Publisher: ts.publisherID, Subscriber: subID})
+			_ = sub
+		}
+		for _, ls := range ts.layers {
+			events = append(events, TraceEvent{At: now, Kind: "track-removed", Track: ts.id, Publisher: ts.publisherID, InSSRC: uint32(ls.ssrc)})
 		}
 		ts.mu.Unlock()
 		delete(r.tracks, id)
@@ -139,11 +183,15 @@ func (r *Router) RemovePeer(peerID string) {
 	// the peer's own PeerConnection is closed by its owner.
 	for _, ts := range r.tracks {
 		ts.mu.Lock()
-		delete(ts.subs, peerID)
+		if _, ok := ts.subs[peerID]; ok {
+			events = append(events, TraceEvent{At: now, Kind: "sub-removed", Track: ts.id, Publisher: ts.publisherID, Subscriber: peerID})
+			delete(ts.subs, peerID)
+		}
 		ts.mu.Unlock()
 	}
 	remaining := len(r.peers)
 	r.mu.Unlock()
+	r.noteEvents(events)
 
 	logger.Info("Router %s: peer %s removed (%d peers left)", r.ID, peerID, remaining)
 }
@@ -205,6 +253,17 @@ func (r *Router) AddTrack(publisher *peer.Peer, remote *webrtc.TrackRemote, rece
 	ts.layers[rid] = ls
 	layerCount := len(ts.layers)
 	ts.mu.Unlock()
+	if exists {
+		r.noteEvents([]TraceEvent{{
+			At: time.Now().UnixMilli(), Kind: "layer-added",
+			Track: ts.id, Publisher: ts.publisherID, InSSRC: uint32(ls.ssrc),
+		}})
+	} else {
+		r.noteEvents([]TraceEvent{{
+			At: time.Now().UnixMilli(), Kind: "track-added",
+			Track: ts.id, Publisher: ts.publisherID, InSSRC: uint32(ls.ssrc),
+		}})
+	}
 
 	if !exists {
 		peers := []*peer.Peer{}
@@ -383,6 +442,10 @@ func (r *Router) addSubscription(ts *trackState, sub *peer.Peer) {
 	subscription := &subscription{local: local, sender: sender, layer: layer, wanted: layer}
 	ts.subs[sub.ID] = subscription
 	ts.mu.Unlock()
+	r.noteEvents([]TraceEvent{{
+		At: time.Now().UnixMilli(), Kind: "sub-added",
+		Track: ts.id, Publisher: ts.publisherID, Subscriber: sub.ID,
+	}})
 
 	go r.forwardRTCP(ts, sub, subscription)
 
@@ -403,12 +466,20 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 			logger.Debug("Router %s: read loop for track %s layer %q ended: %v", r.ID, ts.id, ls.rid, err)
 			return
 		}
+		videoTrace := ts.kind == webrtc.RTPCodecTypeVideo && r.tracing()
+		if videoTrace {
+			ls.readN.Add(1)
+			ls.lastSeq.Store(uint32(pkt.SequenceNumber))
+		}
 
 		// Check the grant for this packet. A holder change detaches the old
 		// subscriptions before it attaches the new ones, so this drop and that
 		// detach do not both write.
 		if !r.current().Allows(ts.kind, ts.publisherPID) {
 			r.dropped.Add(1)
+			if videoTrace {
+				ls.grantDrop.Add(1)
+			}
 			continue
 		}
 
@@ -432,7 +503,15 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 		for _, item := range ready {
 			out, ok := item.sub.cont.accept(ls.rid, item.wanted, pkt, key)
 			if !ok {
+				if videoTrace {
+					item.sub.skipped.Add(1)
+				}
 				continue
+			}
+			if videoTrace {
+				item.sub.handed.Add(1)
+				item.sub.lastIn.Store(uint32(pkt.SequenceNumber))
+				item.sub.lastOut.Store(uint32(out.SequenceNumber))
 			}
 			if item.sub.layer != ls.rid {
 				ts.mu.Lock()
@@ -442,10 +521,16 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 				ts.mu.Unlock()
 			}
 			if err := item.local.WriteRTP(out); err != nil {
+				if videoTrace && item.sub.writeErr.Add(1) == 1 {
+					item.sub.fail.Store(writeFail{At: time.Now().UnixMilli(), Text: err.Error(), State: r.peerState(item.id)})
+				}
 				if err != io.ErrClosedPipe {
 					logger.Debug("Router %s: write to %s failed: %v", r.ID, item.id, err)
 				}
 				continue
+			}
+			if videoTrace {
+				item.sub.wrote.Add(1)
 			}
 			r.forwarded.Add(1)
 		}
@@ -582,6 +667,16 @@ func (r *Router) BroadcastExcept(excludeID, msgType string, data any) {
 			logger.Debug("Router %s: broadcast to %s failed: %v", r.ID, p.ID, err)
 		}
 	}
+}
+
+func (r *Router) peerState(id string) string {
+	r.mu.RLock()
+	p := r.peers[id]
+	r.mu.RUnlock()
+	if p == nil {
+		return ""
+	}
+	return p.ConnectionState()
 }
 
 // Stats is a point-in-time count of the forward path. Forwarded counts

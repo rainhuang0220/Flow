@@ -674,6 +674,10 @@ func (s *Server) handleInternalRoom(w http.ResponseWriter, r *http.Request) {
 		s.grantHTTP(w, r, strings.Trim(strings.TrimSuffix(path, "/grant"), "/"))
 		return
 	}
+	if strings.HasSuffix(path, "/trace") {
+		s.traceHTTP(w, r, strings.Trim(strings.TrimSuffix(path, "/trace"), "/"))
+		return
+	}
 	if r.Method == http.MethodGet && path != "" && !strings.Contains(path, "/") {
 		s.describeRoom(w, path)
 		return
@@ -699,6 +703,35 @@ func (s *Server) describeRoom(w http.ResponseWriter, roomID string) {
 		"forwarded":     forwarded,
 		"dropped":       dropped,
 	})
+}
+
+func (s *Server) traceHTTP(w http.ResponseWriter, r *http.Request, roomID string) {
+	w.Header().Set("Content-Type", "application/json")
+	rm, err := s.rooms.GetRoom(roomID)
+	if err != nil || rm == nil || rm.Router == nil {
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(map[string]any{"present": false})
+		return
+	}
+	switch r.Method {
+	case http.MethodPost:
+		seconds := 30
+		var body struct {
+			Seconds int `json:"seconds"`
+		}
+		if r.Body != nil {
+			_ = json.NewDecoder(io.LimitReader(r.Body, 256)).Decode(&body)
+		}
+		if body.Seconds > 0 {
+			seconds = body.Seconds
+		}
+		until := rm.Router.EnableTrace(seconds)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": roomID, "until": until, "seconds": seconds})
+	case http.MethodGet:
+		_ = json.NewEncoder(w).Encode(rm.Router.Trace())
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
 }
 
 func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {

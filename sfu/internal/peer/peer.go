@@ -297,6 +297,15 @@ func (p *Peer) SignalingState() webrtc.SignalingState {
 }
 
 // IsClosed reports whether Close has been called.
+// ConnectionState is the media PeerConnection state. It is empty before the
+// connection exists.
+func (p *Peer) ConnectionState() string {
+	if p == nil || p.pc == nil {
+		return ""
+	}
+	return p.pc.ConnectionState().String()
+}
+
 func (p *Peer) IsClosed() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
