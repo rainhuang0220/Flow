@@ -92,9 +92,12 @@ async function main() {
     await clickSel(a, ".invite-x");
     await sleep(250);
 
-    // 4. 开麦（开放模式默认已开；确认麦克风态）
-    const micOn = await a.evaluate(() => window.__sfu?.localStream?.getAudioTracks?.().some((t) => t.readyState === "live"));
-    step("open-mic", !!micOn, null, `localAudioLive=${micOn}`);
+    // 4. 入会默认闭麦，点麦克风才采集
+    const micOnJoin = await a.evaluate(() => window.__sfu?.localStream?.getAudioTracks?.().some((t) => t.readyState === "live"));
+    step("join-muted", !micOnJoin, null, `localAudioLive=${micOnJoin}`);
+    await clickSel(a, '[aria-label="麦克风"]');
+    await a.waitForFunction(() => window.__sfu?.localStream?.getAudioTracks?.().some((t) => t.readyState === "live"), null, { timeout: 10000 });
+    step("open-mic", true, null, "explicit unmute publishes a live track");
 
     // 5. 共享屏幕（主讲视图）
     await clickSel(a, '[aria-label="屏幕共享"]');

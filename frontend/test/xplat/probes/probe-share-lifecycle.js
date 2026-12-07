@@ -14,7 +14,7 @@ const path = require("path");
 const fs = require("fs");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI, sampleInbound } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic, sampleInbound } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EVIDENCE = path.join(X, "evidence");
@@ -112,6 +112,7 @@ async function main() {
     b.on("pageerror", (e) => console.error("[pageerror B]", e.message));
     await joinViaUI(a, roomId);
     await joinViaUI(b, roomId);
+    await openMic(a); await openMic(b);
     await a.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
     await b.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
     // count screen-share-stop broadcasts actually sent by A

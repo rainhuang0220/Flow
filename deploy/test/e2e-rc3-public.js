@@ -588,6 +588,10 @@ async function main() {
     );
     await waitForMedia(host, "host", siteIp);
     await waitForMedia(guest, "guest", siteIp);
+    await host.click("[aria-label='麦克风']");
+    await host.waitForFunction(() => !document.querySelector("[aria-label='麦克风']").classList.contains("off"), { timeout: 10000 });
+    await guest.click("[aria-label='麦克风']");
+    await guest.waitForFunction(() => !document.querySelector("[aria-label='麦克风']").classList.contains("off"), { timeout: 10000 });
     const open = await measure(pages, siteIp, 2.5);
     report.stats.push({ phase: "open-audio", ...open });
     await must(

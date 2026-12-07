@@ -1,14 +1,14 @@
 {
   "kind": "share-stop",
-  "at": "2026-12-06T19:25:39.627Z",
-  "room": "571173622",
+  "at": "2026-12-07T05:43:47.032Z",
+  "room": "240312760",
   "during": {
     "videoEls": 1,
     "vids": [
       {
         "muted": true,
         "paused": false,
-        "currentTime": 1.8,
+        "currentTime": 2.07,
         "readyState": 4,
         "tracks": [
           {
@@ -21,7 +21,7 @@
     ],
     "remote": [
       {
-        "id": "peer-cb244625",
+        "id": "peer-6798a7e8",
         "video": [
           "live"
         ],
@@ -39,8 +39,8 @@
       {
         "muted": true,
         "paused": false,
-        "currentTime": 0.13,
-        "readyState": 4,
+        "currentTime": 0,
+        "readyState": 0,
         "tracks": [
           {
             "readyState": "live",
@@ -52,17 +52,10 @@
     ],
     "remote": [
       {
-        "id": "peer-cb244625",
+        "id": "peer-6798a7e8",
         "video": [
           "live"
         ],
-        "audio": [
-          "live"
-        ]
-      },
-      {
-        "id": "peer-8227b091",
-        "video": [],
         "audio": [
           "live"
         ]
@@ -79,17 +72,10 @@
       "vids": [],
       "remote": [
         {
-          "id": "peer-cb244625",
+          "id": "peer-6798a7e8",
           "video": [
             "live"
           ],
-          "audio": [
-            "live"
-          ]
-        },
-        {
-          "id": "peer-607f131a",
-          "video": [],
           "audio": [
             "live"
           ]
@@ -105,17 +91,10 @@
       "vids": [],
       "remote": [
         {
-          "id": "peer-cb244625",
+          "id": "peer-6798a7e8",
           "video": [
             "live"
           ],
-          "audio": [
-            "live"
-          ]
-        },
-        {
-          "id": "peer-607f131a",
-          "video": [],
           "audio": [
             "live"
           ]
@@ -131,17 +110,10 @@
       "vids": [],
       "remote": [
         {
-          "id": "peer-cb244625",
+          "id": "peer-6798a7e8",
           "video": [
             "live"
           ],
-          "audio": [
-            "live"
-          ]
-        },
-        {
-          "id": "peer-607f131a",
-          "video": [],
           "audio": [
             "live"
           ]
@@ -157,17 +129,10 @@
       "vids": [],
       "remote": [
         {
-          "id": "peer-cb244625",
+          "id": "peer-6798a7e8",
           "video": [
             "live"
           ],
-          "audio": [
-            "live"
-          ]
-        },
-        {
-          "id": "peer-607f131a",
-          "video": [],
           "audio": [
             "live"
           ]
@@ -182,17 +147,10 @@
     "vids": [],
     "remote": [
       {
-        "id": "peer-cb244625",
+        "id": "peer-6798a7e8",
         "video": [
           "live"
         ],
-        "audio": [
-          "live"
-        ]
-      },
-      {
-        "id": "peer-8227b091",
-        "video": [],
         "audio": [
           "live"
         ]

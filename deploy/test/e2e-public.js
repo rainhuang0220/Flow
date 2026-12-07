@@ -384,6 +384,11 @@ async function main() {
     await waitForMedia(guest, "guest", siteIp);
     await shot(guest, "04-guest-meeting");
 
+    await host.click("[aria-label='麦克风']");
+    await host.waitForSelector("[aria-label='麦克风']:not(.off)", { timeout: 15000 });
+    await guest.click("[aria-label='麦克风']");
+    await guest.waitForSelector("[aria-label='麦克风']:not(.off)", { timeout: 15000 });
+
     const beforeHost = await stats(host, siteIp);
     const beforeGuest = await stats(guest, siteIp);
     await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -418,7 +423,15 @@ async function main() {
     if (muted !== true) throw new Error("mute did not disable the audio track");
     await host.click("[aria-label='麦克风']");
     await host.waitForSelector("[aria-label='麦克风']:not(.off)");
-    log("mute-unmute");
+    const beforeAgain = await stats(guest, siteIp);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    const afterAgain = await stats(guest, siteIp);
+    const again = delta(beforeAgain, afterAgain, "inbound-rtp", "audio");
+    const playing = await guest.evaluate(() => [...document.querySelectorAll("audio")].some((el) => !el.paused && !el.muted && el.srcObject && [...el.srcObject.getAudioTracks()].some((track) => track.readyState === "live")));
+    if (again.bytes <= 0 || !playing) {
+      throw new Error("guest did not hear the host after unmute: bytes=" + again.bytes + " playing=" + playing);
+    }
+    log("audio-after-remute", { guestReceived: again, playing });
 
     await host.click("[aria-label='屏幕共享']");
     await host.waitForSelector("[aria-label='屏幕共享'].warn", { timeout: 15000 });

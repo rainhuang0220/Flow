@@ -131,6 +131,22 @@ async function joinViaUI(page, roomId, { connectedTimeout = 25000, waitPc = true
   }
 }
 
+/** 自由讨论默认闭麦。需要对方听得到时，由用户显式点开麦克风。 */
+async function openMic(page) {
+  const live = await page.evaluate(() => {
+    const track = window.__sfu?.localStream?.getAudioTracks?.().find((t) => t.readyState === "live" && t.enabled);
+    return !!track && !!window.__sfu?.audioSender?.track;
+  });
+  if (!live) {
+    await page.evaluate(() => document.querySelector('[aria-label="麦克风"]').click());
+  }
+  await page.waitForFunction(
+    () => window.__sfu?.localStream?.getAudioTracks?.().some((t) => t.readyState === "live" && t.enabled) && !!window.__sfu?.audioSender?.track,
+    null,
+    { timeout: 15000 }
+  );
+}
+
 async function sampleInbound(page) {
   return page.evaluate(async () => {
     const s = await window.__sfu.pc.getStats();
@@ -143,4 +159,4 @@ async function sampleInbound(page) {
   });
 }
 
-module.exports = { launchChromium, launchWebkit, chromiumExecutable, CHROMIUM_ARGS, AUDIO_SHIM, seedAuth, newPage, clickButton, joinViaUI, sampleInbound, BASE };
+module.exports = { launchChromium, launchWebkit, chromiumExecutable, CHROMIUM_ARGS, AUDIO_SHIM, seedAuth, newPage, clickButton, joinViaUI, openMic, sampleInbound, BASE };

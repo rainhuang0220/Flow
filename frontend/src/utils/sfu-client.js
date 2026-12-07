@@ -23,6 +23,41 @@ export const SCREEN_SHARE_PROFILES = {
   smooth: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-framerate', maxBitrate: 4_000_000 }
 }
 
+const MIC_DEVICE_KEY = 'flow.preferredMic'
+const MIC_DEVICE_LABEL_KEY = 'flow.preferredMicLabel'
+
+function preferredMic() {
+  try { return localStorage.getItem(MIC_DEVICE_KEY) || '' } catch { return '' }
+}
+
+function preferredMicLabel() {
+  try { return localStorage.getItem(MIC_DEVICE_LABEL_KEY) || '' } catch { return '' }
+}
+
+function rememberMic(id, label) {
+  try {
+    if (id) localStorage.setItem(MIC_DEVICE_KEY, id)
+    else localStorage.removeItem(MIC_DEVICE_KEY)
+    if (label) localStorage.setItem(MIC_DEVICE_LABEL_KEY, label)
+  } catch { /* storage unavailable */ }
+}
+
+// 用户还没指定设备时，记住这次实际打开的输入，下次会议沿用。
+// 已经指定过的不覆盖：设备暂时不在时 ideal 会回退，指定仍留给它回来之后。
+function rememberOpenedMic(track) {
+  if (preferredMic()) return
+  const id = track?.getSettings?.().deviceId || ''
+  if (id) rememberMic(id, track.label || '')
+}
+
+function audioConstraints() {
+  const id = preferredMic()
+  return {
+    echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+    ...(id ? { deviceId: { ideal: id } } : {})
+  }
+}
+
 export class SFUClient {
   constructor(options = {}) {
     this.roomId = options.roomId
@@ -55,6 +90,7 @@ export class SFUClient {
     this.onReconnected = options.onReconnected || (() => {})
     this.onReconnectFailed = options.onReconnectFailed || (() => {})
     this.onDiagnostic = options.onDiagnostic || (() => {})
+    this.onMicPreference = options.onMicPreference || (() => {})
     // 业务侧预期音频发送者计数（在会 ∧ 已订阅 ∧ 未静音 ∧ 有发言权）。
     // 缺省回退到媒体态：remoteStreams 里有 live 音轨的 peer 数。
     this.expectedAudioSenders = options.expectedAudioSenders || null
@@ -192,11 +228,7 @@ export class SFUClient {
   async initLocalStream(videoEnabled = false, audioEnabled = true) {
     try {
       const constraints = {
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        },
+        audio: audioConstraints(),
         video: videoEnabled ? {
           width: { ideal: 1280 },
           height: { ideal: 720 },
@@ -215,7 +247,16 @@ export class SFUClient {
 
   // 切换麦克风：新 getUserMedia → 对发送端 replaceTrack（通话不断线）→ 停旧轨。
   // 用于测试面板的设备选择；静音态随旧轨继承
-  async switchMic(deviceId) {
+  get preferredMicId() { return preferredMic() }
+  get preferredMicLabel() { return preferredMicLabel() }
+
+  async switchMic(deviceId, label) {
+    const oldTrack = this.localStream?.getAudioTracks?.()[0]
+    if (!oldTrack || oldTrack.readyState !== 'live') {
+      rememberMic(deviceId, label || '')
+      this.onMicPreference()
+      return null
+    }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -228,12 +269,16 @@ export class SFUClient {
     const newTrack = stream.getAudioTracks()[0]
     if (!newTrack) throw new Error('该输入设备没有音频轨道')
 
-    const oldTrack = this.localStream?.getAudioTracks?.()[0]
-    if (oldTrack) newTrack.enabled = oldTrack.enabled
+    newTrack.enabled = oldTrack.enabled
 
     if (this.pc) {
       const sender = this.pc.getSenders().find(s => s.track?.kind === 'audio')
-      if (sender) await sender.replaceTrack(newTrack)
+      try {
+        if (sender) await sender.replaceTrack(newTrack)
+      } catch (error) {
+        newTrack.stop()
+        throw error
+      }
     }
     if (this.localStream) {
       if (oldTrack) {
@@ -244,6 +289,7 @@ export class SFUClient {
     } else {
       this.localStream = stream
     }
+    rememberMic(deviceId, newTrack.label || label || '')
     return this.localStream
   }
 
@@ -253,11 +299,7 @@ export class SFUClient {
     let stream
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        },
+        audio: audioConstraints(),
         video: false
       })
     } catch (error) {
@@ -292,6 +334,7 @@ export class SFUClient {
       newTrack.stop()
       throw error
     }
+    rememberOpenedMic(newTrack)
     return this.localStream
   }
 
@@ -301,7 +344,7 @@ export class SFUClient {
     let stream
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: audioConstraints(),
         video: false
       })
     } catch (error) {
@@ -339,6 +382,7 @@ export class SFUClient {
       if (this.localStream?.getAudioTracks().includes(newTrack)) this.localStream.removeTrack(newTrack)
       throw error
     }
+    rememberOpenedMic(newTrack)
     return this.localStream
   }
 

@@ -4,7 +4,7 @@
   "viewport": "390x844",
   "mobile": true,
   "touch": true,
-  "room": "708374103",
+  "room": "176076762",
   "joined": {
     "onair": true,
     "inviteEntry": true,
@@ -22,13 +22,13 @@
     "withinViewport": true,
     "btns": [
       {
-        "w": 44,
+        "w": 43,
         "h": 44,
         "label": "麦克风",
         "visible": true
       },
       {
-        "w": 44,
+        "w": 43,
         "h": 44,
         "label": "屏幕共享",
         "visible": true

@@ -367,7 +367,7 @@
           :diag-ctx="diagCtx"
           :diag-track="diagTrack"
           :diag-device="diagDevice"
-          :is-muted="isMuted"
+          :is-muted="!micLive"
           :mic-denied="micDenied"
           :get-audio-ctx="ensureLevelCtx"
           @mic-switched="onMicSwitched"
@@ -409,6 +409,7 @@
         >
           <el-icon :size="20"><Mute v-if="!micLive" /><Microphone v-else /></el-icon>
         </button>
+        <span class="dock-device">{{ inputDeviceText }}</span>
         <button
           class="dock-btn"
           :class="{ warn: isScreenSharing, blocked: screenShareBlocked, on: isHosted && !holdsScreen && screenRequested }"
@@ -570,7 +571,7 @@ const audioEls = {}
 
 // 远端媒体播放韧性：每个远端 peer 都有音频输出元素（纯音频也听得到），
 // 自动播放被挡/iOS 中断时登记 blocked，手势或回到前台逐个重试（见 useMediaPlayback）。
-const { blockedCount, attach: attachPlayback, detach: detachPlayback } = useMediaPlayback()
+const { blockedCount, attach: attachPlayback, detach: detachPlayback, nudge: nudgePlayback } = useMediaPlayback()
 
 // v-for 内的函数 ref 按 peer 缓存，保持身份稳定（电平引擎 20fps 重渲染，内联箭头每帧新身份）。
 // 但稳定身份并不够：Vue 对函数 ref 每次 patch 都会调用，故 setXxxRef 内必须做幂等守卫，
@@ -588,7 +589,7 @@ function videoRefFor(userId) {
   return fn
 }
 
-const isMuted = ref(false)
+const isMuted = ref(true)
 const isScreenSharing = ref(false)
 const currentScreenShare = ref(null)
 const screenStream = ref(null)
@@ -840,6 +841,17 @@ const micTitle = computed(() => {
   }
   return micLive.value ? '静音' : '取消静音'
 })
+const inputDeviceText = ref('下次开麦：系统默认')
+function refreshInputDevice() {
+  const track = sfuClient?.localStream?.getAudioTracks?.().find((t) => t.readyState === 'live')
+  if (track) {
+    inputDeviceText.value = '正在使用：' + (track.label || '当前输入设备')
+    return
+  }
+  const saved = sfuClient?.preferredMicLabel || ''
+  inputDeviceText.value = saved ? '下次开麦：' + saved : '下次开麦：系统默认'
+}
+function onDevicesChanged() { refreshInputDevice() }
 const shareTitle = computed(() => {
   if (screenShareBlocked.value) return screenBlockText.value
   if (isHosted.value && !holdsScreen.value && !isHost.value) return screenRequested.value ? '取消共享申请' : '申请共享'
@@ -902,6 +914,7 @@ async function toggleHostedMic() {
     await sfuClient?.disableMic()
     hostedMicOn.value = false
     sfuClient?.broadcast('mute', {})
+    refreshInputDevice()
   } else {
     try {
       await sfuClient.enableMic()
@@ -911,6 +924,7 @@ async function toggleHostedMic() {
       attachLocalMeter(sfuClient.localStream)
       armMicEndedWatch()
       sfuClient?.broadcast('unmute', {})
+      refreshInputDevice()
     } catch (e) {
       micDenied.value = true
       if (e.diagnostic) connHint.value = e.diagnostic
@@ -926,19 +940,26 @@ function onMicButton() {
   if (!live) { openMicFromStopped(); return }
   toggleMute()
 }
+let openingMic = false
 async function openMicFromStopped() {
+  if (openingMic) return
+  openingMic = true
   try {
     await sfuClient.enableMic()
+    if (transcriptionUi && room.value?.isRecording) startAudioRecording(sfuClient.localStream)
     isMuted.value = false
     micDenied.value = false
     if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) connHint.value = null
     attachLocalMeter(sfuClient.localStream)
     armMicEndedWatch()
     sfuClient?.broadcast('unmute', {})
+    refreshInputDevice()
   } catch (e) {
     micDenied.value = true
     if (e.diagnostic) connHint.value = e.diagnostic
     toast.warning(e.diagnostic?.title || '无法打开麦克风')
+  } finally {
+    openingMic = false
   }
 }
 function onShareButton() {
@@ -1005,7 +1026,7 @@ watch(isHosted, (hosted, was) => {
     }
     if (!holdsScreen.value && isScreenSharing.value) enqueueShare(() => stopScreenShare())
   } else {
-    isMuted.value = !live
+    isMuted.value = !(sfuClient.localStream?.getAudioTracks() || []).some(t => t.readyState === 'live' && t.enabled)
     hostedMicOn.value = false
     // 成员在 open 下没有发言权页：若正停在该页，退回参与者，避免空抽屉
     if (!isHost.value && drawerTab.value === 'floor') drawerTab.value = 'participants'
@@ -1047,6 +1068,7 @@ onMounted(async () => {
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pageshow', onPageShow)
   window.addEventListener('pointerdown', resumeLevelCtx) // autoplay 策略唤醒电平引擎
+  navigator.mediaDevices?.addEventListener?.('devicechange', onDevicesChanged)
   window.addEventListener('keydown', resumeLevelCtx)
   document.addEventListener('fullscreenchange', onFullscreenChange)
   await initMeeting()
@@ -1059,6 +1081,7 @@ onUnmounted(() => {
   window.removeEventListener('pointerdown', resumeLevelCtx)
   window.removeEventListener('keydown', resumeLevelCtx)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
+  navigator.mediaDevices?.removeEventListener?.('devicechange', onDevicesChanged)
   detachPlayback('fs-screen')
   cleanup()
 })
@@ -1215,19 +1238,20 @@ async function initSFUClient() {
           // 空 offer：仍须建立订阅，才能收到当前发言者/共享者（SFU 在首个 answer 后订阅）
           await sfuClient.publish()
         } else {
-          if (!sfuClient.localStream) {
-            await sfuClient.initLocalStream(false, true)
-          }
+          // 首次入会只收听；重连仅复用已有轨道。
           await sfuClient.publish()
+
+          if (isMuted.value) sfuClient.broadcast('mute', {})
 
           // 本地电平常驻：空房时是引导卡的麦克风测试，有人时是磁贴上的说话电平柱
           attachLocalMeter(sfuClient.localStream)
           armMicEndedWatch()
 
-          if (transcriptionUi && room.value?.isRecording) {
+          if (transcriptionUi && room.value?.isRecording && sfuClient.localStream?.getAudioTracks().length) {
             startAudioRecording(sfuClient.localStream)
           }
         }
+        refreshInputDevice()
       } catch (e) {
         console.error('Failed to get local stream:', e)
         if (!isHosted.value) {
@@ -1260,7 +1284,7 @@ async function initSFUClient() {
         sfuClient?.broadcast('screen-share-start', {})
       }
       // 迟到者同步静音态：本地已静音则补发一次 mute，避免对方把静音者当预期发送者
-      if (isMuted.value) {
+      if (!micLive.value) {
         sfuClient?.broadcast('mute', {})
       }
     },
@@ -1295,6 +1319,17 @@ async function initSFUClient() {
       console.log('Remote stream from:', peerId)
       remoteStreams.value[peerId] = stream
       attachRemoteMeter(peerId, stream) // 远端说话电平柱
+      const kick = () => {
+        const el = audioEls[peerId]
+        if (el) nudgePlayback(`a-${peerId}`)
+      }
+      stream.getAudioTracks().forEach((track) => track.addEventListener('unmute', kick))
+      stream.addEventListener('addtrack', (event) => {
+        if (event.track?.kind === 'audio') {
+          event.track.addEventListener('unmute', kick)
+          kick()
+        }
+      })
       nextTick(() => {
         // 流更新（含 replaceTrack 后的共享切换）：重挂音频/视频输出并接管播放
         if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: false })
@@ -1349,6 +1384,8 @@ async function initSFUClient() {
       }
       toast.error(error.message || '连接错误')
     },
+
+    onMicPreference: () => refreshInputDevice(),
 
     onDiagnostic: (found) => {
       // null = 媒体恢复/预期归零的主动清除，只针对 media_silent，不动其他提示
@@ -1433,6 +1470,7 @@ function toggleMute() {
   isMuted.value = !isMuted.value
   sfuClient?.toggleMute(isMuted.value)
   sfuClient?.broadcast(isMuted.value ? 'mute' : 'unmute', {})
+  refreshInputDevice()
 }
 
 function copyRoomId() {
@@ -1506,11 +1544,13 @@ function onMicSwitched(stream) {
   attachLocalMeter(stream)
   resetPeak()
   armMicEndedWatch()
+  refreshInputDevice()
 }
 
 // 麦克风故障后的重试：单发送轨替换（有 sender 走 replaceTrack 不重协商，
 // 无 sender 才 publish），旧采集由 sfu-client 释放，避免重复音轨与重复协商
 async function retryMic() {
+  if (!isHosted.value && !sfuClient?.localStream?.getAudioTracks().length) return openMicFromStopped()
   try {
     await sfuClient.retryMic()
     micDenied.value = false
@@ -2499,6 +2539,15 @@ function cleanup() {
   border-radius: 999px;
   padding: 10px 14px;
   box-shadow: var(--dock-shadow);
+}
+.dock-device {
+  max-width: 168px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dock-btn {
   width: 46px; height: 46px;

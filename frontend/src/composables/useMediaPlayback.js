@@ -66,6 +66,11 @@ export function useMediaPlayback() {
     unlock()
   }
 
+  // 远端音轨晚到或从静音恢复时再试一次，不重挂 srcObject。
+  function nudge(key) {
+    tryPlay(key)
+  }
+
   function onVisibility() {
     if (document.visibilityState === 'visible') retryAll()
   }
@@ -83,5 +88,5 @@ export function useMediaPlayback() {
     for (const key of [...els.keys()]) detach(key)
   })
 
-  return { blockedCount, attach, detach, unlock, retryAll }
+  return { blockedCount, attach, detach, unlock, retryAll, nudge }
 }

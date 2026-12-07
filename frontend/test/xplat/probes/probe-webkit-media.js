@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
-const { launchWebkit, newPage, joinViaUI, sampleInbound } = require(path.join(X, "lib/page"));
+const { launchWebkit, newPage, joinViaUI, openMic, sampleInbound } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const EVIDENCE = path.join(X, "evidence");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +43,7 @@ async function main() {
     await joinViaUI(a, roomId); log("A connected");
     const b = await newPage(browser, { user: peer });
     await joinViaUI(b, roomId); log("B connected");
+    await openMic(a); await openMic(b);
     for (const [p, n] of [[a, "A"], [b, "B"]]) {
       await p.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000, polling: 300 })
         .catch(() => { throw new Error(`${n} 未收到远端流`); });

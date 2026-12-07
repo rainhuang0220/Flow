@@ -63,16 +63,22 @@ async function loadMicDevices() {
     }
   }
   const current = props.sfu?.localStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId
-  selectedMicId.value = current || micDevices.value[0]?.deviceId || ''
+  const preferred = micDevices.value.find(d => d.deviceId === props.sfu?.preferredMicId)
+  selectedMicId.value = current || preferred?.deviceId || micDevices.value[0]?.deviceId || ''
 }
 
 // 切换输入设备：replaceTrack 不断线，父组件把新流重挂电平引擎
 async function switchMic() {
   if (!selectedMicId.value || !props.sfu) return
+  const picked = micDevices.value.find((d) => d.deviceId === selectedMicId.value)
   try {
-    const stream = await props.sfu.switchMic(selectedMicId.value)
-    emit('mic-switched', stream)
-    toast.success('已切换麦克风')
+    const stream = await props.sfu.switchMic(selectedMicId.value, picked?.label || '')
+    if (stream) {
+      emit('mic-switched', stream)
+      toast.success('已切换麦克风')
+    } else {
+      toast.success('已记住该输入设备，开麦后使用')
+    }
   } catch (e) {
     toast.error('切换麦克风失败：' + (e.message || '设备不可用'))
     await loadMicDevices()
