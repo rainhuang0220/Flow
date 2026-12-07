@@ -4,10 +4,10 @@
   "viewport": "390x844",
   "mobile": true,
   "touch": true,
-  "room": "082940314",
+  "room": "708374103",
   "joined": {
     "onair": true,
-    "roomChip": "082 940 314",
+    "inviteEntry": true,
     "conn": "connected"
   },
   "overflow": {

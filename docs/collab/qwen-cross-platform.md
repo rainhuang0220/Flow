@@ -83,3 +83,25 @@ The principal session will not edit `frontend/src/**` while you are on this base
 - mobile history and the admin page
 
 Record the commit those runs used. The principal session integrates that commit only after those three exist. Simulcast and load measurements stay on the principal branch.
+
+## RC3.0 real-device rectification — acceptance checkpoint (2026-12-07)
+
+Branch `feat/cross-platform`, HEAD `1398490` (not pushed, not merged). Round commits:
+
+- `337713e` P0: screen share without a mic (a real `MediaStream` in `replaceVideoTrack`) + host self-grant (reuses `floor/grant`, `screen/grant`; capture-in-gesture → grant → publish).
+- `10db3d5` P1: one restrained invite entry (topbar 邀请 → click-to-reveal dialog with number/link/copy); the waiting card is no longer a permanent pitch.
+- `38d1f05` P1: product walk in user order; fixed the waiting-card centering (the `rise-in` transform clobbered `translateX`) and the clipped mobile invite dialog; copy jargon.
+- `c13dd19` regression fix: `onShareButton` defers start/stop into the share queue (rapid double-click determinism) — restores the baseline invariant the P0 refactor had broken.
+- `1398490` joint-regression evidence.
+
+The three acceptance runs, on `1398490`:
+
+- browser matrix `--full`: **30/30** (8 layout chromium/webkit × desktop/mobile/tablet/landscape, 2 media, 20 gates). `evidence/matrix.json`.
+- control-plane integration: **13/13**. `evidence/control-plane.json`.
+- mobile history + admin (390×844): **5/5**. `evidence/history-admin-mobile.json`.
+
+Also: diagnostics/public-config unit 7/7; `vite build` ok. P0 native-crash RED kept at `evidence/red/share-no-mic.json`; walk re-captured in user order (17 steps, desktop + mobile PNGs under `evidence/walk/`).
+
+No backend/sfu contract change was needed: grant-to-self is already legal under the frozen floor contract, and the single full-resolution screen publish is kept (simulcast off).
+
+Not verified (left to the user / manual gates): the real OS `getDisplayMedia` picker (cannot be automated headlessly); physical iPhone/Safari (webkit here is the playwright WebKit build, not a real device); the subjective 60/75 quality threshold. The `sfu-client.js` edit is flagged in `docs/collab/changes.md` for the principal to reconcile against the simulcast/continuity work.

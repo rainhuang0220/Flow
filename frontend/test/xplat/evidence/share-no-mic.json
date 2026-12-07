@@ -1,0 +1,144 @@
+{
+  "at": "2026-12-06T19:27:59.766Z",
+  "results": {
+    "native-mediastream-real": true,
+    "native-null-streams-throws": true,
+    "host-alone-listen-only-null": true,
+    "rest-granted-share-no-mic": true,
+    "share-localStream-real-mediastream": true,
+    "share-no-camera": true,
+    "stop-releases-track": true,
+    "reshare-single-sender": true,
+    "native-stop-releases": true,
+    "host-direct-share-self-grant": true,
+    "share-then-mic-independent": true,
+    "mic-denied-still-shares": true,
+    "listener-screen-only-shares": true,
+    "host-sees-listener-share": true,
+    "revoke-screen-stops-listener": true,
+    "failure-releases-all-tracks": true
+  },
+  "report": {
+    "room": "123302460",
+    "red": false,
+    "hPid": 818,
+    "native": {
+      "msReal": true,
+      "trackReal": true,
+      "nullStreamsThrows": true,
+      "nullStreamsMsg": "Failed to execute 'addTransceiver' on 'RTCPeerConnection': Failed to read the 'streams' property from 'RTCRtpTransceiverInit': Failed to convert value to 'MediaStream'.",
+      "emptyMsOk": true
+    },
+    "restGranted": {
+      "media": {
+        "localStreamNull": false,
+        "localStreamIsMediaStream": true,
+        "localAudio": 0,
+        "localVideo": 1,
+        "audioSenderTrack": false,
+        "videoSenderTrack": true,
+        "videoSenderReady": "live",
+        "videoSenders": 1,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "live"
+        ]
+      },
+      "err": null
+    },
+    "selfGrant": {
+      "screen": 818,
+      "holdsScreen": true,
+      "reqs": [],
+      "media": {
+        "localStreamNull": false,
+        "localStreamIsMediaStream": true,
+        "localAudio": 0,
+        "localVideo": 1,
+        "audioSenderTrack": false,
+        "videoSenderTrack": true,
+        "videoSenderReady": "live",
+        "videoSenders": 1,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "ended",
+          "ended",
+          "live"
+        ]
+      }
+    },
+    "micDenied": {
+      "before": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": -1,
+        "pc": null,
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": []
+      },
+      "after": {
+        "localStreamNull": false,
+        "localStreamIsMediaStream": true,
+        "localAudio": 0,
+        "localVideo": 1,
+        "audioSenderTrack": false,
+        "videoSenderTrack": true,
+        "videoSenderReady": "live",
+        "videoSenders": 1,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "live"
+        ]
+      },
+      "err": null
+    },
+    "listener": {
+      "before": {
+        "localStreamNull": true,
+        "localStreamIsMediaStream": false,
+        "localAudio": 0,
+        "localVideo": 0,
+        "audioSenderTrack": false,
+        "videoSenderTrack": false,
+        "videoSenderReady": null,
+        "videoSenders": 0,
+        "pc": "connected",
+        "remoteVideo": 1,
+        "gumVideoCalls": 0,
+        "displayTracks": []
+      },
+      "holdsFloor": false,
+      "after": {
+        "localStreamNull": false,
+        "localStreamIsMediaStream": true,
+        "localAudio": 0,
+        "localVideo": 1,
+        "audioSenderTrack": false,
+        "videoSenderTrack": true,
+        "videoSenderReady": "live",
+        "videoSenders": 1,
+        "pc": "connected",
+        "remoteVideo": 0,
+        "gumVideoCalls": 0,
+        "displayTracks": [
+          "live"
+        ]
+      },
+      "hostRemoteVideo": 1,
+      "err": null
+    },
+    "ok": true
+  }
+}

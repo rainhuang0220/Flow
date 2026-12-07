@@ -545,15 +545,20 @@ export class SFUClient {
   }
 
   async replaceVideoTrack(track) {
-    if (this.localStream) {
-      const oldTrack = this.localStream.getVideoTracks()[0]
-      if (oldTrack && oldTrack !== track) {
-        this.localStream.removeTrack(oldTrack)
-        oldTrack.stop()
-      }
-      if (!this.localStream.getVideoTracks().includes(track)) {
-        this.localStream.addTrack(track)
-      }
+    // 屏幕共享独立于麦克风：未开麦的主持式成员 localStream===null。必须先建一个真实
+    // MediaStream 承载共享轨——否则 addTransceiver 的 streams:[null] 触发原生
+    // "Failed to convert value to 'MediaStream'"，且共享轨无处挂载，disableVideo
+    // 无法定位停止它（采集泄漏）。绝不为了共享而强开麦克风。
+    if (!this.localStream) {
+      this.localStream = new MediaStream()
+    }
+    const oldTrack = this.localStream.getVideoTracks()[0]
+    if (oldTrack && oldTrack !== track) {
+      this.localStream.removeTrack(oldTrack)
+      oldTrack.stop()
+    }
+    if (!this.localStream.getVideoTracks().includes(track)) {
+      this.localStream.addTrack(track)
     }
 
     if (this.videoSender) {
@@ -604,7 +609,7 @@ export class SFUClient {
     return this.applyScreenShareParams()
   }
 
-  async startScreenShare({ onEnded, profile = 'auto' } = {}) {
+  async startScreenShare({ onEnded, profile = 'auto', publish = true } = {}) {
     let screenTrack = null
     try {
       const p = SCREEN_SHARE_PROFILES[profile] || SCREEN_SHARE_PROFILES.auto
@@ -626,7 +631,9 @@ export class SFUClient {
       // 采集一成功立即接线：原生停止栏可能在下方协商的异步窗口内触发 ended，
       // 晚接线会漏掉停止信号。结束策略由调用方（页面）唯一持有。
       if (onEnded) screenTrack.onended = () => onEnded()
-      await this.replaceVideoTrack(screenTrack)
+      // publish=false：仅采集（保住 getDisplayMedia 的用户激活），发布交由调用方在
+      // 自获授权之后做，避免在他人仍持有共享权时抢先发布造成重协商相撞。
+      if (publish) await this.replaceVideoTrack(screenTrack)
 
       return screenStream
     } catch (error) {

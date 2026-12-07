@@ -50,7 +50,7 @@ async function main() {
     await joinViaUI(page, roomId);
     out.joined = await page.evaluate(() => ({
       onair: !!document.querySelector(".onair-dot"),
-      roomChip: document.querySelector(".room-chip .rc-value")?.textContent || "",
+      inviteEntry: !!document.querySelector(".invite-chip"),
       conn: window.__sfu.pc.connectionState,
     }));
     out.overflow = await page.evaluate(() => {

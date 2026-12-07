@@ -39,9 +39,9 @@
       <div class="tb-left">
         <span v-if="joined" class="onair-dot"></span>
         <span class="room-name">{{ room?.roomName || '会议' }}</span>
-        <button class="room-chip" title="点击复制会议号" aria-label="复制会议号" @click="copyRoomId">
-          <span class="rc-label">会议号</span>
-          <span class="rc-value">{{ formatRoomId(roomId) }}</span>
+        <button v-if="joined" class="invite-chip" title="邀请伙伴加入" aria-label="邀请" @click="openInvite">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+          <span class="ic-label">邀请</span>
         </button>
         <span v-if="joined" class="mode-chip" :class="{ hosted: isHosted }">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
       </div>
@@ -76,7 +76,7 @@
     <!-- 状态横幅：重连中 -->
     <div v-if="connState === 'reconnecting'" class="banner banner-amber">
       <span class="onair-dot amber"></span>
-      连接中断，正在第 {{ reconnectAttempt }} 次重连…
+      连接中断，正在重新连接…
     </div>
 
     <!-- 麦克风故障：文案由连接诊断契约统一给出（connHint → micHint），不再并行第二套 mic 文案 -->
@@ -98,7 +98,7 @@
          轻触/按键由 useMediaPlayback 全局监听并逐个重试，这里只负责告知。 -->
     <div v-if="blockedCount > 0" class="banner banner-amber" role="status">
       <span class="onair-dot amber"></span>
-      有 {{ blockedCount }} 路声音被浏览器拦截，轻触屏幕任意处即可恢复
+      有 {{ blockedCount }} 个声音被浏览器拦截，轻触屏幕任意处即可恢复
     </div>
 
     <!-- 视频区 -->
@@ -190,14 +190,10 @@
         </div>
       </div>
 
-      <!-- 空房引导卡 -->
+      <!-- 空房等待态：克制，不常驻营销卡；邀请操作统一收进顶栏「邀请」入口 -->
       <div v-if="isAlone && connState === 'connected'" class="guide">
-        <p class="guide-title">你已接入频道</p>
-        <p class="guide-sub">把邀请发给伙伴，会议马上开始</p>
-        <button class="btn-copy" @click="copyInvite">
-          <el-icon v-if="inviteCopied" class="ok"><Check /></el-icon>
-          {{ inviteCopied ? '已复制' : '复制邀请' }}
-        </button>
+        <p class="guide-title">等待伙伴加入</p>
+        <p class="guide-sub">点上方「邀请」把会议分享出去</p>
         <div class="mic-test" v-if="!micDenied && (!isHosted || holdsFloor)">
           <span class="mic-test-label">麦克风测试</span>
           <div class="meter"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
@@ -286,12 +282,12 @@
             <span v-if="holdsScreen || screenRequested" class="floor-state" :class="{ live: holdsScreen }">{{ holdsScreen ? (isScreenSharing ? '共享中' : '已获共享权') : '已申请共享' }}</span>
           </div>
           <div class="floor-actions">
-            <button v-if="!holdsFloor" class="mini-btn" :class="{ on: handRaised }" @click="toggleHand">{{ handRaised ? '取消举手' : '举手发言' }}</button>
+            <button v-if="!holdsFloor" class="mini-btn" :class="{ on: isHost ? hostedMicOn : handRaised }" @click="isHost ? toggleHostedMic() : toggleHand()">{{ isHost ? '开始发言' : (handRaised ? '取消举手' : '举手发言') }}</button>
             <template v-else>
               <button class="mini-btn" :class="{ on: hostedMicOn }" @click="toggleHostedMic">{{ hostedMicOn ? '关闭麦克风' : '打开麦克风' }}</button>
               <button class="mini-btn ghost" @click="yieldFloorTo()">让出发言权</button>
             </template>
-            <button v-if="!holdsScreen" class="mini-btn" :class="{ on: screenRequested }" @click="toggleScreenRequest">{{ screenRequested ? '取消共享申请' : '申请共享' }}</button>
+            <button v-if="!holdsScreen" class="mini-btn" :class="{ on: isHost ? isScreenSharing : screenRequested }" @click="isHost ? onShareButton() : toggleScreenRequest()">{{ isHost ? '开始共享' : (screenRequested ? '取消共享申请' : '申请共享') }}</button>
             <template v-else>
               <button class="mini-btn" :class="{ on: isScreenSharing }" @click="onShareButton">{{ isScreenSharing ? '停止共享' : '开始共享' }}</button>
               <button class="mini-btn ghost" @click="yieldScreenTo()">让出共享权</button>
@@ -389,9 +385,9 @@
     <!-- 控制坞 -->
     <footer class="dock-wrap">
       <div class="dock" role="toolbar" aria-label="会议控制">
-        <!-- 主持式未获发言权：举手 / 取消举手 -->
+        <!-- 主持式未获发言权的普通成员：举手 / 取消举手（房主直接点麦克风自获权） -->
         <button
-          v-if="isHosted && !holdsFloor"
+          v-if="isHosted && !holdsFloor && !isHost"
           class="dock-btn"
           :class="{ on: handRaised }"
           :title="handRaised ? '取消举手' : '举手发言'"
@@ -486,6 +482,33 @@
           >批注</button>
           <button class="fs-act strong" @click="closeFullscreen">退出全屏</button>
         </div>
+      </div>
+    </div>
+
+    <!-- 邀请弹层：点顶栏「邀请」后才展示会议号 / 链接 / 复制（唯一邀请操作面，不常驻） -->
+    <div v-if="inviteOpen" class="invite-overlay" @click.self="closeInvite">
+      <div class="invite-dialog" role="dialog" aria-modal="true" aria-label="邀请伙伴加入">
+        <div class="invite-head">
+          <h3 class="invite-title">邀请伙伴加入</h3>
+          <button class="invite-x" aria-label="关闭" @click="closeInvite">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="invite-row">
+          <span class="ir-label">会议号</span>
+          <span class="ir-value mono">{{ formatRoomId(roomId) }}</span>
+          <button class="ir-copy" :class="{ ok: roomIdCopied }" @click="copyRoomId">
+            <el-icon v-if="roomIdCopied"><Check /></el-icon>{{ roomIdCopied ? '已复制' : '复制' }}
+          </button>
+        </div>
+        <div class="invite-row">
+          <span class="ir-label">邀请链接</span>
+          <span class="ir-value link" :title="inviteLink">{{ inviteLink || '生成中…' }}</span>
+          <button class="ir-copy" :class="{ ok: inviteCopied }" :disabled="!inviteLink" @click="copyInvite">
+            <el-icon v-if="inviteCopied"><Check /></el-icon>{{ inviteCopied ? '已复制' : '复制' }}
+          </button>
+        </div>
+        <p class="invite-tip">把会议号或链接发给伙伴，对方打开即可加入。</p>
       </div>
     </div>
   </div>
@@ -647,7 +670,6 @@ function routeAnno(data) {
 
 // ---- P1 状态系统（设计文档 5.2 状态表）----
 const connState = ref('connecting') // connecting | connected | reconnecting | failed
-const reconnectAttempt = ref(0)
 const micDenied = ref(false)
 const failureTitle = ref('连接已断开')
 const failureDetail = ref('多次重连未成功，请检查网络后重试')
@@ -812,12 +834,15 @@ const transferTargets = computed(() =>
 // 本地麦克风是否真的在采集发声：开放模式=未静音；主持式=已开麦
 const micLive = computed(() => (isHosted.value ? hostedMicOn.value : !isMuted.value))
 const micTitle = computed(() => {
-  if (isHosted.value && !holdsFloor.value) return handRaised.value ? '取消举手' : '举手发言'
+  if (isHosted.value && !holdsFloor.value) {
+    if (isHost.value) return '开始发言'
+    return handRaised.value ? '取消举手' : '举手发言'
+  }
   return micLive.value ? '静音' : '取消静音'
 })
 const shareTitle = computed(() => {
   if (screenShareBlocked.value) return screenBlockText.value
-  if (isHosted.value && !holdsScreen.value) return screenRequested.value ? '取消共享申请' : '申请共享'
+  if (isHosted.value && !holdsScreen.value && !isHost.value) return screenRequested.value ? '取消共享申请' : '申请共享'
   return isScreenSharing.value ? '停止共享' : '屏幕共享'
 })
 
@@ -860,9 +885,19 @@ function revokeScreen() { return guard(() => floorAct('screen/revoke')) }
 function yieldFloorTo(pid) { return guard(() => floorAct('floor/yield', pid ? { participantId: pid } : {})) }
 function yieldScreenTo(pid) { return guard(() => floorAct('screen/yield', pid ? { participantId: pid } : {})) }
 
-// 主持式麦克风：获权后由用户显式开/关，绝不在获权时自动采集
+// 主持式麦克风：获权后由用户显式开/关，绝不在获权时自动采集。
+// 房主在发言权空闲时点麦克风即自获合法发言权并开麦（复用既有 floor/grant，服务端
+// 只校验主持人+目标在会，不禁止授给自己）；他人持有需明确确认接管。普通成员仍举手。
 async function toggleHostedMic() {
-  if (!holdsFloor.value) { toggleHand(); return }
+  if (!holdsFloor.value) {
+    if (!isHost.value) { toggleHand(); return }
+    const otherHolds = floorHolderId.value != null && Number(floorHolderId.value) !== Number(participantId.value)
+    if (otherHolds && !(await confirmTakeover('floor', floorHolderName.value))) return
+    try {
+      await floorAct('floor/grant', { participantId: participantId.value })
+    } catch (e) { toast.error(e.message || '无法获取发言权'); return }
+    // 落到下方开麦：采集源于用户这次明确点击，而非获权自动开启。
+  }
   if (hostedMicOn.value) {
     await sfuClient?.disableMic()
     hostedMicOn.value = false
@@ -907,8 +942,35 @@ async function openMicFromStopped() {
   }
 }
 function onShareButton() {
-  if (isHosted.value && !holdsScreen.value) { toggleScreenRequest(); return }
-  toggleScreenShare()
+  if (screenShareBlocked.value) { toast.warning(screenBlockText.value); return }
+  if (isHosted.value && !holdsScreen.value) {
+    if (isHost.value) { hostAcquireScreen(); return }
+    toggleScreenRequest(); return
+  }
+  // 启停决策延迟到队列执行时：同一 tick 内两次点击串行成「启动→停止」，而非点击时
+  // 都读到 isScreenSharing=false 双双启动——快速双击不留共享态、不泄漏采集轨。
+  enqueueShare(() => (isScreenSharing.value ? stopScreenShare() : startScreenShare()))
+}
+
+// 房主接管他人权利需明确确认（复用 confirmBox，取消则不动）。
+async function confirmTakeover(kind, holderName) {
+  try {
+    await confirmBox({
+      title: kind === 'screen' ? '接管屏幕共享？' : '接管发言权？',
+      message: `${holderName || '另一位成员'}正在${kind === 'screen' ? '共享屏幕' : '发言'}，接管后对方将停止。`,
+      confirmText: '接管', cancelText: '取消', danger: true
+    })
+    return true
+  } catch (_) { return false }
+}
+
+// 房主自获共享权：空闲直接获取并开始共享；他人持有需确认接管。
+// getDisplayMedia 需用户手势——先在手势内采集，再向服务端自获授权（SFU 获权前不转发，
+// 不绕过授权）；获权失败或采集已停止则释放轨道，不留共享态。
+async function hostAcquireScreen() {
+  const otherHolds = screenHolderId.value != null && Number(screenHolderId.value) !== Number(participantId.value)
+  if (otherHolds && !(await confirmTakeover('screen', screenHolderName.value))) return
+  await enqueueShare(() => startScreenShare({ selfGrant: true }))
 }
 
 // 撤销/让出 → 停止本地采集（获权 → 不动，等用户显式开麦/共享）。
@@ -1299,9 +1361,8 @@ async function initSFUClient() {
       joined.value = false
     },
 
-    onReconnecting: (attempt) => {
+    onReconnecting: () => {
       connState.value = 'reconnecting'
-      reconnectAttempt.value = attempt
     },
 
     onReconnected: () => {
@@ -1372,7 +1433,7 @@ function toggleMute() {
 
 function copyRoomId() {
   navigator.clipboard?.writeText(String(roomId.value)).then(
-    () => toast.success('会议号已复制'),
+    () => { flashCopied(roomIdCopied); toast.success('会议号已复制') },
     () => toast.info(`会议号：${roomId.value}`)
   )
 }
@@ -1386,7 +1447,6 @@ function reloadPage() {
 function manualReconnect() {
   if (!sfuClient) { reloadPage(); return }
   connState.value = 'reconnecting'
-  reconnectAttempt.value = 1
   sfuClient.reconnect()
 }
 
@@ -1399,8 +1459,20 @@ function hasVideo(stream) {
   return !!stream && stream.getVideoTracks().length > 0
 }
 
-// ---- P1：空态引导卡（复制邀请 + 麦克风测试音柱）----
+// ---- P1：邀请入口（顶栏「邀请」→ 弹层展示会议号/链接/复制）+ 空房等待态音柱 ----
+const inviteOpen = ref(false)
+const inviteLink = ref('')
 const inviteCopied = ref(false)
+const roomIdCopied = ref(false)
+function flashCopied(flag) {
+  flag.value = true
+  setTimeout(() => (flag.value = false), 1500)
+}
+async function openInvite() {
+  inviteOpen.value = true
+  if (!inviteLink.value) inviteLink.value = inviteUrl(roomId.value, await loadPublicConfig())
+}
+function closeInvite() { inviteOpen.value = false }
 function joinErrorText(error) {
   if (error?.diagnostic?.title) return error.diagnostic.title
   if (!error?.response) {
@@ -1411,14 +1483,9 @@ function joinErrorText(error) {
 }
 
 async function copyInvite() {
-  const cfg = await loadPublicConfig()
-  const link = inviteUrl(roomId.value, cfg)
+  const link = inviteLink.value || inviteUrl(roomId.value, await loadPublicConfig())
   navigator.clipboard?.writeText(link).then(
-    () => {
-      inviteCopied.value = true
-      setTimeout(() => (inviteCopied.value = false), 1500)
-      toast.success('邀请链接已复制')
-    },
+    () => { flashCopied(inviteCopied); toast.success('邀请链接已复制') },
     () => toast.info(`邀请链接：${link}`)
   )
 }
@@ -1485,8 +1552,13 @@ function onKeydown(e) {
     case 'p':
       toggleDrawer('participants')
       break
+    case 'i':
+      openInvite()
+      break
     case 'escape':
-      if (fullscreenShare.value) {
+      if (inviteOpen.value) {
+        closeInvite()
+      } else if (fullscreenShare.value) {
         closeFullscreen()
       } else if (annoEnabled.value) {
         annoEnabled.value = false
@@ -1506,27 +1578,32 @@ function enqueueShare(op) {
   return run
 }
 
-async function toggleScreenShare() {
-  // 能力降级：不假设移动浏览器能主动共享（设计文档铁律 2，给出原因而非静默失败）
-  if (screenShareBlocked.value) {
-    toast.warning(screenBlockText.value)
-    return
-  }
-  // 主持式未获共享权：快捷键也走申请，不绕过授权直接采集
-  if (isHosted.value && !holdsScreen.value) {
-    toggleScreenRequest()
-    return
-  }
-  await enqueueShare(() => (isScreenSharing.value ? stopScreenShare() : startScreenShare()))
-}
-
-async function startScreenShare() {
+async function startScreenShare({ selfGrant = false } = {}) {
+  let stream = null
   try {
-    const stream = await sfuClient.startScreenShare({
+    // 房主自获权：先在手势内采集（不发布，保住 getDisplayMedia 用户激活），再自获
+    // 合法共享权，最后发布——发布在获权后，避免与在会共享者重协商相撞。
+    stream = await sfuClient.startScreenShare({
       profile: shareProfile.value,
       // 原生停止栏 / 系统中断：停止排队执行，不与进行中的启动竞态
-      onEnded: () => { enqueueShare(() => stopScreenShare()) }
+      onEnded: () => { enqueueShare(() => stopScreenShare()) },
+      publish: !selfGrant
     })
+    if (selfGrant) {
+      try {
+        await floorAct('screen/grant', { participantId: participantId.value })
+      } catch (e) {
+        await releaseCapturedScreen(stream)
+        toast.error(e.message || '无法获取共享权')
+        return
+      }
+      // 授权异步窗口内采集可能已被原生停止：轨道已死则不进入共享态
+      if (!stream.getVideoTracks().some(t => t.readyState === 'live')) {
+        await releaseCapturedScreen(stream)
+        return
+      }
+      await sfuClient.replaceVideoTrack(stream.getVideoTracks()[0])
+    }
     screenStream.value = stream
 
     // 通知其他人开始屏幕共享
@@ -1549,6 +1626,12 @@ async function startScreenShare() {
       toast.error(info.title)
     }
   }
+}
+
+// 获权失败/采集已死：释放刚采集的屏幕轨道并撤下发送轨，绝不遗留共享态或 live 采集。
+async function releaseCapturedScreen(stream) {
+  try { stream?.getTracks?.().forEach(t => t.stop()) } catch (_) {}
+  try { await sfuClient?.stopScreenShare() } catch (_) {}
 }
 
 async function stopScreenShare() {
@@ -1821,27 +1904,23 @@ function cleanup() {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.room-chip {
+.invite-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: var(--ink-2);
+  gap: 6px;
+  background: var(--signal-soft);
   border: 1px solid var(--line);
+  color: var(--signal);
   border-radius: 999px;
   padding: 5px 12px;
   cursor: pointer;
-  transition: border-color 0.2s;
+  font-weight: 600;
+  transition: border-color 0.2s, background 0.2s;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.room-chip:hover { border-color: var(--text-3); }
-.rc-label { font-size: 11px; color: var(--text-3); }
-.rc-value {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text-1);
-  letter-spacing: 0.08em;
-}
+.invite-chip:hover { border-color: var(--signal); background: rgba(37, 99, 235, 0.16); }
+.ic-label { font-size: 12.5px; }
 .tb-right { display: flex; align-items: center; gap: 10px; }
 .text-btn {
   background: transparent;
@@ -2006,12 +2085,15 @@ function cleanup() {
 .banner-action { font-size: 11.5px; opacity: 0.82; line-height: 1.45; }
 .banner-signal .banner-btn { margin-left: auto; flex-shrink: 0; align-self: center; }
 
-/* ---- 空房引导卡 ---- */
+/* ---- 空房等待态（克制，无营销按钮）---- */
 .guide {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 110px;
-  transform: translateX(-50%);
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 32px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2020,29 +2102,64 @@ function cleanup() {
   backdrop-filter: blur(14px);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
-  padding: 22px 30px 18px;
+  padding: 20px 28px 16px;
   z-index: 10;
   box-shadow: 0 16px 44px rgba(15, 23, 42, 0.12);
   animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .guide-title { font-size: 15px; font-weight: 600; }
-.guide-sub { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; }
-.btn-copy {
+.guide-sub { font-size: 12.5px; color: var(--text-2); }
+
+/* ---- 邀请弹层（点击顶栏「邀请」后出现）---- */
+.invite-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--signal);
-  border: none;
-  color: #fff;
-  border-radius: var(--radius-s);
-  padding: 10px 22px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.15s;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.18s ease both;
 }
-.btn-copy:hover { background: #3b74f0; transform: translateY(-1px); }
-.btn-copy .ok { color: #b6ffce; }
+.invite-dialog {
+  width: min(420px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  padding: 20px 22px 18px;
+  animation: rise-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.invite-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.invite-title { font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--text-1); }
+.invite-x {
+  display: grid; place-items: center;
+  width: 30px; height: 30px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--ink-2); color: var(--text-2);
+  cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.invite-x:hover { background: var(--ink-3); color: var(--text-1); }
+.invite-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+.ir-label { font-size: 12px; color: var(--text-3); width: 56px; flex-shrink: 0; }
+.ir-value { flex: 1; min-width: 0; font-size: 14px; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-value.mono { font-family: var(--font-mono); letter-spacing: 0.08em; }
+.ir-value.link { font-size: 12.5px; color: var(--text-2); }
+.ir-copy {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  background: var(--signal); border: none; color: #fff;
+  border-radius: var(--radius-s); padding: 7px 14px;
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s;
+}
+.ir-copy:hover { background: #3b74f0; }
+.ir-copy:disabled { opacity: 0.5; cursor: default; }
+.ir-copy.ok { background: var(--green); }
+.invite-tip { margin-top: 12px; font-size: 12px; color: var(--text-3); line-height: 1.5; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .mic-test {
   display: flex;
   align-items: center;
@@ -2512,10 +2629,12 @@ function cleanup() {
 }
 
 @media (max-width: 768px) {
-  /* 顶栏：房名让位给会议号 chip，文本按钮收紧，避免 375px 横向溢出 */
+  /* 顶栏：房名隐藏，邀请入口与文本按钮收紧，避免 375px 横向溢出 */
   .topbar { padding-left: 12px; padding-right: 12px; }
   .room-name { display: none; }
-  .room-chip .rc-label { display: none; }
+  .invite-chip { padding: 5px 10px; }
+  .invite-dialog { padding: 18px 18px 16px; }
+  .ir-label { width: 50px; }
   .tb-left { gap: 8px; }
   .tb-right { gap: 6px; }
   .text-btn { padding: 6px 9px; font-size: 12px; }
