@@ -524,6 +524,7 @@ import { useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
 import { classifyApiError, countExpectedAudioSenders, problem } from '@/utils/connection-diagnostics'
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
+import { copyText } from '@/utils/copy-text'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
@@ -1473,11 +1474,13 @@ function toggleMute() {
   refreshInputDevice()
 }
 
-function copyRoomId() {
-  navigator.clipboard?.writeText(String(roomId.value)).then(
-    () => { flashCopied(roomIdCopied); toast.success('会议号已复制') },
-    () => toast.info(`会议号：${roomId.value}`)
-  )
+async function copyRoomId() {
+  if (await copyText(String(roomId.value))) {
+    flashCopied(roomIdCopied)
+    toast.success('会议号已复制')
+  } else {
+    toast.info('复制失败，请选择弹层里的会议号')
+  }
 }
 
 function reloadPage() {
@@ -1526,10 +1529,12 @@ function joinErrorText(error) {
 
 async function copyInvite() {
   const link = inviteLink.value || inviteUrl(roomId.value, await loadPublicConfig())
-  navigator.clipboard?.writeText(link).then(
-    () => { flashCopied(inviteCopied); toast.success('邀请链接已复制') },
-    () => toast.info(`邀请链接：${link}`)
-  )
+  if (await copyText(link)) {
+    flashCopied(inviteCopied)
+    toast.success('邀请链接已复制')
+  } else {
+    toast.info('复制失败，请选择弹层里的链接')
+  }
 }
 
 // ---- 电平引擎（抽出到 useAudioLevels，行为不变：共享 AudioContext + 50ms setInterval RMS）----
