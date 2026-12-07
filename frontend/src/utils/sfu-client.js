@@ -16,9 +16,14 @@ import {
   SCREEN_SHARE_AUDIO,
   applyOpenMic,
   audioCaptureConstraints,
+  createMicGeneration,
   isExplicitDevice,
   loadMicPreference,
+  micSwitchFailure,
+  saveMicPreference,
   selectMicrophone,
+  settingsDeviceId,
+  switchCapturingMic,
   trackAlreadySent
 } from './mic-preference.js'
 
@@ -58,6 +63,8 @@ export class SFUClient {
     this.audioSender = null // 音频轨 sender（主持式按需采集，获权不自动开麦）
     this.storage = options.storage || browserStorage()
     this._reopenOnUnmute = false
+    this._micGen = createMicGeneration()
+    this._bindMeter = options.bindMeter || null
     // 旧的 preferredMic 没有来源标记。进会时迁移一次：回到跟随默认，不把本次轨道写回去。
     try { loadMicPreference(this.storage) } catch { /* storage unavailable */ }
     this.screenShareProfile = SCREEN_SHARE_PROFILES.auto
@@ -266,15 +273,58 @@ export class SFUClient {
       : { mode: 'default' }
     const capturing = this.isCapturing()
     const heldWhileMuted = !capturing && !!this.localStream?.getAudioTracks?.().some((track) => track.readyState === 'live')
-    const result = await selectMicrophone({
-      storage: this.storage,
-      capturing,
-      choice,
-      openTrack: (constraints) => this._openAndInstall(constraints, { enabled: null })
-    })
-    this._reopenOnUnmute = !capturing && heldWhileMuted
-    this.onMicPreference()
-    return result.opened ? this.localStream : null
+    if (!capturing) {
+      await selectMicrophone({
+        storage: this.storage,
+        capturing: false,
+        choice,
+        openTrack: async () => null
+      })
+      this._reopenOnUnmute = heldWhileMuted
+      this.onMicPreference()
+      return null
+    }
+    const oldTrack = this.localStream.getAudioTracks().find((track) => track.readyState === 'live')
+    const requestedId = choice.mode === 'explicit' ? choice.deviceId : ''
+    const token = this._micGen.issue()
+    try {
+      await switchCapturingMic({
+        requestedId,
+        wantedLabel: choice.label || '',
+        oldTrack,
+        sender: this._resolveAudioSender(),
+        localStream: this.localStream,
+        constraints: audioCaptureConstraints(choice),
+        token,
+        isCurrent: (issued) => this._micGen.current(issued),
+        open: (constraints) => this._openedTrack(constraints, oldTrack.enabled),
+        bindMeter: (stream) => this._meterTrack(stream)
+      })
+      saveMicPreference(this.storage, choice)
+      this._reopenOnUnmute = false
+      this.onMicPreference()
+      return this.localStream
+    } catch (error) {
+      this.onMicPreference()
+      throw error
+    }
+  }
+
+  async _openedTrack(constraints, enabled) {
+    const stream = await this._getMicStream(constraints)
+    const track = stream.getAudioTracks()[0]
+    if (!track) {
+      stream.getTracks().forEach((item) => item.stop())
+      throw new Error('该输入设备没有音频轨道')
+    }
+    track.enabled = enabled
+    return track
+  }
+
+  _meterTrack(stream) {
+    if (!this._bindMeter) return stream?.getAudioTracks?.()[0] || null
+    const bound = this._bindMeter(stream)
+    return bound || null
   }
 
   async _getMicStream(constraints) {
@@ -293,17 +343,46 @@ export class SFUClient {
     return this.audioSender || null
   }
 
-  // enabled === null 时继承旧轨的静音。失败时新轨由 applyOpenMic 停下，旧轨还在。
+  // 已有活轨时走 switchCapturingMic，避免 ideal 回退后把旧轨停掉。
+  // 没有活轨时才新建 sender。返回的 deviceId 必须等于显式请求。
   async _openAndInstall(constraints, { enabled } = {}) {
+    const old = this.localStream?.getAudioTracks?.().find((track) => track.readyState === 'live')
+    const pref = this.preference()
+    const requestedId = pref.mode === 'explicit' ? pref.deviceId : ''
+    if (old) {
+      const token = this._micGen.issue()
+      await switchCapturingMic({
+        requestedId,
+        wantedLabel: pref.label || '',
+        oldTrack: old,
+        sender: this._resolveAudioSender(),
+        localStream: this.localStream,
+        constraints,
+        token,
+        isCurrent: (issued) => this._micGen.current(issued),
+        open: (next) => this._openedTrack(next, enabled == null ? old.enabled : enabled),
+        bindMeter: (stream) => this._meterTrack(stream)
+      })
+      return this.localStream
+    }
+    const token = this._micGen.issue()
     const stream = await this._getMicStream(constraints)
+    if (!this._micGen.current(token)) {
+      stream.getTracks().forEach((track) => track.stop())
+      const stale = new Error('stale mic open')
+      stale.code = 'mic_stale'
+      throw stale
+    }
     const newTrack = stream.getAudioTracks()[0]
     if (!newTrack) {
       stream.getTracks().forEach((track) => track.stop())
       throw new Error('该输入设备没有音频轨道')
     }
-    const old = this.localStream?.getAudioTracks?.().find((track) => track !== newTrack && track.readyState === 'live')
-    if (enabled == null) newTrack.enabled = old ? old.enabled : true
-    else newTrack.enabled = enabled
+    if (requestedId && settingsDeviceId(newTrack) !== requestedId) {
+      newTrack.stop()
+      throw Object.assign(new Error(micSwitchFailure(pref.label || '', '')), { code: 'mic_mismatch' })
+    }
+    newTrack.enabled = enabled !== false
     if (!this.localStream) this.localStream = stream
     try {
       const applied = await applyOpenMic({
@@ -321,6 +400,12 @@ export class SFUClient {
     } catch (error) {
       if (this.localStream === stream) this.localStream = null
       throw error
+    }
+    const bound = this._meterTrack(this.localStream)
+    if (this._bindMeter && bound !== newTrack) {
+      newTrack.stop()
+      if (this.localStream?.getAudioTracks().includes(newTrack)) this.localStream.removeTrack(newTrack)
+      throw Object.assign(new Error(micSwitchFailure(pref.label || '', '')), { code: 'mic_mismatch' })
     }
     return this.localStream
   }

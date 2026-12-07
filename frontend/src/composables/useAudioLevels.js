@@ -77,15 +77,18 @@ export function useAudioLevels({ getLocalTrack } = {}) {
   }
 
   function attachLocalMeter(stream) {
-    if (!stream || !stream.getAudioTracks().length) return
+    const track = stream?.getAudioTracks?.()[0]
+    if (!stream || !track) return null
     const ctx = ensureLevelCtx()
     if (localSource) localSource.disconnect()
+    // 分析器吃的是这条流此刻的音轨。换轨后必须重建，否则电平还停在上一只麦。
     localSource = ctx.createMediaStreamSource(stream)
     localAnalyser = ctx.createAnalyser()
     localAnalyser.fftSize = 256
     localSource.connect(localAnalyser)
     startLevelLoop()
     updateDiag()
+    return track
   }
 
   function attachRemoteMeter(peerId, stream) {

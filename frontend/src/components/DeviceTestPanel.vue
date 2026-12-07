@@ -118,7 +118,9 @@ async function switchMic() {
       toast.success(explicit ? '已记住该麦克风，下次开麦使用' : '已改回跟随系统/浏览器默认')
     }
   } catch (e) {
-    toast.error('切换麦克风失败：' + (e.message || '设备不可用'))
+    syncSelection()
+    if (e?.code === 'mic_stale') return
+    toast.error(e?.code === 'mic_mismatch' ? e.message : ('切换麦克风失败：' + (e.message || '设备不可用')))
     await loadMicDevices()
   }
 }

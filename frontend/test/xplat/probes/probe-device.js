@@ -52,18 +52,29 @@ async function main() {
     await a.evaluate(() => {
       const md = navigator.mediaDevices;
       const orig = md.getUserMedia.bind(md);
-      md.getUserMedia = function (constraints) {
+      md.getUserMedia = async function (constraints) {
         window.__audioConstraint = constraints && constraints.audio;
-        return orig(constraints);
+        const exact = constraints && constraints.audio && constraints.audio.deviceId && constraints.audio.deviceId.exact;
+        const stream = await orig(exact === "preferred-mic-id"
+          ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }
+          : constraints);
+        if (exact === "preferred-mic-id") {
+          const track = stream.getAudioTracks()[0];
+          if (track) {
+            const read = track.getSettings.bind(track);
+            track.getSettings = () => Object.assign({}, read(), { deviceId: exact });
+          }
+        }
+        return stream;
       };
     });
     await openMic(a);
     const used = await a.evaluate(() => ({
-      ideal: window.__audioConstraint && window.__audioConstraint.deviceId && window.__audioConstraint.deviceId.ideal,
+      exact: window.__audioConstraint && window.__audioConstraint.deviceId && window.__audioConstraint.deviceId.exact,
       live: window.__sfu.localStream.getAudioTracks()[0].readyState,
       shown: document.querySelector(".dock-device")?.textContent || "",
     }));
-    if (used.ideal !== "preferred-mic-id" || used.live !== "live" || !used.shown.startsWith("正在使用：")) {
+    if (used.exact !== "preferred-mic-id" || used.live !== "live" || !used.shown.startsWith("正在使用：")) {
       throw new Error("opened mic ignored the saved device: " + JSON.stringify(used));
     }
     await sleep(600);

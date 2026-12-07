@@ -1185,6 +1185,7 @@ function isServerMeetingEnded(from, data) {
 
 async function initSFUClient() {
   sfuClient = new SFUClient({
+    bindMeter: (stream) => attachLocalMeter(stream),
     roomId: roomId.value,
     name: displayName.value,
     ticket: joinToken.value,

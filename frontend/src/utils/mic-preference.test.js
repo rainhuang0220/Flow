@@ -6,6 +6,7 @@ import {
   applyOpenMic,
   audioCaptureConstraints,
   audioPublishAction,
+  createMicGeneration,
   describeProcessing,
   loadMicPreference,
   memoryStorage,
@@ -16,6 +17,7 @@ import {
   selectMicrophone,
   selectedMicId,
   swapAudioTrack,
+  switchCapturingMic,
   trackAlreadySent
 } from './mic-preference.js'
 import { onTranscriptionAudioProcess, routeMuted, stopTranscriptionGraph, transcriptionSinkGain } from './playback-routes.js'
@@ -87,7 +89,7 @@ test('an explicit choice is kept across a new load, including BlackHole', () => 
   assert.equal(again.label, 'BlackHole 2ch')
 })
 
-test('follow-default names no device; an explicit choice is ideal, not exact', () => {
+test('follow-default names no device; a chosen enumerated device is exact', () => {
   const follow = audioCaptureConstraints({ mode: 'default', deviceId: 'blackhole-id', label: 'BlackHole 2ch' })
   assert.equal('deviceId' in follow, false)
   assert.equal(follow.echoCancellation, true)
@@ -95,9 +97,152 @@ test('follow-default names no device; an explicit choice is ideal, not exact', (
   assert.equal(follow.autoGainControl, true)
   assert.equal('channelCount' in follow, false)
 
-  const chosen = audioCaptureConstraints({ mode: 'explicit', deviceId: 'blackhole-id', label: 'BlackHole 2ch' })
-  assert.deepEqual(chosen.deviceId, { ideal: 'blackhole-id' })
-  assert.equal(chosen.deviceId.exact, undefined)
+  const chosen = audioCaptureConstraints({ mode: 'explicit', deviceId: 'mbp', label: 'MacBook Pro麦克风 (Built-in)' })
+  assert.deepEqual(chosen.deviceId, { exact: 'mbp' })
+  assert.equal(chosen.deviceId.ideal, undefined)
+})
+
+test('a live switch away from BlackHole keeps that track when the new open is still BlackHole', async () => {
+  const blackhole = micTrack('BlackHole 2ch (Virtual)', 'bh')
+  const wrong = micTrack('BlackHole 2ch (Virtual)', 'bh')
+  const sender = { track: blackhole, calls: [], async replaceTrack(next) { this.calls.push(next); this.track = next } }
+  const stream = fakeStream([blackhole])
+  let meter = blackhole
+  await assert.rejects(
+    () => switchCapturingMic({
+      requestedId: 'mbp',
+      wantedLabel: 'MacBook Pro麦克风 (Built-in)',
+      oldTrack: blackhole,
+      sender,
+      localStream: stream,
+      open: async () => wrong,
+      bindMeter: (source) => { meter = source.getAudioTracks()[0]; return meter }
+    }),
+    (error) => {
+      assert.equal(error.code, 'mic_mismatch')
+      assert.equal(error.message, '未能切到 MacBook Pro麦克风 (Built-in)，当前仍在使用 BlackHole 2ch (Virtual)')
+      return true
+    }
+  )
+  assert.equal(sender.calls.length, 0)
+  assert.equal(sender.track, blackhole)
+  assert.equal(stream.getAudioTracks()[0], blackhole)
+  assert.equal(blackhole.stopped, undefined)
+  assert.equal(wrong.stopped, true)
+  assert.equal(meter, blackhole)
+})
+
+test('a live switch to the built-in mic commits the sender, the stream, and the meter together', async () => {
+  const blackhole = micTrack('BlackHole 2ch (Virtual)', 'bh')
+  const macbook = micTrack('MacBook Pro麦克风 (Built-in)', 'mbp')
+  const sender = { track: blackhole, calls: [], async replaceTrack(next) { this.calls.push(next); this.track = next } }
+  const stream = fakeStream([blackhole])
+  let meter = null
+  const opened = []
+  const constraints = audioCaptureConstraints({ mode: 'explicit', deviceId: 'mbp', label: 'MacBook Pro麦克风 (Built-in)' })
+  const result = await switchCapturingMic({
+    requestedId: 'mbp',
+    wantedLabel: 'MacBook Pro麦克风 (Built-in)',
+    oldTrack: blackhole,
+    sender,
+    localStream: stream,
+    constraints,
+    open: async (got) => { opened.push(got); return macbook },
+    bindMeter: (source) => { meter = source.getAudioTracks()[0]; return meter }
+  })
+  assert.equal(opened[0], constraints)
+  assert.deepEqual(opened[0].deviceId, { exact: 'mbp' })
+  assert.equal(result.track, macbook)
+  assert.equal(sender.track, macbook)
+  assert.deepEqual(sender.calls, [macbook])
+  assert.deepEqual(stream.getAudioTracks(), [macbook])
+  assert.equal(meter, macbook)
+  assert.equal(blackhole.stopped, true)
+})
+
+test('a meter that stays on BlackHole rolls the sender back to BlackHole', async () => {
+  const blackhole = micTrack('BlackHole 2ch (Virtual)', 'bh')
+  const macbook = micTrack('MacBook Pro麦克风 (Built-in)', 'mbp')
+  const sender = { track: blackhole, async replaceTrack(next) { this.track = next } }
+  const stream = fakeStream([blackhole])
+  await assert.rejects(
+    () => switchCapturingMic({
+      requestedId: 'mbp',
+      wantedLabel: 'MacBook Pro麦克风 (Built-in)',
+      oldTrack: blackhole,
+      sender,
+      localStream: stream,
+      open: async () => macbook,
+      bindMeter: () => blackhole
+    }),
+    (error) => error.code === 'mic_mismatch'
+  )
+  assert.equal(sender.track, blackhole)
+  assert.equal(stream.getAudioTracks()[0], blackhole)
+  assert.equal(blackhole.stopped, undefined)
+  assert.equal(macbook.stopped, true)
+})
+
+test('a BlackHole replace that finishes after a newer choice puts the built-in mic back', async () => {
+  const gen = createMicGeneration()
+  const first = gen.issue()
+  const macbook = micTrack('MacBook Pro麦克风 (Built-in)', 'mbp')
+  const late = micTrack('BlackHole 2ch (Virtual)', 'bh')
+  const sender = {
+    track: macbook,
+    async replaceTrack(next) {
+      if (next === late) gen.issue()
+      this.track = next
+    }
+  }
+  const stream = fakeStream([macbook])
+  await assert.rejects(
+    () => switchCapturingMic({
+      token: first,
+      isCurrent: (issued) => gen.current(issued),
+      requestedId: 'bh',
+      wantedLabel: 'BlackHole 2ch (Virtual)',
+      oldTrack: macbook,
+      sender,
+      localStream: stream,
+      open: async () => late,
+      bindMeter: (source) => source.getAudioTracks()[0]
+    }),
+    (error) => error.code === 'mic_stale'
+  )
+  assert.equal(sender.track, macbook)
+  assert.equal(stream.getAudioTracks()[0], macbook)
+  assert.equal(late.stopped, true)
+  assert.equal(macbook.stopped, undefined)
+})
+
+test('a late BlackHole open does not replace the built-in mic', async () => {
+  const gen = createMicGeneration()
+  const stale = gen.issue()
+  gen.issue()
+  const macbook = micTrack('MacBook Pro麦克风 (Built-in)', 'mbp')
+  const late = micTrack('BlackHole 2ch (Virtual)', 'bh')
+  const sender = { track: macbook, calls: 0, async replaceTrack(next) { this.calls += 1; this.track = next } }
+  const stream = fakeStream([macbook])
+  await assert.rejects(
+    () => switchCapturingMic({
+      token: stale,
+      isCurrent: (issued) => gen.current(issued),
+      requestedId: 'bh',
+      wantedLabel: 'BlackHole 2ch (Virtual)',
+      oldTrack: macbook,
+      sender,
+      localStream: stream,
+      open: async () => late,
+      bindMeter: (source) => source.getAudioTracks()[0]
+    }),
+    (error) => error.code === 'mic_stale'
+  )
+  assert.equal(sender.calls, 0)
+  assert.equal(sender.track, macbook)
+  assert.equal(stream.getAudioTracks()[0], macbook)
+  assert.equal(late.stopped, true)
+  assert.equal(macbook.stopped, undefined)
 })
 
 test('a closed mic only remembers the choice', async () => {
@@ -263,6 +408,7 @@ test('the level meter has no path to the speakers', () => {
 test('capture, publish, and playback share one policy', () => {
   assert.equal(clientSrc.includes('rememberOpenedMic'), false)
   assert.equal(clientSrc.includes('deviceId: { exact'), false)
+  assert.equal(clientSrc.includes('switchCapturingMic('), true)
   assert.equal(clientSrc.includes('audioCaptureConstraints('), true)
   assert.equal(clientSrc.includes('selectMicrophone('), true)
   assert.equal(clientSrc.includes('applyOpenMic('), true)
@@ -275,6 +421,17 @@ test('capture, publish, and playback share one policy', () => {
   assert.equal(panelSrc.includes('devices[0]'), false)
   assert.equal(panelSrc.includes('FOLLOW_DEFAULT_ID'), true)
 })
+
+function micTrack(label, deviceId) {
+  return {
+    kind: 'audio',
+    readyState: 'live',
+    enabled: true,
+    label,
+    getSettings() { return { deviceId } },
+    stop() { this.stopped = true; this.readyState = 'ended' }
+  }
+}
 
 function fakeStream(tracks) {
   const audio = [...tracks]
