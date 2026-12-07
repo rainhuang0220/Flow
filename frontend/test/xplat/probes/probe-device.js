@@ -5,7 +5,7 @@
 const path = require("path");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI, clickButton } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic, clickButton } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,7 +29,43 @@ async function main() {
     const a = await newPage(browser, { user: host });
     a.on("pageerror", (e) => console.error("[pageerror A]", e.message));
     await joinViaUI(a, roomId);
-    await a.waitForFunction(() => window.__sfu?.localStream?.getAudioTracks?.().length >= 1, { timeout: 15000 });
+    const joined = await a.evaluate(() => window.__sfu?.localStream?.getAudioTracks?.().length || 0);
+    if (joined !== 0) throw new Error("join captured a microphone");
+    const remembered = await a.evaluate(async () => {
+      const before = window.__sfu.localStream?.getAudioTracks?.().length || 0;
+      const stream = await window.__sfu.switchMic("preferred-mic-id", "Desk mic");
+      return {
+        before,
+        stream: stream == null,
+        tracks: window.__sfu.localStream?.getAudioTracks?.().length || 0,
+        id: localStorage.getItem("flow.preferredMic"),
+        label: localStorage.getItem("flow.preferredMicLabel"),
+        shown: document.querySelector(".dock-device")?.textContent || "",
+      };
+    });
+    if (!remembered.stream || remembered.tracks !== 0 || remembered.id !== "preferred-mic-id" || remembered.label !== "Desk mic") {
+      throw new Error("muted device choice started capture: " + JSON.stringify(remembered));
+    }
+    await sleep(200);
+    const shownMuted = await a.evaluate(() => document.querySelector(".dock-device")?.textContent || "");
+    if (!shownMuted.includes("Desk mic")) throw new Error("saved device is not shown: " + shownMuted);
+    await a.evaluate(() => {
+      const md = navigator.mediaDevices;
+      const orig = md.getUserMedia.bind(md);
+      md.getUserMedia = function (constraints) {
+        window.__audioConstraint = constraints && constraints.audio;
+        return orig(constraints);
+      };
+    });
+    await openMic(a);
+    const used = await a.evaluate(() => ({
+      ideal: window.__audioConstraint && window.__audioConstraint.deviceId && window.__audioConstraint.deviceId.ideal,
+      live: window.__sfu.localStream.getAudioTracks()[0].readyState,
+      shown: document.querySelector(".dock-device")?.textContent || "",
+    }));
+    if (used.ideal !== "preferred-mic-id" || used.live !== "live" || !used.shown.startsWith("正在使用：")) {
+      throw new Error("opened mic ignored the saved device: " + JSON.stringify(used));
+    }
     await sleep(600);
 
     // spy enumerateDevices, then fire devicechange -> panel must re-enumerate

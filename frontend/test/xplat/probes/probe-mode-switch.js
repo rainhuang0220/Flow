@@ -20,7 +20,7 @@ const path = require("path");
 const fs = require("fs");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI, clickButton } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic, clickButton } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EVIDENCE = path.join(X, "evidence");
@@ -131,16 +131,19 @@ async function main() {
     check("picker-select-open", oRoom.checked === "true", `aria-checked=${oRoom.checked}`);
     check("create-open-chip", (await modeChip(a)) === "自由讨论", `chip=${await modeChip(a)} room=${room}`);
 
-    // --- Phase 2: guest joins the open room; open mode auto-captures mic for both ---
+    // --- Phase 2: guest joins; both stay muted until they explicitly open the mic ---
     await joinViaUI(b, room, { waitPc: true });
-    await a.waitForFunction(() => !!window.__sfu?.audioSender?.track, null, { timeout: 15000 }).catch(() => {});
-    await b.waitForFunction(() => !!window.__sfu?.audioSender?.track, null, { timeout: 15000 }).catch(() => {});
-    await sleep(800);
+    await sleep(400);
     const hPid = await pidOf(host, room, host.token);
     const gPid = await pidOf(guest, room, host.token);
     report.pids = { host: hPid, guest: gPid };
+    const maJoin = await media(a), mbJoin = await media(b);
+    check("open-join-muted", maJoin.localAudio === 0 && !maJoin.audioSenderTrack && mbJoin.localAudio === 0 && !mbJoin.audioSenderTrack,
+      `host=${JSON.stringify(maJoin)} guest=${JSON.stringify(mbJoin)}`);
+    await openMic(a);
+    await openMic(b);
     const ma0 = await media(a), mb0 = await media(b);
-    check("open-auto-mic", ma0.localAudio >= 1 && ma0.audioSenderTrack && mb0.localAudio >= 1 && mb0.audioSenderTrack,
+    check("open-explicit-mic", ma0.localAudio >= 1 && ma0.audioSenderTrack && mb0.localAudio >= 1 && mb0.audioSenderTrack,
       `host=${JSON.stringify(ma0)} guest=${JSON.stringify(mb0)}`);
 
     // --- Phase 3: host reaches the mode switch from OPEN mode (会议模式 entry) ---

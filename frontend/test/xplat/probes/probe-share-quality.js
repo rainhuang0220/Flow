@@ -15,7 +15,7 @@ const fs = require("fs");
 const X = path.resolve(__dirname, "..");
 const REPO = path.resolve(X, "../../..");
 const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI, CHROMIUM_ARGS } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic, CHROMIUM_ARGS } = require(path.join(X, "lib/page"));
 const { installQualityDisplay } = require(path.join(X, "lib/reference-frames"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -143,6 +143,7 @@ async function main() {
     b.on("pageerror", (e) => console.error("[pageerror B]", e.message));
     await joinViaUI(a, roomId);
     await joinViaUI(b, roomId);
+    await openMic(a); await openMic(b);
     await a.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
     await b.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
 

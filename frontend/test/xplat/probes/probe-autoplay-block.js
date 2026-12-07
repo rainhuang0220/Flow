@@ -7,7 +7,7 @@
 const path = require("path");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -16,8 +16,14 @@ const PLAY_BLOCK_SHIM = () => {
   const origPlay = HTMLMediaElement.prototype.play;
   let activated = false;
   // capture phase: set activation BEFORE the app's bubble-phase unlock listener runs
-  window.addEventListener("pointerdown", () => { activated = true; }, true);
-  window.addEventListener("keydown", () => { activated = true; }, true);
+  // Activation lasts only for the gesture turn. A join click must not
+  // unlock a track that arrives later.
+  const arm = () => {
+    activated = true;
+    setTimeout(() => { activated = false; }, 0);
+  };
+  window.addEventListener("pointerdown", arm, true);
+  window.addEventListener("keydown", arm, true);
   HTMLMediaElement.prototype.play = function () {
     if (!this.muted && !activated) {
       return Promise.reject(new DOMException(
@@ -56,6 +62,7 @@ async function main() {
     b.on("pageerror", (e) => console.error("[pageerror B]", e.message));
     await b.addInitScript(PLAY_BLOCK_SHIM); // simulate Safari unmuted-autoplay block on B
     await joinViaUI(a, roomId); await joinViaUI(b, roomId);
+    await openMic(a);
     await b.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000 });
     await sleep(1500);
     const blocked = await inspect(b);

@@ -7,7 +7,7 @@ const path = require("path");
 const fs = require("fs");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -70,6 +70,7 @@ async function main() {
     const b = await newPage(browser, { user: peer });
     b.on("pageerror", (e) => console.error("[pageerror B]", e.message));
     await joinViaUI(a, roomId); await joinViaUI(b, roomId);
+    await openMic(a);
     await b.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, { timeout: 15000 });
     await sleep(1000);
 

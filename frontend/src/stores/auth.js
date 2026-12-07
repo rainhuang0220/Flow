@@ -7,6 +7,17 @@ const api = axios.create({
   timeout: 10000
 })
 
+function dropStaleSession() {
+  for (const key of ['token', 'userId', 'username', 'displayName', 'role']) {
+    localStorage.removeItem(key)
+  }
+  delete api.defaults.headers.common['Authorization']
+  if (!location.pathname.startsWith('/login')) {
+    const next = location.pathname + location.search
+    location.assign(`/login?redirect=${encodeURIComponent(next)}`)
+  }
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -14,6 +25,12 @@ api.interceptors.response.use(
     if (typeof message === 'string' && message) {
       error.message = message
     }
+    const url = error?.config?.url || ''
+    const sessionRejected = error?.response?.status === 401
+      && message === '请先登录'
+      && !url.includes('/auth/login')
+      && !url.includes('/auth/register')
+    if (sessionRejected) dropStaleSession()
     return Promise.reject(error)
   }
 )

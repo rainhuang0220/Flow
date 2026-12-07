@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-06T19:28:56.599Z",
-  "room": "987893384",
+  "at": "2026-12-07T05:46:57.231Z",
+  "room": "001788167",
   "steps": [
     {
       "step": "home",
@@ -21,10 +21,16 @@
       "note": "点击邀请才展示会议号/链接/复制"
     },
     {
+      "step": "join-muted",
+      "ok": true,
+      "shot": null,
+      "note": "localAudioLive=undefined"
+    },
+    {
       "step": "open-mic",
       "ok": true,
       "shot": null,
-      "note": "localAudioLive=true"
+      "note": "explicit unmute publishes a live track"
     },
     {
       "step": "share-screen",

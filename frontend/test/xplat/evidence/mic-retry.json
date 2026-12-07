@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-06T19:26:30.514Z",
+  "at": "2026-12-07T05:44:33.900Z",
   "results": {
     "denied-retry-single-audio": true,
     "denied-retry-published": true,
@@ -13,14 +13,14 @@
     "loss-retry2-audio-continues": true
   },
   "report": {
-    "room": "787333553",
+    "room": "252566695",
     "afterFirst": {
       "audioSenders": 1,
       "audioTransceivers": 1,
       "localTrack": "live",
       "offers": 1,
       "pc": "connected",
-      "banner": null
+      "banner": "无法使用麦克风：请在浏览器地址栏允许权限后重试\n重试"
     },
     "round1": {
       "before": {
@@ -29,7 +29,7 @@
         "localTrack": "live",
         "offers": 1,
         "pc": "connected",
-        "banner": null
+        "banner": "无法使用麦克风：请在浏览器地址栏允许权限后重试\n重试"
       },
       "after": {
         "audioSenders": 1,
@@ -41,8 +41,8 @@
       },
       "oldState": "ended",
       "audioIn": [
-        4131,
-        8019
+        4293,
+        8424
       ]
     },
     "round2": {
@@ -64,8 +64,8 @@
       },
       "oldState": "ended",
       "audioIn": [
-        8019,
-        12312
+        8424,
+        12555
       ]
     },
     "ok": true

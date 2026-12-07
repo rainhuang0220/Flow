@@ -70,6 +70,8 @@ const FULL_CELLS = [
   ["host-grant", "probes/probe-host-grant.js", "HOST_GRANT_PASS", "1280x900"],
   ["invite", "probes/probe-invite.js", "INVITE_PASS", "1280x900"],
   ["walk", "probes/probe-walk.js", "WALK_PASS", "1280x900"],
+  ["session-401", "probes/probe-session-401.js", "SESSION_401_PASS", "1280x900"],
+  ["audio-path", "probes/probe-audio-path.js", "OPEN_AUDIO_PATH_PASS", "1280x900"],
 ].map(([name, script, token, size]) => ({ name: `gate/${name}`, engine: "chromium", size, kind: "gate", script, args: [], token }));
 
 async function stackUp() {

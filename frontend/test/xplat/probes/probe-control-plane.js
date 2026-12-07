@@ -14,7 +14,7 @@ const fs = require("fs");
 const { execFileSync } = require("child_process");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT, BACKEND, readEnvLocal } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EVIDENCE = path.join(X, "evidence");
@@ -83,6 +83,7 @@ async function main() {
 
     await joinViaUI(a, roomId);
     await joinViaUI(b, roomId);
+    await openMic(a); await openMic(b);
     await a.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
     await b.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
 

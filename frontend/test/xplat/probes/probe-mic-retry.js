@@ -9,7 +9,7 @@ const path = require("path");
 const fs = require("fs");
 const X = path.resolve(__dirname, "..");
 const { ensureBackend, startStack, BASE, SFU_PORT, log } = require(path.join(X, "lib/stack"));
-const { launchChromium, newPage, joinViaUI, clickButton, sampleInbound } = require(path.join(X, "lib/page"));
+const { launchChromium, newPage, joinViaUI, openMic, clickButton, sampleInbound } = require(path.join(X, "lib/page"));
 const { makeUser, makeRoom } = require(path.join(X, "../e2e/helpers"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EVIDENCE = path.join(X, "evidence");
@@ -79,6 +79,15 @@ async function main() {
     }, roomId);
     await a.evaluate(() => { window.__denyMic = true; });
     await clickButton(a, "加入会议", ".actions");
+    await a.waitForFunction(() => location.pathname.startsWith("/meeting/") && !!window.__sfu?.localPeerId, null, { timeout: 20000 });
+    const joinedMuted = await a.evaluate(() => ({
+      tracks: window.__sfu?.localStream?.getAudioTracks?.().length || 0,
+      banner: [...document.querySelectorAll(".banner")].some((b) => b.innerText.includes("重试")),
+    }));
+    if (joinedMuted.tracks !== 0 || joinedMuted.banner) {
+      throw new Error("join asked for the microphone: " + JSON.stringify(joinedMuted));
+    }
+    await a.evaluate(() => document.querySelector('[aria-label="麦克风"]').click());
     await a.waitForFunction(() => [...document.querySelectorAll(".banner")].some((b) => b.innerText.includes("重试")), null, { timeout: 20000 });
     await a.evaluate(() => {
       window.__offers = 0;
@@ -100,6 +109,7 @@ async function main() {
     const b = await newPage(browser, { user: peer });
     b.on("pageerror", (e) => console.error("[pageerror B]", e.message));
     await joinViaUI(b, roomId);
+    await openMic(b);
     await a.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
     await b.waitForFunction(() => window.__sfu.remoteStreams.size >= 1, null, { timeout: 15000 });
     await sleep(800);
