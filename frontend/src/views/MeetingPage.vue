@@ -116,35 +116,34 @@
           </div>
         </div>
 
-        <!-- 远端 -->
+        <!-- 远端：在场名单决定卡片。没有媒体流也显示姓名，流稍后挂到同一张卡。 -->
         <div
-          v-for="(stream, uid) in visibleRemoteStreams"
-          :key="uid"
+          v-for="person in visiblePeople"
+          :key="person.userId"
           class="tile"
-          :class="{ screen: stream[0] === sharingPeerId, speaking: (remoteLevels[stream[0]] || 0) > 0.12 }"
+          :class="{ screen: person.userId === sharingPeerId, speaking: (remoteLevels[person.userId] || 0) > 0.12 }"
           role="figure"
-          :aria-label="`${getParticipantName(stream[0])}的共享画面`"
+          :aria-label="person.userId === sharingPeerId ? `${person.displayName}的共享画面` : person.displayName"
         >
           <!-- 画面只在对方正在共享时渲染：SFU 停止转发后远端视频轨仍保持 live（不 ended），
                单看轨道存在会留下定格末帧的磁贴。共享态以 sharingPeerId 广播为准（无摄像头，远端视频即共享）。 -->
-          <video v-if="stream[0] === sharingPeerId && hasVideo(stream[1])" :ref="videoRefFor(stream[0])" autoplay playsinline :muted="true"></video>
+          <video v-if="person.userId === sharingPeerId && hasVideo(remoteStreams[person.userId])" :ref="videoRefFor(person.userId)" autoplay playsinline :muted="true"></video>
           <div v-else class="fallback">
-            <span class="avatar">{{ avatarChar(getParticipantName(stream[0])) }}</span>
+            <span class="avatar">{{ avatarChar(person.displayName) }}</span>
           </div>
-          <!-- 音频输出：纯音频发布者也必须听得到对方（声音唯一通路，不依赖视频轨） -->
-          <audio :ref="audioRefFor(stream[0])" autoplay playsinline></audio>
-          <!-- 远端共享磁贴：批注层 -->
+          <!-- 音频输出：每个远端 peer 一张卡、一条声音通路。静音时元素仍在，开麦后挂到原卡。 -->
+          <audio :ref="audioRefFor(person.userId)" autoplay playsinline></audio>
           <AnnotationLayer
-            v-if="stream[0] === sharingPeerId"
+            v-if="person.userId === sharingPeerId"
             :ref="setAnnoRemote"
             :active="annoEnabled"
             :broadcast="broadcastAnno"
             :owner-id="sfuPeerId"
             @done="annoEnabled = false"
           />
-          <span v-if="stream[0] === sharingPeerId" class="share-badge">共享中</span>
+          <span v-if="person.userId === sharingPeerId" class="share-badge">共享中</span>
           <button
-            v-if="stream[0] === sharingPeerId && hasVideo(stream[1])"
+            v-if="person.userId === sharingPeerId && hasVideo(remoteStreams[person.userId])"
             class="fs-btn"
             title="全屏观看"
             aria-label="全屏观看共享画面"
@@ -153,8 +152,9 @@
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
           </button>
           <div class="tag">
-            <span class="tag-name">{{ getParticipantName(stream[0]) }}</span>
-            <LevelBars :level="remoteLevels[stream[0]] || 0" />
+            <span class="tag-name">{{ person.displayName }}</span>
+            <el-icon v-if="person.muted || !hasLiveAudio(person.userId)" class="tag-ico"><Mute /></el-icon>
+            <LevelBars v-else :level="remoteLevels[person.userId] || 0" />
           </div>
         </div>
 
@@ -525,6 +525,7 @@ import { SFUClient } from '@/utils/sfu-client'
 import { classifyApiError, countExpectedAudioSenders, problem } from '@/utils/connection-diagnostics'
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import { copyText } from '@/utils/copy-text'
+import { createRosterSession, rosterFromSnapshot, rosterRemove, rosterUpsert } from '@/utils/roster'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
@@ -564,6 +565,7 @@ const pwJoining = ref(false)
 const pwInputRef = ref(null)
 
 const participants = ref([])
+const rosterSession = createRosterSession()
 const remoteStreams = ref({})
 // 元素登记表必须是普通对象（非 ref）：函数 ref 在每次 patch 都会被 Vue 调用，
 // 若登记表是反应式的，patch 期间读写它会把组件重新置脏 → 无限渲染。
@@ -713,7 +715,7 @@ const screenBlockText = computed(() => {
 
 // 网格布局算法（设计文档 5.2 布局表）
 const tileCount = computed(
-  () => 1 + Object.keys(remoteStreams.value).length + (currentScreenShare.value ? 1 : 0)
+  () => 1 + participants.value.length + (currentScreenShare.value ? 1 : 0)
 )
 const gridClass = computed(() => {
   // 本地或远端任一共享激活 → 主讲视图（共享磁贴占主区）
@@ -726,16 +728,15 @@ const gridClass = computed(() => {
   return 'layout-many'
 })
 // 10+ 人时只渲染前 9 个远端，其余进 +N 角标
-const visibleRemoteStreams = computed(() => {
-  const entries = Object.entries(remoteStreams.value)
-  if (gridClass.value !== 'layout-many') return entries
-  return entries.slice(0, 9)
+const visiblePeople = computed(() => {
+  if (gridClass.value !== 'layout-many') return participants.value
+  return participants.value.slice(0, 9)
 })
 const hiddenRemoteCount = computed(
-  () => Object.keys(remoteStreams.value).length - visibleRemoteStreams.value.length
+  () => participants.value.length - visiblePeople.value.length
 )
 const isAlone = computed(
-  () => Object.keys(remoteStreams.value).length === 0 && !currentScreenShare.value
+  () => participants.value.length === 0 && !currentScreenShare.value
 )
 
 const screenVideoRef = ref(null)
@@ -1205,17 +1206,20 @@ async function initSFUClient() {
 
     onJoined: async (data) => {
       console.log('Joined SFU room:', data)
+      const epoch = rosterSession.begin()
+      const selfId = data.peer_id || sfuClient.localPeerId
+      sfuPeerId.value = selfId || 'me'
+      // 快照在第一个 await 之前归一化。之后到达的加入/离开改这份名单，
+      // 旧连接恢复后若 epoch 已变，不得再写回。
+      participants.value = rosterFromSnapshot(data.participants, selfId, participants.value)
+      remoteStreams.value = {}
       meetingStore.isConnected = true
       joined.value = true
       connState.value = 'connected'
 
-      // 重连场景：以服务端名单为准重建，避免重复/残留
-      participants.value = []
-      remoteStreams.value = {}
-      sfuPeerId.value = sfuClient.localPeerId || 'me'
-
       // 先取发言权快照，决定入会即采集（open）还是默认收听（hosted）
       await refreshFloorAndNames()
+      if (!rosterSession.isCurrent(epoch)) return
 
       // 初始化本地流并通过唯一 PC 发布（重连时本地流仍在，直接重发）
       try {
@@ -1238,9 +1242,11 @@ async function initSFUClient() {
           screenStream.value = null
           // 空 offer：仍须建立订阅，才能收到当前发言者/共享者（SFU 在首个 answer 后订阅）
           await sfuClient.publish()
+          if (!rosterSession.isCurrent(epoch)) return
         } else {
           // 首次入会只收听；重连仅复用已有轨道。
           await sfuClient.publish()
+          if (!rosterSession.isCurrent(epoch)) return
 
           if (isMuted.value) sfuClient.broadcast('mute', {})
 
@@ -1255,30 +1261,17 @@ async function initSFUClient() {
         refreshInputDevice()
       } catch (e) {
         console.error('Failed to get local stream:', e)
-        if (!isHosted.value) {
+        if (!isHosted.value && rosterSession.isCurrent(epoch)) {
           micDenied.value = true
           if (e.diagnostic) connHint.value = e.diagnostic
-        }
-      }
-
-      // 记录现有参与者（订阅由 SFU 通过重协商推送，无需逐 peer 建连）
-      if (data.participants) {
-        for (const p of data.participants) {
-          if (p.id !== sfuClient.localPeerId) {
-            participants.value.push({
-              userId: p.id,
-              displayName: p.name
-            })
-          }
         }
       }
     },
 
     onPeerJoined: async (data) => {
       console.log('Peer joined:', data)
-      if (!participants.value.some(p => p.userId === data.id)) {
-        participants.value.push({ userId: data.id, displayName: data.name })
-      }
+      if (!data?.id || data.id === sfuClient?.localPeerId) return
+      participants.value = rosterUpsert(participants.value, data)
       toast.info(`${data.name} 加入了会议`)
       // 迟到者同步共享态：本地正在共享则补发一次 start（broadcast 无持久态）
       if (isScreenSharing.value) {
@@ -1296,7 +1289,7 @@ async function initSFUClient() {
       if (p) {
         toast.info(`${p.displayName} 离开了会议`)
       }
-      participants.value = participants.value.filter(p => p.userId !== peerId)
+      participants.value = rosterRemove(participants.value, peerId)
       delete remoteStreams.value[peerId]
       detachRemoteMeter(peerId)
       detachPlayback(`a-${peerId}`)
@@ -1502,6 +1495,10 @@ function avatarChar(name) {
 // 远端流是否含视频轨（纯音频发布者渲染头像占位，而非黑屏）
 function hasVideo(stream) {
   return !!stream && stream.getVideoTracks().length > 0
+}
+function hasLiveAudio(peerId) {
+  const stream = remoteStreams.value[peerId]
+  return !!stream && stream.getAudioTracks().some((track) => track.readyState === 'live' && track.enabled)
 }
 
 // ---- P1：邀请入口（顶栏「邀请」→ 弹层展示会议号/链接/复制）+ 空房等待态音柱 ----
