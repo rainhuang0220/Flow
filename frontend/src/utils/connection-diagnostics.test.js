@@ -27,6 +27,11 @@ test('api, websocket, ice, and dtls stay distinct', () => {
   assert.equal(classifyWebSocketClose({ code: 1006 }, false).code, 'websocket_closed')
   assert.equal(classifyPeerState({ ice: 'failed', connection: 'failed' }).code, 'ice_failed')
   assert.equal(classifyPeerState({ ice: 'connected', connection: 'failed' }).code, 'dtls_failed')
+  const lost = classifyPeerState({ ice: 'disconnected', connection: 'disconnected', everConnected: true })
+  assert.equal(lost.code, 'media_path_lost')
+  assert.equal(lost.fatal, false)
+  assert.equal(classifyPeerState({ ice: 'connected', connection: 'failed', everConnected: true }).code, 'media_path_lost')
+  assert.equal(classifyPeerState({ ice: 'failed', connection: 'failed', everConnected: true }).code, 'media_path_lost')
 })
 
 test('expected-audio counting: solo, unpublished, muted, no-right are all zero', () => {

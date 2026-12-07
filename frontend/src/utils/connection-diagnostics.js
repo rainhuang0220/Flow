@@ -54,15 +54,35 @@ export function classifyWebSocketClose(event, opened) {
   )
 }
 
-export function classifyPeerState({ ice, connection } = {}) {
+export function classifyPeerState({ ice, connection, everConnected = false } = {}) {
+  // A selected pair that later stops answering STUN consent checks is an ICE
+  // failure even when the peer connection is the object that surfaces it.
   if (ice === 'failed') {
+    if (everConnected) {
+      return problem(
+        'media_path_lost',
+        '媒体连接中断',
+        'ICE 已经连通过。之后选中的候选对没有继续收到 UDP 保活，连接才失败。DTLS 握手当时已经完成。',
+        false
+      )
+    }
     return problem(
       'ice_failed',
       '媒体路径没有打通',
       'ICE 连接失败。信令已经连上，但 UDP 没到达对方。检查防火墙、公网候选地址，或配置 TURN。'
     )
   }
-  if (connection === 'failed') {
+  // DTLS never finished only when ICE is up and the connection has not been
+  // connected before. A later failed/disconnected state is the live path dying.
+  if ((connection === 'failed' || connection === 'disconnected' || ice === 'disconnected') && everConnected) {
+    return problem(
+      'media_path_lost',
+      '媒体连接中断',
+      '先前已经连通。UDP 保活中断后媒体面断开，信令通道可以仍然开着。',
+      false
+    )
+  }
+  if (connection === 'failed' && (ice === 'connected' || ice === 'completed')) {
     return problem(
       'dtls_failed',
       '媒体加密握手失败',

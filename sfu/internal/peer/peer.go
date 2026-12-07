@@ -97,7 +97,7 @@ func NewPeer(id, roomID, name string, cfg *config.WebRTCConfig, api *webrtc.API)
 	})
 
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		logger.Debug("Peer %s connection state: %s", p.ID, state.String())
+		logger.Info("Peer %s connection=%s %s", p.ID, state.String(), mediaPath(pc))
 		if p.OnConnectionStateChange != nil {
 			p.OnConnectionStateChange(state)
 		}
@@ -109,6 +109,33 @@ func NewPeer(id, roomID, name string, cfg *config.WebRTCConfig, api *webrtc.API)
 	})
 
 	return p, nil
+}
+
+// mediaPath reports ICE and DTLS state plus the selected pair's candidate
+// types. Addresses are omitted. A connected peer that later goes
+// disconnected has already finished DTLS; the pair types say which UDP
+// path stopped answering consent checks.
+func mediaPath(pc *webrtc.PeerConnection) string {
+	iceState, dtlsState, local, remote := "unknown", "unknown", "none", "none"
+	sctp := pc.SCTP()
+	if sctp == nil || sctp.Transport() == nil {
+		return "ice=" + iceState + " dtls=" + dtlsState + " pair=" + local + "->" + remote
+	}
+	dtls := sctp.Transport()
+	dtlsState = dtls.State().String()
+	ice := dtls.ICETransport()
+	if ice != nil {
+		iceState = ice.State().String()
+		if pair, err := ice.GetSelectedCandidatePair(); err == nil && pair != nil {
+			if pair.Local != nil {
+				local = pair.Local.Typ.String() + "/" + pair.Local.Protocol.String()
+			}
+			if pair.Remote != nil {
+				remote = pair.Remote.Typ.String() + "/" + pair.Remote.Protocol.String()
+			}
+		}
+	}
+	return "ice=" + iceState + " dtls=" + dtlsState + " pair=" + local + "->" + remote
 }
 
 func toICEServers(in []config.ICEServer) []webrtc.ICEServer {

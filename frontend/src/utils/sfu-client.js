@@ -133,14 +133,15 @@ export class SFUClient {
 
       try {
         const url = `${this.sfuUrl}?ticket=${encodeURIComponent(this.ticket)}`
-        this.ws = new WebSocket(url)
+        const ws = new WebSocket(url)
+        this.ws = ws
 
-        this.ws.onopen = () => {
+        ws.onopen = () => {
           opened = true
           console.log('SFU WebSocket connected')
         }
 
-        this.ws.onmessage = async (event) => {
+        ws.onmessage = async (event) => {
           try {
             const msg = JSON.parse(event.data)
             await this.handleMessage(msg, () => {
@@ -154,12 +155,15 @@ export class SFUClient {
           }
         }
 
-        this.ws.onerror = () => {
-          if (!settled) return
+        ws.onerror = () => {
+          if (this.ws !== ws || !settled) return
           this.report(classifyWebSocketClose(null, opened))
         }
 
-        this.ws.onclose = (event) => {
+        ws.onclose = (event) => {
+          // A replaced socket belongs to the previous peer. Its close must
+          // not start a second reconnect against the socket that replaced it.
+          if (this.ws !== ws) return
           console.log('SFU WebSocket closed')
           if (!settled) {
             settled = true
@@ -430,18 +434,52 @@ export class SFUClient {
       this.onRemoteStream(peerId, stream)
     }
 
-    pc.oniceconnectionstatechange = () => {
-      const found = classifyPeerState({ ice: pc.iceConnectionState, connection: pc.connectionState })
-      if (found?.code === 'ice_failed') this.report(found)
-      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+    const noteMedia = () => {
+      const ice = pc.iceConnectionState
+      const connection = pc.connectionState
+      // Peer connection "connected" means ICE and DTLS both finished.
+      // ICE connected alone is not enough: DTLS can still fail after that.
+      if (connection === 'connected') {
+        this._everMediaConnected = true
+        clearTimeout(this._mediaGrace)
+        this._mediaGrace = null
+      }
+      if (connection === 'connected' || ice === 'connected' || ice === 'completed') {
         this.armMediaWatch()
+      }
+      const found = classifyPeerState({
+        ice,
+        connection,
+        everConnected: this._everMediaConnected
+      })
+      if (found?.code === 'dtls_failed' || found?.code === 'ice_failed') this.report(found)
+      else if (found?.code === 'media_path_lost') this.onDiagnostic(found)
+      const dead = ice === 'failed' || connection === 'failed'
+      const quiet = ice === 'disconnected' || connection === 'disconnected'
+      if (dead) {
+        clearTimeout(this._mediaGrace)
+        this._mediaGrace = null
+        this.scheduleReconnect()
+        return
+      }
+      if (quiet && this._everMediaConnected) {
+        clearTimeout(this._mediaGrace)
+        this._mediaGrace = setTimeout(() => {
+          if (this.pc !== pc || this._intentionalClose) return
+          const still = pc.iceConnectionState === 'disconnected'
+            || pc.iceConnectionState === 'failed'
+            || pc.connectionState === 'disconnected'
+            || pc.connectionState === 'failed'
+          if (still) this.scheduleReconnect()
+        }, 3000)
       }
     }
 
+    pc.oniceconnectionstatechange = () => noteMedia()
+
     pc.onconnectionstatechange = () => {
       console.log(`SFU connection state: ${pc.connectionState}`)
-      const found = classifyPeerState({ ice: pc.iceConnectionState, connection: pc.connectionState })
-      if (found?.code === 'dtls_failed') this.report(found)
+      noteMedia()
       if (pc.connectionState === 'closed') {
         this.remoteStreams.clear()
       }
@@ -704,7 +742,7 @@ export class SFUClient {
 
   // 意外断线 → 指数退避重连（重进房 = 新 peer，信令与媒体面随之重建）
   scheduleReconnect() {
-    if (this._intentionalClose) return
+    if (this._intentionalClose || this._reconnecting || this._reconnectTimer) return
     if (this._reconnectAttempts >= this._maxReconnectAttempts) {
       this.onReconnectFailed()
       return
@@ -712,24 +750,36 @@ export class SFUClient {
     const delay = Math.min(1000 * 2 ** this._reconnectAttempts, 8000)
     this._reconnectAttempts++
     this.onReconnecting(this._reconnectAttempts, delay)
-    clearTimeout(this._reconnectTimer)
-    this._reconnectTimer = setTimeout(() => this.reconnect(), delay)
+    this._reconnectTimer = setTimeout(() => {
+      this._reconnectTimer = null
+      this.reconnect()
+    }, delay)
   }
 
   async reconnect() {
-    if (this._intentionalClose) return
+    if (this._intentionalClose || this._reconnecting) return
+    this._reconnecting = true
+    clearTimeout(this._reconnectTimer)
+    this._reconnectTimer = null
+    clearTimeout(this._mediaGrace)
+    this._mediaGrace = null
     this._iceReady = false
+    this._everMediaConnected = false
     this.disarmMediaWatch()
-    // 拆除旧 PC；本地流轨道未停，可直接重新发布
-    if (this.pc) {
-      this.pc.close()
-      this.pc = null
-      this.videoSender = null
-      this.audioSender = null
-    }
+    const oldPc = this.pc
+    const oldWs = this.ws
+    // Drop the references before close, so the old socket's onclose cannot
+    // schedule another reconnect while this one is still dialing.
+    this.pc = null
+    this.ws = null
+    this.videoSender = null
+    this.audioSender = null
     this.remoteStreams.clear()
     this.pendingCandidates = []
+    try { oldPc?.close() } catch (_) {}
+    try { oldWs?.close() } catch (_) {}
 
+    let failed = false
     try {
       // connect 会在 joined 时触发页面 onJoined，由它完成 initLocalStream + publish，
       // 这里不要再 publish，否则双 offer 撞车
@@ -743,14 +793,20 @@ export class SFUClient {
       this.onReconnected()
     } catch (e) {
       console.error('Reconnect failed:', e)
-      this.scheduleReconnect()
+      failed = true
+    } finally {
+      this._reconnecting = false
     }
+    if (failed && !this._intentionalClose) this.scheduleReconnect()
   }
 
   suppressReconnect() {
     this._intentionalClose = true
+    this._reconnecting = false
     clearTimeout(this._reconnectTimer)
     this._reconnectTimer = null
+    clearTimeout(this._mediaGrace)
+    this._mediaGrace = null
     this.disarmMediaWatch()
   }
 
