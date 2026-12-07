@@ -12,6 +12,15 @@ import {
   classifyWebSocketClose,
   insecureContext
 } from '@/utils/connection-diagnostics'
+import {
+  SCREEN_SHARE_AUDIO,
+  applyOpenMic,
+  audioCaptureConstraints,
+  isExplicitDevice,
+  loadMicPreference,
+  selectMicrophone,
+  trackAlreadySent
+} from './mic-preference.js'
 
 // 屏幕共享画质档位（克制入口：自动 / 清晰 / 流畅）。约束均为 ideal，设备/网络
 // 不足时浏览器自动降级，不硬性强求。屏幕共享是主讲内容，所有观看者都要最大清晰度，
@@ -23,39 +32,11 @@ export const SCREEN_SHARE_PROFILES = {
   smooth: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-framerate', maxBitrate: 4_000_000 }
 }
 
-const MIC_DEVICE_KEY = 'flow.preferredMic'
-const MIC_DEVICE_LABEL_KEY = 'flow.preferredMicLabel'
-
-function preferredMic() {
-  try { return localStorage.getItem(MIC_DEVICE_KEY) || '' } catch { return '' }
-}
-
-function preferredMicLabel() {
-  try { return localStorage.getItem(MIC_DEVICE_LABEL_KEY) || '' } catch { return '' }
-}
-
-function rememberMic(id, label) {
+function browserStorage() {
   try {
-    if (id) localStorage.setItem(MIC_DEVICE_KEY, id)
-    else localStorage.removeItem(MIC_DEVICE_KEY)
-    if (label) localStorage.setItem(MIC_DEVICE_LABEL_KEY, label)
-  } catch { /* storage unavailable */ }
-}
-
-// 用户还没指定设备时，记住这次实际打开的输入，下次会议沿用。
-// 已经指定过的不覆盖：设备暂时不在时 ideal 会回退，指定仍留给它回来之后。
-function rememberOpenedMic(track) {
-  if (preferredMic()) return
-  const id = track?.getSettings?.().deviceId || ''
-  if (id) rememberMic(id, track.label || '')
-}
-
-function audioConstraints() {
-  const id = preferredMic()
-  return {
-    echoCancellation: true, noiseSuppression: true, autoGainControl: true,
-    ...(id ? { deviceId: { ideal: id } } : {})
-  }
+    if (typeof localStorage !== 'undefined' && localStorage) return localStorage
+  } catch { /* private mode or a non-browser test */ }
+  return { getItem: () => null, setItem() {}, removeItem() {} }
 }
 
 export class SFUClient {
@@ -75,6 +56,10 @@ export class SFUClient {
     this.remoteStreams = new Map()
     this.videoSender = null // 视频轨 sender（屏幕共享）
     this.audioSender = null // 音频轨 sender（主持式按需采集，获权不自动开麦）
+    this.storage = options.storage || browserStorage()
+    this._reopenOnUnmute = false
+    // 旧的 preferredMic 没有来源标记。进会时迁移一次：回到跟随默认，不把本次轨道写回去。
+    try { loadMicPreference(this.storage) } catch { /* storage unavailable */ }
     this.screenShareProfile = SCREEN_SHARE_PROFILES.auto
     // 远端 description 设置之前收到的下行 ICE 候选先排队
     this.pendingCandidates = []
@@ -229,10 +214,26 @@ export class SFUClient {
     }
   }
 
+  preference() {
+    return loadMicPreference(this.storage)
+  }
+
+  audioConstraints() {
+    return audioCaptureConstraints(this.preference())
+  }
+
+  isCapturing() {
+    return !!this.localStream?.getAudioTracks?.().some((track) => track.readyState === 'live' && track.enabled)
+  }
+
+  needsReopen() {
+    return this._reopenOnUnmute
+  }
+
   async initLocalStream(videoEnabled = false, audioEnabled = true) {
     try {
       const constraints = {
-        audio: audioConstraints(),
+        audio: audioEnabled ? this.audioConstraints() : false,
         video: videoEnabled ? {
           width: { ideal: 1280 },
           height: { ideal: 720 },
@@ -249,145 +250,103 @@ export class SFUClient {
     }
   }
 
-  // 切换麦克风：新 getUserMedia → 对发送端 replaceTrack（通话不断线）→ 停旧轨。
-  // 用于测试面板的设备选择；静音态随旧轨继承
-  get preferredMicId() { return preferredMic() }
-  get preferredMicLabel() { return preferredMicLabel() }
-
-  async switchMic(deviceId, label) {
-    const oldTrack = this.localStream?.getAudioTracks?.()[0]
-    if (!oldTrack || oldTrack.readyState !== 'live') {
-      rememberMic(deviceId, label || '')
-      this.onMicPreference()
-      return null
-    }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        deviceId: deviceId ? { exact: deviceId } : undefined,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      },
-      video: false
-    })
-    const newTrack = stream.getAudioTracks()[0]
-    if (!newTrack) throw new Error('该输入设备没有音频轨道')
-
-    newTrack.enabled = oldTrack.enabled
-
-    if (this.pc) {
-      const sender = this.pc.getSenders().find(s => s.track?.kind === 'audio')
-      try {
-        if (sender) await sender.replaceTrack(newTrack)
-      } catch (error) {
-        newTrack.stop()
-        throw error
-      }
-    }
-    if (this.localStream) {
-      if (oldTrack) {
-        this.localStream.removeTrack(oldTrack)
-        oldTrack.stop()
-      }
-      this.localStream.addTrack(newTrack)
-    } else {
-      this.localStream = stream
-    }
-    rememberMic(deviceId, newTrack.label || label || '')
-    return this.localStream
+  // 选择器和实际轨道分开。闭麦只记偏好；开麦时用同一套约束替换唯一音频 sender。
+  get preferredMicId() {
+    const pref = this.preference()
+    return pref.mode === 'explicit' ? pref.deviceId : ''
+  }
+  get preferredMicLabel() {
+    const pref = this.preference()
+    return pref.mode === 'explicit' ? pref.label : ''
   }
 
-  // 麦克风重试：维护唯一发送音轨。已有 audio sender → replaceTrack（不重协商）；
-  // 尚无 sender（入会时麦克风被拒）→ 换轨后 publish 一次。旧采集必须停止释放。
-  async retryMic() {
-    let stream
+  async switchMic(deviceId, label) {
+    const choice = isExplicitDevice(deviceId)
+      ? { mode: 'explicit', deviceId, label: String(label || '').replace(/（未连接）$/, '') }
+      : { mode: 'default' }
+    const capturing = this.isCapturing()
+    const heldWhileMuted = !capturing && !!this.localStream?.getAudioTracks?.().some((track) => track.readyState === 'live')
+    const result = await selectMicrophone({
+      storage: this.storage,
+      capturing,
+      choice,
+      openTrack: (constraints) => this._openAndInstall(constraints, { enabled: null })
+    })
+    this._reopenOnUnmute = !capturing && heldWhileMuted
+    this.onMicPreference()
+    return result.opened ? this.localStream : null
+  }
+
+  async _getMicStream(constraints) {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints(),
-        video: false
-      })
+      return await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false })
     } catch (error) {
       error.diagnostic = classifyPermission(error)
       throw error
     }
+  }
+
+  _resolveAudioSender() {
+    if (this.audioSender) return this.audioSender
+    const found = this.pc?.getSenders().find((sender) => sender.track?.kind === 'audio')
+    if (found) this.audioSender = found
+    return this.audioSender || null
+  }
+
+  // enabled === null 时继承旧轨的静音。失败时新轨由 applyOpenMic 停下，旧轨还在。
+  async _openAndInstall(constraints, { enabled } = {}) {
+    const stream = await this._getMicStream(constraints)
     const newTrack = stream.getAudioTracks()[0]
     if (!newTrack) {
-      stream.getTracks().forEach(t => t.stop())
+      stream.getTracks().forEach((track) => track.stop())
       throw new Error('该输入设备没有音频轨道')
     }
-    const oldTrack = this.localStream?.getAudioTracks?.()[0]
-    if (oldTrack) newTrack.enabled = oldTrack.enabled // 静音态随旧轨继承
-
-    const sender = this.pc?.getSenders().find(s => s.track?.kind === 'audio')
+    const old = this.localStream?.getAudioTracks?.().find((track) => track !== newTrack && track.readyState === 'live')
+    if (enabled == null) newTrack.enabled = old ? old.enabled : true
+    else newTrack.enabled = enabled
+    if (!this.localStream) this.localStream = stream
     try {
-      if (sender) {
-        this.audioSender = sender
-        await sender.replaceTrack(newTrack)
-      }
-      if (this.localStream) {
-        if (oldTrack) {
-          this.localStream.removeTrack(oldTrack)
-          oldTrack.stop()
+      const applied = await applyOpenMic({
+        audioSender: this._resolveAudioSender(),
+        pc: this.pc,
+        localStream: this.localStream,
+        open: async () => newTrack,
+        renegotiate: () => this.renegotiate(),
+        publish: async () => {
+          await this.publish()
+          return this.audioSender
         }
-        this.localStream.addTrack(newTrack)
-      } else {
-        this.localStream = stream
-      }
-      if (!sender) await this.publish()
+      })
+      this.audioSender = applied.audioSender || this.audioSender
     } catch (error) {
-      newTrack.stop()
+      if (this.localStream === stream) this.localStream = null
       throw error
     }
-    rememberOpenedMic(newTrack)
     return this.localStream
+  }
+
+  // 重试、开麦、换麦共用 audioConstraints。已有 sender 只 replaceTrack；
+  // 有连接但没有 sender 时加一条 sendonly；都没有才 publish。
+  async retryMic() {
+    this._reopenOnUnmute = false
+    return this._openAndInstall(this.audioConstraints(), { enabled: null })
   }
 
   // 主持式：持有发言权后由用户主动开麦。getUserMedia → 复用 audioSender replaceTrack
   // （无 sender 则加轨重协商）。获权本身不会调用这里——授权不等于远程开麦。
   async enableMic() {
-    let stream
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints(),
-        video: false
-      })
-    } catch (error) {
-      error.diagnostic = classifyPermission(error)
-      throw error
-    }
-    const newTrack = stream.getAudioTracks()[0]
-    if (!newTrack) {
-      stream.getTracks().forEach(t => t.stop())
-      throw new Error('该输入设备没有音频轨道')
-    }
-    newTrack.enabled = true
-    const oldTrack = this.localStream?.getAudioTracks?.()[0]
-    if (!this.localStream) {
-      this.localStream = stream
-    } else {
-      if (oldTrack && oldTrack !== newTrack) { this.localStream.removeTrack(oldTrack); oldTrack.stop() }
-      if (!this.localStream.getAudioTracks().includes(newTrack)) this.localStream.addTrack(newTrack)
-    }
-    try {
-      if (this.audioSender) {
-        await this.audioSender.replaceTrack(newTrack)
-      } else if (this.pc) {
-        // 新建 sendonly 收发器，不用 addTrack：addTrack 会复用收听用的 inactive
-        // 通道并翻转其方向，触发 SFU 服务端 offer 与本端相撞（glare），发送轨悬空
-        // 发不出声音。独立 m-line 只发不收，收听通道保持不变。
-        const transceiver = this.pc.addTransceiver(newTrack, { direction: 'sendonly', streams: [this.localStream] })
-        this.audioSender = transceiver.sender
-        await this.renegotiate()
-      } else {
-        await this.publish()
-      }
-    } catch (error) {
-      newTrack.stop()
-      if (this.localStream?.getAudioTracks().includes(newTrack)) this.localStream.removeTrack(newTrack)
-      throw error
-    }
-    rememberOpenedMic(newTrack)
-    return this.localStream
+    this._reopenOnUnmute = false
+    // 新建 sendonly 收发器，不用 addTrack：addTrack 会复用收听用的 inactive
+    // 通道并翻转其方向，触发 SFU 服务端 offer 与本端相撞（glare），发送轨悬空
+    // 发不出声音。独立 m-line 只发不收，收听通道保持不变。applyOpenMic 走这条路径。
+    return this._openAndInstall(this.audioConstraints(), { enabled: true })
+  }
+
+  // 闭麦期间换过设备：取消静音时按当前偏好重开，仍是同一个 sender。
+  async reopenMic() {
+    const stream = await this._openAndInstall(this.audioConstraints(), { enabled: true })
+    this._reopenOnUnmute = false
+    return stream
   }
 
   // 主持式：关麦或发言权被撤销 → 停止采集并撤下发送轨，不保留 live 麦克风。
@@ -496,7 +455,7 @@ export class SFUClient {
     if (this.localStream) {
       const senders = pc.getSenders()
       for (const track of this.localStream.getTracks()) {
-        if (senders.some(s => s.track === track)) continue
+        if (trackAlreadySent(senders, track)) continue
         if (track.kind === 'video') {
           // 屏幕共享单条全分辨率层（不 simulcast 降层），见 replaceVideoTrack 说明。
           const transceiver = pc.addTransceiver(track, {
@@ -704,7 +663,7 @@ export class SFUClient {
           height: { ideal: p.height },
           frameRate: { ideal: p.frameRate, max: p.maxFrameRate }
         },
-        audio: false
+        audio: SCREEN_SHARE_AUDIO
       })
 
       screenTrack = screenStream.getVideoTracks()[0]

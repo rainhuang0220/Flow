@@ -368,6 +368,7 @@
           :diag-track="diagTrack"
           :diag-device="diagDevice"
           :is-muted="!micLive"
+          :device-line="inputDeviceText"
           :mic-denied="micDenied"
           :get-audio-ctx="ensureLevelCtx"
           @mic-switched="onMicSwitched"
@@ -535,6 +536,8 @@ import { useViewport } from '@/composables/useViewport'
 import { useMediaPlayback } from '@/composables/useMediaPlayback'
 import { detectCapabilities } from '@/utils/capabilities'
 import { mediaErrorInfo } from '@/utils/mediaErrors'
+import { loadMicPreference, micStatusLine, rejoinAudioPlan } from '@/utils/mic-preference'
+import { onTranscriptionAudioProcess, routeMuted, stopTranscriptionGraph, transcriptionSinkGain } from '@/utils/playback-routes'
 import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
@@ -762,7 +765,7 @@ async function openFullscreen(kind) {
   fullscreenShare.value = { kind }
   await nextTick()
   if (fsVideoRef.value && fullscreenStream.value) {
-    attachPlayback('fs-screen', fsVideoRef.value, fullscreenStream.value, { muted: true })
+    attachPlayback('fs-screen', fsVideoRef.value, fullscreenStream.value, { muted: routeMuted('fullscreen') })
   }
   // 尽力原生全屏（Android Chrome 支持）；不支持时 CSS 覆盖层兜底，仍是视口级呈现
   try { await fsOverlayRef.value?.requestFullscreen?.() } catch (_) {}
@@ -778,7 +781,7 @@ function closeFullscreen() {
 watch(fullscreenStream, (s) => {
   if (!fullscreenShare.value) return
   if (!s) { closeFullscreen(); return }
-  if (fsVideoRef.value) attachPlayback('fs-screen', fsVideoRef.value, s, { muted: true })
+  if (fsVideoRef.value) attachPlayback('fs-screen', fsVideoRef.value, s, { muted: routeMuted('fullscreen') })
 })
 // 原生全屏被系统/Esc 退出时同步关闭覆盖层
 function onFullscreenChange() {
@@ -843,15 +846,11 @@ const micTitle = computed(() => {
   }
   return micLive.value ? '静音' : '取消静音'
 })
-const inputDeviceText = ref('下次开麦：系统默认')
+const inputDeviceText = ref('下次开麦：跟随系统/浏览器默认')
 function refreshInputDevice() {
+  const preference = sfuClient?.preference?.() || loadMicPreference(localStorage)
   const track = sfuClient?.localStream?.getAudioTracks?.().find((t) => t.readyState === 'live')
-  if (track) {
-    inputDeviceText.value = '正在使用：' + (track.label || '当前输入设备')
-    return
-  }
-  const saved = sfuClient?.preferredMicLabel || ''
-  inputDeviceText.value = saved ? '下次开麦：' + saved : '下次开麦：系统默认'
+  inputDeviceText.value = micStatusLine({ preference, track }).text
 }
 function onDevicesChanged() { refreshInputDevice() }
 const shareTitle = computed(() => {
@@ -1059,12 +1058,14 @@ const transcriptionListRef = ref(null)
 
 let sfuClient = null
 let audioContext = null
+let transcriptionGraph = null
 let transcriptionAudioChunks = []
 
 // macOS 5000 被 AirPlay 占用，flask-service 统一走 5100（见 flask-service/README）
 const FLASK_SERVICE_URL = 'http://localhost:5100'
 
 onMounted(async () => {
+  inputDeviceText.value = micStatusLine({ preference: loadMicPreference(localStorage), track: null }).text
   authStore.initAuth()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', onPageHide)
@@ -1244,7 +1245,9 @@ async function initSFUClient() {
           await sfuClient.publish()
           if (!rosterSession.isCurrent(epoch)) return
         } else {
-          // 首次入会只收听；重连仅复用已有轨道。
+          // 首次入会只收听；重连只复用已经打开的轨道，不按新的约束再采集一次。
+          const plan = rejoinAudioPlan((sfuClient.localStream?.getAudioTracks?.() || []).length)
+          if (plan === 'capture') return
           await sfuClient.publish()
           if (!rosterSession.isCurrent(epoch)) return
 
@@ -1326,8 +1329,8 @@ async function initSFUClient() {
       })
       nextTick(() => {
         // 流更新（含 replaceTrack 后的共享切换）：重挂音频/视频输出并接管播放
-        if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: false })
-        if (videoEls[peerId]) attachPlayback(`v-${peerId}`, videoEls[peerId], stream, { muted: true })
+        if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: routeMuted('remote-audio') })
+        if (videoEls[peerId]) attachPlayback(`v-${peerId}`, videoEls[peerId], stream, { muted: routeMuted('remote-video') })
       })
     },
 
@@ -1438,7 +1441,7 @@ function setVideoRef(userId, el) {
     if (videoEls[userId] === el) return // 幂等：同一元素重复 patch 不重挂
     videoEls[userId] = el
     const stream = remoteStreams.value[userId]
-    if (stream) attachPlayback(`v-${userId}`, el, stream, { muted: true })
+    if (stream) attachPlayback(`v-${userId}`, el, stream, { muted: routeMuted('remote-video') })
   } else {
     if (!videoEls[userId]) return
     delete videoEls[userId]
@@ -1452,7 +1455,7 @@ function setAudioRef(userId, el) {
     if (audioEls[userId] === el) return // 幂等：同一元素重复 patch 不重挂
     audioEls[userId] = el
     const stream = remoteStreams.value[userId]
-    if (stream) attachPlayback(`a-${userId}`, el, stream, { muted: false })
+    if (stream) attachPlayback(`a-${userId}`, el, stream, { muted: routeMuted('remote-audio') })
   } else {
     if (!audioEls[userId]) return
     delete audioEls[userId]
@@ -1460,11 +1463,29 @@ function setAudioRef(userId, el) {
   }
 }
 
-function toggleMute() {
-  isMuted.value = !isMuted.value
-  sfuClient?.toggleMute(isMuted.value)
-  sfuClient?.broadcast(isMuted.value ? 'mute' : 'unmute', {})
-  refreshInputDevice()
+let micToggleBusy = false
+async function toggleMute() {
+  if (micToggleBusy) return
+  const nextMuted = !isMuted.value
+  micToggleBusy = true
+  try {
+    if (nextMuted) {
+      sfuClient?.toggleMute(true)
+    } else if (sfuClient?.needsReopen?.()) {
+      await sfuClient.reopenMic()
+    } else {
+      sfuClient?.toggleMute(false)
+    }
+    isMuted.value = nextMuted
+    sfuClient?.broadcast(nextMuted ? 'mute' : 'unmute', {})
+    refreshInputDevice()
+  } catch (e) {
+    micDenied.value = true
+    if (e.diagnostic) connHint.value = e.diagnostic
+    toast.warning(e.diagnostic?.title || '无法打开麦克风')
+  } finally {
+    micToggleBusy = false
+  }
 }
 
 async function copyRoomId() {
@@ -1547,6 +1568,12 @@ function onMicSwitched(stream) {
   resetPeak()
   armMicEndedWatch()
   refreshInputDevice()
+  if (transcriptionGraph) {
+    stopTranscriptionGraph(transcriptionGraph)
+    transcriptionGraph = null
+    audioContext = null
+    if (transcriptionUi && isRecording.value) startAudioRecording(stream)
+  }
 }
 
 // 麦克风故障后的重试：单发送轨替换（有 sender 走 replaceTrack 不重协商，
@@ -1724,7 +1751,7 @@ async function startScreenShare({ selfGrant = false, expectHolder = null } = {})
     }
     // 本地显示屏幕共享（静音防回授；本地声音不经扬声器回放）
     if (screenVideoRef.value) {
-      attachPlayback('local-screen', screenVideoRef.value, stream, { muted: true })
+      attachPlayback('local-screen', screenVideoRef.value, stream, { muted: routeMuted('local-screen') })
     }
   } catch (e) {
     if (stream && screenStream.value !== stream) await releaseCapturedScreen(stream)
@@ -1788,28 +1815,32 @@ function stopRecording() {
 }
 
 function startAudioRecording(localStream) {
+  stopTranscriptionGraph(transcriptionGraph)
+  transcriptionGraph = null
+  audioContext = null
   try {
     const audioTrack = localStream.getAudioTracks()[0]
     if (!audioTrack) return
 
-    audioContext = new AudioContext()
-    const source = audioContext.createMediaStreamSource(localStream)
-    const processor = audioContext.createScriptProcessor(4096, 1, 1)
+    const context = new AudioContext()
+    const source = context.createMediaStreamSource(localStream)
+    const processor = context.createScriptProcessor(4096, 1, 1)
+    const sink = context.createGain()
+    sink.gain.value = transcriptionSinkGain()
 
-    processor.onaudioprocess = async (event) => {
-      if (!isRecording.value) return
-
-      const inputData = event.inputBuffer.getChannelData(0)
-      transcriptionAudioChunks.push(new Float32Array(inputData))
-
-      // 每5秒发送一次进行转写
-      if (transcriptionAudioChunks.length > 50) { // ~5秒
-        await sendForTranscription()
-      }
+    processor.onaudioprocess = (event) => {
+      onTranscriptionAudioProcess(event, {
+        recording: isRecording.value,
+        chunks: transcriptionAudioChunks
+      })
+      if (transcriptionAudioChunks.length > 50) sendForTranscription()
     }
 
     source.connect(processor)
-    processor.connect(audioContext.destination)
+    processor.connect(sink)
+    sink.connect(context.destination)
+    transcriptionGraph = { source, processor, sink, context }
+    audioContext = context
   } catch (e) {
     console.error('Audio recording failed:', e)
   }
@@ -1971,10 +2002,9 @@ function cleanup() {
     currentScreenShare.value = null
     isScreenSharing.value = false
   }
-  if (audioContext) {
-    audioContext.close()
-    audioContext = null
-  }
+  stopTranscriptionGraph(transcriptionGraph)
+  transcriptionGraph = null
+  audioContext = null
 
   // 登记离开：后端在最后一人离开时自动结束会议（防幽灵会议）。
   // 不 await——cleanup 也可能跑在卸载路径上，失败静默（对账由后端读时 reconcile 兜底）

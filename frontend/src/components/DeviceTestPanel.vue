@@ -4,8 +4,10 @@
     <div class="test-sec">
       <div class="test-title">麦克风</div>
       <select class="dev-select" v-model="selectedMicId" aria-label="选择麦克风" @change="switchMic">
-        <option v-for="d in micDevices" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
+        <option v-for="d in selectOptions" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
       </select>
+      <p v-if="deviceLine" class="test-diag">{{ deviceLine }}</p>
+      <p class="test-diag">{{ processingText }}</p>
       <div class="meter big"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
       <p class="test-status" :class="{ ok: micOk }">{{ micStatusText }}</p>
       <p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}<template v-if="diagDevice"> · {{ diagDevice }}</template></p>
@@ -22,6 +24,13 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { toast } from '@/utils/feedback'
+import {
+  FOLLOW_DEFAULT_ID,
+  audioCaptureConstraints,
+  describeProcessing,
+  micOptions,
+  selectedMicId as selectedFromPreference
+} from '@/utils/mic-preference'
 
 const props = defineProps({
   sfu: { type: Object, default: null },
@@ -33,17 +42,45 @@ const props = defineProps({
   diagDevice: { type: String, default: '' },
   isMuted: { type: Boolean, default: false },
   micDenied: { type: Boolean, default: false },
+  deviceLine: { type: String, default: '' },
   getAudioCtx: { type: Function, required: true }
 })
 const emit = defineEmits(['mic-switched', 'retry-mic'])
 
 const micDevices = ref([])
-const selectedMicId = ref('')
+const selectedMicId = ref(FOLLOW_DEFAULT_ID)
+
+function currentPreference() {
+  if (props.sfu?.preference) return props.sfu.preference()
+  return { mode: 'default', deviceId: '', label: '' }
+}
+
+const selectOptions = computed(() => micOptions(micDevices.value, currentPreference()))
+
+const processingText = computed(() => {
+  void props.deviceLine
+  void props.diagTrack
+  const track = props.sfu?.localStream?.getAudioTracks?.().find((item) => item.readyState === 'live' && item.enabled)
+  const requested = audioCaptureConstraints(currentPreference())
+  let settings = null
+  let supported = null
+  try { settings = track?.getSettings?.() || null } catch { settings = null }
+  try { supported = navigator.mediaDevices?.getSupportedConstraints?.() || null } catch { supported = null }
+  const aec = describeProcessing({ requested, settings, supported }).echoCancellation
+  const asked = aec.requested === true ? '已请求' : aec.requested === false ? '未请求' : '未知'
+  const applied = aec.applied === true ? '已启用' : aec.applied === false ? '未启用' : '未知'
+  return `回声消除 ${asked} · 浏览器报告 ${applied}`
+})
 
 // 打开测试面板即枚举输入设备（设备可能热插拔，每次打开都刷新）。
 // enumerateDevices 在某些环境会挂起（无头假设备实测：刚 join 完即调用永不 resolve），
 // 3s 超时兜底 + 至少展示当前轨道（track.label 不依赖枚举）
+function syncSelection() {
+  selectedMicId.value = selectedFromPreference(currentPreference())
+}
+
 async function loadMicDevices() {
+  syncSelection()
   let devs = []
   try {
     devs = await Promise.race([
@@ -62,22 +99,23 @@ async function loadMicDevices() {
       micDevices.value = [{ deviceId: track.getSettings?.().deviceId || '', label: track.label || '当前输入设备' }]
     }
   }
-  const current = props.sfu?.localStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId
-  const preferred = micDevices.value.find(d => d.deviceId === props.sfu?.preferredMicId)
-  selectedMicId.value = current || preferred?.deviceId || micDevices.value[0]?.deviceId || ''
+  syncSelection()
 }
 
 // 切换输入设备：replaceTrack 不断线，父组件把新流重挂电平引擎
 async function switchMic() {
-  if (!selectedMicId.value || !props.sfu) return
-  const picked = micDevices.value.find((d) => d.deviceId === selectedMicId.value)
+  if (!props.sfu) return
+  const id = selectedMicId.value
+  const explicit = id && id !== FOLLOW_DEFAULT_ID
+  const picked = selectOptions.value.find((d) => d.deviceId === id)
+  const label = explicit ? (picked?.label || '').replace(/（未连接）$/, '') : ''
   try {
-    const stream = await props.sfu.switchMic(selectedMicId.value, picked?.label || '')
+    const stream = await props.sfu.switchMic(explicit ? id : '', label)
     if (stream) {
       emit('mic-switched', stream)
       toast.success('已切换麦克风')
     } else {
-      toast.success('已记住该输入设备，开麦后使用')
+      toast.success(explicit ? '已记住该麦克风，下次开麦使用' : '已改回跟随系统/浏览器默认')
     }
   } catch (e) {
     toast.error('切换麦克风失败：' + (e.message || '设备不可用'))
