@@ -965,12 +965,13 @@ async function confirmTakeover(kind, holderName) {
 }
 
 // 房主自获共享权：空闲直接获取并开始共享；他人持有需确认接管。
-// getDisplayMedia 需用户手势——先在手势内采集，再向服务端自获授权（SFU 获权前不转发，
-// 不绕过授权）；获权失败或采集已停止则释放轨道，不留共享态。
+// 取消确认不会授权。确认的是当时那一位持有者：采集返回后若已换成别人，放弃，
+// 不把这一次点击变成对第三方的接管。getDisplayMedia 仍在这次手势里。
 async function hostAcquireScreen() {
   const otherHolds = screenHolderId.value != null && Number(screenHolderId.value) !== Number(participantId.value)
   if (otherHolds && !(await confirmTakeover('screen', screenHolderName.value))) return
-  await enqueueShare(() => startScreenShare({ selfGrant: true }))
+  const expectHolder = otherHolds ? Number(screenHolderId.value) : null
+  await enqueueShare(() => startScreenShare({ selfGrant: true, expectHolder }))
 }
 
 // 撤销/让出 → 停止本地采集（获权 → 不动，等用户显式开麦/共享）。
@@ -1196,6 +1197,9 @@ async function initSFUClient() {
       try {
         if (isHosted.value) {
           // 主持式：默认收听，不建立发送轨。重连后也须用户自己再开麦/共享（获权不自动采集）。
+          // 进行中的 capture→grant→publish 作废：不再授权，并停掉还没挂上的采集。
+          shareEpoch += 1
+          dropPendingCapture()
           if (sfuClient.localStream) {
             sfuClient.localStream.getTracks().forEach(t => t.stop())
             sfuClient.localStream = null
@@ -1572,38 +1576,97 @@ function onKeydown(e) {
 // 共享启停串行队列：toggle 在执行时（而非点击时）判定状态，ended 回调把停止排队。
 // 消除快速启停并发与协商异步窗口内的竞态；页面是共享结束策略的唯一责任方。
 let shareQueue = Promise.resolve()
+// 离开或主持式重连加一。进行中的采集在每个等待之后发现代际变了，就只释放轨道。
+let shareEpoch = 0
+// publish=false 时轨道还不在 localStream 上，断线清理看不见它。挂在这里，离开时停掉。
+let pendingScreenCapture = null
 function enqueueShare(op) {
   const run = shareQueue.then(op, op)
   shareQueue = run.then(() => {}, () => {})
   return run
 }
+function dropPendingCapture() {
+  const pending = pendingScreenCapture
+  pendingScreenCapture = null
+  stopCaptureTracks(pending)
+}
+function stopCaptureTracks(stream) {
+  try {
+    stream?.getTracks?.().forEach(t => {
+      try { t.onended = null } catch (_) {}
+      t.stop()
+    })
+  } catch (_) {}
+}
+function shareAborted(epoch) {
+  return epoch !== shareEpoch || !participantId.value
+}
 
-async function startScreenShare({ selfGrant = false } = {}) {
+async function startScreenShare({ selfGrant = false, expectHolder = null } = {}) {
+  // 同一队列里的下一次点击看到的是已经开始的共享，必须变成停止，而不是再采集一次。
+  if (isScreenSharing.value) {
+    await stopScreenShare()
+    return
+  }
+  const epoch = shareEpoch
   let stream = null
   try {
-    // 房主自获权：先在手势内采集（不发布，保住 getDisplayMedia 用户激活），再自获
-    // 合法共享权，最后发布——发布在获权后，避免与在会共享者重协商相撞。
+    // 房主自获权：先在手势内采集（不发布），再读快照、自获授权，最后发布。
+    // 取消选择器、授权失败、切出主持式、离会，都停在发布之前。
     stream = await sfuClient.startScreenShare({
       profile: shareProfile.value,
       // 原生停止栏 / 系统中断：停止排队执行，不与进行中的启动竞态
       onEnded: () => { enqueueShare(() => stopScreenShare()) },
       publish: !selfGrant
     })
+    pendingScreenCapture = stream
+    if (shareAborted(epoch)) {
+      await releaseCapturedScreen(stream)
+      return
+    }
     if (selfGrant) {
+      await refreshFloor()
+      if (shareAborted(epoch) || !isHosted.value || !isHost.value) {
+        await releaseCapturedScreen(stream)
+        return
+      }
+      const holder = screenHolderId.value == null ? null : Number(screenHolderId.value)
+      const me = Number(participantId.value)
+      if (holder != null && holder !== me && holder !== expectHolder) {
+        await releaseCapturedScreen(stream)
+        toast.info('另一位成员已获得共享权')
+        return
+      }
+      let snap
       try {
-        await floorAct('screen/grant', { participantId: participantId.value })
+        snap = await floorAct('screen/grant', { participantId: participantId.value })
       } catch (e) {
         await releaseCapturedScreen(stream)
         toast.error(e.message || '无法获取共享权')
         return
       }
-      // 授权异步窗口内采集可能已被原生停止：轨道已死则不进入共享态
-      if (!stream.getVideoTracks().some(t => t.readyState === 'live')) {
+      // 轨道已死、人已离开、或响应没有把共享权交给自己：不发布。
+      // mediaApplied=false 仍发布。SFU 在快照落地后会挂上已有的轨；
+      // 同一份快照让界面写「策略同步中」，不把限制说成已经生效。
+      if (shareAborted(epoch) || !snap?.you?.holdsScreen || !stream.getVideoTracks().some(t => t.readyState === 'live')) {
         await releaseCapturedScreen(stream)
         return
       }
-      await sfuClient.replaceVideoTrack(stream.getVideoTracks()[0])
+      try {
+        await sfuClient.replaceVideoTrack(stream.getVideoTracks()[0])
+      } catch (e) {
+        await releaseCapturedScreen(stream)
+        throw e
+      }
+    } else if (isHosted.value && !holdsScreen.value) {
+      await releaseCapturedScreen(stream)
+      return
     }
+    if (shareAborted(epoch) || (isHosted.value && selfGrant && !holdsScreen.value)) {
+      await releaseCapturedScreen(stream)
+      return
+    }
+    if (pendingScreenCapture === stream) pendingScreenCapture = null
     screenStream.value = stream
 
     // 通知其他人开始屏幕共享
@@ -1613,11 +1676,16 @@ async function startScreenShare({ selfGrant = false } = {}) {
     currentScreenShare.value = stream
     isScreenSharing.value = true
     await nextTick()
+    if (shareAborted(epoch)) {
+      await stopScreenShare()
+      return
+    }
     // 本地显示屏幕共享（静音防回授；本地声音不经扬声器回放）
     if (screenVideoRef.value) {
       attachPlayback('local-screen', screenVideoRef.value, stream, { muted: true })
     }
   } catch (e) {
+    if (stream && screenStream.value !== stream) await releaseCapturedScreen(stream)
     const info = mediaErrorInfo(e, 'screen')
     if (info.canceled) {
       toast.info(info.title) // 用户取消系统选择器不是故障
@@ -1628,9 +1696,10 @@ async function startScreenShare({ selfGrant = false } = {}) {
   }
 }
 
-// 获权失败/采集已死：释放刚采集的屏幕轨道并撤下发送轨，绝不遗留共享态或 live 采集。
+// 获权失败/采集已死/人已离开：释放刚采集的屏幕轨道并撤下发送轨，不留共享态。
 async function releaseCapturedScreen(stream) {
-  try { stream?.getTracks?.().forEach(t => t.stop()) } catch (_) {}
+  if (pendingScreenCapture === stream) pendingScreenCapture = null
+  stopCaptureTracks(stream)
   try { await sfuClient?.stopScreenShare() } catch (_) {}
 }
 
@@ -1852,6 +1921,14 @@ async function endMeeting() {
 }
 
 function cleanup() {
+  shareEpoch += 1
+  dropPendingCapture()
+  if (screenStream.value) {
+    stopCaptureTracks(screenStream.value)
+    screenStream.value = null
+    currentScreenShare.value = null
+    isScreenSharing.value = false
+  }
   if (audioContext) {
     audioContext.close()
     audioContext = null

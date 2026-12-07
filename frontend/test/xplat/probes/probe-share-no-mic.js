@@ -53,6 +53,13 @@ const MEDIA_SHIM = () => {
     }, writable: true, configurable: true
   });
   md.getDisplayMedia = async () => {
+    if (window.__rejectDisplayOnce) {
+      window.__rejectDisplayOnce = false;
+      throw new DOMException("Permission denied", "NotAllowedError");
+    }
+    if (window.__holdDisplay) {
+      await new Promise((resolve) => { window.__releaseDisplay = resolve; });
+    }
     const c = document.createElement("canvas"); c.width = 640; c.height = 360;
     const g = c.getContext("2d"); let t = 0;
     const paint = () => { g.fillStyle = "#1e3a8a"; g.fillRect(0, 0, 640, 360); g.fillStyle = "#fff"; g.font = "28px sans-serif"; g.fillText("FLOW NO-MIC " + t, 40, 180); };
@@ -115,7 +122,7 @@ async function main() {
   await ensureBackend();
   let cleanup = () => {};
   if (await stackUp()) log("[no-mic] reusing stack"); else ({ cleanup } = await startStack());
-  const wd = setTimeout(() => { console.error("WATCHDOG 170s"); console.log(JSON.stringify(results)); cleanup(); process.exit(2); }, 170000); wd.unref?.();
+  const wd = setTimeout(() => { console.error("WATCHDOG 240s"); console.log(JSON.stringify(results)); cleanup(); process.exit(2); }, 240000); wd.unref?.();
   const host = await makeUser("nm-host");
   const guest = await makeUser("nm-guest");
   const room = await makeRoom(host.token, "share no mic gate", "hosted");
@@ -273,6 +280,105 @@ async function main() {
     const gbFail = await media(b);
     check("failure-releases-all-tracks", !(await isSharing(b)) && gbFail.displayTracks.every((s) => s === "ended") && gbFail.videoSenderTrack === false, JSON.stringify({ tracks: gbFail.displayTracks, track: gbFail.videoSenderTrack }));
     await b.evaluate(() => { const s = window.__sfu; s.replaceVideoTrack = s.__origReplace; });
+
+    // --- 10. 房主空闲时快速双击：第二次在队列里变成停止，不留下第二路采集 ---
+    await rest("POST", `/api/meeting/${room}/screen/revoke`, {}, host.token);
+    await waitFloor(host.token, (f) => f.screenParticipantId == null);
+    await sleep(800);
+    const streamsBeforeRapid = await a.evaluate(() => (window.__displayStreams || []).length);
+    await a.evaluate(() => {
+      const btn = document.querySelector('[aria-label="屏幕共享"]');
+      btn.click(); btn.click();
+    });
+    await sleep(2500);
+    const mRapid = await media(a);
+    const streamsAfterRapid = await a.evaluate(() => (window.__displayStreams || []).length);
+    check("host-rapid-double-click-off", !(await isSharing(a)) && mRapid.videoSenderTrack === false && streamsAfterRapid === streamsBeforeRapid + 1 && mRapid.displayTracks.every((s) => s === "ended"), JSON.stringify({ added: streamsAfterRapid - streamsBeforeRapid, tracks: mRapid.displayTracks, sender: mRapid.videoSenderTrack }));
+
+    // --- 11. 房主确认接管后取消选择器：不授权，对方继续共享 ---
+    await rest("POST", `/api/meeting/${room}/screen/grant`, { participantId: gPid }, host.token);
+    await waitFloor(guest.token, (f) => f.you?.holdsScreen === true);
+    await clickAria(b, "屏幕共享");
+    await waitShare(b, true);
+    await b.waitForFunction(() => !!window.__sfu?.videoSender?.track, null, { timeout: 12000 }).catch(() => {});
+    await clickAria(a, "屏幕共享");
+    await a.waitForFunction(() => !!document.querySelector(".fb-overlay .fb-dialog"), null, { timeout: 6000 }).catch(() => {});
+    await a.evaluate(() => { window.__rejectDisplayOnce = true; });
+    await a.evaluate(() => { const btn = [...document.querySelectorAll(".fb-btn")].find((x) => x.textContent.includes("接管")); if (btn) btn.click(); });
+    await sleep(1200);
+    const fCancel = await floorOf(host.token);
+    const mbCancel = await media(b);
+    const maCancel = await media(a);
+    check("picker-cancel-does-not-takeover", fCancel.data?.screenParticipantId === gPid && mbCancel.videoSenderTrack === true && !(await isSharing(a)) && maCancel.displayTracks.every((s) => s !== "live"), JSON.stringify({ screen: fCancel.data?.screenParticipantId, guest: mbCancel.videoSenderTrack, hostTracks: maCancel.displayTracks }));
+
+    // --- 12. 选择器还开着时共享权给了别人：回来后不接管 ---
+    await clickAria(b, "屏幕共享");
+    await waitShare(b, false);
+    await rest("POST", `/api/meeting/${room}/screen/revoke`, {}, host.token);
+    await waitFloor(host.token, (f) => f.screenParticipantId == null);
+    await a.evaluate(() => { window.__holdDisplay = true; window.__releaseDisplay = null; });
+    await clickAria(a, "屏幕共享");
+    await a.waitForFunction(() => typeof window.__releaseDisplay === "function", null, { timeout: 8000 }).catch(() => {});
+    await rest("POST", `/api/meeting/${room}/screen/grant`, { participantId: gPid }, host.token);
+    await waitFloor(host.token, (f) => f.screenParticipantId === gPid);
+    await a.evaluate(() => { window.__holdDisplay = false; const r = window.__releaseDisplay; window.__releaseDisplay = null; if (r) r(); });
+    await sleep(1500);
+    const fRace = await floorOf(host.token);
+    const maRace = await media(a);
+    check("capture-window-does-not-steal", fRace.data?.screenParticipantId === gPid && !(await isSharing(a)) && maRace.videoSenderTrack === false && maRace.displayTracks.every((s) => s === "ended"), JSON.stringify({ screen: fRace.data?.screenParticipantId, tracks: maRace.displayTracks }));
+
+    // --- 13. 自获权之后发布失败：采集释放，不留共享态 ---
+    await rest("POST", `/api/meeting/${room}/screen/revoke`, {}, host.token);
+    await waitFloor(host.token, (f) => f.screenParticipantId == null);
+    await a.evaluate(() => { const s = window.__sfu; s.__origReplace = s.replaceVideoTrack.bind(s); s.replaceVideoTrack = async () => { throw new Error("injected publish failure"); }; });
+    await clickAria(a, "屏幕共享");
+    await sleep(1500);
+    const maFail = await media(a);
+    check("self-grant-publish-failure-releases", !(await isSharing(a)) && maFail.videoSenderTrack === false && maFail.displayTracks.every((s) => s === "ended"), JSON.stringify({ tracks: maFail.displayTracks, sender: maFail.videoSenderTrack }));
+    await a.evaluate(() => { const s = window.__sfu; s.replaceVideoTrack = s.__origReplace; });
+
+    // --- 14. 授权推送未确认：仍可发布，界面写策略同步中，不说限制已经生效 ---
+    await rest("POST", `/api/meeting/${room}/screen/revoke`, {}, host.token);
+    await waitFloor(host.token, (f) => f.screenParticipantId == null);
+    await a.waitForFunction(() => !(document.querySelector(".floor-panel")?.textContent || "").includes("已获共享权"), null, { timeout: 8000 }).catch(() => {});
+    const rewriteApplied = async (route) => {
+      const response = await route.fetch();
+      let json = {}; try { json = await response.json(); } catch (_) {}
+      if (json && json.data) json.data.mediaApplied = false;
+      await route.fulfill({ status: response.status(), contentType: "application/json", body: JSON.stringify(json) });
+    };
+    await a.route("**/api/meeting/*/screen/grant", rewriteApplied);
+    // 授权广播随后的 GET 会带回真实的 true，把「策略同步中」冲掉。这条改写停在观察结束。
+    await a.route("**/api/meeting/*/floor", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return rewriteApplied(route);
+    });
+    await clickAria(a, "屏幕共享");
+    await waitShare(a, true);
+    await a.waitForFunction(() => (document.querySelector(".floor-warn")?.textContent || "").includes("策略同步中"), null, { timeout: 8000 }).catch(() => {});
+    const syncText = await a.evaluate(() => document.querySelector(".floor-warn")?.textContent || "");
+    const maSync = await media(a);
+    check("media-applied-false-syncing", maSync.videoSenderTrack === true && syncText.includes("策略同步中：媒体限制尚未生效"), `warn=${syncText} sender=${maSync.videoSenderReady}`);
+    await a.unroute("**/api/meeting/*/screen/grant");
+    await a.unroute("**/api/meeting/*/floor");
+    await clickAria(a, "屏幕共享");
+    await waitShare(a, false);
+
+    // --- 15. 采集窗口内离开：不再向服务端要共享权，轨道不残留 ---
+    await rest("POST", `/api/meeting/${room}/screen/revoke`, {}, host.token);
+    await waitFloor(host.token, (f) => f.screenParticipantId == null);
+    await a.evaluate(() => { window.__holdDisplay = true; window.__releaseDisplay = null; });
+    await clickAria(a, "屏幕共享");
+    await a.waitForFunction(() => typeof window.__releaseDisplay === "function", null, { timeout: 8000 }).catch(() => {});
+    await a.evaluate(() => { const b = document.querySelector(".leave-btn"); if (b) b.click(); });
+    await a.waitForFunction(() => !!document.querySelector(".fb-overlay .fb-dialog"), null, { timeout: 6000 }).catch(() => {});
+    await a.evaluate(() => { const b = [...document.querySelectorAll(".fb-btn")].find((x) => x.textContent.trim() === "离开"); if (b) b.click(); });
+    await sleep(400);
+    await a.evaluate(() => { window.__holdDisplay = false; const r = window.__releaseDisplay; window.__releaseDisplay = null; if (r) r(); });
+    await sleep(1200);
+    const fLeft = await floorOf(guest.token);
+    const maLeft = await media(a);
+    check("leave-during-capture-no-grant", fLeft.data?.screenParticipantId == null && maLeft.displayTracks.every((s) => s === "ended"), JSON.stringify({ screen: fLeft.data?.screenParticipantId, tracks: maLeft.displayTracks }));
 
     const allOk = Object.values(results).every(Boolean);
     report.ok = allOk;
