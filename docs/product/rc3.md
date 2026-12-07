@@ -1,5 +1,47 @@
 # RC3 本地检查点
 
+## RC3.0.1
+
+这一节是联合检查点。记录它的提交在 `feat/capstone-control-plane` 上。没有合并 `main`，没有打 Release，没有部署。公网仍是 `90f224a`。`feat/rc3-media-engine` 的 `18ec49e` 没有合进来。屏幕共享仍是单层全分辨率，simulcast 没有打开。
+
+合并提交是 `436a972`。两个父提交是 `af25a64` 和 `7a5523d`。Qwen 的六次提交按原历史留着，没有压扁：`337713e` 无麦共享和房主自获权，`10db3d5` 邀请入口，`38d1f05` 等待卡，`c13dd19` 双击，`1398490` 回归证据，`7a5523d` 交接说明。`af25a64` 这一支也留着：自由讨论创建和加入停在已验证的 20，主持会议仍用配置上限 2–50，Spring 单元把 143 记为成功，以及只删带标记的测试账号。
+
+`5e4944e` 补上采集窗口。房主先采集、再向既有的 `screen/grant` 要共享权、获权之后才发布。取消选择器不会授权。确认接管的是当时那一位持有者；采集返回时若已经换成别人，就丢掉采集，不接管。同一次队列里的第二次点击变成停止。发布失败、人已离开、或房间不再是这次点击时的主持式，都不留 live 轨道。`mediaApplied: false` 仍然发布，发言权抽屉写「策略同步中：媒体限制尚未生效」。服务端没有新接口。房主授给自己本来就合法：只校验主持人，以及目标还在会里。
+
+### 这一轮从用户路径上看到的
+
+隔离栈是 8180 / 7200 / 3100，库 `flow_cross_platform`。8180 上的 Spring 是 12 月 6 日从 cross-platform 工作区拉起的，本轮没有重启它，也没有动 8080 / 7100 / 3000。SFU 用的是正在听的那个 Spring 的准入密钥。浏览器是 Playwright Chromium。屏幕采集是画布上的真实 `MediaStream`，`addTransceiver` 仍走引擎。`streams: [null]` 仍然抛出 `Failed to convert value to 'MediaStream'`。
+
+| 用户做的事 | 结果 |
+| --- | --- |
+| 房主新建主持会议，不开麦，不申请、不批准，直接点共享 | 共享权落到房主自己，没有共享申请，视频轨 live。`host-direct-share-self-grant` |
+| 麦克风权限被拒绝后点共享 | 共享仍然开始，没有去要摄像头。`mic-denied-still-shares` |
+| 普通成员有共享权、没有发言权，点共享 | 能共享，房主看得到。撤销后轨道结束。`listener-screen-only-shares` |
+| 房主确认接管后，选择器取消 | 对方仍持有、仍在共享，房主没有 live 采集。`picker-cancel-does-not-takeover` |
+| 选择器还开着时，共享权给了别人 | 回来后不接管，采集轨道全部 ended。`capture-window-does-not-steal` |
+| 房主空闲时同一拍点两次共享 | 只采集一次，结束时是停止，没有残留。`host-rapid-double-click-off` |
+| 停止后再共享，以及原生 `ended` | 单视频 sender，轨道结束，不打开摄像头。`reshare-single-sender`、`native-stop-releases`，开放房间的 `share-lifecycle` 同样通过 |
+| 自获权之后发布失败 | 不进入共享态，采集全部 ended。`self-grant-publish-failure-releases` |
+| 授权响应被改成 `mediaApplied: false` | 本地仍发布，抽屉写「策略同步中：媒体限制尚未生效」。`media-applied-false-syncing`。模式切换那一格在真实切换上看到同一句话，SFU 确认后消失 |
+| 采集还没返回时离开会议 | 没有向服务端要共享权，轨道 ended。`leave-during-capture-no-grant` |
+| 邀请 | 顶栏「邀请」打开后才有会议号和链接。`INVITE_PASS` |
+| 自由讨论人数 | 服务端测试拒绝 open 创建 50，主持会议 50 仍可创建。浏览器里把房间堆到 21 人再切回自由讨论，得到 409，房间保持主持会议 |
+
+Java `mvn test` 是 103/103，JDK 17.0.18，库 `flow_capstone_test`。这里面有自由讨论 20 和主持会议 50，也有房主把发言权和共享权授给自己。控制面探针 13/13，`end-sfu-closed` 是 404。没有重跑 Go 竞态，也没有做容量压测：`sfu/` 相对公网的 `90f224a` 没有行为改动。
+
+### 还不能当成已经通过的
+
+真实操作系统的屏幕选择器没有人点过。主观画质、1080p 的 IDE 或 PPT、手机上的观看，这一轮都没有做。Playwright 的 WebKit 没有重跑，不能把它写成一部 iPhone。公网单元文件里的 `SuccessExitStatus=143` 还没有 reload。没有人把这一版装到 `https://flow.plainlist.space`。
+
+### 相对公网 `90f224a` 还没部署的
+
+`5e4336a` 和 `72a5c3a` 已经在公网那次提交里。还没上去的是 `90f224a` 之后的这些：
+
+- `af817fb` Spring 单元模板把正常停止的 143 当成成功。主机上的单元没改。
+- `bb1fd10` 自由讨论的创建、加入和切回停在 20。主持会议仍是 2–50。
+- `c4b3e10`、`af25a64` 只清理带标记的测试数据，并在一次性的 MySQL 5.7 上核对回滚。没有碰 `flow_public`。
+- `337713e` 到 `7a5523d`，以及 `5e4944e`：无麦共享、房主直接要发言权和共享权、邀请入口、采集窗口。单层共享。
+
 ## 2026-12-07 状态
 
 RC3.0 已经在公网。`https://flow.plainlist.space` 跑的是 `90f224a`，2026-12-07 01:34–01:37 CST 从 `bb529b84` 换上去的。过程、通话和没有做的事写在 `docs/deployment.md` 的 RC3.0。`main` 仍是 `860bf22`。没有打 Release。

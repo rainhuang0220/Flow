@@ -296,6 +296,8 @@ The session boundary listed `sfu-client.js` as principal-owned. The user's P0 em
 Files that would change:
 Nothing further is asked of the principal. The change is on `feat/cross-platform` at `1398490` (P0 `337713e`, invite `10db3d5`, walk `38d1f05`, toggle determinism `c13dd19`, evidence `1398490`). Acceptance: 30/30 browser matrix, control-plane 13/13, mobile history/admin 5/5, diagnostics unit 7/7, `vite build` ok. P0 native-crash RED at `frontend/test/xplat/evidence/red/share-no-mic.json`. Not verified: the real OS `getDisplayMedia` picker (manual gate), physical iPhone/Safari (webkit here is playwright WebKit), subjective 60/75. Simulcast stays off.
 
+Integrated on `feat/capstone-control-plane` by merge `436a972` (parents `af25a64` and `7a5523d`). `5e4944e` then drops the capture when the grant window aborts: a cancelled picker does not take the screen, a holder who arrived during the picker is not replaced, a second click in the queue stops, and leaving releases the track before `screen/grant`. `mediaApplied: false` still publishes. No new endpoint. Single-layer publish stays. `18ec49e` was not merged. The record is `docs/product/rc3.md`, section RC3.0.1.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:
