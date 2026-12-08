@@ -145,8 +145,9 @@ test('mic switch, remote teardown, and reset drop only the matching evidence', (
   assert.equal(status.hz, null)
 })
 
-test('cooldown follows one clock for 1, 2, 8, and 20 sources', () => {
-  for (const count of [1, 2, 8, 20]) {
+// In-process spectra only. These counts are not WebRTC peers and not a room-capacity result.
+test('cooldown follows one clock for 1, 2, 8, 20, 200, and 300 synthetic sources', () => {
+  for (const count of [1, 2, 8, 20, 200, 300]) {
     const risk = createFeedbackRisk({ ...fast, cooldownMs: 12000 })
     let now = 0
     for (let step = 0; step < 9; step++) {
