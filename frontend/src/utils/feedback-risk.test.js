@@ -145,6 +145,64 @@ test('mic switch, remote teardown, and reset drop only the matching evidence', (
   assert.equal(status.hz, null)
 })
 
+test('cooldown follows one clock for 1, 2, 8, and 20 sources', () => {
+  for (const count of [1, 2, 8, 20]) {
+    const risk = createFeedbackRisk({ ...fast, cooldownMs: 12000 })
+    let now = 0
+    for (let step = 0; step < 9; step++) {
+      now += 100
+      risk.push(howl({ id: 's0' }), 100, now)
+    }
+    risk.dismiss()
+    const dismissedAt = now
+    while (now + 100 < dismissedAt + 12000) {
+      now += 100
+      for (let index = 0; index < count; index++) {
+        risk.push(howl({ id: 's' + index }), 100, now)
+      }
+    }
+    assert.equal(risk.status().alert, false, count + ' sources still inside 12s')
+    now += 100
+    for (let index = 0; index < count; index++) {
+      risk.push(howl({ id: 's' + index }), 100, now)
+    }
+    assert.equal(risk.status().alert, true, count + ' sources realert at 12s')
+    assert.equal(now - dismissedAt, 12000)
+  }
+})
+
+test('adding, removing, and a throttled timer do not spend the cooldown faster', () => {
+  const risk = createFeedbackRisk({ ...fast, cooldownMs: 12000, extremeMs: 900 })
+  let now = 0
+  for (let step = 0; step < 9; step++) {
+    now += 100
+    risk.push(howl({ id: 's0' }), 100, now)
+  }
+  risk.dismiss()
+  const dismissedAt = now
+  for (let step = 0; step < 10; step++) {
+    now += 100
+    for (let index = 0; index < 8; index++) risk.push(howl({ id: 's' + index }), 100, now)
+  }
+  risk.clearSource('s0')
+  assert.equal(risk.status().alert, false)
+  assert.equal(risk.status().suspected, true)
+  while (now + 1000 < dismissedAt + 12000) {
+    now += 1000
+    for (let index = 1; index < 20; index++) risk.push(howl({ id: 's' + index }), 100, now)
+  }
+  assert.equal(risk.status().alert, false)
+  now = dismissedAt + 12000
+  for (let index = 1; index < 20; index++) risk.push(howl({ id: 's' + index }), 100, now)
+  assert.equal(risk.status().alert, true)
+
+  const throttled = createFeedbackRisk({ ...fast, extremeMs: 900 })
+  throttled.push(howl({ id: 'a' }), 100, 0)
+  assert.equal(throttled.status().alert, false)
+  const woke = throttled.push(howl({ id: 'a' }), 100, 1000)
+  assert.equal(woke.alert, true)
+})
+
 test('risk actions follow the live mic and speaker, and intents do not toggle back on', () => {
   assert.deepEqual(feedbackRiskActions({ micLive: true, speakerMuted: false }).map((item) => item.id), [
     'mute-speaker', 'mute-both', 'dismiss', 'why'

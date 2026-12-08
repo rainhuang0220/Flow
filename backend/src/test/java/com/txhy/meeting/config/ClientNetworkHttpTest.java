@@ -21,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,6 +53,18 @@ class ClientNetworkHttpTest {
         if (!"flow_capstone_test".equals(catalog)) {
             throw new IllegalStateException("refusing to use catalog " + catalog);
         }
+    }
+
+    @Test
+    void listedDevOriginIsAllowedAndOtherOriginsAreRejected() throws Exception {
+        mvc.perform(options("/api/health")
+                        .header("Origin", "http://localhost:3000")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
+
+        mvc.perform(get("/api/health").header("Origin", "https://evil.example"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

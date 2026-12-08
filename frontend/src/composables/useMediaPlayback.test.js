@@ -150,6 +150,16 @@ test('a play() that rejects after detach does not block the replacement', async 
   assert.equal(el.paused, true)
 })
 
+test('a rejected play marks that element blocked while it is still attached', async () => {
+  const pb = playback()
+  const el = fakeElement()
+  pb.attach('a-peer', el, { id: 's' })
+  el.plays[0].reject(new Error('NotAllowedError'))
+  await settle(el.plays[0])
+  assert.equal(pb.isBlocked('a-peer'), true)
+  assert.equal(pb.blockedCount.value, 1)
+})
+
 test('attaching a different key does not stop the other element', () => {
   const pb = playback()
   const a = fakeElement()

@@ -45,7 +45,7 @@ flow:
     username: ${FLOW_BOOTSTRAP_USERNAME:}
     password: ${FLOW_BOOTSTRAP_PASSWORD:}
   cors:
-    origins: ${FLOW_CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+    origins: ${FLOW_CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100,http://localhost:4173,http://127.0.0.1:4173}
   # Browser-facing origin used in invite links. Empty means the page's own origin.
   public-base-url: ${FLOW_PUBLIC_BASE_URL:}
   stun-urls: ${FLOW_STUN_URLS:stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}

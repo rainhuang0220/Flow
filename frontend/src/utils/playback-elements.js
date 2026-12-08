@@ -92,5 +92,9 @@ export function createPlaybackElements(blockedCount = { value: 0 }) {
     for (const key of [...els.keys()]) detach(key)
   }
 
-  return { blockedCount, attach, detach, unlock, retryAll, nudge, detachAll }
+  function isBlocked(key) {
+    return Boolean(els.get(key)?.blocked)
+  }
+
+  return { blockedCount, attach, detach, unlock, retryAll, nudge, detachAll, isBlocked }
 }

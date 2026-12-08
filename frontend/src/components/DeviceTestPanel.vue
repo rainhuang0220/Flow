@@ -2,13 +2,16 @@
   <!-- 设备自检面板（从 MeetingPage 抽出）：麦克风能不能用、扬声器能不能听，开会前自助确诊 -->
   <div class="device-test">
     <div class="test-sec">
-      <div class="test-title">通话</div>
+      <div class="test-title">音质</div>
       <div class="audio-modes" role="group" aria-label="通话音质">
         <button type="button" class="test-btn" :class="{ on: profile === 'standard' }" :aria-pressed="profile === 'standard'" @click="$emit('set-profile', 'standard')">标准通话</button>
         <button type="button" class="test-btn" :class="{ on: profile === 'denoise' }" :aria-pressed="profile === 'denoise'" @click="$emit('set-profile', 'denoise')">增强降噪</button>
       </div>
       <p class="test-hint">标准通话保留回声消除，并关闭自动增益。增强降噪在本机再处理一次，加载失败就自动回到原来的声音。</p>
-      <div class="audio-modes">
+    </div>
+    <div class="test-sec">
+      <div class="test-title">播放</div>
+      <div class="audio-modes" role="group" aria-label="播放开关">
         <button type="button" class="test-btn" :class="{ on: speakerMuted }" :aria-pressed="speakerMuted" @click="$emit('toggle-speaker')">{{ speakerMuted ? '打开扬声器' : '扬声器静音' }}</button>
         <button type="button" class="test-btn" :class="{ on: watchMode }" :aria-pressed="watchMode" @click="$emit('toggle-watch')">{{ watchMode ? '退出仅观看' : '仅观看' }}</button>
       </div>
@@ -229,7 +232,7 @@ defineExpose({ refresh: loadMicDevices })
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .dev-select:focus { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
-.test-hint { font-size: 12px; color: var(--text-3); margin: 0 0 10px; }
+.test-hint { font-size: 12px; color: var(--text-3); margin: 0 0 10px; overflow-wrap: anywhere; }
 .test-btn {
   width: 100%;
   min-height: 44px;

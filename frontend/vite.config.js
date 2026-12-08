@@ -12,14 +12,7 @@ const sfuTarget = process.env.VITE_SFU_PROXY || 'http://127.0.0.1:7100'
 const proxy = {
   '/api': {
     target: apiTarget,
-    changeOrigin: true,
-    // The browser sends Origin for the dev server. Spring rejects that as
-    // cross-origin. Production is one origin, so the dev proxy drops it.
-    configure: (proxy) => {
-      proxy.on('proxyReq', (proxyReq) => {
-        proxyReq.removeHeader('origin')
-      })
-    }
+    changeOrigin: true
   },
   '/ws': {
     target: apiTarget.replace(/^http/, 'ws'),

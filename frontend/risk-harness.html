@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>啸叫提示链路</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { createFeedbackRisk, RISK_NOTICE, feedbackRiskActions, audioIntent } from '/src/utils/feedback-risk.js'
+    import { readSpectrum } from '/src/composables/useAudioLevels.js'
+
+    const risk = createFeedbackRisk()
+    const app = document.querySelector('#app')
+    let speakerMuted = false
+    let micLive = true
+
+    function render(status) {
+      const actions = status.alert ? feedbackRiskActions({ micLive, speakerMuted }) : []
+      app.innerHTML = status.alert
+        ? `<div class="banner" data-testid="feedback-risk" role="status"><p>${RISK_NOTICE}</p>${actions.map((item) => `<button type="button" data-testid="risk-${item.id}">${item.label}</button>`).join('')}</div>`
+        : '<p data-testid="risk-clear">没有提示</p>'
+      app.querySelector('[data-testid=risk-dismiss]')?.addEventListener('click', () => {
+        render(risk.dismiss())
+      })
+      app.querySelector('[data-testid=risk-mute-speaker]')?.addEventListener('click', () => {
+        const next = audioIntent({ speakerMuted, micLive }, 'mute-speaker')
+        speakerMuted = next.speakerMuted
+        micLive = next.micLive
+        document.body.dataset.speakerMuted = String(speakerMuted)
+        document.body.dataset.micLive = String(micLive)
+        render(risk.status())
+      })
+    }
+
+    const ctx = new AudioContext()
+    const osc = ctx.createOscillator()
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 2048
+    osc.frequency.value = 2700
+    osc.connect(analyser)
+    osc.start()
+    await ctx.resume()
+    const time = new Uint8Array(analyser.fftSize)
+    const freq = new Float32Array(analyser.frequencyBinCount)
+    render(risk.status())
+    window.__riskDebug = { frames: 0, last: null, state: ctx.state }
+    setInterval(() => {
+      const frame = readSpectrum(analyser, analyser, time, freq)
+      window.__riskDebug.frames += 1
+      window.__riskDebug.state = ctx.state
+      if (!frame) return
+      const now = performance.now()
+      const status = risk.push({ id: 'synth', ...frame, playing: true }, 100, now)
+      window.__riskDebug.last = { ...frame, ...status }
+      render(status)
+    }, 100)
+  </script>
+</body>
+</html>

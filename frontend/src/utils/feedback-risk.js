@@ -114,11 +114,21 @@ export function createFeedbackRisk(options = {}) {
     return { alert, suspected, dismissed, hz, sourceId, reason }
   }
 
-  function push(frame = {}, dtMs = 100) {
+  function push(frame = {}, dtMs = 100, nowMs) {
     const id = String(frame.id || 'local')
-    const dt = dtMs > 0 ? dtMs : 0
-    clock += dt
     const state = source(id)
+    const hinted = dtMs > 0 ? dtMs : 0
+    let dt = hinted
+    // nowMs is the shared sample time. Every source in one tick names the
+    // same instant, so the cooldown clock moves once. Per-source confirm and
+    // release still use that source's own gap, including a throttled timer.
+    if (Number.isFinite(nowMs)) {
+      if (state.lastAt != null) dt = Math.max(0, nowMs - state.lastAt)
+      state.lastAt = nowMs
+      if (nowMs > clock) clock = nowMs
+    } else {
+      clock += dt
+    }
     state.rms.push(frame.rms || 0)
     if (state.rms.length > 8) state.rms.shift()
     if (!candidate(frame)) {

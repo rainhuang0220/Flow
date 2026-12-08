@@ -459,7 +459,7 @@
         <button
           v-else
           class="dock-btn"
-          :class="{ off: !micLive }"
+          :class="micLive ? 'live' : 'off'"
           :title="micTitle"
           :aria-pressed="micLive"
           aria-label="麦克风"
@@ -467,10 +467,9 @@
         >
           <el-icon :size="20"><Mute v-if="!micLive" /><Microphone v-else /></el-icon>
         </button>
-        <span class="dock-device">{{ inputDeviceText }}</span>
         <button
           class="dock-btn"
-          :class="{ off: speakerMuted }"
+          :class="speakerMuted ? 'muted' : 'live'"
           :title="speakerMuted ? '打开扬声器' : '扬声器静音'"
           :aria-pressed="speakerMuted"
           aria-label="扬声器静音"
@@ -524,7 +523,7 @@
         </button>
         <span class="dock-sep"></span>
         <button class="leave-btn" @click="leaveMeeting">离开</button>
-        <button v-if="isHost" class="leave-btn solid" @click="endMeeting">结束会议</button>
+        <button v-if="isHost" class="leave-btn danger" @click="endMeeting">结束会议</button>
       </div>
     </footer>
 
@@ -607,6 +606,8 @@ import { loadAudioProfile, loadMicPreference, micStatusLine, rejoinAudioPlan, sa
 import { onTranscriptionAudioProcess, remoteAudioElement, routeMuted, stopTranscriptionGraph, transcriptionSinkGain } from '@/utils/playback-routes'
 import { createHowlGuard } from '@/utils/howl-guard'
 import { RISK_NOTICE, audioIntent, createFeedbackRisk, feedbackRiskActions } from '@/utils/feedback-risk'
+import { createAudioGate } from '@/utils/audio-gate'
+import { liveAudioTrack, remoteAudible } from '@/utils/remote-audible'
 import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
@@ -646,7 +647,9 @@ const audioEls = {}
 
 // 远端媒体播放韧性：每个远端 peer 都有音频输出元素（纯音频也听得到），
 // 自动播放被挡/iOS 中断时登记 blocked，手势或回到前台逐个重试（见 useMediaPlayback）。
-const { blockedCount, attach: attachPlayback, detach: detachPlayback, nudge: nudgePlayback } = useMediaPlayback()
+const { blockedCount, attach: attachPlayback, detach: detachPlayback, nudge: nudgePlayback, isBlocked: playbackBlocked } = useMediaPlayback()
+const audioGate = createAudioGate()
+const meteredStreams = new WeakSet()
 
 // v-for 内的函数 ref 按 peer 缓存，保持身份稳定（电平引擎 20fps 重渲染，内联箭头每帧新身份）。
 // 但稳定身份并不够：Vue 对函数 ref 每次 patch 都会调用，故 setXxxRef 内必须做幂等守卫，
@@ -1038,31 +1041,26 @@ function ensureSpeakerMuted() {
   clearRemoteRisk()
 }
 
+async function revertMicOpen() {
+  if (isHosted.value) await sfuClient?.disableMic()
+  else sfuClient?.toggleMute(true)
+  isMuted.value = true
+  hostedMicOn.value = false
+  sfuClient?.broadcast('mute', {})
+  refreshInputDevice()
+}
+
 async function ensureMicClosed() {
-  if (!micLive.value) return
-  if (isHosted.value) {
-    if (!hostedMicOn.value) return
-    await sfuClient?.disableMic()
-    hostedMicOn.value = false
-    isMuted.value = true
-    sfuClient?.broadcast('mute', {})
-    refreshInputDevice()
-    feedbackRisk.clearSource('local')
-    publishRisk()
-    return
-  }
-  if (isMuted.value || micToggleBusy) return
-  micToggleBusy = true
-  try {
-    sfuClient?.toggleMute(true)
-    isMuted.value = true
-    sfuClient?.broadcast('mute', {})
-    refreshInputDevice()
-    feedbackRisk.clearSource('local')
-    publishRisk()
-  } finally {
-    micToggleBusy = false
-  }
+  const token = audioGate.close()
+  if (isHosted.value) await sfuClient?.disableMic()
+  else sfuClient?.toggleMute(true)
+  if (!audioGate.current(token)) return
+  isMuted.value = true
+  hostedMicOn.value = false
+  sfuClient?.broadcast('mute', {})
+  refreshInputDevice()
+  feedbackRisk.clearSource('local')
+  publishRisk()
 }
 
 async function onRiskAction(id) {
@@ -1153,36 +1151,45 @@ function yieldScreenTo(pid) { return guard(() => floorAct('screen/yield', pid ? 
 // 房主在发言权空闲时点麦克风即自获合法发言权并开麦（复用既有 floor/grant，服务端
 // 只校验主持人+目标在会，不禁止授给自己）；他人持有需明确确认接管。普通成员仍举手。
 async function toggleHostedMic() {
+  if (hostedMicOn.value) {
+    const token = audioGate.close()
+    await sfuClient?.disableMic()
+    if (!audioGate.current(token)) return
+    hostedMicOn.value = false
+    isMuted.value = true
+    sfuClient?.broadcast('mute', {})
+    refreshInputDevice()
+    return
+  }
+  if (!holdsFloor.value && !isHost.value) { toggleHand(); return }
+  const token = audioGate.open()
   if (!holdsFloor.value) {
-    if (!isHost.value) { toggleHand(); return }
     const otherHolds = floorHolderId.value != null && Number(floorHolderId.value) !== Number(participantId.value)
     if (otherHolds && !(await confirmTakeover('floor', floorHolderName.value))) return
+    if (!audioGate.current(token)) return
     try {
       await floorAct('floor/grant', { participantId: participantId.value })
     } catch (e) { toast.error(e.message || '无法获取发言权'); return }
-    // 落到下方开麦：采集源于用户这次明确点击，而非获权自动开启。
+    if (!audioGate.current(token)) return
   }
-  if (hostedMicOn.value) {
-    await sfuClient?.disableMic()
-    hostedMicOn.value = false
-    sfuClient?.broadcast('mute', {})
-    refreshInputDevice()
-  } else {
-    leaveWatchForMic()
-    try {
-      await sfuClient.enableMic()
-      hostedMicOn.value = true
-      micDenied.value = false
-      if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) connHint.value = null
-      attachLocalMeter(sfuClient.localStream)
-      armMicEndedWatch()
-      sfuClient?.broadcast('unmute', {})
-      refreshInputDevice()
-    } catch (e) {
-      micDenied.value = true
-      if (e.diagnostic) connHint.value = e.diagnostic
-      toast.warning(e.diagnostic?.title || '无法打开麦克风')
+  leaveWatchForMic()
+  try {
+    await sfuClient.enableMic()
+    if (!audioGate.current(token)) {
+      await revertMicOpen()
+      return
     }
+    hostedMicOn.value = true
+    micDenied.value = false
+    if (['permission_denied', 'device_missing', 'device_busy', 'device_failed'].includes(connHint.value?.code)) connHint.value = null
+    attachLocalMeter(sfuClient.localStream)
+    armMicEndedWatch()
+    sfuClient?.broadcast('unmute', {})
+    refreshInputDevice()
+  } catch (e) {
+    micDenied.value = true
+    if (e.diagnostic) connHint.value = e.diagnostic
+    toast.warning(e.diagnostic?.title || '无法打开麦克风')
   }
 }
 function onMicButton() {
@@ -1196,10 +1203,15 @@ function onMicButton() {
 let openingMic = false
 async function openMicFromStopped() {
   if (openingMic) return
+  const token = audioGate.open()
   openingMic = true
   leaveWatchForMic()
   try {
     await sfuClient.enableMic()
+    if (!audioGate.current(token)) {
+      await revertMicOpen()
+      return
+    }
     if (transcriptionUi && room.value?.isRecording) startAudioRecording(sfuClient.localStream)
     isMuted.value = false
     micDenied.value = false
@@ -1571,18 +1583,7 @@ async function initSFUClient() {
     onRemoteStream: (peerId, stream) => {
       console.log('Remote stream from:', peerId)
       remoteStreams.value[peerId] = stream
-      attachRemoteMeter(peerId, stream) // 远端说话电平柱
-      const kick = () => {
-        const el = audioEls[peerId]
-        if (el) nudgePlayback(`a-${peerId}`)
-      }
-      stream.getAudioTracks().forEach((track) => track.addEventListener('unmute', kick))
-      stream.addEventListener('addtrack', (event) => {
-        if (event.track?.kind === 'audio') {
-          event.track.addEventListener('unmute', kick)
-          kick()
-        }
-      })
+      armRemoteAudio(peerId, stream)
       nextTick(() => {
         // 流更新（含 replaceTrack 后的共享切换）：重挂音频/视频输出并接管播放
         if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: routeMuted('remote-audio') })
@@ -1727,6 +1728,7 @@ let micToggleBusy = false
 async function toggleMute() {
   if (micToggleBusy) return
   const nextMuted = !isMuted.value
+  const token = nextMuted ? audioGate.close() : audioGate.open()
   micToggleBusy = true
   try {
     if (nextMuted) {
@@ -1737,6 +1739,10 @@ async function toggleMute() {
     } else {
       leaveWatchForMic()
       sfuClient?.toggleMute(false)
+    }
+    if (!audioGate.current(token)) {
+      if (!nextMuted) await revertMicOpen()
+      return
     }
     isMuted.value = nextMuted
     sfuClient?.broadcast(nextMuted ? 'mute' : 'unmute', {})
@@ -1824,7 +1830,7 @@ const {
   detachRemoteMeter, resetPeak
 } = useAudioLevels({
   getLocalTrack: () => sfuClient?.captureTrack?.() || sfuClient?.localStream?.getAudioTracks?.()[0],
-  onLocalSpectrum: (frame) => {
+  onLocalSpectrum: (frame, now) => {
     const decision = howlGuard.push(frame, 100)
     howlEffect.value = {
       ducked: Boolean(decision.ducked),
@@ -1836,18 +1842,60 @@ const {
       howlGain.value = decision.gain
       syncRemoteAudio()
     }
-    if (micLive.value) feedbackRisk.push({ id: 'local', ...frame, playing: true }, 100)
+    if (micLive.value) feedbackRisk.push({ id: 'local', ...frame, playing: true }, 100, now)
     else feedbackRisk.clearSource('local')
     publishRisk()
   },
-  onRemoteSpectrum: (peerId, frame) => {
+  onRemoteSpectrum: (peerId, frame, now) => {
     const id = `remote:${peerId}`
-    const playing = !speakerMuted.value && !watchMode.value
-    if (!playing) feedbackRisk.clearSource(id)
-    else feedbackRisk.push({ id, ...frame, playing: true }, 100)
+    if (!remotePlaying(peerId)) feedbackRisk.clearSource(id)
+    else feedbackRisk.push({ id, ...frame, playing: true }, 100, now)
     publishRisk()
   }
 })
+
+function remotePlaying(peerId) {
+  if (speakerMuted.value || watchMode.value) return false
+  const element = audioEls[peerId]
+  return remoteAudible({
+    element,
+    track: liveAudioTrack(remoteStreams.value[peerId]),
+    blocked: playbackBlocked(`a-${peerId}`)
+  })
+}
+
+function armRemoteAudio(peerId, stream) {
+  const kick = () => {
+    const el = audioEls[peerId]
+    if (el) nudgePlayback(`a-${peerId}`)
+  }
+  const refresh = () => {
+    if (liveAudioTrack(stream)) attachRemoteMeter(peerId, stream)
+    else {
+      detachRemoteMeter(peerId)
+      feedbackRisk.clearSource(`remote:${peerId}`)
+      publishRisk()
+    }
+  }
+  if (stream && !meteredStreams.has(stream)) {
+    meteredStreams.add(stream)
+    stream.addEventListener('addtrack', (event) => {
+      if (event.track?.kind !== 'audio') return
+      event.track.addEventListener('unmute', kick)
+      event.track.addEventListener('ended', refresh)
+      refresh()
+      kick()
+    })
+    stream.addEventListener('removetrack', (event) => {
+      if (event.track?.kind === 'audio') refresh()
+    })
+  }
+  stream?.getAudioTracks?.().forEach((track) => {
+    track.addEventListener('unmute', kick)
+    track.addEventListener('ended', refresh)
+  })
+  refresh()
+}
 
 // 设备切换后由父组件重挂电平（枚举与 switchMic 在 DeviceTestPanel 内）
 function onMicSwitched(stream) {
@@ -2413,7 +2461,7 @@ function cleanup() {
   justify-content: center;
 }
 /* 布局算法档位（设计文档 5.2） */
-.layout-1 { grid-template-columns: minmax(320px, 720px); }
+.layout-1 { grid-template-columns: minmax(280px, 480px); }
 .layout-2 { grid-template-columns: repeat(2, minmax(320px, 640px)); }
 .layout-4 { grid-template-columns: repeat(2, minmax(280px, 480px)); }
 .layout-9 { grid-template-columns: repeat(3, minmax(240px, 400px)); }
@@ -2553,25 +2601,15 @@ function cleanup() {
 
 /* ---- 空房等待态（克制，无营销按钮）---- */
 .guide {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 110px;
-  margin-inline: auto;
-  width: max-content;
-  max-width: calc(100% - 32px);
+  position: relative;
+  margin: 18px auto 0;
+  width: min(480px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(14px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-l);
-  padding: 20px 28px 16px;
-  z-index: 10;
-  box-shadow: 0 16px 44px rgba(15, 23, 42, 0.12);
-  animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  text-align: center;
+  z-index: 2;
 }
 .guide-title { font-size: 15px; font-weight: 600; }
 .guide-sub { font-size: 12.5px; color: var(--text-2); }
@@ -2736,7 +2774,7 @@ function cleanup() {
 .drawer {
   position: fixed;
   top: calc(58px + env(safe-area-inset-top, 0px)); right: 0; bottom: 0;
-  width: 300px;
+  width: min(360px, 100%);
   background: var(--ink-2);
   border-left: 1px solid var(--line);
   transform: translateX(100%);
@@ -2776,7 +2814,8 @@ function cleanup() {
 .dtab.active { background: var(--signal-soft); color: var(--signal); }
 .drawer-close { cursor: pointer; color: var(--text-3); }
 .drawer-close:hover { color: var(--text-1); }
-.drawer-list { flex: 1; overflow-y: auto; padding: 10px; }
+.drawer-list { flex: 1; overflow-x: hidden; overflow-y: auto; padding: 10px 14px 24px; }
+.set-note, .test-hint, .howl-note, .mode-note { overflow-wrap: anywhere; }
 .p-row {
   display: flex;
   align-items: center;
@@ -2905,15 +2944,6 @@ function cleanup() {
   padding: 10px 14px;
   box-shadow: var(--dock-shadow);
 }
-.dock-device {
-  max-width: 168px;
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--text-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .dock-btn {
   width: 46px; height: 46px;
   border-radius: 50%;
@@ -2925,10 +2955,11 @@ function cleanup() {
   transition: background 0.2s, transform 0.15s, color 0.2s;
 }
 .dock-btn:hover { background: var(--ink-3); transform: translateY(-2px); }
+.dock-btn.live { background: #e7f6ee; color: #15803d; box-shadow: inset 0 0 0 1.5px #15803d; }
 .dock-btn.off { background: var(--signal); color: #fff; }
+.dock-btn.muted { background: #9a3412; color: #fff; }
 .dock-btn.warn { background: var(--amber); color: #1a1405; }
-.dock-btn.on { background: #e8f6ee; color: var(--green); }
-.dock-btn[aria-pressed="true"]:not(.off):not(.warn) { box-shadow: inset 0 0 0 1.5px var(--green); }
+.dock-btn.on { background: var(--signal-soft); color: var(--signal); }
 .dock-btn.blocked { opacity: 0.45; }
 .dock-btn.blocked:hover { transform: none; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
@@ -2944,8 +2975,8 @@ function cleanup() {
   transition: background 0.2s, color 0.2s;
 }
 .leave-btn:hover { background: var(--signal-soft); }
-.leave-btn.solid { background: var(--signal); color: #fff; }
-.leave-btn.solid:hover { background: #3b74f0; }
+.leave-btn.danger { background: #b42318; color: #fff; border-color: #b42318; }
+.leave-btn.danger:hover { background: #912018; }
 
 /* ---- 说话高亮：谁在说话，磁贴描边给出答案 ---- */
 .tile.speaking { box-shadow: 0 0 0 2px var(--green); }
@@ -3138,7 +3169,7 @@ function cleanup() {
   .leave-btn { padding: 11px 14px; font-size: 13px; }
 
   .stage { padding: 12px 12px calc(84px + env(safe-area-inset-bottom, 0px)); }
-  .guide { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); padding: 18px 22px 14px; }
+  .guide { margin-top: 12px; padding: 0 8px; }
   .grid { gap: 10px; }
   .avatar { width: 60px; height: 60px; font-size: 24px; }
 }
@@ -3158,7 +3189,7 @@ function cleanup() {
   .stage { padding-top: 10px; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .dock-wrap { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
   .dock { padding: 6px 10px; }
-  .guide { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 14px 20px 12px; }
+  .guide { margin-top: 8px; }
   .drawer { height: min(72dvh, 320px); }
 }
 

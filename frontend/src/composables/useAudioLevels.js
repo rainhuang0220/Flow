@@ -6,6 +6,53 @@
  */
 import { ref, onUnmounted } from 'vue'
 
+function rawRms(analyser, buf) {
+  analyser.getByteTimeDomainData(buf)
+  let sum = 0
+  let peak = 0
+  for (let i = 0; i < buf.length; i++) {
+    const v = (buf[i] - 128) / 128
+    const a = v < 0 ? -v : v
+    sum += v * v
+    if (a > peak) peak = a
+  }
+  return { rms: Math.sqrt(sum / buf.length), peak }
+}
+
+function linearSpectrum(analyser, bins) {
+  if (typeof analyser.getFloatFrequencyData !== 'function') return null
+  analyser.getFloatFrequencyData(bins)
+  let max = 0
+  let maxK = 1
+  const magnitudes = []
+  for (let k = 1; k < bins.length; k++) {
+    const db = bins[k]
+    const mag = db < -120 ? 0 : 10 ** (db / 20)
+    magnitudes.push(mag)
+    if (mag > max) {
+      max = mag
+      maxK = k
+    }
+  }
+  magnitudes.sort((a, b) => a - b)
+  const median = magnitudes[magnitudes.length >> 1] || 0
+  const rate = analyser.context?.sampleRate || 48000
+  // A pure tone leaves every other bin at digital silence, so the median is 0.
+  // That is the narrowest peak, not a missing one.
+  return {
+    peakHz: Math.round(maxK * rate / analyser.fftSize),
+    peakToMedian: median > 1e-8 ? max / median : (max > 1e-6 ? 1000 : 0)
+  }
+}
+
+export function readSpectrum(levelAnalyser, spectrumAnalyser, timeBuf, freqBuf) {
+  if (!spectrumAnalyser) return null
+  const tone = linearSpectrum(spectrumAnalyser, freqBuf)
+  if (!tone) return null
+  const level = rawRms(levelAnalyser || spectrumAnalyser, timeBuf)
+  return { ...level, ...tone }
+}
+
 export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectrum } = {}) {
   const micLevel = ref(0)
   const micPeak = ref(0)
@@ -47,43 +94,6 @@ export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectru
     return Math.min(1, Math.sqrt(sum / buf.length) * 6.0)
   }
 
-  function rawRms(analyser, buf) {
-    analyser.getByteTimeDomainData(buf)
-    let sum = 0
-    let peak = 0
-    for (let i = 0; i < buf.length; i++) {
-      const v = (buf[i] - 128) / 128
-      const a = v < 0 ? -v : v
-      sum += v * v
-      if (a > peak) peak = a
-    }
-    return { rms: Math.sqrt(sum / buf.length), peak }
-  }
-
-  function linearSpectrum(analyser, bins) {
-    if (typeof analyser.getFloatFrequencyData !== 'function') return null
-    analyser.getFloatFrequencyData(bins)
-    let max = 0
-    let maxK = 1
-    const magnitudes = []
-    for (let k = 1; k < bins.length; k++) {
-      const db = bins[k]
-      const mag = db < -120 ? 0 : 10 ** (db / 20)
-      magnitudes.push(mag)
-      if (mag > max) {
-        max = mag
-        maxK = k
-      }
-    }
-    magnitudes.sort((a, b) => a - b)
-    const median = magnitudes[magnitudes.length >> 1] || 0
-    const rate = analyser.context?.sampleRate || 48000
-    return {
-      peakHz: Math.round(maxK * rate / analyser.fftSize),
-      peakToMedian: median > 0 ? max / median : 0
-    }
-  }
-
   function startLevelLoop() {
     if (levelTimer) return
     const buf = new Uint8Array(256) // fftSize=256，时域数据长度同为 256
@@ -100,17 +110,16 @@ export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectru
       if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
       micPeak.value = Math.max(micLevel.value, micPeak.value * 0.9) // 峰值缓降，状态文案不抖动
       if (diagCounter % 2 === 0) {
+        const now = performance.now()
         if (localSpectrum && onLocalSpectrum) {
-          const level = rawRms(localAnalyser || localSpectrum, buf)
-          const tone = linearSpectrum(localSpectrum, freq)
-          if (tone) onLocalSpectrum({ ...level, ...tone })
+          const frame = readSpectrum(localAnalyser || localSpectrum, localSpectrum, buf, freq)
+          if (frame) onLocalSpectrum(frame, now)
         }
         if (onRemoteSpectrum) {
           for (const [pid, n] of Object.entries(remoteNodes)) {
             if (!n.spectrum) continue
-            const level = rawRms(n.analyser, buf)
-            const tone = linearSpectrum(n.spectrum, freq)
-            if (tone) onRemoteSpectrum(pid, { ...level, ...tone })
+            const frame = readSpectrum(n.analyser, n.spectrum, buf, freq)
+            if (frame) onRemoteSpectrum(pid, frame, now)
           }
         }
       }

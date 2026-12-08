@@ -34,6 +34,7 @@ export function useMediaPlayback() {
     detach: playback.detach,
     unlock: playback.unlock,
     retryAll: playback.retryAll,
-    nudge: playback.nudge
+    nudge: playback.nudge,
+    isBlocked: playback.isBlocked
   }
 }
