@@ -1,9 +1,7 @@
 <template>
-  <div class="home grain">
-    <canvas ref="waveRef" class="wave" aria-hidden="true"></canvas>
-
-    <header class="topbar rise rise-1">
-      <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
+  <div class="home">
+    <header class="topbar">
+      <div class="wordmark">Flow<span class="wordmark-sub">会议</span></div>
       <div v-if="authStore.isLoggedIn" class="user-box">
         <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
         <router-link to="/history" class="login-link">我的会议</router-link>
@@ -14,51 +12,45 @@
     </header>
 
     <main class="stage">
-      <!-- 左：品牌与氛围 -->
-      <section class="left rise rise-1">
-        <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">READY</span></div>
-        <h1 class="display">FLOW<span class="display-dot">.</span></h1>
-        <p class="tagline">让想法流动起来</p>
-        <p class="subline">打开浏览器就开会 —— 输入会议号即可加入</p>
-        <div v-if="stats" class="stats">
-          <span class="stat"><i class="dot dot-live"></i><span class="stat-num">{{ stats.rooms }}</span>个房间进行中</span>
-          <span class="stat-sep"></span>
-          <span class="stat"><i class="dot dot-peer"></i><span class="stat-num">{{ stats.peers }}</span>人在线</span>
-        </div>
-      </section>
-
-      <!-- 右：进会面板 -->
-      <section class="right rise rise-2">
-        <div class="panel">
+      <section class="intent">
+        <form class="panel" @submit.prevent="quickJoin">
+          <h1 class="intent-title">加入会议</h1>
+          <p class="intent-copy">输入九位会议号。可以从剪贴板直接粘贴，空格会自动分组。</p>
           <label class="field">
             <span class="field-label">会议号</span>
             <input
               v-model="joinForm.roomId"
               class="fi fi-mono"
+              :class="{ invalid: roomError }"
               placeholder="123 456 789"
               inputmode="numeric"
-              maxlength="11"
+              autocomplete="off"
               data-testid="room-id-input"
               @input="onRoomInput"
-              @keyup.enter="quickJoin"
             />
           </label>
-          <div class="actions">
-            <button class="btn btn-primary" :disabled="!joinForm.roomId.trim() || joining" @click="quickJoin">
-              <span v-if="joining" class="spinner"></span>{{ joining ? '接入中…' : '加入会议' }}
-            </button>
-            <button class="btn btn-ghost" :disabled="creating || joining" @click="quickCreate">
-              创建新会议
-            </button>
-          </div>
+          <p v-if="roomError" class="room-error" role="alert" data-testid="room-id-error">{{ roomError }}</p>
+          <button class="btn btn-primary" type="submit" :disabled="joining">
+            <span v-if="joining" class="spinner"></span>{{ joining ? '接入中…' : '加入会议' }}
+          </button>
+        </form>
+
+        <div class="panel create-entry">
+          <h2 class="intent-title">创建会议</h2>
+          <p class="intent-copy">生成一个九位会议号。可以选自由讨论或主持会议，密码可以留空。</p>
+          <button class="btn btn-ghost" type="button" data-testid="create-meeting" :disabled="creating || joining" @click="quickCreate">
+            创建新会议
+          </button>
         </div>
-        <p v-if="!authStore.isLoggedIn" class="panel-foot">
-          需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
-        </p>
-        <p v-else class="panel-foot">无需下载，浏览器即开</p>
-        <p v-if="stats === null" class="sfu-down">
-          会议服务暂时不可用。请稍后再试，或联系部署这台 Flow 的人。
-        </p>
+      </section>
+
+      <p v-if="!authStore.isLoggedIn" class="panel-foot">
+        需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
+      </p>
+      <p v-if="stats" class="service-line" data-testid="service-status">服务在线 · {{ stats.rooms }} 个房间 · {{ stats.peers }} 人</p>
+      <p v-else-if="stats === null" class="sfu-down" data-testid="service-status">
+        会议服务暂时不可用。请稍后再试，或联系部署这台 Flow 的人。
+      </p>
 
         <!-- PWA 安装（可选、轻量）：仍是浏览器内核，不是应用商店下载，与"无需下载"定位一致 -->
         <div v-if="showInstall" class="pwa-install">
@@ -86,21 +78,17 @@
             </span>
           </div>
         </div>
-      </section>
     </main>
 
-    <footer class="foot rise rise-3">声音与想法，即点即通</footer>
-
-    <!-- 创建会议弹窗（自研，设计文档 §5.1：只问要不要密码，房号随机生成） -->
-    <div v-if="showCreateDialog" class="overlay" @click.self="showCreateDialog = false">
+    <div v-if="showCreateDialog" class="overlay" @click.self="cancelCreate">
       <form class="create-card" role="dialog" aria-modal="true" aria-label="创建会议" @submit.prevent="createMeetingBackend">
-        <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">NEW</span></div>
         <h2 class="create-title">创建会议</h2>
-        <p class="create-sub">会议号将随机生成（9 位数字，三段易读）</p>
+        <p class="create-sub">会议号会随机生成，不用填写名称。自由讨论上限 20 人，主持会议上限 50 人。</p>
         <div class="field">
           <span class="field-label">会议模式</span>
           <div class="mode-pick" role="radiogroup" aria-label="会议模式">
             <button
+              ref="openModeRef"
               type="button"
               class="mode-card"
               :class="{ on: createForm.mode === 'open' }"
@@ -128,7 +116,6 @@
           <span class="field-label">会议密码（可选）</span>
           <span class="pw-wrap">
             <input
-              ref="createPwRef"
               v-model="createForm.password"
               :type="showCreatePw ? 'text' : 'password'"
               class="fi has-eye"
@@ -147,7 +134,7 @@
         </label>
         <p class="create-hint">设置密码后为私密会议，凭密码才能加入</p>
         <div class="create-actions">
-          <button type="button" class="btn btn-ghost" @click="showCreateDialog = false">取消</button>
+          <button type="button" class="btn btn-ghost" @click="cancelCreate">取消</button>
           <button type="submit" class="btn btn-primary" :disabled="creating">
             <span v-if="creating" class="spinner"></span>{{ creating ? '创建中…' : '创建' }}
           </button>
@@ -161,7 +148,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
-import { formatRoomId, normalizeRoomId } from '@/utils/roomId'
+import { formatRoomId, inspectRoomId } from '@/utils/roomId'
 import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
@@ -182,12 +169,13 @@ async function onInstall() {
 
 const showCreateDialog = ref(false)
 const showCreatePw = ref(false)
-const createPwRef = ref(null)
+const openModeRef = ref(null)
 const creating = ref(false)
 const joining = ref(false)
 const recentRooms = ref([])
-const stats = ref(null)
-const waveRef = ref(null)
+const stats = ref(undefined)
+const roomError = ref('')
+let createEpoch = 0
 
 const joinForm = ref({ roomId: '' })
 
@@ -195,12 +183,8 @@ const joinForm = ref({ roomId: '' })
 // 自由讨论的人数是已验证的 20。主持会议用配置上限 50，不是本机 200 人测量。
 const createForm = ref({ password: '', mode: 'open' })
 
-let waveRaf = null
-let waveResize = null
-
 onMounted(async () => {
   authStore.initAuth()
-  startWave()
   fetchStats()
   window.addEventListener('keydown', onGlobalKeydown)
   if (authStore.isLoggedIn) {
@@ -214,105 +198,68 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  if (waveRaf) cancelAnimationFrame(waveRaf)
-  if (waveResize) window.removeEventListener('resize', waveResize)
   window.removeEventListener('keydown', onGlobalKeydown)
 })
 
-// Esc 关闭创建弹窗（行业通行细节）
 function onGlobalKeydown(e) {
-  if (e.key === 'Escape') showCreateDialog.value = false
+  if (e.key === 'Escape' && showCreateDialog.value) cancelCreate()
 }
 
-// 会议号输入：自动三段分组（123 456 789），只收数字，最多 9 位
+function roomMessage(found) {
+  if (found.code === 'short') return '会议号是 9 位数字'
+  if (found.code === 'long') return '会议号只能是 9 位，多出来的数字不会被当成另一个会议'
+  if (found.code === 'invalid') return '会议号只能包含数字'
+  return ''
+}
+
 function onRoomInput(e) {
-  joinForm.value.roomId = formatRoomId(e.target.value)
+  const raw = String(e.target.value ?? '')
+  const compact = raw.replace(/[\s-]/g, '')
+  if (/[^\d\s-]/.test(raw)) joinForm.value.roomId = raw
+  else if (compact.length > 9) joinForm.value.roomId = compact.replace(/(\d{3})(?=\d)/g, '$1 ')
+  else joinForm.value.roomId = formatRoomId(raw)
+  roomError.value = roomMessage(inspectRoomId(joinForm.value.roomId))
 }
 
 // SFU 实时数据（mono 读数，让首页"活"起来；静默失败不显示）
 async function fetchStats() {
   try {
     const res = await fetch('/sfu/health', { signal: AbortSignal.timeout(3000) })
-    if (res.ok) {
-      const data = await res.json()
-      stats.value = { rooms: data.rooms ?? 0, peers: data.peers ?? 0 }
+    if (!res.ok) {
+      stats.value = null
+      return
     }
+    const data = await res.json()
+    stats.value = { rooms: data.rooms ?? 0, peers: data.peers ?? 0 }
   } catch (_) {
     stats.value = null
   }
 }
 
-// 「声音的流动」声纹：三层不同速度/振幅/频率的正弦波，信号色系低透明度
-function startWave() {
-  const cv = waveRef.value
-  if (!cv) return
-  const ctx = cv.getContext('2d')
-  const dpr = window.devicePixelRatio || 1
-
-  const resize = () => {
-    cv.width = cv.clientWidth * dpr
-    cv.height = cv.clientHeight * dpr
-  }
-  resize()
-  waveResize = resize
-  window.addEventListener('resize', resize)
-
-  const layers = [
-    { color: 'rgba(37, 99, 235, 0.15)', amp: 46, freq: 0.0038, speed: 0.55, phase: 0 },
-    { color: 'rgba(48, 209, 88, 0.08)', amp: 30, freq: 0.006, speed: -0.38, phase: 2.1 },
-    { color: 'rgba(17, 20, 24, 0.07)', amp: 20, freq: 0.0085, speed: 0.26, phase: 4.4 }
-  ]
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let t = 0
-
-  const draw = () => {
-    const w = cv.width
-    const h = cv.height
-    ctx.clearRect(0, 0, w, h)
-    for (const L of layers) {
-      ctx.beginPath()
-      const cy = h * 0.64
-      const breathe = 0.72 + 0.28 * Math.sin(t * 0.45 + L.phase)
-      for (let x = 0; x <= w; x += 3 * dpr) {
-        const y = cy + Math.sin((x / dpr) * L.freq + t * L.speed + L.phase) * L.amp * dpr * breathe
-        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
-      }
-      ctx.strokeStyle = L.color
-      ctx.lineWidth = 1.6 * dpr
-      ctx.stroke()
-    }
-    t += 0.016
-    if (!reduced) waveRaf = requestAnimationFrame(draw)
-  }
-  draw()
-}
-
-// 主通路（登录前置）：未登录 → 带去登录（join 带 redirect 原路返回）；已登录 → backend 校验后进入
 async function quickJoin() {
-  const id = normalizeRoomId(joinForm.value.roomId)
-  if (!id) {
-    toast.warning('请输入会议号')
+  if (joining.value) return
+  const found = inspectRoomId(joinForm.value.roomId)
+  if (!found.ok) {
+    roomError.value = found.code === 'empty' ? '请输入会议号' : roomMessage(found)
     return
   }
-  if (id.length !== 9) {
-    toast.warning('会议号为 9 位数字')
-    return
-  }
+  roomError.value = ''
   if (!authStore.isLoggedIn) {
-    router.push(`/login?redirect=${encodeURIComponent(`/meeting/${id}`)}`)
+    router.push({ path: '/login', query: { redirect: `/meeting/${found.id}` } })
     return
   }
 
   joining.value = true
   try {
-    const room = await meetingStore.getRoom(id)
+    const room = await meetingStore.getRoom(found.id)
     if (room.status !== 1) {
-      toast.error('会议已结束')
+      roomError.value = '会议已结束'
       return
     }
-    router.push(`/meeting/${id}`)
+    router.push(`/meeting/${found.id}`)
   } catch (e) {
-    toast.error(joinErrorInfo(e).title)
+    const info = joinErrorInfo(e)
+    roomError.value = info.action ? `${info.title}。${info.action}` : info.title
   } finally {
     joining.value = false
   }
@@ -326,7 +273,13 @@ function quickCreate() {
   createForm.value.password = ''
   createForm.value.mode = 'open'
   showCreateDialog.value = true
-  nextTick(() => createPwRef.value?.focus())
+  nextTick(() => openModeRef.value?.focus())
+}
+
+function cancelCreate() {
+  createEpoch += 1
+  creating.value = false
+  showCreateDialog.value = false
 }
 
 function logout() {
@@ -336,6 +289,8 @@ function logout() {
 }
 
 async function createMeetingBackend() {
+  if (creating.value) return
+  const epoch = ++createEpoch
   creating.value = true
   try {
     const mode = createForm.value.mode // open=自由讨论 / hosted=主持会议
@@ -345,13 +300,15 @@ async function createMeetingBackend() {
       mode === 'hosted' ? 50 : 20,
       mode
     )
+    if (epoch !== createEpoch) return
     toast.success(`会议已创建：${formatRoomId(room.roomId)}`)
     showCreateDialog.value = false
     router.push(`/meeting/${room.roomId}`)
   } catch (e) {
+    if (epoch !== createEpoch) return
     toast.error(joinErrorInfo(e).title)
   } finally {
-    creating.value = false
+    if (epoch === createEpoch) creating.value = false
   }
 }
 
@@ -363,23 +320,9 @@ function joinById(roomId) {
 <style scoped>
 .home {
   min-height: 100vh;
-  background:
-    radial-gradient(1100px 520px at 78% -12%, rgba(37, 99, 235, 0.08), transparent 60%),
-    radial-gradient(700px 420px at 8% 108%, rgba(48, 209, 88, 0.05), transparent 60%),
-    var(--ink-1);
+  background: var(--ink-1);
   display: flex;
   flex-direction: column;
-  position: relative;
-  overflow: hidden;
-}
-
-.wave {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
 }
 
 .topbar {
@@ -394,14 +337,15 @@ function joinById(roomId) {
 .wordmark {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 20px;
-  letter-spacing: 0.22em;
+  font-size: 18px;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 .wordmark-dot { color: var(--signal); margin: 0 2px; }
 .wordmark-sub {
   font-size: 13px;
-  letter-spacing: 0.35em;
+  letter-spacing: 0.04em;
+  margin-left: 8px;
   color: var(--text-2);
   font-weight: 500;
 }
@@ -427,17 +371,23 @@ function joinById(roomId) {
 
 .stage {
   flex: 1;
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 48px;
-  align-items: center;
-  max-width: 1240px;
   width: 100%;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 0 40px;
-  position: relative;
-  z-index: 1;
+  padding: 28px 24px 48px;
 }
+.intent {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 16px;
+  align-items: stretch;
+}
+.intent-title { margin: 0 0 6px; font-size: 22px; font-weight: 650; letter-spacing: 0; }
+.create-entry .intent-title { font-size: 22px; }
+.intent-copy { margin: 0 0 16px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.room-error { margin: -8px 0 12px; color: var(--signal); font-size: 13px; line-height: 1.45; }
+.fi.invalid { border-color: var(--signal); }
+.service-line { margin: 14px 0 0; font-size: 13px; color: var(--text-2); }
 
 /* ---- 左：品牌 ---- */
 .onair-line {
@@ -497,12 +447,10 @@ function joinById(roomId) {
 
 /* ---- 右：面板 ---- */
 .panel {
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--ink-2);
   border: 1px solid var(--line);
-  border-radius: var(--radius-l);
-  padding: 28px 28px 24px;
-  backdrop-filter: blur(14px);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+  border-radius: 12px;
+  padding: 22px 22px 20px;
 }
 
 .field { display: block; margin-bottom: 18px; }
@@ -523,7 +471,7 @@ function joinById(roomId) {
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 .mode-card:hover { border-color: var(--text-3); }
-.mode-card.on { border-color: var(--signal); background: var(--signal-soft); box-shadow: 0 0 0 3px var(--signal-soft); }
+.mode-card.on { border-color: var(--signal); background: var(--signal-soft); }
 .mc-name { font-size: 14.5px; font-weight: 600; color: var(--text-1); }
 .mode-card.on .mc-name { color: var(--signal); }
 .mc-desc { font-size: 12px; color: var(--text-3); }
@@ -565,11 +513,7 @@ function joinById(roomId) {
   background: var(--signal);
   color: #fff;
 }
-.btn-primary:not(:disabled):hover {
-  background: #3b74f0;
-  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.3);
-  transform: translateY(-1px);
-}
+.btn-primary:not(:disabled):hover { background: #1d4ed8; }
 .btn-ghost {
   background: transparent;
   color: var(--text-2);
@@ -629,8 +573,8 @@ function joinById(roomId) {
   margin-top: 14px;
   padding: 8px 10px 8px 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.6);
+  border-radius: 8px;
+  background: var(--ink-2);
 }
 .pwa-btn {
   flex-shrink: 0;
@@ -767,15 +711,14 @@ function joinById(roomId) {
 }
 .eye:hover { color: var(--text-1); background: var(--ink-3); }
 
-@media (max-width: 900px) {
-  .stage {
-    grid-template-columns: 1fr;
-    gap: 30px;
-    padding: 20px 22px 40px;
-    align-content: start;
-  }
-  .display { font-size: clamp(64px, 18vw, 96px); }
-  .tagline { font-size: 20px; }
-  .login-hint { display: none; } /* 窄屏顶栏只留"登录"本体，防换行 */
+@media (max-width: 800px) {
+  .intent { grid-template-columns: 1fr; }
+  .stage { padding: 16px 16px 40px; }
+  .login-hint { display: none; }
+}
+@media (max-width: 380px) {
+  .topbar { padding: 16px; }
+  .wordmark { font-size: 16px; letter-spacing: 0.08em; }
+  .intent-title { font-size: 20px; }
 }
 </style>

@@ -102,6 +102,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
 import { useAuthStore } from '@/stores/auth'
 import { loadPublicConfig } from '@/utils/public-config'
+import { safeReturnPath } from '@/utils/return-path'
 
 const route = useRoute()
 const router = useRouter()
@@ -190,7 +191,7 @@ async function submit() {
       toast.success('登录成功')
       // 登录前置跳转（路由守卫带来的 ?redirect=）原路返回
       const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-      router.push(redirect.startsWith('/') ? redirect : '/')
+      router.push(safeReturnPath(redirect))
     }
   } catch (e) {
     formError.value = e.message || '操作失败，请稍后再试'
