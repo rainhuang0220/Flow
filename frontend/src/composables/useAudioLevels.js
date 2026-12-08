@@ -6,7 +6,7 @@
  */
 import { ref, onUnmounted } from 'vue'
 
-export function useAudioLevels({ getLocalTrack, onLocalSpectrum } = {}) {
+export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectrum } = {}) {
   const micLevel = ref(0)
   const micPeak = ref(0)
   const remoteLevels = ref({})
@@ -99,10 +99,20 @@ export function useAudioLevels({ getLocalTrack, onLocalSpectrum } = {}) {
       }
       if (localAnalyser) micLevel.value = rmsOf(localAnalyser, buf)
       micPeak.value = Math.max(micLevel.value, micPeak.value * 0.9) // 峰值缓降，状态文案不抖动
-      if (localSpectrum && onLocalSpectrum && diagCounter % 2 === 0) {
-        const level = rawRms(localAnalyser || localSpectrum, buf)
-        const tone = linearSpectrum(localSpectrum, freq)
-        if (tone) onLocalSpectrum({ ...level, ...tone })
+      if (diagCounter % 2 === 0) {
+        if (localSpectrum && onLocalSpectrum) {
+          const level = rawRms(localAnalyser || localSpectrum, buf)
+          const tone = linearSpectrum(localSpectrum, freq)
+          if (tone) onLocalSpectrum({ ...level, ...tone })
+        }
+        if (onRemoteSpectrum) {
+          for (const [pid, n] of Object.entries(remoteNodes)) {
+            if (!n.spectrum) continue
+            const level = rawRms(n.analyser, buf)
+            const tone = linearSpectrum(n.spectrum, freq)
+            if (tone) onRemoteSpectrum(pid, { ...level, ...tone })
+          }
+        }
       }
       if (++diagCounter % 10 === 0) updateDiag()
       for (const [pid, n] of Object.entries(remoteNodes)) {
@@ -146,7 +156,11 @@ export function useAudioLevels({ getLocalTrack, onLocalSpectrum } = {}) {
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 256
     source.connect(analyser)
-    remoteNodes[peerId] = { source, analyser }
+    // Tap only. Nothing here connects to the speakers, so the meter cannot play the remote mix twice.
+    const spectrum = ctx.createAnalyser()
+    spectrum.fftSize = 2048
+    source.connect(spectrum)
+    remoteNodes[peerId] = { source, analyser, spectrum }
     startLevelLoop()
   }
 

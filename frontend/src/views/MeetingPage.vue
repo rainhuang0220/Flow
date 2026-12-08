@@ -101,6 +101,21 @@
       有 {{ blockedCount }} 个声音被浏览器拦截，轻触屏幕任意处即可恢复
     </div>
 
+    <div v-if="riskView.alert" class="banner banner-risk" role="status" data-testid="feedback-risk">
+      <p class="risk-copy">{{ riskNotice }}</p>
+      <div class="risk-actions">
+        <button
+          v-for="action in riskActions"
+          :key="action.id"
+          type="button"
+          class="risk-btn"
+          :data-testid="'risk-' + action.id"
+          @click="onRiskAction(action.id)"
+        >{{ action.label }}</button>
+      </div>
+      <p v-if="riskWhyOpen" class="risk-why">这是根据持续的窄带尖声做的推测，不能证明设备在同一个房间，也不能发现所有回声。Flow 不会用 IP、网络或账号判断位置，也不会因此自动关闭麦克风或扬声器。</p>
+    </div>
+
     <!-- 视频区 -->
     <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
       <div class="grid" :class="gridClass">
@@ -380,6 +395,7 @@
           @toggle-speaker="toggleSpeaker"
           @toggle-watch="toggleWatch"
         />
+        <p class="howl-note" data-testid="howl-effect">防啸叫保护仍按上一版工作，本轮没有加大强度。{{ howlEffectText }}</p>
         <ConnectionDiagnostics
           :sfu="sfuClient"
           :active="drawerOpen && drawerTab === 'test'"
@@ -555,6 +571,7 @@ import { mediaErrorInfo } from '@/utils/mediaErrors'
 import { loadAudioProfile, loadMicPreference, micStatusLine, rejoinAudioPlan, saveAudioProfile } from '@/utils/mic-preference'
 import { onTranscriptionAudioProcess, remoteAudioElement, routeMuted, stopTranscriptionGraph, transcriptionSinkGain } from '@/utils/playback-routes'
 import { createHowlGuard } from '@/utils/howl-guard'
+import { RISK_NOTICE, audioIntent, createFeedbackRisk, feedbackRiskActions } from '@/utils/feedback-risk'
 import { formatRoomId } from '@/utils/roomId'
 
 const route = useRoute()
@@ -618,6 +635,17 @@ const speakerMuted = ref(false)
 const watchMode = ref(false)
 const howlGain = ref(1)
 const howlGuard = createHowlGuard()
+const howlEffect = ref({ ducked: false, gain: 1, notches: [] })
+const feedbackRisk = createFeedbackRisk()
+const riskView = ref(feedbackRisk.status())
+const riskWhyOpen = ref(false)
+const riskNotice = RISK_NOTICE
+const howlEffectText = computed(() => {
+  const effect = howlEffect.value
+  if (!effect.ducked && effect.gain >= 0.999 && !effect.notches.length) return '当前未介入。'
+  const notches = effect.notches.map((notch) => `${notch.hz} Hz`).join('、')
+  return `增益 ${Math.round(effect.gain * 100)}%${notches ? `，陷波 ${notches}` : ''}。`
+})
 const isScreenSharing = ref(false)
 const currentScreenShare = ref(null)
 const screenStream = ref(null)
@@ -861,6 +889,10 @@ const transferTargets = computed(() =>
 )
 // 本地麦克风是否真的在采集发声：开放模式=未静音；主持式=已开麦
 const micLive = computed(() => (isHosted.value ? hostedMicOn.value : !isMuted.value))
+const riskActions = computed(() => feedbackRiskActions({
+  micLive: micLive.value,
+  speakerMuted: speakerMuted.value
+}))
 const micTitle = computed(() => {
   if (isHosted.value && !holdsFloor.value) {
     if (isHost.value) return '开始发言'
@@ -902,6 +934,76 @@ function leaveWatchForMic() {
 function toggleSpeaker() {
   speakerMuted.value = !speakerMuted.value
   syncRemoteAudio()
+  if (speakerMuted.value) clearRemoteRisk()
+}
+
+function publishRisk() {
+  const next = feedbackRisk.status()
+  const prev = riskView.value
+  if (
+    prev.alert === next.alert &&
+    prev.suspected === next.suspected &&
+    prev.dismissed === next.dismissed &&
+    prev.hz === next.hz &&
+    prev.reason === next.reason &&
+    prev.sourceId === next.sourceId
+  ) return
+  riskView.value = next
+  if (!next.alert) riskWhyOpen.value = false
+}
+
+function clearRemoteRisk() {
+  for (const peerId of Object.keys(remoteStreams.value)) feedbackRisk.clearSource(`remote:${peerId}`)
+  publishRisk()
+}
+
+function ensureSpeakerMuted() {
+  if (speakerMuted.value) return
+  speakerMuted.value = true
+  syncRemoteAudio()
+  clearRemoteRisk()
+}
+
+async function ensureMicClosed() {
+  if (!micLive.value) return
+  if (isHosted.value) {
+    if (!hostedMicOn.value) return
+    await sfuClient?.disableMic()
+    hostedMicOn.value = false
+    isMuted.value = true
+    sfuClient?.broadcast('mute', {})
+    refreshInputDevice()
+    feedbackRisk.clearSource('local')
+    publishRisk()
+    return
+  }
+  if (isMuted.value || micToggleBusy) return
+  micToggleBusy = true
+  try {
+    sfuClient?.toggleMute(true)
+    isMuted.value = true
+    sfuClient?.broadcast('mute', {})
+    refreshInputDevice()
+    feedbackRisk.clearSource('local')
+    publishRisk()
+  } finally {
+    micToggleBusy = false
+  }
+}
+
+async function onRiskAction(id) {
+  if (id === 'dismiss') {
+    feedbackRisk.dismiss()
+    publishRisk()
+    return
+  }
+  if (id === 'why') {
+    riskWhyOpen.value = !riskWhyOpen.value
+    return
+  }
+  const next = audioIntent({ speakerMuted: speakerMuted.value, micLive: micLive.value }, id)
+  if (next.speakerMuted) ensureSpeakerMuted()
+  if (!next.micLive) await ensureMicClosed()
 }
 
 async function onAudioProfile(profile) {
@@ -917,6 +1019,7 @@ async function onAudioProfile(profile) {
 async function toggleWatch() {
   watchMode.value = !watchMode.value
   syncRemoteAudio()
+  if (watchMode.value) clearRemoteRisk()
   if (!watchMode.value) return
   const live = (sfuClient?.localStream?.getAudioTracks?.() || []).some((track) => track.readyState === 'live')
   if (!live && isMuted.value && !hostedMicOn.value) return
@@ -1371,6 +1474,8 @@ async function initSFUClient() {
       }
       participants.value = rosterRemove(participants.value, peerId)
       delete remoteStreams.value[peerId]
+      feedbackRisk.clearSource(`remote:${peerId}`)
+      publishRisk()
       detachRemoteMeter(peerId)
       detachPlayback(`a-${peerId}`)
       detachPlayback(`v-${peerId}`)
@@ -1479,6 +1584,8 @@ async function initSFUClient() {
 
     onReconnecting: () => {
       connState.value = 'reconnecting'
+      feedbackRisk.reset()
+      publishRisk()
     },
 
     onReconnected: () => {
@@ -1645,15 +1752,33 @@ const {
   getLocalTrack: () => sfuClient?.captureTrack?.() || sfuClient?.localStream?.getAudioTracks?.()[0],
   onLocalSpectrum: (frame) => {
     const decision = howlGuard.push(frame, 100)
+    howlEffect.value = {
+      ducked: Boolean(decision.ducked),
+      gain: decision.gain,
+      notches: decision.notches || []
+    }
     sfuClient?.setFeedbackTargets?.(watchMode.value ? [] : decision.notches)
-    if (decision.gain === howlGain.value) return
-    howlGain.value = decision.gain
-    syncRemoteAudio()
+    if (decision.gain !== howlGain.value) {
+      howlGain.value = decision.gain
+      syncRemoteAudio()
+    }
+    if (micLive.value) feedbackRisk.push({ id: 'local', ...frame, playing: true }, 100)
+    else feedbackRisk.clearSource('local')
+    publishRisk()
+  },
+  onRemoteSpectrum: (peerId, frame) => {
+    const id = `remote:${peerId}`
+    const playing = !speakerMuted.value && !watchMode.value
+    if (!playing) feedbackRisk.clearSource(id)
+    else feedbackRisk.push({ id, ...frame, playing: true }, 100)
+    publishRisk()
   }
 })
 
 // 设备切换后由父组件重挂电平（枚举与 switchMic 在 DeviceTestPanel 内）
 function onMicSwitched(stream) {
+  feedbackRisk.clearSource('local')
+  publishRisk()
   attachLocalMeter(stream)
   resetPeak()
   armMicEndedWatch()
@@ -2084,6 +2209,8 @@ async function endMeeting() {
 }
 
 function cleanup() {
+  feedbackRisk.reset()
+  publishRisk()
   shareEpoch += 1
   dropPendingCapture()
   if (screenStream.value) {
@@ -2323,6 +2450,32 @@ function cleanup() {
 .banner-detail { font-size: 12px; opacity: 0.92; }
 .banner-action { font-size: 11.5px; opacity: 0.82; line-height: 1.45; }
 .banner-signal .banner-btn { margin-left: auto; flex-shrink: 0; align-self: center; }
+.banner-risk {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  background: #fff7ed;
+  color: #7c2d12;
+  border-bottom: 1px solid #fed7aa;
+  text-align: left;
+}
+.risk-copy { margin: 0; flex: 1 1 280px; font-size: 13px; line-height: 1.45; }
+.risk-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.risk-btn {
+  min-height: 32px;
+  border: 1px solid #fdba74;
+  background: #fff;
+  color: #9a3412;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.risk-btn:hover { background: #ffedd5; }
+.risk-why { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 1.5; }
+.howl-note { margin: 0 8px 12px; font-size: 12px; line-height: 1.5; color: var(--text-3); }
 
 /* ---- 空房等待态（克制，无营销按钮）---- */
 .guide {

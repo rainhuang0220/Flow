@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:diagnostics": "node --test src/utils/connection-diagnostics.test.js src/utils/public-config.test.js src/utils/copy-text.test.js src/utils/roster.test.js src/utils/mic-preference.test.js src/utils/howl-guard.test.js src/utils/feedback-suppressor.test.js src/utils/audio-chain.test.js src/utils/space-audio.test.js src/composables/useMediaPlayback.test.js"
+    "test:diagnostics": "node --test src/utils/connection-diagnostics.test.js src/utils/public-config.test.js src/utils/copy-text.test.js src/utils/roster.test.js src/utils/mic-preference.test.js src/utils/howl-guard.test.js src/utils/feedback-suppressor.test.js src/utils/audio-chain.test.js src/utils/space-audio.test.js src/utils/feedback-risk.test.js src/composables/useMediaPlayback.test.js"
   },
   "dependencies": {
     "vue": "^3.5.41",

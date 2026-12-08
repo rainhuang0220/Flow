@@ -2,7 +2,11 @@
 
 A Mac and a Windows laptop in one physical room, plus people elsewhere, will howl if every device plays the remote mix. `spaceAudioPlan` is the explicit plan for that. It is not automatic room detection, and it is not microphone-array processing.
 
-The meeting UI does not call this yet. Nothing here is deployed. Open meetings and hosted meetings are unchanged, including hosted floor and free discussion.
+The meeting UI does not call this plan. Open meetings and hosted meetings are unchanged, including hosted floor and free discussion.
+
+## A sustained tone is only a suspicion
+
+The meeting page can show a howl warning from `createFeedbackRisk`. That warning uses the local microphone spectrum and the spectrum of remote audio that is actually playing. It looks for a narrow peak that stays on one frequency and is either growing or already loud. It does not read an IP address, a LAN, or an account. A matching tone is not proof that two devices are in one room, and it does not describe every kind of echo. The howl guard's gain and notches stay as they were; the warning does not follow the ducked flag, and it does not turn a microphone or a speaker off by itself.
 
 ## A space is a list someone wrote
 
