@@ -1,32 +1,56 @@
 // Send path for one microphone.
-// Standard mode forwards the capture track, so browser AEC stays on that track.
-// Enhanced mode inserts RNNoise between the capture and the sender.
-// The graph ends at a MediaStreamDestination. It is never played locally.
-// A new graph stays pending until commit(), so a rejected device switch
-// cannot stop the microphone that is already in the call.
+// Browser echo cancellation runs in the capture pipeline, before samples
+// reach this graph. A later gain only ducks those samples. It does not open
+// another microphone and it does not turn echo cancellation on or off.
+// Standard mode is that gain into a MediaStreamDestination. No RNNoise.
+// Enhanced mode inserts RNNoise before the same gain.
+// The graph is never played locally.
+// The send track keeps the capture deviceId so a mic switch can verify it.
+// Processing flags stay the send track's own report. They are not copied
+// from the capture track. A new graph stays pending until commit(), so a
+// rejected device switch cannot stop the microphone already in the call.
 // If the worklet cannot start, the original track is what gets sent.
 
 export const NOISE_WORKLET_URL = '/audio/noise-worklet.js'
 
-function mirrorCaptureSettings(sendTrack, rawTrack) {
-  const readSend = sendTrack.getSettings?.bind(sendTrack)
-  sendTrack.getSettings = () => {
-    let captured = {}
-    let own = {}
-    try { captured = rawTrack.getSettings?.() || {} } catch { captured = {} }
-    try { own = readSend ? readSend() : {} } catch { own = {} }
-    return {
-      ...own,
-      deviceId: captured.deviceId || own.deviceId,
-      groupId: captured.groupId || own.groupId,
-      echoCancellation: captured.echoCancellation,
-      noiseSuppression: captured.noiseSuppression,
-      autoGainControl: captured.autoGainControl,
-      channelCount: captured.channelCount,
-      sampleRate: captured.sampleRate || own.sampleRate
+function readSettings(track) {
+  if (typeof track?.getSettings !== 'function') return {}
+  try {
+    const value = track.getSettings()
+    return value && typeof value === 'object' ? { ...value } : {}
+  } catch {
+    return {}
+  }
+}
+
+function mirrorDeviceId(sendTrack, rawTrack) {
+  const readOwn = typeof sendTrack.getSettings === 'function' ? sendTrack.getSettings.bind(sendTrack) : null
+  const ownSettings = () => {
+    if (!readOwn) return {}
+    try {
+      const value = readOwn() || {}
+      return value && typeof value === 'object' ? { ...value } : {}
+    } catch {
+      return {}
     }
   }
-  return sendTrack
+  sendTrack.getSettings = () => {
+    const own = ownSettings()
+    const captured = readSettings(rawTrack)
+    if (captured.deviceId) own.deviceId = captured.deviceId
+    if (captured.groupId) own.groupId = captured.groupId
+    return own
+  }
+  return { track: sendTrack, ownSettings }
+}
+
+function plain(track, profile) {
+  return { raw: track, send: track, profile }
+}
+
+function captureSource(context, track) {
+  const Stream = globalThis.MediaStream
+  return context.createMediaStreamSource(Stream ? new Stream([track]) : track)
 }
 
 function teardown(chain) {
@@ -57,49 +81,95 @@ export function createSendChain({
     return pending || active
   }
 
-  async function build(track, profile, token) {
-    if (profile !== 'denoise' || typeof AudioContextImpl !== 'function') {
-      return { raw: track, send: track }
+  function closeUnused(context) {
+    try { context?.close() } catch { /* already closing */ }
+  }
+
+  async function buildStandard(track, profile, token) {
+    let created = null
+    try {
+      created = new AudioContextImpl()
+      if (created.state === 'suspended' && created.resume) await created.resume()
+      if (token !== generation) {
+        closeUnused(created)
+        return plain(track, profile)
+      }
+      const input = captureSource(created, track)
+      const amp = created.createGain()
+      amp.gain.value = 1
+      const output = created.createMediaStreamDestination()
+      input.connect(amp)
+      amp.connect(output)
+      const processed = output.stream.getAudioTracks()[0]
+      if (!processed || token !== generation) {
+        try { processed?.stop() } catch { /* not usable */ }
+        closeUnused(created)
+        return plain(track, profile)
+      }
+      const mirrored = mirrorDeviceId(processed, track)
+      return {
+        context: created,
+        source: input,
+        gain: amp,
+        raw: track,
+        send: mirrored.track,
+        ownSendSettings: mirrored.ownSettings,
+        profile
+      }
+    } catch {
+      closeUnused(created)
+      return plain(track, profile)
     }
+  }
+
+  async function buildDenoise(track, profile, token) {
     let created = null
     try {
       created = new AudioContextImpl({ sampleRate: 48000 })
       if (created.state === 'suspended' && created.resume) await created.resume()
       await created.audioWorklet.addModule(workletUrl)
       if (token !== generation) {
-        try { created.close() } catch { /* a newer prepare owns the chain */ }
-        return { raw: track, send: track }
+        closeUnused(created)
+        return plain(track, profile)
       }
-      const Stream = globalThis.MediaStream
-      const input = created.createMediaStreamSource(Stream ? new Stream([track]) : track)
+      const input = captureSource(created, track)
       const worklet = new AudioWorkletNode(created, 'flow-noise-suppressor')
       const amp = created.createGain()
       amp.gain.value = 1
-      const destination = created.createMediaStreamDestination()
+      const output = created.createMediaStreamDestination()
       input.connect(worklet)
       worklet.connect(amp)
-      amp.connect(destination)
-      const processed = destination.stream.getAudioTracks()[0]
+      amp.connect(output)
+      const processed = output.stream.getAudioTracks()[0]
       if (!processed || token !== generation) {
         try { processed?.stop() } catch { /* not usable */ }
-        try { created.close() } catch { /* already closing */ }
-        return { raw: track, send: track }
+        closeUnused(created)
+        return plain(track, profile)
       }
+      const mirrored = mirrorDeviceId(processed, track)
       return {
         context: created,
         source: input,
         node: worklet,
         gain: amp,
         raw: track,
-        send: mirrorCaptureSettings(processed, track)
+        send: mirrored.track,
+        ownSendSettings: mirrored.ownSettings,
+        profile
       }
     } catch {
-      try { created?.close() } catch { /* context never started */ }
+      closeUnused(created)
       try {
         await track.applyConstraints({ echoCancellation: true, noiseSuppression: true, autoGainControl: false })
       } catch { /* the capture constraints stay as opened */ }
-      return { raw: track, send: track }
+      return plain(track, profile)
     }
+  }
+
+  async function build(track, profile, token) {
+    if (typeof AudioContextImpl !== 'function') return plain(track, profile)
+    if (profile === 'denoise') return buildDenoise(track, profile, token)
+    return buildStandard(track, profile, token)
   }
 
   async function prepare(track, profile) {
@@ -162,14 +232,45 @@ export function createSendChain({
 
   function setGain(value) {
     const chain = active
-    if (chain?.gain) chain.gain.gain.value = value
+    if (!chain?.gain?.gain) return false
+    chain.gain.gain.value = value
+    return true
   }
 
   function captureTrack() {
     return current()?.raw || null
   }
 
-  return { prepare, commit, abandon, release, setMuted, setGain, captureTrack }
+  function describe() {
+    const chain = active || pending
+    if (!chain) {
+      return {
+        capture: null,
+        send: null,
+        processors: {
+          browserEchoCancellation: false,
+          denoiseWorklet: false,
+          sendGainApplied: false,
+          sendGain: null
+        }
+      }
+    }
+    const capture = readSettings(chain.raw)
+    const send = typeof chain.ownSendSettings === 'function' ? chain.ownSendSettings() : readSettings(chain.send)
+    const gainNode = chain.gain || null
+    return {
+      capture,
+      send,
+      processors: {
+        browserEchoCancellation: capture.echoCancellation === true,
+        denoiseWorklet: chain.profile === 'denoise' && !!chain.node,
+        sendGainApplied: !!gainNode,
+        sendGain: gainNode ? gainNode.gain.value : null
+      }
+    }
+  }
+
+  return { prepare, commit, abandon, release, setMuted, setGain, captureTrack, describe }
 }
 
 function trackAdd(track, fn) {
