@@ -2,14 +2,49 @@ const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
 const puppeteer = require('../e2e/node_modules/puppeteer-core')
 
-const port = 3193
-const base = 'http://localhost:' + port
+const port = Number(process.env.FLOW_HOME_PORT || 5174)
+const base = 'http://127.0.0.1:' + port
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+async function boxOf(page, selector) {
+  const handle = await page.$(selector)
+  assert(handle, 'missing ' + selector)
+  return handle.boundingBox()
+}
+
+async function inView(page, selector) {
+  const box = await boxOf(page, selector)
+  const vp = page.viewport()
+  assert(box && box.width >= 16 && box.height >= 12, 'too small ' + selector)
+  assert(box.y >= -1 && box.y + box.height <= vp.height + 1, selector + ' starts outside the viewport')
+}
+
+async function reachable(page, selector) {
+  const handle = await page.$(selector)
+  assert(handle, 'missing ' + selector)
+  await handle.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const box = await handle.boundingBox()
+  const vp = page.viewport()
+  assert(box && box.width >= 16 && box.height >= 12, 'too small ' + selector)
+  assert(box.y >= -1 && box.y + Math.min(box.height, 44) <= vp.height + 1, selector + ' outside viewport')
+  const blocked = await page.evaluate(sel => {
+    const el = document.querySelector(sel)
+    const r = el.getBoundingClientRect()
+    const x = Math.min(window.innerWidth - 2, Math.max(2, r.left + r.width / 2))
+    const y = Math.min(window.innerHeight - 2, Math.max(2, r.top + Math.min(r.height / 2, 20)))
+    const top = document.elementFromPoint(x, y)
+    return !(top === el || el.contains(top))
+  }, selector)
+  assert.equal(blocked, false, selector + ' covered')
+}
+
 async function main() {
-  const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], {
-    cwd: __dirname + '/../..', stdio: 'ignore', detached: true
+  const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+    cwd: __dirname + '/../..', stdio: ['ignore', 'pipe', 'pipe'], detached: true
   })
+  let viteLog = ''
+  vite.stdout.on('data', chunk => { viteLog += chunk })
+  vite.stderr.on('data', chunk => { viteLog += chunk })
   let browser
   try {
     let ready = false
@@ -18,7 +53,7 @@ async function main() {
       if (ready) break
       await delay(200)
     }
-    assert(ready, 'Vite failed to start')
+    assert(ready, 'Vite failed to start\n' + viteLog.slice(-2000))
     browser = await puppeteer.launch({
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       headless: true, args: ['--no-sandbox']
@@ -31,10 +66,13 @@ async function main() {
       localStorage.setItem('role', 'USER')
     })
     let count = 0
+    let mineSize = '8'
     await page.setRequestInterception(true)
     page.on('request', req => {
       const path = new URL(req.url()).pathname
       if (path === '/api/meeting/mine') {
+        const size = new URL(req.url()).searchParams.get('size')
+        assert.equal(size, mineSize, 'unexpected history page size')
         const items = Array.from({ length: count }, (_, i) => ({
           roomId: String(100000000 + i), roomName: '会议记录 ' + (i + 1),
           status: i === 0 ? 1 : 0
@@ -58,16 +96,44 @@ async function main() {
           await list.evaluate(el => el.scrollIntoView({ block: 'nearest' }))
           await list.hover()
           const pageY = await page.evaluate(() => scrollY)
-          await page.mouse.wheel({ deltaY: 180 })
-          await page.waitForFunction(() => document.querySelector('.recent-list').scrollTop > 0)
-          assert.equal(await page.evaluate(() => scrollY), pageY, 'wheel escaped list')
-          assert(box.height <= 242, 'history too tall')
+          await page.mouse.wheel({ deltaY: 240 })
+          if (count >= 50 || width >= 1024) {
+            await page.waitForFunction(() => document.querySelector('.recent-list').scrollTop > 0)
+            assert.equal(await page.evaluate(() => scrollY), pageY, 'wheel escaped list')
+            await page.evaluate(() => {
+              const el = document.querySelector('.recent-list')
+              el.scrollTop = Math.min(180, el.scrollHeight - el.clientHeight)
+            })
+            const mid = await page.evaluate(() => document.querySelector('.recent-list').scrollTop)
+            assert(mid > 20, 'list did not scroll downward')
+            await page.mouse.wheel({ deltaY: -400 })
+            await page.waitForFunction(start => document.querySelector('.recent-list').scrollTop < start, {}, mid)
+            assert.equal(await page.evaluate(() => scrollY), pageY, 'reverse wheel escaped list')
+          }
+          if (width >= 1024) assert(box.height <= 242, 'history too tall')
+          if (count >= 50) {
+            const overflow = await page.evaluate(() => {
+              const el = document.querySelector('.recent-list')
+              return el.scrollHeight > el.clientHeight + 1
+            })
+            assert(overflow, 'history does not scroll inside the list')
+          }
         }
         const metrics = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))
         assert(metrics.width <= width, 'horizontal overflow ' + width)
-        if (width >= 1024) assert(metrics.height <= height, 'desktop page overflow ' + JSON.stringify(metrics))
+        if (width >= 1024 || height >= 700) assert(metrics.height <= height, 'page overflow ' + width + 'x' + height + ' ' + JSON.stringify(metrics))
         if (count === 8) documentHeight = metrics.height
         if (count >= 50) assert.equal(metrics.height, documentHeight, 'page grew with history')
+        const see = height >= 700 ? inView : reachable
+        await see(page, '[data-testid="create-meeting"]')
+        await see(page, '.panel button[type="submit"]')
+        if (count) {
+          await see(page, '.recent-more')
+          if (width <= 900) {
+            const tap = await page.$eval('.recent-more', el => el.getBoundingClientRect().height)
+            assert(tap >= 44, 'view-all tap target ' + tap)
+          }
+        }
         console.log(width+'x'+height, count, metrics)
         if (width === 1440 && count === 100) {
           await page.evaluate(() => document.querySelector('.recent-list').scrollTop = 0)
@@ -75,6 +141,37 @@ async function main() {
         }
       }
     }
+    await page.setViewport({ width: 375, height: 420 })
+    count = 8
+    await page.goto(base)
+    await page.waitForSelector('.recent-row')
+    await reachable(page, '[data-testid="create-meeting"]')
+    await reachable(page, '.panel button[type="submit"]')
+    await reachable(page, '.recent-more')
+    console.log('PASS: 375x420 keyboard-sized viewport can reach create, join, and history')
+
+    await page.setViewport({ width: 375, height: 812 })
+    await page.goto(base)
+    await page.waitForSelector('.recent-row')
+    await page.evaluate(() => { document.body.style.zoom = '1.5' })
+    await reachable(page, '[data-testid="create-meeting"]')
+    await reachable(page, '.panel button[type="submit"]')
+    await reachable(page, '.recent-more')
+    console.log('PASS: 150% zoom keeps create, join, and history reachable')
+
+    await page.setViewport({ width: 375, height: 812 })
+    await page.evaluate(() => { document.body.style.zoom = '1' })
+    mineSize = '8'
+    await page.goto(base)
+    await page.waitForSelector('[data-testid="view-all-meetings"]')
+    mineSize = '10'
+    await page.click('[data-testid="view-all-meetings"]')
+    await page.waitForFunction(() => location.pathname === '/history')
+    await page.waitForSelector('h1')
+    assert.match(await page.$eval('h1', el => el.textContent), /我的会议/)
+    mineSize = '8'
+    console.log('PASS: view all opens the independent history page')
+
     await page.setViewport({width:1440,height:900})
     await page.goto(base)
     const input = await page.waitForSelector('[data-testid="room-id-input"]')

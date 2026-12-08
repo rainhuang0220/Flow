@@ -1,0 +1,23 @@
+[
+  {
+    "width": 1440,
+    "height": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 900,
+    "listHeight": 234
+  },
+  {
+    "width": 375,
+    "height": 812,
+    "scrollWidth": 375,
+    "scrollHeight": 812,
+    "listHeight": 267
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "scrollWidth": 320,
+    "scrollHeight": 677,
+    "listHeight": 140
+  }
+]

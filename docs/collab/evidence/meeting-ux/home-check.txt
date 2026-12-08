@@ -1,0 +1,6 @@
+command: cd frontend && node test/browser/home-history.cjs
+port: 5174
+exit: 0
+baseline: 751788e and a09f330, 375x812 document height 911 with 8 records
+after: 375x812 document height 812, list height 267; 1440x900 document height 900, list height 234; 320x568 document height 677 with records, create/join/view-all reachable
+history request size on / stays 8; 查看全部 opens /history which requests size 10

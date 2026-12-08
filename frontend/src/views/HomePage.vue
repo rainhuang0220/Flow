@@ -44,7 +44,7 @@
           </label>
           <p v-if="roomError" class="room-error" role="alert" data-testid="room-id-error">{{ roomError }}</p>
           <div class="actions">
-            <button class="btn btn-primary" type="submit" :disabled="!joinForm.roomId.trim() || joining">
+            <button class="btn btn-primary" type="submit" data-testid="join-meeting" :disabled="!joinForm.roomId.trim() || joining">
               <span v-if="joining" class="spinner"></span>{{ joining ? '接入中…' : '加入会议' }}
             </button>
             <button class="btn btn-ghost" type="button" data-testid="create-meeting" :disabled="creating || joining" @click="quickCreate">
@@ -72,7 +72,7 @@
         <div v-if="recentRooms.length > 0" class="recent">
           <div class="recent-head">
             <h2 class="recent-title">我的会议</h2>
-            <router-link to="/history" class="recent-more">查看全部</router-link>
+            <router-link to="/history" class="recent-more" data-testid="view-all-meetings">查看全部</router-link>
           </div>
           <div class="recent-list" tabindex="0" role="region" aria-label="最近会议记录" data-testid="recent-list">
             <div
@@ -682,7 +682,15 @@ function joinById(roomId) {
 /* ---- 最近会议 ---- */
 .recent { margin-top: 20px; min-width: 0; }
 .recent-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.recent-more { font-size: 12px; color: var(--text-2); text-decoration: none; }
+.recent-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--text-2);
+  text-decoration: none;
+}
 .recent-more:hover { color: var(--signal); }
 .recent-list { max-height: clamp(100px, 26vh, 240px); max-height: clamp(100px, 26dvh, 240px); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 6px; border: 1px solid var(--line-soft); border-radius: var(--radius-m); background: rgba(255, 255, 255, 0.35); }
 .recent-list .recent-row:last-child { margin-bottom: 0; }
@@ -796,18 +804,81 @@ function joinById(roomId) {
 .eye:hover { color: var(--text-1); background: var(--ink-3); }
 
 @media (max-width: 900px) {
-  .stage { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px 22px 32px; align-content: start; }
-  .display { font-size: clamp(56px, 13vw, 96px); }
-  .tagline { font-size: 20px; }
-  .stats { margin-top: 18px; }
+  /* 常见手机高度：整页锁在视口内，历史列表吃掉剩余高度并独自滚动。
+     文档不再被记录条数撑高。放得下时不出现页面滚动条。 */
+  .home {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .topbar { flex: none; padding: 12px 16px; }
+  .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 2px 16px 12px;
+    align-items: stretch;
+    align-content: stretch;
+  }
+  .left { flex: none; }
+  .onair-line { margin-bottom: 8px; }
+  .display { font-size: clamp(40px, 11vw, 72px); }
+  .tagline { margin-top: 6px; font-size: 18px; }
+  .subline { margin-top: 4px; font-size: 13px; }
+  .stats { margin-top: 10px; }
+  .right {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel { flex: none; padding: 16px 16px 14px; }
+  .field { margin-bottom: 10px; }
+  .panel-foot { margin-top: 8px; }
+  .recent {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .recent-head { flex: none; margin-bottom: 0; }
+  .recent-more { min-height: 44px; padding: 0 4px; }
+  .recent-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
   .login-hint { display: none; }
 }
+@media (max-width: 900px) and (max-height: 680px) {
+  /* 极短视口和软键盘：不再锁死视口，页面本身可滚，创建/加入/查看全部仍能到达。 */
+  .home {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .stage, .right, .recent { overflow: visible; flex: none; }
+  .subline { display: none; }
+  .display { font-size: 36px; }
+  .onair-line { margin-bottom: 4px; }
+  .stats { margin-top: 6px; }
+  .recent-list { flex: none; max-height: 140px; min-height: 72px; }
+}
 @media (max-width: 420px) {
-  .topbar { padding: 16px; flex-wrap: wrap; gap: 8px; }
+  .topbar { padding: 10px 12px; flex-wrap: wrap; gap: 6px; }
   .user-box { flex-wrap: wrap; gap: 8px; }
   .wordmark { font-size: 16px; letter-spacing: 0.08em; }
-  .stage { padding: 12px 16px 24px; }
-  .panel { padding: 18px; }
+  .stage { padding: 0 12px 8px; }
+  .panel { padding: 14px 14px 12px; }
+  .subline { display: none; }
   .recent-row { gap: 7px; padding: 9px 7px; }
   .recent-id, .recent-status { font-size: 11px; }
 }
