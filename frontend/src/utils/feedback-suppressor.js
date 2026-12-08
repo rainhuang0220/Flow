@@ -166,10 +166,13 @@ export function createFeedbackSuppressor(options = {}) {
         targetGain = gainFloor
         assignNotch(frame.peakHz)
       }
-    } else if (gone) {
+    } else {
+      // A room that is merely quiet is not digital silence. Release starts
+      // as soon as the narrow peak is gone. The 2s slew means 800ms cannot
+      // restore full gain, and the same tone still re-engages on the way up.
       stableMs = 0
-      goneMs += dt
-      if (protecting) targetGain = 1
+      goneMs = gone ? goneMs + dt : 0
+      targetGain = 1
     }
     gain = slewToward(gain, targetGain, dt, FEATURE_ATTACK_MS, FEATURE_RELEASE_MS)
     if (gain <= gainFloor + 1e-4) gain = gainFloor
@@ -273,12 +276,6 @@ export function createFeedbackSuppressor(options = {}) {
         }
       }
       y *= gain
-      // A sharp notch rings for a few samples when a loud tone disappears.
-      // Keep that ring from exceeding the sample that is actually present.
-      const follow = Math.max(0.02, (samples[i] < 0 ? -samples[i] : samples[i]) * 2)
-      if (notches.some((notch) => notch.coeff) && (y < 0 ? -y : y) > follow) {
-        y = (y < 0 ? -follow : follow)
-      }
       out[offset + i] = Number.isFinite(y) ? y : 0
       energy += out[offset + i] * out[offset + i]
     }

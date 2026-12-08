@@ -1645,6 +1645,7 @@ const {
   getLocalTrack: () => sfuClient?.captureTrack?.() || sfuClient?.localStream?.getAudioTracks?.()[0],
   onLocalSpectrum: (frame) => {
     const decision = howlGuard.push(frame, 100)
+    sfuClient?.setFeedbackTargets?.(watchMode.value ? [] : decision.notches)
     if (decision.gain === howlGain.value) return
     howlGain.value = decision.gain
     syncRemoteAudio()

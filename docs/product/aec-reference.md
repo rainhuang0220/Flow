@@ -84,9 +84,13 @@ Facts in this tree:
   requests boolean `echoCancellation: true`, `noiseSuppression: true`
   except in denoise mode, and `autoGainControl: false`. No `channelCount`.
   `getSettings()` returning `true` does not say which canceller ran.
-- Standard send (`frontend/src/utils/audio-chain.js`) returns the raw
-  `getUserMedia` track and has no gain node. Denoise inserts RNNoise and a
-  `GainNode` into a `MediaStreamDestination` and does not play that graph.
+- Standard send (`frontend/src/utils/audio-chain.js`) keeps the raw
+  `getUserMedia` track when no `AudioContext` can run. When one is running,
+  it inserts only a `GainNode` after that capture, then a
+  `MediaStreamDestination`. That gain ducks samples the browser has already
+  processed. It does not cancel echo and it does not open a second
+  microphone. Denoise inserts RNNoise before the same gain. Neither graph
+  is played.
   The only WASM audio module in the repo is RNNoise. There is no AEC3 or
   Speex WASM build.
 - Remote audio is one unmuted HTML audio element per peer

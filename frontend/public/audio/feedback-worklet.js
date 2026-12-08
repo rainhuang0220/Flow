@@ -40,15 +40,19 @@ export function createWorkletKernel(sampleRate) {
   let gain = 1
   return {
     setTargets(notches, nextGain) {
-      slots.length = 0
+      const next = []
       for (const notch of (notches || []).slice(0, 3)) {
         const depth = Math.max(-MAX_DEPTH_DB, Math.min(0, notch.depthDb || 0))
-        slots.push({
+        const prev = slots.find((slot) => Math.abs(slot.hz - notch.hz) <= 30)
+        next.push({
+          hz: notch.hz,
           coeff: designPeaking(sampleRate, notch.hz, notch.q || 10, depth),
-          z1: 0,
-          z2: 0
+          z1: prev ? prev.z1 : 0,
+          z2: prev ? prev.z2 : 0
         })
       }
+      slots.length = 0
+      for (const slot of next) slots.push(slot)
       const level = nextGain == null ? 1 : nextGain
       gain = Math.max(0.45, Math.min(1, level))
     },

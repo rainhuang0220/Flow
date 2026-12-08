@@ -245,6 +245,10 @@ export class SFUClient {
     this._audioChain.setGain(value)
   }
 
+  setFeedbackTargets(notches) {
+    return this._audioChain.setFeedback?.(notches) === true
+  }
+
   async setAudioProfile(profile) {
     saveAudioProfile(this.storage, profile)
     const live = this.localStream?.getAudioTracks?.().find((track) => track.readyState === 'live')

@@ -240,16 +240,18 @@ test('standard mode applies send gain on the capture track without a second micr
     assert.equal(raw.getSettings().echoCancellation, true)
     assert.equal(raw.constraints, null)
     assert.equal(graph.micOpens(), 0)
-    assert.equal(graph.workletNodes(), 0)
-    assert.equal(graph.contexts[0].moduleLoads, 0)
+    assert.equal(graph.workletNodes(), 1)
+    assert.equal(graph.contexts[0].moduleLoads, 1)
     assert.equal(graph.contexts[0].options, undefined)
     assert.equal(graph.contexts[0].speakerReads, 0)
+    assert.equal(chain.setFeedback([{ hz: 2000, depthDb: -12 }]), true)
     assert.equal(chainSrc.includes('.destination'), false)
-    assert.equal(graph.connections.length, 2)
+    assert.equal(graph.connections.length, 3)
     assert.equal(graph.connections[0][0], 'source')
-    assert.equal(graph.connections[0][1], graph.gains[0])
-    assert.equal(graph.connections[1][0], 'gain')
-    assert.equal(graph.connections[1][1].role, 'media-out')
+    assert.equal(graph.connections[1][0], 'worklet')
+    assert.equal(graph.connections[1][1], graph.gains[0])
+    assert.equal(graph.connections[2][0], 'gain')
+    assert.equal(graph.connections[2][1].role, 'media-out')
     assert.equal(send, graph.processedTracks[0])
     assert.notEqual(send, raw)
   } finally {
@@ -427,4 +429,22 @@ test('setGain changes only the committed chain while a switch is pending', async
   } finally {
     graph.restore()
   }
+})
+
+test('a suspended audio context keeps the raw track so send gain cannot silence the call', async () => {
+  const raw = track('mic')
+  const chain = createSendChain({
+    AudioContextImpl: class {
+      constructor() { this.state = 'suspended' }
+      async resume() {}
+      close() { this.closed = true }
+      createMediaStreamSource() { throw new Error('must not build a silent graph') }
+    }
+  })
+  const send = await chain.prepare(raw, 'standard')
+  assert.equal(send, raw)
+  chain.commit()
+  assert.equal(chain.setGain(0.3), false)
+  assert.equal(chain.setFeedback([{ hz: 2000, depthDb: -12 }]), false)
+  assert.equal(raw.stopped, false)
 })

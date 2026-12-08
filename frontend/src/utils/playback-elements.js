@@ -33,7 +33,16 @@ export function createPlaybackElements(blockedCount = { value: 0 }) {
     const el = rec.el
     const pending = el.play()
     if (pending && typeof pending.then === 'function') {
-      pending.then(() => mark(key, false, token, el)).catch(() => mark(key, true, token, el))
+      pending.then(() => {
+        if (!current(key, token, el)) {
+          try { el.pause() } catch { /* the element was already stopped */ }
+          return
+        }
+        mark(key, false, token, el)
+      }).catch(() => {
+        if (!current(key, token, el)) return
+        mark(key, true, token, el)
+      })
     }
   }
 

@@ -12,6 +12,7 @@
 // If the worklet cannot start, the original track is what gets sent.
 
 export const NOISE_WORKLET_URL = '/audio/noise-worklet.js'
+export const FEEDBACK_WORKLET_URL = '/audio/feedback-worklet.js'
 
 function readSettings(track) {
   if (typeof track?.getSettings !== 'function') return {}
@@ -59,6 +60,8 @@ function teardown(chain) {
   try { chain.source?.disconnect() } catch { /* already disconnected */ }
   try { chain.node?.disconnect() } catch { /* already disconnected */ }
   try { chain.node?.port?.postMessage({ type: 'release' }) } catch { /* worklet already gone */ }
+  try { chain.feedback?.disconnect() } catch { /* already disconnected */ }
+  try { chain.feedback?.port?.postMessage({ type: 'targets', notches: [], gain: 1 }) } catch { /* worklet already gone */ }
   try { chain.gain?.disconnect() } catch { /* already disconnected */ }
   if (chain.send && chain.send !== chain.raw) {
     try { chain.send.stop() } catch { /* already stopped */ }
@@ -85,21 +88,54 @@ export function createSendChain({
     try { context?.close() } catch { /* already closing */ }
   }
 
+  async function runningContext(created) {
+    if (created?.state === 'suspended' && created.resume) await created.resume()
+    return created?.state !== 'suspended' && created?.state !== 'interrupted'
+  }
+
+  // Notch updates arrive from the level timer. Broadband duck stays on the
+  // gain node, so this worklet is asked to keep gain at 1. A failure here
+  // leaves the gain node in place. It must not open another microphone.
+  async function attachFeedback(context, token) {
+    if (typeof context?.audioWorklet?.addModule !== 'function') return null
+    if (typeof globalThis.AudioWorkletNode !== 'function') return null
+    try {
+      await context.audioWorklet.addModule(FEEDBACK_WORKLET_URL)
+      if (token !== generation) return null
+      return new AudioWorkletNode(context, 'flow-feedback-suppressor')
+    } catch {
+      return null
+    }
+  }
+
+  function connectSend(input, feedback, amp, output) {
+    if (feedback) {
+      input.connect(feedback)
+      feedback.connect(amp)
+    } else {
+      input.connect(amp)
+    }
+    amp.connect(output)
+  }
+
   async function buildStandard(track, profile, token) {
     let created = null
     try {
       created = new AudioContextImpl()
-      if (created.state === 'suspended' && created.resume) await created.resume()
-      if (token !== generation) {
+      if (!(await runningContext(created)) || token !== generation) {
         closeUnused(created)
         return plain(track, profile)
       }
       const input = captureSource(created, track)
       const amp = created.createGain()
       amp.gain.value = 1
+      const feedback = await attachFeedback(created, token)
+      if (token !== generation) {
+        closeUnused(created)
+        return plain(track, profile)
+      }
       const output = created.createMediaStreamDestination()
-      input.connect(amp)
-      amp.connect(output)
+      connectSend(input, feedback, amp, output)
       const processed = output.stream.getAudioTracks()[0]
       if (!processed || token !== generation) {
         try { processed?.stop() } catch { /* not usable */ }
@@ -110,6 +146,7 @@ export function createSendChain({
       return {
         context: created,
         source: input,
+        feedback,
         gain: amp,
         raw: track,
         send: mirrored.track,
@@ -126,7 +163,10 @@ export function createSendChain({
     let created = null
     try {
       created = new AudioContextImpl({ sampleRate: 48000 })
-      if (created.state === 'suspended' && created.resume) await created.resume()
+      if (!(await runningContext(created))) {
+        closeUnused(created)
+        return plain(track, profile)
+      }
       await created.audioWorklet.addModule(workletUrl)
       if (token !== generation) {
         closeUnused(created)
@@ -137,8 +177,18 @@ export function createSendChain({
       const amp = created.createGain()
       amp.gain.value = 1
       const output = created.createMediaStreamDestination()
+      const feedback = await attachFeedback(created, token)
+      if (token !== generation) {
+        closeUnused(created)
+        return plain(track, profile)
+      }
       input.connect(worklet)
-      worklet.connect(amp)
+      if (feedback) {
+        worklet.connect(feedback)
+        feedback.connect(amp)
+      } else {
+        worklet.connect(amp)
+      }
       amp.connect(output)
       const processed = output.stream.getAudioTracks()[0]
       if (!processed || token !== generation) {
@@ -151,6 +201,7 @@ export function createSendChain({
         context: created,
         source: input,
         node: worklet,
+        feedback,
         gain: amp,
         raw: track,
         send: mirrored.track,
@@ -237,6 +288,22 @@ export function createSendChain({
     return true
   }
 
+  // Notches only. Gain stays 1 here so setGain is the single broadband cut.
+  function setFeedback(notches) {
+    const port = active?.feedback?.port
+    if (!port?.postMessage) return false
+    try {
+      port.postMessage({
+        type: 'targets',
+        notches: Array.isArray(notches) ? notches : [],
+        gain: 1
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
   function captureTrack() {
     return current()?.raw || null
   }
@@ -270,7 +337,7 @@ export function createSendChain({
     }
   }
 
-  return { prepare, commit, abandon, release, setMuted, setGain, captureTrack, describe }
+  return { prepare, commit, abandon, release, setMuted, setGain, setFeedback, captureTrack, describe }
 }
 
 function trackAdd(track, fn) {
