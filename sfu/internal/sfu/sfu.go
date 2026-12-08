@@ -65,6 +65,13 @@ type Server struct {
 	stopSweep chan struct{}
 	stopOnce  sync.Once
 
+	// chatMu guards the per-sender rate window and the accepted-message
+	// dedup log. It is not held while a peer queue is written.
+	chatMu    sync.Mutex
+	chatHits  map[string][]time.Time
+	chatKept  map[string]chatRecord
+	chatOrder map[string][]string
+
 	// beforeAdmit is a test hook. It runs after verify and before admitMu.
 	beforeAdmit func()
 
@@ -100,6 +107,9 @@ func NewServer(cfg *config.Config) *Server {
 		grants:        map[string]router.MediaPolicy{},
 		byPID:         map[string]*livePeer{},
 		stopSweep:     make(chan struct{}),
+		chatHits:      map[string][]time.Time{},
+		chatKept:      map[string]chatRecord{},
+		chatOrder:     map[string][]string{},
 	}
 	if err := cfg.NetworkError(); err != nil {
 		s.networkErr = err
@@ -286,14 +296,16 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	go s.writePump(conn, p)
 
 	// Notify everyone else, then welcome the new peer with the roster.
-	rm.Router.BroadcastExcept(p.ID, "peer-joined", map[string]string{
-		"id":   p.ID,
-		"name": p.Name,
+	rm.Router.BroadcastExcept(p.ID, "peer-joined", map[string]any{
+		"id":            p.ID,
+		"name":          p.Name,
+		"participantId": p.ParticipantID,
 	})
 	_ = p.SendJSON("joined", map[string]any{
 		"peer_id":      p.ID,
 		"room_id":      roomID,
 		"participants": participantList(rm),
+		"chat":         chatVersion,
 	})
 
 	s.readPump(conn, p, rm) // blocks until the socket closes or "leave"
@@ -303,7 +315,10 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	s.detach(p.ID, roomID, claims.PID, gen)
 	p.Close()
 	conn.Close()
-	rm.Router.BroadcastExcept("", "peer-left", map[string]string{"id": p.ID})
+	rm.Router.BroadcastExcept("", "peer-left", map[string]any{
+		"id":            p.ID,
+		"participantId": p.ParticipantID,
+	})
 	s.notifyDisconnected(claims, gen)
 }
 
@@ -431,10 +446,14 @@ func (s *Server) detach(id, roomID string, pid, gen int64) {
 	}
 }
 
-func participantList(rm *room.Room) []map[string]string {
-	list := make([]map[string]string, 0)
+func participantList(rm *room.Room) []map[string]any {
+	list := make([]map[string]any, 0)
 	for _, part := range rm.GetParticipants() {
-		list = append(list, map[string]string{"id": part.ID, "name": part.Name})
+		item := map[string]any{"id": part.ID, "name": part.Name}
+		if part.ParticipantID > 0 {
+			item["participantId"] = part.ParticipantID
+		}
+		list = append(list, item)
 	}
 	return list
 }
@@ -464,6 +483,10 @@ func (s *Server) readPump(conn *websocket.Conn, p *peer.Peer, rm *room.Room) {
 			s.handleICECandidate(p, msg.Data)
 		case "broadcast":
 			s.handleBroadcast(p, rm, msg.Data)
+		case "chat":
+			s.handleChat(p, msg.Data)
+		case "chat-ack":
+			s.handleChatAck(p, msg.Data)
 		case "set-layer":
 			s.handleSetLayer(p, rm, msg.Data)
 		case "leave":

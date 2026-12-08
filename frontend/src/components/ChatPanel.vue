@@ -1,0 +1,369 @@
+<template>
+  <section class="chat-panel" data-testid="chat-panel">
+    <button type="button" class="chat-entry" data-testid="chat-open" :aria-expanded="state.open" @click="toggle">
+      聊天
+      <span v-if="badge" class="chat-unread" data-testid="chat-unread">{{ badge }}</span>
+    </button>
+
+    <div v-if="state.open" class="chat-body" data-testid="chat-body">
+      <p class="chat-target" data-testid="chat-target">{{ label }}</p>
+      <div class="chat-members" role="listbox" aria-label="发送对象">
+        <button
+          type="button"
+          data-testid="chat-member-room"
+          :class="{ on: state.target.scope !== 'direct' }"
+          @click="chooseRoom"
+        >所有人</button>
+        <button
+          v-for="member in members"
+          :key="member.participantId"
+          type="button"
+          :data-testid="`chat-member-${member.participantId}`"
+          :class="{ on: selected(member), away: member.present === false }"
+          @click="choose(member)"
+        >
+          {{ member.name }}
+          <span v-if="directUnread(member)" class="chat-dot">{{ directUnread(member) }}</span>
+          <span v-if="member.present === false"> · 已离开</span>
+        </button>
+      </div>
+
+      <p v-if="state.notice" class="chat-notice" data-testid="chat-notice">{{ state.notice }}</p>
+      <p v-if="state.target.scope === 'direct' && !state.supported" class="chat-notice" data-testid="chat-unsupported">
+        当前服务器不支持私聊，不会改为群发
+      </p>
+
+      <ol class="chat-log" data-testid="chat-log">
+        <li
+          v-for="message in shown"
+          :key="`${message.senderParticipantId}:${message.clientMessageId}`"
+          data-testid="chat-line"
+          :data-status="message.status"
+          :data-scope="message.scope"
+        >
+          <span class="chat-who">{{ message.self ? '我' : (message.senderName || '参会者') }}</span>
+          <span class="chat-text" data-testid="chat-text">{{ displayText(message.text) }}</span>
+          <span v-if="message.self" class="chat-state" data-testid="chat-status">{{ statusText(message.status) }}</span>
+          <button v-if="canRetry(message)" type="button" data-testid="chat-retry" @click="onRetry(message)">重试</button>
+        </li>
+      </ol>
+
+      <div class="chat-emoji" data-testid="chat-emoji">
+        <button
+          v-for="emoji in emojis"
+          :key="emoji"
+          type="button"
+          data-testid="chat-emoji-button"
+          :data-emoji="emoji"
+          @click="insertEmoji(emoji)"
+        >{{ emoji }}</button>
+      </div>
+
+      <div class="chat-compose">
+        <textarea
+          ref="draftBox"
+          data-testid="chat-draft"
+          rows="2"
+          :value="draft"
+          :placeholder="label"
+          @input="onInput"
+          @compositionstart="onComposition(true)"
+          @compositionend="onCompositionEnd"
+          @keydown="onKeydown"
+        ></textarea>
+        <button type="button" data-testid="chat-send" @click="submit">发送</button>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import {
+  applyIncoming,
+  applyLegacy,
+  applyReceipt,
+  applyResult,
+  createChatState,
+  currentDraft,
+  displayText,
+  prepareSend,
+  retry,
+  selectTarget,
+  setComposing,
+  setDraft,
+  setMembers,
+  setOpen,
+  setSelf,
+  setSupported,
+  targetLabel,
+  unreadLabel,
+  visibleMessages
+} from '@/utils/chat-state.js'
+
+const props = defineProps({
+  members: { type: Array, default: () => [] },
+  selfParticipantId: { type: Number, required: true },
+  supported: { type: Boolean, default: false }
+})
+
+const emit = defineEmits(['send', 'ack'])
+
+const emojis = ['😀', '👍', '🎉', '❤️', '😂', '🙏']
+const state = ref(setMembers(
+  setSelf(setSupported(createChatState(), props.supported), props.selfParticipantId),
+  props.members
+))
+const draftBox = ref(null)
+let composing = false
+
+watch(() => props.members, (members) => {
+  state.value = setMembers(state.value, members)
+})
+
+watch(() => props.supported, (supported) => {
+  state.value = setSupported(state.value, supported)
+})
+
+watch(() => props.selfParticipantId, (id) => {
+  state.value = setSelf(state.value, id)
+})
+
+const badge = computed(() => unreadLabel(state.value))
+const label = computed(() => targetLabel(state.value))
+const draft = computed(() => currentDraft(state.value))
+const shown = computed(() => visibleMessages(state.value))
+
+function toggle() {
+  state.value = setOpen(state.value, !state.value.open)
+}
+
+function chooseRoom() {
+  state.value = selectTarget(state.value, { scope: 'room' })
+}
+
+function choose(member) {
+  state.value = selectTarget(state.value, { scope: 'direct', participantId: Number(member.participantId) })
+}
+
+function selected(member) {
+  return state.value.target.scope === 'direct'
+    && Number(state.value.target.participantId) === Number(member.participantId)
+}
+
+function directUnread(member) {
+  const count = state.value.unreadDirect[String(member.participantId)] || 0
+  return count > 0 ? String(count) : ''
+}
+
+function onInput(event) {
+  state.value = setDraft(state.value, event.target.value)
+}
+
+function onComposition(active) {
+  composing = active
+  state.value = setComposing(state.value, active)
+}
+
+function onCompositionEnd() {
+  setTimeout(() => onComposition(false), 0)
+}
+
+function onKeydown(event) {
+  if (event.key !== 'Enter' || event.shiftKey) return
+  if (composing || event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  submit()
+}
+
+function insertEmoji(emoji) {
+  state.value = setDraft(state.value, currentDraft(state.value) + emoji)
+}
+
+function newId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+  return `chat-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`
+}
+
+function submit() {
+  const result = prepareSend(state.value, { now: Date.now(), clientMessageId: newId() })
+  state.value = result.state
+  if (result.send) emit('send', result.send)
+}
+
+function onRetry(message) {
+  const result = retry(state.value, message.clientMessageId, Date.now())
+  state.value = result.state
+  if (result.send) emit('send', result.send)
+}
+
+function canRetry(message) {
+  return message.self && ['queue_full', 'rejected', 'rate_limited', 'recipient_left', 'superseded'].includes(message.status)
+}
+
+function statusText(status) {
+  switch (status) {
+    case 'pending': return '正在发送'
+    case 'accepted': return '服务器已接收，尚未确认对方看到'
+    case 'received': return '对方已收到'
+    case 'queue_full': return '发送队列已满，未能送出'
+    case 'recipient_left': return '对方已离开，草稿已保留'
+    case 'unsupported': return '当前服务器不支持私聊，不会改为群发'
+    case 'rate_limited': return '发送太快，请稍后再试'
+    case 'rejected': return '这条消息没有通过校验'
+    case 'superseded': return '这条连接已更换，请重试'
+    case 'legacy': return '已按旧协议群发，服务器不确认送达'
+    default: return ''
+  }
+}
+
+function receive(data) {
+  const found = applyIncoming(state.value, data)
+  state.value = found.state
+  if (found.ack) {
+    emit('ack', {
+      scope: 'direct',
+      clientMessageId: data.clientMessageId,
+      senderParticipantId: data.senderParticipantId
+    })
+  }
+}
+
+function result(data) {
+  state.value = applyResult(state.value, data)
+  if (data?.status === 'unsupported') state.value = setSupported(state.value, false)
+}
+
+function receipt(data) {
+  state.value = applyReceipt(state.value, data)
+}
+
+function legacy(data) {
+  state.value = applyLegacy(state.value, data)
+}
+
+defineExpose({ receive, result, receipt, legacy, state })
+</script>
+
+<style scoped>
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  background: var(--ink-2);
+  color: var(--text-1);
+  font-family: var(--font-body);
+}
+.chat-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--ink-2);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.chat-entry:hover { background: var(--ink-3); }
+.chat-unread, .chat-dot {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--signal);
+  color: white;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+.chat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+  padding: 0 10px 12px;
+}
+.chat-target {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.chat-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-members button, .chat-compose button, .chat-emoji button, .chat-log button {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--ink-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.chat-members button.on {
+  background: var(--signal-soft);
+  color: var(--signal);
+  border-color: transparent;
+}
+.chat-members button.away { color: var(--text-3); }
+.chat-notice {
+  margin: 0;
+  color: var(--amber);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.chat-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chat-log li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.chat-who { color: var(--text-3); font-size: 11px; }
+.chat-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.chat-state { color: var(--text-3); font-size: 11px; }
+.chat-emoji { display: flex; flex-wrap: wrap; gap: 4px; }
+.chat-compose { display: flex; gap: 8px; align-items: flex-end; }
+.chat-compose textarea {
+  flex: 1;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--ink-1);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 14px;
+  padding: 8px;
+}
+.chat-compose button {
+  background: var(--signal);
+  color: white;
+  border-color: transparent;
+  padding: 8px 12px;
+}
+</style>

@@ -29,6 +29,7 @@ import {
   trackAlreadySent
 } from './mic-preference.js'
 import { createSendChain } from './audio-chain.js'
+import { interpretChatError, wireChat } from './chat-state.js'
 
 // 屏幕共享画质档位（克制入口：自动 / 清晰 / 流畅）。约束均为 ideal，设备/网络
 // 不足时浏览器自动降级，不硬性强求。屏幕共享是主讲内容，所有观看者都要最大清晰度，
@@ -82,6 +83,15 @@ export class SFUClient {
     this.onRemoteStream = options.onRemoteStream || (() => {})
     this.onError = options.onError || (() => {})
     this.onMessage = options.onMessage || (() => {})
+    this.onChatMessage = options.onChatMessage || (() => {})
+    this.onChatResult = options.onChatResult || (() => {})
+    this.onChatReceipt = options.onChatReceipt || (() => {})
+    this.onRoster = options.onRoster || (() => {})
+    this.chatVersion = 0
+    this.skipIce = options.skipIce === true
+    // Chat checks can stay on the signaling socket. Answering an early server
+    // offer gathers ICE on the page thread and is not needed to exchange text.
+    this.signalOnly = options.signalOnly === true
     this.onReconnecting = options.onReconnecting || (() => {})
     this.onReconnected = options.onReconnected || (() => {})
     this.onReconnectFailed = options.onReconnectFailed || (() => {})
@@ -181,12 +191,14 @@ export class SFUClient {
     switch (msg.type) {
       case 'joined':
         this.localPeerId = msg.data.peer_id
+        this.chatVersion = msg.data?.chat === 1 ? 1 : 0
         this.onJoined(msg.data)
         onJoinedReceived()
         break
 
       case 'peer-joined':
         this.onPeerJoined(msg.data)
+        this.onRoster({ type: 'joined', ...msg.data })
         break
 
       case 'peer-left':
@@ -210,15 +222,34 @@ export class SFUClient {
         this.onMessage(msg.from, msg.data)
         break
 
+      case 'chat-message':
+        this.onChatMessage(msg.data)
+        break
+
+      case 'chat-result':
+        this.onChatResult(msg.data)
+        break
+
+      case 'chat-receipt':
+        this.onChatReceipt(msg.data)
+        break
+
       case 'layer-changed':
         // 服务端确认已切换转发层（协议 v1.1 回执）
         console.log('layer-changed:', msg.data?.publisher, '->', msg.data?.layer)
         break
 
-      case 'error':
-        console.error('SFU server error:', msg.data?.message)
-        this.onError(new Error(msg.data?.message || 'SFU error'))
+      case 'error': {
+        const message = msg.data?.message || 'SFU error'
+        console.error('SFU server error:', message)
+        this.onError(new Error(message))
+        const failure = interpretChatError(message, 'direct')
+        if (failure.status === 'unsupported') {
+          this.chatVersion = 0
+          this.onChatResult({ status: 'unsupported', scope: 'direct', fallback: 'none' })
+        }
         break
+      }
 
       default:
         console.log('Unknown message type:', msg.type)
@@ -631,6 +662,7 @@ export class SFUClient {
   }
 
   async handleOffer(data) {
+    if (this.signalOnly) return
     const pc = this.createPeerConnection()
     await pc.setRemoteDescription(new RTCSessionDescription(data.sdp))
     await this.flushPendingCandidates()
@@ -653,6 +685,7 @@ export class SFUClient {
   }
 
   async handleIceCandidate(data) {
+    if (this.signalOnly) return
     const candidate = data.candidate
     if (!candidate) return
 
@@ -675,6 +708,7 @@ export class SFUClient {
     const peerId = data.id || data
     this.remoteStreams.delete(peerId)
     this.onPeerLeft(peerId)
+    if (data && typeof data === 'object') this.onRoster({ type: 'left', ...data })
   }
 
   send(message) {
@@ -687,6 +721,36 @@ export class SFUClient {
     this.send({
       type: 'broadcast',
       data: { type: type_, ...data }
+    })
+  }
+
+  // sendChat never rewrites a private message as a room broadcast.
+  // A server that does not advertise chat version 1 can still carry a public
+  // message on the old broadcast path. That path has no acceptance receipt.
+  sendChat(body) {
+    if (body?.scope === 'direct' && this.chatVersion !== 1) {
+      const failure = interpretChatError('unknown message type: chat', 'direct')
+      return { ...failure, clientMessageId: body.clientMessageId, scope: 'direct' }
+    }
+    if (body?.legacy || (body?.scope !== 'direct' && this.chatVersion !== 1)) {
+      this.broadcast('chat', { text: body.text, message: body.text })
+      return { status: 'legacy', fallback: 'legacy-room', clientMessageId: body.clientMessageId, scope: 'room' }
+    }
+    const wire = wireChat(body)
+    if (!wire) return { status: 'rejected', fallback: 'none', clientMessageId: body?.clientMessageId, scope: body?.scope }
+    this.send(wire)
+    return { status: 'sent', fallback: 'none', clientMessageId: body.clientMessageId, scope: body.scope }
+  }
+
+  sendChatAck(message) {
+    if (this.chatVersion !== 1 || message?.scope !== 'direct') return
+    this.send({
+      type: 'chat-ack',
+      data: {
+        v: 1,
+        clientMessageId: message.clientMessageId,
+        senderParticipantId: message.senderParticipantId
+      }
     })
   }
 
@@ -916,7 +980,7 @@ export class SFUClient {
   }
 
   async ensureIceServers() {
-    if (this._iceReady) return
+    if (this._iceReady || this.skipIce) return
     this._iceReady = true
     try {
       const servers = await fetchIceServers()

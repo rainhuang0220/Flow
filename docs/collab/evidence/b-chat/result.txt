@@ -1,0 +1,51 @@
+Flow meeting chat, topic B
+Worktree: /Users/rainhuang/Desktop/Flow-wt-b
+Branch: feat/meeting-chat
+Baseline: a09f330bb7820b22b5028ff8a8b382b3e0acb68f
+Date: 2026-12-09
+
+Ports
+  frontend 127.0.0.1:5175
+  SFU      127.0.0.1:9002
+  ICE UDP  127.0.0.1 mux 19002
+  old-protocol fixture 127.0.0.1:9012
+  Spring 8082 was not started. No request was sent to 8080.
+  MySQL was not opened. No schema was written.
+
+Commands
+  cd sfu && GOTOOLCHAIN=local go test -count=1 -timeout 180s ./internal/peer/ ./internal/sfu/
+    exit 0
+  cd sfu && GOTOOLCHAIN=local go test -race -count=1 -timeout 240s ./internal/peer/ ./internal/sfu/
+    exit 0
+    peer 1.738s, sfu 2.248s
+  cd frontend && node --test src/utils/chat-state.test.js
+    12 passed, exit 0
+  cd frontend && node test/browser/chat-three.cjs
+    BROWSER_CHAT_OK
+    {"public":true,"privateIsolated":true,"unreadCount":"1","dedupFrames":1,"recipientLeft":true,"currentConnection":true,"oldProtocol":true}
+    BROWSER_EXIT:0
+  cd frontend && npx vite build --outDir /tmp/flow-b-chat-dist
+    exit 0
+    index.html sha256 ed50f02cf27427da2976012e614c06a77ce9d84b89db3fde8e28363fdff17856
+
+Browser path
+  Three Chrome pages loaded /chat-harness.html, joined one memory-admission room, and used ChatPanel.
+  A room message was visible on A, B, and C.
+  A's private text was on B's socket and absent from C's received frames and page text.
+  The unread control showed the digit 1 and not the private text.
+  The same clientMessageId was delivered once.
+  After B closed, the draft remained and the server result was recipient_left.
+  A later private frame arrived on B's new connection and not on the replaced one.
+  Against the old fixture, the private text was not sent, and a forced chat frame was not followed by a room broadcast.
+
+Not run
+  Physical listening: this change does not alter capture, playback, or acoustic thresholds. No device pair was used.
+  200/300 scale: not this topic. No load generator was started.
+  Public deploy: not done. See the release note below.
+
+Release note, not performed
+  Impact: SFU accepts type chat and chat-ack, joined.chat is 1, roster events gain participantId, and TrySendRaw reports a full signaling queue. SendRaw still drops and returns nil. No database migration. MeetingPage.vue is unchanged, so the installed meeting page does not show the new panel until A mounts it.
+  Backup: the parent commit a09f330 is the source rollback. There is no volume or schema to snapshot.
+  Rollback: check out a09f330 for the SFU and the web bundle. Old clients keep the public broadcast. A new client against an old SFU refuses private chat instead of expanding it.
+  Empty room: before any later deploy, the target SFU /health peers must be 0 and the room list empty. This isolated SFU was stopped. 5175, 9002, 9012, and UDP 19002 were free after the run.
+  Approval: a public publish still needs a separate approval. This note is not that approval.

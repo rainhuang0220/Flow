@@ -30,9 +30,10 @@ type Room struct {
 }
 
 type Participant struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Joined bool   `json:"joined"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Joined        bool   `json:"joined"`
+	ParticipantID int64  `json:"participantId,omitempty"`
 }
 
 func NewRoom(id, name string, cfg *config.Config, pubsub *redis.Client) *Room {
@@ -70,9 +71,10 @@ func (r *Room) AddParticipant(p *peer.Peer) error {
 	}
 
 	participant := &Participant{
-		ID:     p.ID,
-		Name:   p.Name,
-		Joined: true,
+		ID:            p.ID,
+		Name:          p.Name,
+		Joined:        true,
+		ParticipantID: p.ParticipantID,
 	}
 
 	r.participants[p.ID] = participant

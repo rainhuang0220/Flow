@@ -1,0 +1,12 @@
+html, body, #app { height: 100%; margin: 0; }
+.chat-shell { display: flex; min-height: 100%; background: var(--ink-1); }
+.chat-stage { flex: 1; display: flex; align-items: flex-end; padding: 24px; }
+.chat-stage-label { margin: 0; color: var(--text-3); font-family: var(--font-mono); font-size: 12px; }
+.chat-side {
+  width: 360px;
+  max-width: 100%;
+  border-left: 1px solid var(--line);
+  background: var(--ink-2);
+  display: flex;
+}
+.chat-side .chat-panel { width: 100%; }

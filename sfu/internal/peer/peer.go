@@ -174,8 +174,14 @@ func (p *Peer) SendMessage(msg Message) error {
 	return p.SendRaw(b)
 }
 
-// SendRaw queues raw bytes for the client's WebSocket.
-func (p *Peer) SendRaw(b []byte) error {
+// ErrQueueFull means the signaling queue did not accept the bytes.
+// SendRaw still drops that message and returns nil. Chat uses TrySendRaw
+// so a full queue is a failure instead of a silent drop.
+var ErrQueueFull = errors.New("signaling queue full")
+
+// TrySendRaw queues raw bytes or returns ErrQueueFull without enqueueing.
+// A closed peer returns an error as well.
+func (p *Peer) TrySendRaw(b []byte) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
@@ -183,10 +189,22 @@ func (p *Peer) SendRaw(b []byte) error {
 	}
 	select {
 	case p.sendCh <- b:
+		return nil
 	default:
-		logger.Warn("Peer %s: signaling queue full, dropping message", p.ID)
+		return ErrQueueFull
 	}
-	return nil
+}
+
+// SendRaw queues raw bytes for the client's WebSocket.
+// A full queue is dropped and reported as success, matching the historical
+// signaling behavior. Callers that must distinguish acceptance use TrySendRaw.
+func (p *Peer) SendRaw(b []byte) error {
+	err := p.TrySendRaw(b)
+	if errors.Is(err, ErrQueueFull) {
+		logger.Warn("Peer %s: signaling queue full, dropping message", p.ID)
+		return nil
+	}
+	return err
 }
 
 // SendError queues an {"type":"error"} message.

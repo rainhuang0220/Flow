@@ -305,6 +305,20 @@ Nothing further is asked of the principal. The change is on `feat/cross-platform
 
 Integrated on `feat/capstone-control-plane` by merge `436a972` (parents `af25a64` and `7a5523d`). `5e4944e` then drops the capture when the grant window aborts: a cancelled picker does not take the screen, a holder who arrived during the picker is not replaced, a second click in the queue stops, and leaving releases the track before `screen/grant`. `mediaApplied: false` still publishes. No new endpoint. Single-layer publish stays. `18ec49e` was not merged. The record is `docs/product/rc3.md`, section RC3.0.1.
 
+## 2026-12-09 — B — meeting chat is directional and versioned
+
+Need:
+A can mount chat without editing this contract again. The full props, events, state, and socket rules are in `docs/collab/contracts/b-chat-contract.md`.
+
+Why the current contract is not enough:
+`canonicalMemberBroadcast` still accepts only a public `chat` object with `message` and `text`. `handleBroadcast` fans that object out to every other peer. `SendRaw` still returns nil when the 256-slot signaling queue drops a frame. None of that can name a recipient, a client message id, or a failed enqueue.
+
+What this branch adds:
+A new client frame `type: "chat"` with `v: 1`. Direct text is queued only to the recipient's current admitted connection in the same room. `accepted` means the bytes were queued. `received` means that connection acked and the receipt was queued to the sender's current connection. `queue_full` and `recipient_left` are separate failures. An old server that answers `unknown message type: chat` does not cause the client to resend the private text as a room broadcast. `MeetingPage.vue` is intentionally unchanged.
+
+Files that would change:
+A wires `ChatPanel` and the `SFUClient` chat callbacks in `MeetingPage.vue` using the example in the contract. No other session should edit `sfu/internal/sfu/chat.go`, `frontend/src/components/ChatPanel.vue`, or `frontend/src/utils/chat-state.js` while this branch is open.
+
 ```
 ## YYYY-MM-DD — author — title
 Need:
