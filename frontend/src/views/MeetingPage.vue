@@ -38,7 +38,7 @@
       <div class="tb-left">
         <span class="room-name">{{ room?.roomName || '会议' }}</span>
         <button
-          v-if="joined"
+          v-if="!pwGate"
           type="button"
           class="conn-status"
           :class="connState"
@@ -49,10 +49,10 @@
           <span class="onair-dot" :class="{ amber: connState !== 'connected' }"></span>
           <span>{{ connLabel }}</span>
         </button>
-        <span v-if="joined" class="mode-chip" :class="{ hosted: isHosted }" data-testid="mode-chip">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
+        <span v-if="room && !pwGate" class="mode-chip" :class="{ hosted: isHosted }" data-testid="mode-chip">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
       </div>
       <div class="tb-right">
-        <button v-if="joined" type="button" class="icon-btn" data-testid="invite-btn" aria-label="邀请" title="邀请" @click="openInvite">
+        <button v-if="room && !pwGate" type="button" class="icon-btn" data-testid="invite-btn" aria-label="邀请" title="邀请" @click="openInvite">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
         </button>
         <button type="button" class="icon-btn" data-testid="participants-btn" :aria-label="`参与者 ${participantCount}`" @click="toggleDrawer('participants')">

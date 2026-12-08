@@ -83,7 +83,7 @@
     <div v-if="showCreateDialog" class="overlay" @click.self="cancelCreate">
       <form class="create-card" role="dialog" aria-modal="true" aria-label="创建会议" @submit.prevent="createMeetingBackend">
         <h2 class="create-title">创建会议</h2>
-        <p class="create-sub">会议号会随机生成，不用填写名称。自由讨论上限 20 人，主持会议上限 50 人。</p>
+        <p class="create-sub">会议号随机生成。自由讨论最多 20 人，主持会议最多 50 人。</p>
         <div class="field">
           <span class="field-label">会议模式</span>
           <div class="mode-pick" role="radiogroup" aria-label="会议模式">
