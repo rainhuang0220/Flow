@@ -4,7 +4,7 @@
   <div class="diag-sec">
     <div class="diag-head">
       <span class="test-title">连接诊断</span>
-      <span class="diag-pill" :class="quality.tone">{{ quality.label }}</span>
+      <span class="diag-pill" :class="tone">{{ pill }}</span>
     </div>
 
     <div class="diag-grid">
@@ -15,8 +15,10 @@
       <div class="diag-row"><span class="diag-k">抖动</span><span class="diag-v">{{ jitterText }}</span></div>
       <div class="diag-row"><span class="diag-k">音频下行</span><span class="diag-v">{{ audioText }}</span></div>
       <div class="diag-row" v-if="videoText"><span class="diag-k">视频下行</span><span class="diag-v">{{ videoText }}</span></div>
+      <div class="diag-row" v-if="worstText"><span class="diag-k">最差音频</span><span class="diag-v">{{ worstText }}</span></div>
     </div>
 
+    <p v-if="explain" class="diag-note">{{ explain }}</p>
     <p v-if="notice" class="diag-note">{{ notice.title }}。{{ notice.detail }}</p>
     <p v-if="readError" class="diag-note">无法读取连接统计——连接可能已断开。</p>
     <button class="test-btn diag-copy" @click="copyDiag">复制诊断快照</button>
@@ -26,13 +28,18 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { toast } from '@/utils/feedback'
+import { emptyNetworkBook, foldNetworkSample } from '@/utils/network-sample'
 
 const props = defineProps({
   sfu: { type: Object, default: null },
   active: { type: Boolean, default: false },
+  live: { type: Boolean, default: false },
+  linkState: { type: String, default: '' },
+  playbackBlocked: { type: Boolean, default: false },
   roomId: { type: [String, Number], default: '' },
   notice: { type: Object, default: null }
 })
+const emit = defineEmits(['reading'])
 
 const connState = ref('')
 const iceState = ref('')
@@ -45,10 +52,14 @@ const audioKbps = ref(null)
 const videoKbps = ref(null)
 const audioCodec = ref('')
 const readError = ref(false)
+const pill = ref('测量中')
+const tone = ref('idle')
+const explain = ref('')
+const worst = ref(null)
 
 let timer = null
 let sampling = false
-let prev = null // { t, aBytes, aRecv, aLost, vBytes }
+let book = emptyNetworkBook()
 
 const CONN_MAP = {
   connected: '已连接', connecting: '连接中', disconnected: '已断开',
@@ -83,85 +94,67 @@ const videoText = computed(() => {
   return videoKbps.value >= 1000 ? `${(videoKbps.value / 1000).toFixed(1)} Mbps` : `${Math.round(videoKbps.value)} kbps`
 })
 
-// 质量判断：时延 + 丢包双阈值（语音体验对二者最敏感）
-const quality = computed(() => {
-  if (connState.value !== 'connected') return { label: '未连接', tone: 'idle' }
-  const rtt = rttMs.value, loss = lossPct.value
-  if (rtt == null && loss == null) return { label: '测量中', tone: 'idle' }
-  const r = rtt == null ? 0 : rtt, l = loss == null ? 0 : loss
-  if (r < 150 && l < 2) return { label: '良好', tone: 'good' }
-  if (r < 350 && l < 6) return { label: '一般', tone: 'fair' }
-  return { label: '较差', tone: 'poor' }
+const worstText = computed(() => {
+  const row = worst.value
+  if (!row) return ''
+  const loss = row.lossPct == null ? '—' : `${row.lossPct.toFixed(1)}%`
+  return `${row.id} · ${loss}`
 })
 
+function applySample(view) {
+  book = view.book
+  rttMs.value = view.rttMs
+  lossPct.value = view.lossPct
+  jitterMs.value = view.jitterMs
+  audioKbps.value = view.audioKbps
+  videoKbps.value = view.videoKbps
+  audioCodec.value = view.audioCodec
+  pathType.value = view.pathType
+  pathProto.value = view.pathProto
+  pill.value = view.pill
+  tone.value = view.tone
+  explain.value = view.explain
+  worst.value = view.worst
+  emit('reading', {
+    label: view.label,
+    phase: view.phase,
+    explain: view.explain,
+    grade: view.grade,
+    pill: view.pill
+  })
+}
+
 async function sample() {
-  const pc = props.sfu?.pc
-  if (!pc) { connState.value = ''; readError.value = false; return }
   if (sampling) return
   sampling = true
+  const pc = props.sfu?.pc
+  const hidden = typeof document !== 'undefined' && document.hidden
   try {
-    const stats = await pc.getStats()
-    readError.value = false
-    connState.value = pc.connectionState || ''
-    iceState.value = pc.iceConnectionState || ''
-
-    let pair = null, inAudio = null, inVideo = null
-    const cands = new Map()
-    stats.forEach((r) => {
-      if (r.type === 'candidate-pair') {
-        if (r.state === 'succeeded' && (r.selected || r.nominated || !pair)) pair = r
-      } else if (r.type === 'inbound-rtp') {
-        if (r.kind === 'audio') inAudio = r
-        else if (r.kind === 'video') inVideo = r
-      } else if (r.type === 'local-candidate' || r.type === 'remote-candidate' ||
-                 r.type === 'localcandidate' || r.type === 'remotecandidate') {
-        cands.set(r.id, r)
-      }
-    })
-
-    if (pair) {
-      rttMs.value = pair.currentRoundTripTime != null ? pair.currentRoundTripTime * 1000 : null
-      const remote = cands.get(pair.remoteCandidateId)
-      const local = cands.get(pair.localCandidateId)
-      const cand = remote || local
-      pathType.value = cand?.candidateType || ''
-      pathProto.value = cand?.protocol || ''
+    let rows = []
+    let connection = props.linkState || ''
+    let ice = ''
+    if (pc) {
+      const stats = await pc.getStats()
+      readError.value = false
+      connection = pc.connectionState || connection
+      ice = pc.iceConnectionState || ''
+      connState.value = connection
+      iceState.value = ice
+      stats.forEach((row, id) => {
+        rows.push({ ...row, id: row.id || id })
+      })
     } else {
-      rttMs.value = null; pathType.value = ''; pathProto.value = ''
+      connState.value = connection
+      iceState.value = ''
+      readError.value = false
     }
-
-    jitterMs.value = inAudio?.jitter != null ? inAudio.jitter * 1000 : null
-    if (inAudio?.codecId) {
-      const c = stats.get(inAudio.codecId)
-      audioCodec.value = (c?.mimeType || '').replace('audio/', '').toUpperCase()
-    }
-
-    const now = performance.now()
-    if (prev && inAudio) {
-      const dt = (now - prev.t) / 1000
-      if (dt > 0) {
-        const dBytes = inAudio.bytesReceived - prev.aBytes
-        audioKbps.value = Math.max(0, (dBytes * 8) / dt / 1000)
-        const dRecv = inAudio.packetsReceived - prev.aRecv
-        const dLost = (inAudio.packetsLost || 0) - prev.aLost
-        const total = dRecv + Math.max(0, dLost)
-        lossPct.value = total > 0 ? (Math.max(0, dLost) / total) * 100 : 0
-        if (inVideo) {
-          const dV = inVideo.bytesReceived - prev.vBytes
-          videoKbps.value = Math.max(0, (dV * 8) / dt / 1000)
-        } else {
-          videoKbps.value = null
-        }
-      }
-    }
-    prev = {
-      t: now,
-      aBytes: inAudio?.bytesReceived || 0,
-      aRecv: inAudio?.packetsReceived || 0,
-      aLost: inAudio?.packetsLost || 0,
-      vBytes: inVideo?.bytesReceived || 0
-    }
-    if (!inVideo) videoKbps.value = null
+    applySample(foldNetworkSample(rows, book, {
+      now: performance.now(),
+      connectionState: connection,
+      iceState: ice,
+      hidden,
+      playbackBlocked: props.playbackBlocked
+    }))
   } catch (e) {
     readError.value = true
   } finally {
@@ -171,7 +164,7 @@ async function sample() {
 
 function start() {
   stop()
-  prev = null
+  book = emptyNetworkBook()
   sample()
   timer = setInterval(sample, 1000)
 }
@@ -192,7 +185,9 @@ function snapshot() {
     `音频下行 ${audioText.value}`
   ]
   if (videoText.value) lines.push(`视频下行 ${videoText.value}`)
-  lines.push(`质量 ${quality.value.label}`)
+  lines.push(`质量 ${pill.value}`)
+  if (worstText.value) lines.push(`最差音频 ${worstText.value}`)
+  if (explain.value) lines.push(explain.value)
   return lines.join('\n')
 }
 
@@ -204,8 +199,8 @@ function copyDiag() {
   )
 }
 
-watch(() => props.active, (v) => { if (v) start(); else stop() })
-onMounted(() => { if (props.active) start() })
+watch(() => props.live || props.active, (v) => { if (v) start(); else stop() })
+onMounted(() => { if (props.live || props.active) start() })
 onUnmounted(stop)
 </script>
 

@@ -1,0 +1,27 @@
+commands and exits, worktree /Users/rainhuang/Desktop/Flow-wt-a, branch feat/meeting-ux
+home commit: 1245240ae99b90d6bfaf8dcdae69a226af6c6949
+frontend port 5174, backend not started (UI tests mock /api). 5173 and 8080 were not bound.
+
+cd frontend && npm run test:diagnostics
+exit 0
+120 passed, 0 failed
+
+cd frontend && node test/browser/home-history.cjs
+exit 0
+375x812 document height 812 with 0/8/50/100 records. 1440x900 stayed 900. 320x568 with records was 677 and create, join, view-all stayed reachable. History page opens from 查看全部.
+
+cd frontend && node test/browser/meeting-dock.cjs
+exit 0
+停止共享 at 320, 375, 768, 1440. Escape closes settings and the stage remains. Enter and the s key use the same control. Stopping the capture track clears 停止共享. A background tab reported visibility hidden and the chip 已转入后台.
+The fake answerer logged one InvalidAccessError on a later answer m-line order. The button and the local stop path still completed. This is not a real SFU run.
+
+cd frontend && npm run build
+exit 0
+dist/index.html ed2d6622a63de720450e389b61c86d6fe0857aa73ea91e53fa4e9ec5b9f0c98b
+dist/assets/index-D6rWYYV8.js da54f3974946b326162f67b73d4859e65333c90f9d299c475f3dd70503e6a727
+dist/assets/HomePage-BdTd-yip.js 50d9ca35595ea9675b5ab9ded19b1950f1eaa414b9549a24946e5cdeaba4143d
+dist/assets/MeetingPage-DU5-bWls.js 4dbaea9df1c67dba1221a5cc1150a3fe90bdf20cc727a527c07d6261659cf033
+dist/ is gitignored. The candidate build is this local output, not a published release.
+
+Not run: physical listening, a real OS share picker, a second-machine viewer, and any 200/300 person run.
+Public deploy was not requested and was not done. See release-hold.md.

@@ -41,7 +41,7 @@
           v-if="!pwGate"
           type="button"
           class="conn-status"
-          :class="connState"
+          :class="[connState, linkReading?.phase]"
           data-testid="conn-chip"
           :title="connTitle"
           @click="openConnection"
@@ -286,7 +286,7 @@
             @click="drawerTab = 'settings'"
           >设置</button>
         </div>
-        <el-icon class="drawer-close" @click="drawerOpen = false"><Close /></el-icon>
+        <el-icon class="drawer-close" data-testid="drawer-close" @click="drawerOpen = false"><Close /></el-icon>
       </div>
 
       <!-- 参与者 -->
@@ -432,9 +432,13 @@
           <h3 class="set-title">网络与连接</h3>
           <ConnectionDiagnostics
             :sfu="sfuClient"
+            :live="joined && !pwGate"
             :active="drawerOpen && drawerTab === 'settings'"
+            :link-state="connState"
+            :playback-blocked="blockedCount > 0"
             :room-id="roomId"
             :notice="techHint"
+            @reading="onLinkReading"
           />
         </section>
       </div>
@@ -478,16 +482,27 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path v-if="!speakerMuted" d="M16 9a5 5 0 0 1 0 6"/><path v-if="speakerMuted" d="m17 9 5 6M22 9l-5 6"/></svg>
         </button>
         <button
-          class="dock-btn"
+          class="dock-btn share-btn"
           :class="{ warn: isScreenSharing, blocked: screenShareBlocked, on: isHosted && !holdsScreen && screenRequested }"
-          :title="shareTitle"
+          :title="shareLabel.title"
           :aria-pressed="isScreenSharing"
           :aria-disabled="screenShareBlocked"
-          aria-label="屏幕共享"
+          data-testid="share-btn"
+          :aria-label="shareLabel.title"
           @click="onShareButton"
         >
           <el-icon :size="20"><Monitor /></el-icon>
+          <span class="share-label">{{ shareLabel.visible }}</span>
         </button>
+        <button
+          v-if="meetingExtensions.chat"
+          type="button"
+          class="dock-btn"
+          data-testid="chat-btn"
+          aria-label="聊天"
+          title="聊天"
+          @click="onChatOpen"
+        >聊天</button>
         <button
           v-if="currentScreenShare || sharingPeerId"
           class="dock-btn"
@@ -526,6 +541,22 @@
         <button v-if="isHost" class="leave-btn danger" @click="endMeeting">结束会议</button>
       </div>
     </footer>
+
+    <div data-slot="chat" data-testid="slot-chat" class="meeting-slot" :hidden="!meetingExtensions.chat">
+      <component
+        :is="meetingExtensions.chat"
+        v-if="meetingExtensions.chat"
+        :room-id="roomId"
+        :self-participant-id="participantId"
+        :peers="participants"
+        :connection-generation="sfuPeerId"
+        :can-send="joined && connState === 'connected'"
+        @send="onChatSend"
+        @retry="onChatRetry"
+        @select-peer="onChatSelectPeer"
+        @close="onChatClose"
+      />
+    </div>
 
     <!-- 全屏观看共享画面：视口级原生呈现，消除磁贴缩放损失（object-fit:contain 保内容比例） -->
     <div v-if="fullscreenShare" ref="fsOverlayRef" class="fs-overlay">
@@ -576,6 +607,17 @@
             <el-icon v-if="inviteCopied"><Check /></el-icon>{{ inviteCopied ? '已复制' : '复制' }}
           </button>
         </div>
+        <div data-slot="friends-invite" data-testid="slot-friends-invite" :hidden="!meetingExtensions.friendsInvite">
+          <component
+            :is="meetingExtensions.friendsInvite"
+            v-if="meetingExtensions.friendsInvite"
+            :room-id="roomId"
+            :self-user-id="authStore.userId"
+            :invite-link="inviteLink"
+            @invited="onFriendInvited"
+            @close="closeInvite"
+          />
+        </div>
         <p class="invite-tip">把会议号或链接发给伙伴，对方打开即可加入。</p>
       </div>
     </div>
@@ -583,7 +625,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, computed, reactive, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
@@ -597,6 +639,8 @@ import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import ConnectionDiagnostics from '@/components/ConnectionDiagnostics.vue'
+import { shareDockLabel } from '@/utils/share-control'
+import { meetingExtensions as meetingExtensionSource } from '@/meeting/extensions'
 import { useAudioLevels } from '@/composables/useAudioLevels'
 import { useViewport } from '@/composables/useViewport'
 import { useMediaPlayback } from '@/composables/useMediaPlayback'
@@ -616,7 +660,10 @@ const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
 const caps = detectCapabilities()
 // 动态视口：把 visualViewport 实测高度/键盘侵占写入 --vvh/--vvtop/--kbd（CSS 消费）
-const { isMedium } = useViewport()
+const { isMedium, isCompact } = useViewport()
+const meetingExtensions = reactive(meetingExtensionSource)
+const linkReading = ref(null)
+function onLinkReading(reading) { linkReading.value = reading }
 
 const roomId = ref(route.params.roomId)
 const room = ref(null)
@@ -700,13 +747,19 @@ const drawerRef = ref(null)
 let drawerOpener = null
 const participantCount = computed(() => participants.value.length + 1)
 const connLabel = computed(() => {
-  if (connState.value === 'reconnecting') return '正在重连'
-  if (connState.value === 'failed') return '连接失败'
-  if (connState.value === 'connecting') return '连接中'
+  const link = linkReading.value
+  if (link?.phase === 'reconnecting' || connState.value === 'reconnecting') return '正在重连'
+  if (link?.phase === 'failed' || connState.value === 'failed') return '连接失败'
+  if (link?.phase === 'joining' || connState.value === 'connecting') return '正在加入'
+  if (link?.phase === 'background') return '已转入后台'
+  if (link?.phase === 'unstable') return '网络不稳'
+  if (link?.phase === 'playback-blocked') return '播放受限'
   if (techHint.value) return '连接异常'
+  if (link?.phase === 'measuring') return '测量中'
   return '已连接'
 })
 const connTitle = computed(() => {
+  if (linkReading.value?.explain) return linkReading.value.explain
   if (techHint.value) return `${techHint.value.title}。${techHint.value.detail}`
   if (connState.value === 'reconnecting') return '连接中断，正在重新连接'
   return '打开网络与连接诊断'
@@ -1102,11 +1155,22 @@ async function toggleWatch() {
   refreshInputDevice()
 }
 function onDevicesChanged() { refreshInputDevice() }
-const shareTitle = computed(() => {
-  if (screenShareBlocked.value) return screenBlockText.value
-  if (isHosted.value && !holdsScreen.value && !isHost.value) return screenRequested.value ? '取消共享申请' : '申请共享'
-  return isScreenSharing.value ? '停止共享' : '屏幕共享'
-})
+const shareLabel = computed(() => shareDockLabel({
+  sharing: isScreenSharing.value,
+  narrow: isCompact.value,
+  hosted: isHosted.value,
+  holdsScreen: holdsScreen.value,
+  isHost: isHost.value,
+  requested: screenRequested.value,
+  blocked: screenShareBlocked.value,
+  blockText: screenBlockText.value
+}))
+function onChatOpen() {}
+function onChatSend() {}
+function onChatRetry() {}
+function onChatSelectPeer() {}
+function onChatClose() {}
+function onFriendInvited() {}
 
 async function refreshFloor() {
   try { floor.value = await meetingStore.getFloor(roomId.value) } catch (_) { /* 未入会/已结束：保留上一份 */ }
@@ -2435,7 +2499,10 @@ function cleanup() {
 }
 .conn-status:hover { background: var(--ink-3); color: var(--text-1); }
 .conn-status.reconnecting,
-.conn-status.failed { color: var(--amber); }
+.conn-status.failed,
+.conn-status.unstable,
+.conn-status.playback-blocked,
+.conn-status.background { color: var(--amber); }
 .conn-status .onair-dot { width: 7px; height: 7px; }
 
 /* ---- 视频区 ---- */
@@ -2962,6 +3029,16 @@ function cleanup() {
 .dock-btn.on { background: var(--signal-soft); color: var(--signal); }
 .dock-btn.blocked { opacity: 0.45; }
 .dock-btn.blocked:hover { transform: none; }
+.dock-btn.share-btn {
+  width: auto;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  gap: 6px;
+}
+.share-label { font-size: 13px; font-weight: 650; line-height: 1; white-space: nowrap; }
+.meeting-slot[hidden] { display: none; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 .leave-btn {
   border: 1px solid var(--signal);
@@ -3164,6 +3241,9 @@ function cleanup() {
   .dock-wrap { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px; padding: 0; }
   .dock { width: 100%; max-width: 100%; justify-content: center; gap: 6px; padding: 8px 10px; }
   .dock-btn { width: 44px; height: 44px; }
+  .dock-btn.share-btn { width: auto; height: 44px; padding: 0 10px 0 8px; }
+  .share-quality { display: none; }
+  .dock { flex-wrap: wrap; justify-content: center; }
   .dock-btn.transcription-dock { display: none; }
   .dock-sep { margin: 0 2px; height: 24px; }
   .leave-btn { padding: 11px 14px; font-size: 13px; }
