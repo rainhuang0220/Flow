@@ -525,16 +525,21 @@ function alarms(found) {
 async function openFloor(page) {
   await page.evaluate(() => {
     const drawer = document.querySelector("aside.drawer");
-    const active = [...document.querySelectorAll(".drawer-tabs .dtab")].some(
-      (tab) => tab.classList.contains("active") && /发言权|会议模式/.test(tab.textContent)
-    );
-    if (!drawer.classList.contains("open") || !active) {
-      [...document.querySelectorAll("button.text-btn")].find((item) => /发言权|会议模式/.test(item.textContent)).click();
-    }
+    const floor = document.querySelector(".drawer-list.floor-panel");
+    const floorOn = drawer?.classList.contains("open") && floor && getComputedStyle(floor).display !== "none";
+    if (floorOn) return;
+    const hosted = document.querySelector("[data-testid=mode-chip]")?.textContent?.includes("主持");
+    const floorBtn = document.querySelector("[data-testid=floor-btn]");
+    if (hosted && floorBtn) floorBtn.click();
+    else document.querySelector("[data-testid=settings-btn]")?.click();
   });
   await page.waitForFunction(() => {
+    const drawer = document.querySelector("aside.drawer");
+    if (!drawer?.classList.contains("open")) return false;
     const panel = document.querySelector(".drawer-list.floor-panel");
-    return document.querySelector("aside.drawer").classList.contains("open") && panel && getComputedStyle(panel).display !== "none";
+    const floorOn = panel && getComputedStyle(panel).display !== "none";
+    const modeOn = [...document.querySelectorAll(".mode-opt")].some((node) => node.offsetParent !== null);
+    return floorOn || modeOn;
   }, { timeout: 10000 });
 }
 

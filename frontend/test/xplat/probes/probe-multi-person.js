@@ -83,7 +83,7 @@ async function main() {
     // --- guest raises hand, host grants; guest opens mic; host AND observer hear ---
     await waitClickAria(b, "举手发言");
     await waitFloor(host.token, roomId, (f) => (f.hands || []).some((h) => h.participantId === gPid));
-    await waitClick(a, "发言权", ".text-btn");
+    await waitClick(a, "发言权", "[data-testid=floor-btn]");
     await waitClick(a, "批准", ".mini-btn");
     await waitFloor(host.token, roomId, (f) => f.floorParticipantId === gPid);
     await b.waitForFunction(() => window.__sfu?.pc?.connectionState === "connected", null, { timeout: 15000 }).catch(() => {});
@@ -101,7 +101,7 @@ async function main() {
     check("non-holder-no-publish", mcAfter.audioSenderTrack === false && mcAfter.localAudio === 0, JSON.stringify(mcAfter));
 
     // --- holder (guest) transfers floor to observer via 转交发言权: single speaker switches ---
-    await b.evaluate(() => { const x = [...document.querySelectorAll(".text-btn")].find((e) => e.textContent.includes("发言权")); x?.click(); });
+    await b.evaluate(() => { document.querySelector("[data-testid=floor-btn]")?.click(); });
     await b.waitForSelector(".floor-transfer", { timeout: 8000 });
     await b.evaluate((name) => { const btn = [...document.querySelectorAll(".floor-transfer .mini-btn")].find((x) => x.textContent.includes(name)); btn?.click(); }, obs.displayName);
     const transferred = await waitFloor(host.token, roomId, (f) => f.floorParticipantId === oPid);

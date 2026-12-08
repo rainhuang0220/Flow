@@ -144,7 +144,7 @@ async function main() {
     step("stop-share", !(await has(a, ".tile.screen .share-badge")), null, "停止共享回到网格");
 
     // 10. 切换会议模式（自由讨论 → 主持会议）
-    await clickText(a, "会议模式", ".text-btn");
+    await a.click("[data-testid=settings-btn]");
     await a.waitForSelector(".drawer.open .mode-switch", { timeout: 6000 });
     await sleep(400);
     step("mode-drawer", await has(a, ".mode-switch"), await shot(a, "09-mode-drawer.png"), "会议模式切换入口");

@@ -59,7 +59,7 @@ async function waitClickAria(page, label, timeout = 9000) { await page.waitForSe
 async function ensureModeSwitch(page, timeout = 8000) {
   const visible = await page.evaluate(() => [...document.querySelectorAll(".mode-opt")].some((o) => o.offsetParent !== null));
   if (!visible) {
-    await page.evaluate(() => { const b = [...document.querySelectorAll(".text-btn")].find((x) => /会议模式|发言权/.test(x.textContent)); b?.click(); });
+    await page.evaluate(() => { document.querySelector("[data-testid=settings-btn]")?.click(); });
   }
   await page.waitForFunction(() => [...document.querySelectorAll(".mode-opt")].some((o) => o.offsetParent !== null), null, { timeout });
 }
@@ -216,8 +216,8 @@ async function main() {
     const memberSwitch = await rest("POST", `/api/meeting/${room}/mode`, { mode: "hosted" }, guest.token);
     const stillOpen = (await roomOf(host.token, room)).data?.mode;
     check("member-cannot-switch-403", memberSwitch.status === 403 && stillOpen === "open", `status=${memberSwitch.status} msg=${memberSwitch.message} mode=${stillOpen}`);
-    const guestEntry = await b.evaluate(() => [...document.querySelectorAll(".text-btn")].some((x) => /会议模式|发言权/.test(x.textContent)));
-    check("member-no-mode-entry", guestEntry === false, `guestEntry=${guestEntry}`);
+    const guestEntry = await b.evaluate(() => document.querySelectorAll(".mode-opt").length);
+    check("member-no-mode-entry", guestEntry === 0, `modeOptions=${guestEntry}`);
 
     // --- Phase 9: non-holder screen share stops when the room turns hosted ---
     await waitClickAria(b, "屏幕共享");

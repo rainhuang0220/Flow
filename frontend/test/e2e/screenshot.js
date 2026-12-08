@@ -156,14 +156,14 @@ async function main() {
     log("meeting-duo.png");
     // 参与者抽屉
     await a.evaluate(() => {
-      [...document.querySelectorAll(".text-btn")].find((x) => x.textContent.includes("参与者"))?.click();
+      document.querySelector("[data-testid=participants-btn]")?.click();
     });
     await new Promise((r) => setTimeout(r, 700));
     await a.screenshot({ path: path.join(SHOTS, "meeting-drawer.png") });
     log("meeting-drawer.png");
     // 再点一次收起抽屉，避免挡主讲视图
     await a.evaluate(() => {
-      [...document.querySelectorAll(".text-btn")].find((x) => x.textContent.includes("参与者"))?.click();
+      document.querySelector("[data-testid=participants-btn]")?.click();
     });
     await new Promise((r) => setTimeout(r, 400));
 

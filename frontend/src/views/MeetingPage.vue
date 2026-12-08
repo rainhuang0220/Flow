@@ -1,9 +1,8 @@
 <template>
-  <div class="mp grain">
+  <div class="mp">
     <!-- 私密会议密码门：未过门前不 join、不连 SFU -->
     <div v-if="pwGate" class="gate">
       <form class="gate-card" @submit.prevent="submitPw">
-        <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">PRIVATE</span></div>
         <h1 class="gate-title">私密会议</h1>
         <p class="gate-sub">{{ room?.roomName || '会议' }} · {{ formatRoomId(roomId) }}</p>
         <span class="pw-wrap">
@@ -37,39 +36,45 @@
     <!-- 顶栏 -->
     <header class="topbar">
       <div class="tb-left">
-        <span v-if="joined" class="onair-dot"></span>
         <span class="room-name">{{ room?.roomName || '会议' }}</span>
-        <button v-if="joined" class="invite-chip" title="邀请伙伴加入" aria-label="邀请" @click="openInvite">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-          <span class="ic-label">邀请</span>
+        <button
+          v-if="joined"
+          type="button"
+          class="conn-status"
+          :class="connState"
+          data-testid="conn-chip"
+          :title="connTitle"
+          @click="openConnection"
+        >
+          <span class="onair-dot" :class="{ amber: connState !== 'connected' }"></span>
+          <span>{{ connLabel }}</span>
         </button>
-        <span v-if="joined" class="mode-chip" :class="{ hosted: isHosted }">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
+        <span v-if="joined" class="mode-chip" :class="{ hosted: isHosted }" data-testid="mode-chip">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
       </div>
       <div class="tb-right">
-        <button
-          v-if="techHint"
-          class="conn-chip"
-          data-testid="conn-chip"
-          :title="`${techHint.title}。${techHint.detail}`"
-          @click="openDrawer('test')"
-        >
-          <span class="onair-dot amber"></span>连接详情
+        <button v-if="joined" type="button" class="icon-btn" data-testid="invite-btn" aria-label="邀请" title="邀请" @click="openInvite">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+        </button>
+        <button type="button" class="icon-btn" data-testid="participants-btn" :aria-label="`参与者 ${participantCount}`" @click="toggleDrawer('participants')">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="tb-count"><span class="sr-only">参与者 </span>{{ participantCount }}</span>
         </button>
         <button
-          v-if="transcriptionUi"
-          class="text-btn"
-          :class="{ recording: isRecording }"
-          @click="toggleRecording"
+          v-if="isHosted"
+          type="button"
+          class="icon-btn"
+          data-testid="floor-btn"
+          aria-label="发言权"
+          title="发言权"
+          @click="toggleDrawer('floor')"
         >
-          {{ isRecording ? '停止转录' : '开始转录' }}
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+          <span class="sr-only">发言权</span>
+          <span v-if="pendingApprovals" class="tb-badge" data-testid="pending-approvals">{{ pendingApprovals }}</span>
         </button>
-        <button class="text-btn" @click="toggleDrawer('participants')">
-          参与者 {{ participants.length + 1 }}
+        <button type="button" class="icon-btn" data-testid="settings-btn" aria-label="设置" title="设置" @click="openDrawer('settings')">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
-        <button v-if="isHosted || isHost" class="text-btn" @click="toggleDrawer('floor')">
-          {{ isHosted ? '发言权' : '会议模式' }}<span v-if="pendingApprovals" class="tb-badge">{{ pendingApprovals }}</span>
-        </button>
-        <button class="text-btn" @click="toggleDrawer('test')">测试</button>
       </div>
     </header>
 
@@ -208,7 +213,7 @@
       <!-- 空房等待态：克制，不常驻营销卡；邀请操作统一收进顶栏「邀请」入口 -->
       <div v-if="isAlone && connState === 'connected'" class="guide">
         <p class="guide-title">等待伙伴加入</p>
-        <p class="guide-sub">点上方「邀请」把会议分享出去</p>
+        <p class="guide-sub">点右上角的邀请，把会议分享出去</p>
         <div class="mic-test" v-if="!micDenied && (!isHosted || holdsFloor)">
           <span class="mic-test-label">麦克风测试</span>
           <div class="meter"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
@@ -236,7 +241,16 @@
     </main>
 
     <!-- 侧栏抽屉：参与者 / 转录 Tab 二合一（设计文档 5.2） -->
-    <aside class="drawer" :class="{ open: drawerOpen }" :style="drawerStyle">
+    <aside
+      ref="drawerRef"
+      class="drawer"
+      :class="{ open: drawerOpen }"
+      :style="drawerStyle"
+      role="dialog"
+      :aria-label="drawerLabel"
+      :aria-hidden="!drawerOpen"
+      tabindex="-1"
+    >
       <div
         class="drawer-grip"
         aria-hidden="true"
@@ -253,11 +267,12 @@
             @click="drawerTab = 'participants'"
           >参与者 {{ participants.length + 1 }}</button>
           <button
-            v-if="isHosted || isHost"
+            v-if="isHosted"
             class="dtab"
+            data-testid="floor-tab"
             :class="{ active: drawerTab === 'floor' }"
             @click="drawerTab = 'floor'"
-          >{{ isHosted ? '发言权' : '会议模式' }}<span v-if="pendingApprovals" class="dtab-badge">{{ pendingApprovals }}</span></button>
+          >发言权<span v-if="pendingApprovals" class="dtab-badge">{{ pendingApprovals }}</span></button>
           <button
             v-if="transcriptionUi"
             class="dtab"
@@ -266,9 +281,10 @@
           >转录</button>
           <button
             class="dtab"
-            :class="{ active: drawerTab === 'test' }"
-            @click="drawerTab = 'test'"
-          >测试</button>
+            data-testid="settings-tab"
+            :class="{ active: drawerTab === 'settings' }"
+            @click="drawerTab = 'settings'"
+          >设置</button>
         </div>
         <el-icon class="drawer-close" @click="drawerOpen = false"><Close /></el-icon>
       </div>
@@ -372,36 +388,55 @@
         <div v-if="transcriptions.length === 0" class="t-empty">暂无转录内容</div>
       </div>
 
-      <!-- 设备测试（抽出到 DeviceTestPanel）：麦克风能不能用、扬声器能不能听，开会前自助确诊 -->
-      <div v-show="drawerTab === 'test'" class="drawer-list">
-        <DeviceTestPanel
-          :sfu="sfuClient"
-          :active="drawerOpen && drawerTab === 'test'"
-          :mic-level="micLevel"
-          :mic-peak="micPeak"
-          :diag-ctx="diagCtx"
-          :diag-track="diagTrack"
-          :diag-device="diagDevice"
-          :is-muted="!micLive"
-          :device-line="inputDeviceText"
-          :mic-denied="micDenied"
-          :profile="audioProfile"
-          :speaker-muted="speakerMuted"
-          :watch-mode="watchMode"
-          :get-audio-ctx="ensureLevelCtx"
-          @mic-switched="onMicSwitched"
-          @retry-mic="retryMic"
-          @set-profile="onAudioProfile"
-          @toggle-speaker="toggleSpeaker"
-          @toggle-watch="toggleWatch"
-        />
-        <p class="howl-note" data-testid="howl-effect">防啸叫保护仍按上一版工作，本轮没有加大强度。{{ howlEffectText }}</p>
-        <ConnectionDiagnostics
-          :sfu="sfuClient"
-          :active="drawerOpen && drawerTab === 'test'"
-          :room-id="roomId"
-          :notice="techHint"
-        />
+      <div v-show="drawerTab === 'settings'" class="drawer-list settings-panel" data-testid="settings-panel">
+        <section class="set-sec">
+          <h3 class="set-title">会议模式</h3>
+          <div v-if="isHost" class="mode-switch" role="group" aria-label="会议模式">
+            <button type="button" class="mode-opt" :class="{ on: !isHosted }" :disabled="modeBusy" @click="switchMode('open')">自由讨论</button>
+            <button type="button" class="mode-opt" :class="{ on: isHosted }" :disabled="modeBusy" @click="switchMode('hosted')">主持会议</button>
+          </div>
+          <p v-else class="set-note">当前是{{ isHosted ? '主持会议' : '自由讨论' }}。只有主持人可以切换。</p>
+          <p class="mode-note">自由讨论：多人自由发言。主持会议：按发言权组织，单人发言、单人共享。切换不会重建房间，也不会自动打开麦克风。</p>
+          <button v-if="transcriptionUi" type="button" class="set-row" @click="toggleRecording">{{ isRecording ? '停止转录' : '开始转录' }}</button>
+        </section>
+        <section class="set-sec">
+          <h3 class="set-title">音频</h3>
+          <DeviceTestPanel
+            :sfu="sfuClient"
+            :active="drawerOpen && drawerTab === 'settings'"
+            :mic-level="micLevel"
+            :mic-peak="micPeak"
+            :diag-ctx="diagCtx"
+            :diag-track="diagTrack"
+            :diag-device="diagDevice"
+            :is-muted="!micLive"
+            :device-line="inputDeviceText"
+            :mic-denied="micDenied"
+            :profile="audioProfile"
+            :speaker-muted="speakerMuted"
+            :watch-mode="watchMode"
+            :get-audio-ctx="ensureLevelCtx"
+            @mic-switched="onMicSwitched"
+            @retry-mic="retryMic"
+            @set-profile="onAudioProfile"
+            @toggle-speaker="toggleSpeaker"
+            @toggle-watch="toggleWatch"
+          />
+        </section>
+        <section class="set-sec">
+          <h3 class="set-title">同屋音频</h3>
+          <p class="set-note">两台设备在同一房间外放时，麦克风和扬声器会连成回路。啸叫提示只说明听到了持续尖声，不能证明你们在同一个房间，也不会根据 IP 或账号下结论。</p>
+          <p class="howl-note" data-testid="howl-effect">防啸叫保护仍按上一版工作，本轮没有加大强度。{{ howlEffectText }}</p>
+        </section>
+        <section id="connection-settings" class="set-sec">
+          <h3 class="set-title">网络与连接</h3>
+          <ConnectionDiagnostics
+            :sfu="sfuClient"
+            :active="drawerOpen && drawerTab === 'settings'"
+            :room-id="roomId"
+            :notice="techHint"
+          />
+        </section>
       </div>
     </aside>
 
@@ -435,7 +470,7 @@
         <span class="dock-device">{{ inputDeviceText }}</span>
         <button
           class="dock-btn"
-          :class="{ on: speakerMuted }"
+          :class="{ off: speakerMuted }"
           :title="speakerMuted ? '打开扬声器' : '扬声器静音'"
           :aria-pressed="speakerMuted"
           aria-label="扬声器静音"
@@ -657,10 +692,43 @@ const isRecording = ref(false)
 const joined = ref(false)
 // ---- P2：侧栏抽屉（参与者/转录 Tab 二合一，任一时刻最多开一个）----
 const drawerOpen = ref(false)
-const drawerTab = ref('participants') // participants | transcription
+const drawerTab = ref('participants') // participants | floor | settings | transcription
+const drawerRef = ref(null)
+let drawerOpener = null
+const participantCount = computed(() => participants.value.length + 1)
+const connLabel = computed(() => {
+  if (connState.value === 'reconnecting') return '正在重连'
+  if (connState.value === 'failed') return '连接失败'
+  if (connState.value === 'connecting') return '连接中'
+  if (techHint.value) return '连接异常'
+  return '已连接'
+})
+const connTitle = computed(() => {
+  if (techHint.value) return `${techHint.value.title}。${techHint.value.detail}`
+  if (connState.value === 'reconnecting') return '连接中断，正在重新连接'
+  return '打开网络与连接诊断'
+})
+const drawerLabel = computed(() => {
+  if (drawerTab.value === 'settings') return '会议设置'
+  if (drawerTab.value === 'floor') return '发言权'
+  if (drawerTab.value === 'transcription') return '转录'
+  return '参与者'
+})
+function focusDrawer() {
+  const root = drawerRef.value
+  if (!root) return
+  const target = root.querySelector('.dtab.active') || root.querySelector('button, [href], input, select, textarea')
+  ;(target || root).focus()
+}
 function openDrawer(tab) {
+  if (!drawerOpen.value) drawerOpener = document.activeElement
   drawerTab.value = tab
   drawerOpen.value = true
+  nextTick(() => focusDrawer())
+}
+function openConnection() {
+  openDrawer('settings')
+  nextTick(() => document.getElementById('connection-settings')?.scrollIntoView({ block: 'nearest' }))
 }
 function toggleDrawer(tab) {
   if (drawerOpen.value && drawerTab.value === tab) {
@@ -669,6 +737,12 @@ function toggleDrawer(tab) {
     openDrawer(tab)
   }
 }
+watch(drawerOpen, (open) => {
+  if (open) return
+  const opener = drawerOpener
+  drawerOpener = null
+  if (opener && typeof opener.focus === 'function') opener.focus()
+})
 
 // ---- 底部抽屉手势：下拉把手 dismiss（仅 ≤1199 的 bottom-sheet 形态）----
 // 真机移动交互，不是 CSS 缩放：手指拖把手实时跟手，松手过阈值则关闭、否则回弹。
@@ -1209,7 +1283,7 @@ watch(isHosted, (hosted, was) => {
     isMuted.value = !(sfuClient.localStream?.getAudioTracks() || []).some(t => t.readyState === 'live' && t.enabled)
     hostedMicOn.value = false
     // 成员在 open 下没有发言权页：若正停在该页，退回参与者，避免空抽屉
-    if (!isHost.value && drawerTab.value === 'floor') drawerTab.value = 'participants'
+    if (!hosted && drawerTab.value === 'floor') drawerTab.value = 'settings'
   }
 })
 
@@ -2243,12 +2317,11 @@ function cleanup() {
   height: var(--vvh, 100dvh); /* visualViewport 实测（含软键盘收缩），由 useViewport 写入 */
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(900px 420px at 85% -10%, rgba(37, 99, 235, 0.05), transparent 60%),
-    var(--ink-1);
+  background: var(--ink-1);
   color: var(--text-1);
   overflow: hidden;
 }
+.mp .onair-dot { animation: none; box-shadow: none; }
 
 /* ---- 顶栏 ---- */
 .topbar {
@@ -2270,49 +2343,52 @@ function cleanup() {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.invite-chip {
-  display: flex;
+.tb-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.icon-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--ink-3); color: var(--text-1); }
+.tb-count { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.conn-status {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--signal-soft);
-  border: 1px solid var(--line);
-  color: var(--signal);
-  border-radius: 999px;
-  padding: 5px 12px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: border-color 0.2s, background 0.2s;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.invite-chip:hover { border-color: var(--signal); background: rgba(37, 99, 235, 0.16); }
-.ic-label { font-size: 12.5px; }
-.tb-right { display: flex; align-items: center; gap: 10px; }
-.text-btn {
+  border: none;
   background: transparent;
-  border: 1px solid var(--line);
   color: var(--text-2);
-  border-radius: var(--radius-s);
-  padding: 7px 13px;
-  font-size: 13px;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.text-btn:hover { color: var(--text-1); border-color: var(--text-3); }
-.text-btn.recording { color: var(--signal); border-color: var(--signal); }
-/* 技术性连接提示的克制入口：一枚小 chip，点开进测试抽屉，不抢主视觉 */
-.conn-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: transparent; border: 1px solid var(--line);
-  color: var(--text-3); border-radius: 999px;
-  padding: 5px 11px; font-size: 12px; cursor: pointer;
-  transition: color 0.2s, border-color 0.2s;
-  white-space: nowrap; flex-shrink: 0;
-}
-.conn-chip:hover { color: var(--text-1); border-color: var(--text-3); }
-.conn-chip .onair-dot { width: 7px; height: 7px; }
+.conn-status:hover { background: var(--ink-3); color: var(--text-1); }
+.conn-status.reconnecting,
+.conn-status.failed { color: var(--amber); }
+.conn-status .onair-dot { width: 7px; height: 7px; }
 
 /* ---- 视频区 ---- */
 .stage {
@@ -2371,17 +2447,15 @@ function cleanup() {
 .fallback {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  background:
-    radial-gradient(300px 200px at 50% 40%, rgba(37, 99, 235, 0.08), transparent 70%),
-    var(--ink-2);
+  background: var(--ink-2);
 }
 .avatar {
-  width: 76px; height: 76px;
+  width: 64px; height: 64px;
   border-radius: 50%;
   background: var(--ink-4);
   border: 1px solid var(--line);
   display: flex; align-items: center; justify-content: center;
-  font-size: 30px;
+  font-size: 24px;
   font-family: var(--font-display);
   font-weight: 600;
   color: var(--text-2);
@@ -2733,11 +2807,12 @@ function cleanup() {
 
 /* ---- 主持式：模式标识 / 发言权面板（克制密度，沿用 ON AIR 语言）---- */
 .mode-chip {
-  font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em;
-  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
-  background: var(--ink-3); color: var(--text-3); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 600;
+  padding: 2px 0; white-space: nowrap;
+  color: var(--text-3); background: none; border: none;
 }
-.mode-chip.hosted { background: var(--signal-soft); color: var(--signal); border-color: var(--signal); }
+.mode-chip.hosted { color: var(--signal); }
+.icon-btn .tb-badge { position: absolute; top: 1px; right: 1px; margin-left: 0; }
 .tb-badge, .dtab-badge {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 17px; height: 17px; padding: 0 5px; margin-left: 6px;
@@ -2791,7 +2866,22 @@ function cleanup() {
 .mode-opt:hover:not(:disabled) { background: var(--ink-3); }
 .mode-opt.on { background: var(--signal-soft); color: var(--signal); border-color: var(--signal); }
 .mode-opt:disabled { opacity: 0.6; cursor: default; }
-.mode-note { font-size: 11.5px; color: var(--text-3); line-height: 1.5; margin-top: 8px; }
+.mode-note { font-size: 12px; color: var(--text-3); line-height: 1.5; margin: 8px 0 0; }
+.set-sec { padding: 4px 8px 16px; border-bottom: 1px solid var(--line-soft); }
+.set-sec:last-child { border-bottom: none; }
+.set-title { margin: 12px 0 8px; font-size: 13px; font-weight: 650; color: var(--text-1); }
+.set-note { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-2); }
+.set-row {
+  margin-top: 10px;
+  min-height: 40px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink-2);
+  color: var(--text-1);
+  font-weight: 600;
+  cursor: pointer;
+}
 
 /* ---- 控制坞 ---- */
 .dock-wrap {
@@ -2837,7 +2927,8 @@ function cleanup() {
 .dock-btn:hover { background: var(--ink-3); transform: translateY(-2px); }
 .dock-btn.off { background: var(--signal); color: #fff; }
 .dock-btn.warn { background: var(--amber); color: #1a1405; }
-.dock-btn.on { background: var(--signal-soft); color: var(--signal); border: 1px solid var(--signal); }
+.dock-btn.on { background: #e8f6ee; color: var(--green); }
+.dock-btn[aria-pressed="true"]:not(.off):not(.warn) { box-shadow: inset 0 0 0 1.5px var(--green); }
 .dock-btn.blocked { opacity: 0.45; }
 .dock-btn.blocked:hover { transform: none; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
@@ -3030,15 +3121,13 @@ function cleanup() {
 }
 
 @media (max-width: 768px) {
-  /* 顶栏：房名隐藏，邀请入口与文本按钮收紧，避免 375px 横向溢出 */
   .topbar { padding-left: 12px; padding-right: 12px; }
-  .room-name { display: none; }
-  .invite-chip { padding: 5px 10px; }
+  .room-name { max-width: 96px; font-size: 13px; }
   .invite-dialog { padding: 18px 18px 16px; }
   .ir-label { width: 50px; }
   .tb-left { gap: 8px; }
-  .tb-right { gap: 6px; }
-  .text-btn { padding: 6px 9px; font-size: 12px; }
+  .tb-right { gap: 2px; }
+  .icon-btn { width: 40px; height: 40px; }
 
   /* 控制坞：贴底全宽，触控目标 ≥44px；转录入口收进抽屉 Tab（参与者→转录），避免坞溢出 */
   .dock-wrap { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px; padding: 0; }
@@ -3058,7 +3147,9 @@ function cleanup() {
 @media (max-width: 380px) {
   .dock { gap: 4px; padding: 8px 8px; }
   .leave-btn { padding: 11px 10px; font-size: 12px; }
-  .text-btn { padding: 6px 7px; font-size: 11.5px; }
+  .room-name { max-width: 56px; }
+  .conn-status { font-size: 11px; padding: 4px; }
+  .icon-btn { width: 36px; height: 36px; }
 }
 
 /* 横屏手机（高度受限）：压缩顶栏/舞台留白/引导卡，磁贴优先可见 */

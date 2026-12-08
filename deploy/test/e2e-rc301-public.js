@@ -177,10 +177,10 @@ async function media(page) {
 async function openFloor(page) {
   await page.evaluate(() => {
     const drawer = document.querySelector("aside.drawer");
-    const active = [...document.querySelectorAll(".drawer-tabs .dtab")].some((tab) => tab.classList.contains("active") && /发言权/.test(tab.textContent));
-    if (!drawer.classList.contains("open") || !active) {
-      [...document.querySelectorAll("button.text-btn")].find((item) => /发言权/.test(item.textContent)).click();
-    }
+    const floor = document.querySelector(".drawer-list.floor-panel");
+    const floorOn = drawer?.classList.contains("open") && floor && getComputedStyle(floor).display !== "none";
+    if (floorOn) return;
+    document.querySelector("[data-testid=floor-btn]")?.click();
   });
   await page.waitForFunction(() => {
     const panel = document.querySelector(".drawer-list.floor-panel");

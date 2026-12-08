@@ -117,7 +117,7 @@ async function main() {
     await waitClickAria(b, "举手发言");
     const raised = await waitFloor(host.token, (f) => (f.hands || []).some((h) => h.participantId === gPid));
     check("raise-hand", !!raised, `hands=${JSON.stringify(raised?.hands)}`);
-    await waitClick(a, "发言权", ".text-btn"); // open host floor drawer
+    await waitClick(a, "发言权", "[data-testid=floor-btn]"); // open host floor drawer
     await waitClick(a, "批准", ".mini-btn");
     const granted = await waitFloor(host.token, (f) => f.floorParticipantId === gPid);
     check("host-grant-floor", !!granted, `floor=${granted?.floorParticipantId} gen=${granted?.floorGen}`);
@@ -150,7 +150,7 @@ async function main() {
     // --- yield (release) and transfer by the holder ---
     await rest("POST", `/api/meeting/${room}/floor/grant`, { participantId: gPid }, host.token);
     await waitFloor(guest.token, (f) => f.you?.holdsFloor === true);
-    await waitClick(b, "发言权", ".text-btn");
+    await waitClick(b, "发言权", "[data-testid=floor-btn]");
     await waitClick(b, "让出发言权", ".mini-btn");
     const yielded = await waitFloor(host.token, (f) => f.floorParticipantId == null);
     check("holder-yield-floor", !!yielded, `floor=${yielded?.floorParticipantId}`);

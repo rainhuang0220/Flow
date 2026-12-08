@@ -64,7 +64,7 @@ async function main() {
     out.coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
 
     // ---- A. bottom-sheet drag-to-dismiss ----
-    await clickButton(page, "参与者 1", ".tb-right"); // topbar 参与者 text-btn
+    await clickButton(page, "参与者 1", ".tb-right");
     await page.waitForSelector(".drawer.open", { timeout: 5000 });
     await sleep(320); // let the 250ms open transition settle before measuring
     const grip = await page.locator(".drawer-grip").boundingBox();
