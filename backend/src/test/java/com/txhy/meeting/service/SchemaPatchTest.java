@@ -48,6 +48,9 @@ class SchemaPatchTest {
             assertDoesNotThrow(() -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).run(null));
 
             verify(jdbc).execute(contains("CREATE TABLE IF NOT EXISTS media_revoke"));
+            verify(jdbc).execute(contains("CREATE TABLE IF NOT EXISTS friendship"));
+            verify(jdbc).execute(contains("UNIQUE KEY uk_friend_pair"));
+            verify(jdbc).execute(contains("UNIQUE KEY uk_invite_active"));
         }
     }
 

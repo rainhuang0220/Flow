@@ -89,6 +89,58 @@ public class SchemaPatch implements ApplicationRunner {
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        // Additive friend directory. An old build does not read these tables.
+        // active_slot is NULL once an invitation leaves PENDING, so MySQL's
+        // UNIQUE index can keep historical rows and still allow only one open invite.
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS friendship (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    user_low BIGINT NOT NULL,
+                    user_high BIGINT NOT NULL,
+                    requester_id BIGINT NOT NULL,
+                    status VARCHAR(16) NOT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    UNIQUE KEY uk_friend_pair (user_low, user_high),
+                    KEY idx_friend_low_status (user_low, status, id),
+                    KEY idx_friend_high_status (user_high, status, id),
+                    CONSTRAINT fk_friend_low FOREIGN KEY (user_low) REFERENCES `user`(id),
+                    CONSTRAINT fk_friend_high FOREIGN KEY (user_high) REFERENCES `user`(id),
+                    CONSTRAINT fk_friend_requester FOREIGN KEY (requester_id) REFERENCES `user`(id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS meeting_invitation (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    room_db_id BIGINT NOT NULL,
+                    room_code VARCHAR(32) NOT NULL,
+                    inviter_id BIGINT NOT NULL,
+                    invitee_id BIGINT NOT NULL,
+                    status VARCHAR(16) NOT NULL,
+                    client_request_id VARCHAR(96) NOT NULL,
+                    active_slot VARCHAR(96) DEFAULT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    UNIQUE KEY uk_invite_replay (inviter_id, invitee_id, room_db_id, client_request_id),
+                    UNIQUE KEY uk_invite_active (active_slot),
+                    KEY idx_invitee_created (invitee_id, status, created_at, id),
+                    KEY idx_inviter_created (inviter_id, status, created_at, id),
+                    CONSTRAINT fk_invite_room FOREIGN KEY (room_db_id) REFERENCES meeting_room(id),
+                    CONSTRAINT fk_invite_inviter FOREIGN KEY (inviter_id) REFERENCES `user`(id),
+                    CONSTRAINT fk_invite_invitee FOREIGN KEY (invitee_id) REFERENCES `user`(id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS directory_replay (
+                    actor_id BIGINT NOT NULL,
+                    action VARCHAR(32) NOT NULL,
+                    client_request_id VARCHAR(64) NOT NULL,
+                    room_code VARCHAR(32) DEFAULT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (actor_id, action, client_request_id),
+                    CONSTRAINT fk_replay_actor FOREIGN KEY (actor_id) REFERENCES `user`(id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
     }
 
     private void addColumn(String table, String column, String ddl) {

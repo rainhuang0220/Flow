@@ -1,0 +1,623 @@
+package com.txhy.meeting;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.txhy.meeting.service.DirectoryService;
+import com.txhy.meeting.service.MeetingService;
+import com.txhy.meeting.service.SchemaPatch;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Friend and invitation flow on the isolated catalog flow_dev_d.
+ * Refuses to delete rows in any other database.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:mysql://127.0.0.1:${DB_PORT:3306}/flow_dev_d?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai",
+        "flow.schema.catalogs=flow_dev_d",
+        "jwt.secret=test-jwt-secret-do-not-use-0123456789abcdef",
+        "flow.admission-secret=test-admission-secret-do-not-use-0123456789",
+        "flow.internal-token=test-internal-token-do-not-use"
+})
+class DirectoryFlowTest {
+    private static final String CATALOG = "flow_dev_d";
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MeetingService meetings;
+    @Autowired DirectoryService directory;
+
+    @BeforeEach
+    void reset() {
+        meetings.setSkipMediaDispatch(true);
+        String catalog = jdbc.queryForObject("SELECT DATABASE()", String.class);
+        if (!CATALOG.equals(catalog)) {
+            throw new IllegalStateException("refusing to delete rows in catalog " + catalog);
+        }
+        jdbc.update("DELETE FROM meeting_invitation");
+        jdbc.update("DELETE FROM friendship");
+        jdbc.update("DELETE FROM directory_replay");
+        jdbc.update("DELETE FROM media_revoke");
+        jdbc.update("DELETE FROM media_grant");
+        jdbc.update("DELETE FROM admission_ticket");
+        jdbc.update("DELETE FROM audit_event");
+        jdbc.update("DELETE FROM transcription");
+        jdbc.update("DELETE FROM meeting_participant");
+        jdbc.update("DELETE FROM meeting_room");
+        jdbc.update("DELETE FROM `user`");
+    }
+
+    @Test
+    void exactUsernameIsIdempotentAndDoesNotMatchDisplayName() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bobby");
+        mvc.perform(post("/api/friends/requests").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"Bobby\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("用户不存在"));
+        mvc.perform(post("/api/friends/requests").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"bo\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/friends/requests").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"ada\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("不能添加自己"));
+
+        JsonNode first = data(mvc.perform(post("/api/friends/requests").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"bob\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("bob"))
+                .andExpect(jsonPath("$.data.displayName").value("Bobby"))
+                .andExpect(jsonPath("$.data.direction").value("outbound"))
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andReturn());
+        JsonNode second = data(mvc.perform(post("/api/friends/requests").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"  bob  \"}"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(first.path("friendshipId").asLong(), second.path("friendshipId").asLong());
+        assertEquals(1, count("SELECT COUNT(*) FROM friendship"));
+
+        String collation = jdbc.queryForObject("""
+                SELECT COLLATION_NAME FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user' AND COLUMN_NAME = 'username'
+                """, String.class);
+        if (collation != null && collation.endsWith("_ci")) {
+            JsonNode folded = data(mvc.perform(post("/api/friends/requests").header("Authorization", bearer(ada))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"Bob\"}"))
+                    .andExpect(status().isOk()).andReturn());
+            assertEquals(first.path("friendshipId").asLong(), folded.path("friendshipId").asLong());
+            assertEquals("bob", folded.path("username").asText());
+        }
+    }
+
+    @Test
+    void crossedRequestsCollapseToOneAcceptedPair() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> left = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return directory.request(ada.userId, "bob").status();
+            });
+            Future<String> right = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return directory.request(bob.userId, "ada").status();
+            });
+            left.get(10, TimeUnit.SECONDS);
+            right.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(1, count("SELECT COUNT(*) FROM friendship"));
+        assertEquals("ACCEPTED", jdbc.queryForObject("SELECT status FROM friendship", String.class));
+        mvc.perform(get("/api/friends").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].username").value("bob"))
+                .andExpect(jsonPath("$.data.items[0].direction").value("friend"));
+        mvc.perform(get("/api/friends").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+    }
+
+    @Test
+    void acceptRejectAndCancelAreIdempotent() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        long id = request(ada, "bob").path("friendshipId").asLong();
+        mvc.perform(post("/api/friends/requests/" + id + "/accept").header("Authorization", bearer(ada)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("不能接受自己的申请"));
+        mvc.perform(post("/api/friends/requests/" + id + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACCEPTED"));
+        mvc.perform(post("/api/friends/requests/" + id + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACCEPTED"));
+        assertEquals(1, count("SELECT COUNT(*) FROM friendship WHERE status = 'ACCEPTED'"));
+
+        Session dee = session("dee", "Dee");
+        long pending = request(ada, "dee").path("friendshipId").asLong();
+        mvc.perform(post("/api/friends/requests/" + pending + "/reject").header("Authorization", bearer(dee)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"));
+        mvc.perform(post("/api/friends/requests/" + pending + "/reject").header("Authorization", bearer(dee)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"));
+        long reopened = request(ada, "dee").path("friendshipId").asLong();
+        assertEquals(pending, reopened);
+        assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM friendship WHERE id = ?", String.class, pending));
+
+        Session gio = session("gio", "Gio");
+        long outbound = request(ada, "gio").path("friendshipId").asLong();
+        mvc.perform(post("/api/friends/requests/" + outbound + "/cancel").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REMOVED"));
+        mvc.perform(post("/api/friends/requests/" + outbound + "/cancel").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REMOVED"));
+    }
+
+    @Test
+    void invitationRequiresAFriendAndRoomPermissionThenReplays() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        Session cee = session("cee", "Cee");
+        String room = create(ada, "会前", null, 4);
+        mvc.perform(post("/api/invitations").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, "bob", "req-before-friend")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("需要先成为好友"));
+        assertEquals(0, count("SELECT COUNT(*) FROM meeting_invitation"));
+
+        long friendship = befriend(ada, bob);
+        JsonNode sent = data(mvc.perform(post("/api/invitations").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, "bob", "req-1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.enterable").value(true))
+                .andExpect(jsonPath("$.data.joinPath").value("/meeting/" + room))
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andReturn());
+        JsonNode replay = data(mvc.perform(post("/api/invitations").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, "bob", "req-1")))
+                .andExpect(status().isOk()).andReturn());
+        JsonNode samePending = data(mvc.perform(post("/api/invitations").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, "bob", "req-2")))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(sent.path("id").asLong(), replay.path("id").asLong());
+        assertEquals(sent.path("id").asLong(), samePending.path("id").asLong());
+        assertEquals(1, count("SELECT COUNT(*) FROM meeting_invitation"));
+        assertEquals(0, activeParticipants(room, bob.userId));
+
+        mvc.perform(post("/api/invitations").header("Authorization", bearer(cee))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, "bob", "req-cee")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("需要先成为好友"));
+        befriend(bob, cee);
+        mvc.perform(post("/api/invitations").header("Authorization", bearer(cee))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, "bob", "req-cee-room")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("没有权限"));
+        mvc.perform(get("/api/invitations/" + sent.path("id").asLong()).header("Authorization", bearer(cee)))
+                .andExpect(status().isNotFound());
+        assertTrue(friendship > 0);
+    }
+
+    @Test
+    void acceptFollowsPasswordCapacityAndEndedRoom() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        Session filler = session("full", "Full");
+        befriend(ada, bob);
+        String secret = "room-secret-42";
+        String privateRoom = create(ada, "私密", secret, 4);
+        long inviteId = invite(ada, privateRoom, "bob", "pw-1").path("id").asLong();
+        mvc.perform(post("/api/invitations/" + inviteId + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.data.enterable").value(true))
+                .andExpect(jsonPath("$.data.hasPassword").value(true))
+                .andExpect(jsonPath("$.data.joinPath").value("/meeting/" + privateRoom))
+                .andExpect(content().string(not(containsString(secret))));
+        mvc.perform(post("/api/invitations/" + inviteId + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACCEPTED"));
+        assertEquals(0, activeParticipants(privateRoom, bob.userId));
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(bob))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + privateRoom + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("这是私密会议，请输入密码"))
+                .andExpect(content().string(not(containsString(secret))));
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(bob))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + privateRoom + "\",\"password\":\"" + secret + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.joinToken").isNotEmpty())
+                .andExpect(content().string(not(containsString(secret))));
+        assertEquals(1, activeParticipants(privateRoom, bob.userId));
+
+        String crowded = create(ada, "满员", null, 2);
+        join(ada, crowded, null);
+        join(filler, crowded, null);
+        long crowdedInvite = invite(ada, crowded, "bob", "full-1").path("id").asLong();
+        mvc.perform(post("/api/invitations/" + crowdedInvite + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enterable").value(true));
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(bob))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + crowded + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("会议室人数已满"));
+        assertEquals(0, activeParticipants(crowded, bob.userId));
+
+        String ending = create(ada, "结束", null, 4);
+        long endingInvite = invite(ada, ending, "bob", "end-1").path("id").asLong();
+        mvc.perform(post("/api/invitations/" + endingInvite + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/meeting/end/" + ending).header("Authorization", bearer(ada)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/invitations/" + endingInvite + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("会议已结束"));
+        mvc.perform(get("/api/invitations/" + endingInvite).header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("EXPIRED"))
+                .andExpect(jsonPath("$.data.enterable").value(false))
+                .andExpect(jsonPath("$.data.joinPath").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(bob))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + ending + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("会议已结束"));
+    }
+
+    @Test
+    void unfriendOrLostPermissionClosesTheOldInvite() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        Session dee = session("dee", "Dee");
+        long pair = befriend(ada, bob);
+        befriend(bob, dee);
+        String room = create(ada, "权限", null, 4);
+        join(ada, room, null);
+        long fromHost = invite(ada, room, "bob", "host-1").path("id").asLong();
+        mvc.perform(post("/api/friends/" + pair + "/remove").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REMOVED"));
+        mvc.perform(post("/api/invitations").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, "bob", "after-unfriend")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("需要先成为好友"));
+        mvc.perform(post("/api/invitations/" + fromHost + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("邀请已失效"));
+        mvc.perform(get("/api/invitations/" + fromHost).header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("EXPIRED"))
+                .andExpect(jsonPath("$.data.enterable").value(false));
+
+        befriend(ada, bob);
+        long fresh = invite(ada, room, "bob", "host-2").path("id").asLong();
+        assertNotEquals(fromHost, fresh);
+        mvc.perform(post("/api/invitations/" + fromHost + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isForbidden());
+
+        join(bob, room, null);
+        long fromBob = invite(bob, room, "dee", "bob-1").path("id").asLong();
+        long bobParticipant = jdbc.queryForObject("""
+                SELECT p.id FROM meeting_participant p
+                JOIN meeting_room r ON r.id = p.room_id
+                WHERE r.room_id = ? AND p.user_id = ? AND p.leave_time IS NULL
+                """, Long.class, room, bob.userId);
+        meetings.leave(bobParticipant, bob.userId);
+        mvc.perform(post("/api/invitations/" + fromBob + "/accept").header("Authorization", bearer(dee)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("邀请已失效"));
+        assertEquals(1, jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id = ?", Integer.class, room).intValue());
+        mvc.perform(post("/api/invitations/" + fresh + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enterable").value(true));
+    }
+
+    @Test
+    void historyMeetingIsIdempotentAndHidesOtherUsers() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        Session cee = session("cee", "Cee");
+        Session filler = session("full", "Full");
+        befriend(ada, bob);
+        String secret = "history-secret-7";
+        String source = create(ada, "旧会", null, 4);
+        join(ada, source, null);
+        join(bob, source, null);
+        join(filler, source, null);
+        mvc.perform(post("/api/meeting/end/" + source).header("Authorization", bearer(ada)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/friends/history/" + source + "/contacts").header("Authorization", bearer(cee)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/friends/history/" + source + "/contacts").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].username").value("bob"))
+                .andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(post("/api/friends/history/meetings").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(historyBody(source, "续会", secret, "cee", "hist-cee")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("对方不是这场会议的联系人"));
+        mvc.perform(post("/api/friends/history/meetings").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(historyBody(source, "续会", secret, "full", "hist-full")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("需要先成为好友"));
+        mvc.perform(post("/api/friends/history/meetings").header("Authorization", bearer(cee))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(historyBody(source, "续会", secret, "bob", "hist-cee-2")))
+                .andExpect(status().isForbidden());
+
+        JsonNode created = data(mvc.perform(post("/api/friends/history/meetings").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(historyBody(source, "续会", secret, "bob", "hist-1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.replayed").value(false))
+                .andExpect(jsonPath("$.data.hasPassword").value(true))
+                .andExpect(jsonPath("$.data.invitations[0].inviteeUsername").value("bob"))
+                .andExpect(content().string(not(containsString(secret))))
+                .andReturn());
+        JsonNode replayed = data(mvc.perform(post("/api/friends/history/meetings").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(historyBody(source, "续会", secret, "bob", "hist-1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.replayed").value(true))
+                .andExpect(content().string(not(containsString(secret))))
+                .andReturn());
+        assertEquals(created.path("roomId").asText(), replayed.path("roomId").asText());
+        assertNotEquals(source, created.path("roomId").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM meeting_room WHERE room_name = '续会'"));
+        long freshInvite = created.path("invitations").path(0).path("id").asLong();
+        mvc.perform(post("/api/invitations/" + freshInvite + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(bob))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + created.path("roomId").asText() + "\",\"password\":\"" + secret + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(secret))));
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(bob))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"" + source + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("会议已结束"));
+    }
+
+    @Test
+    void inboxPagesOnlyTheCallersItems() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        Session dee = session("dee", "Dee");
+        Session gio = session("gio", "Gio");
+        Session cee = session("cee", "Cee");
+        befriend(ada, gio);
+        request(bob, "ada");
+        request(dee, "ada");
+        String room = create(gio, "收件", null, 4);
+        long inviteId = invite(gio, room, "ada", "in-1").path("id").asLong();
+
+        Set<String> seen = new HashSet<>();
+        String cursor = null;
+        int pages = 0;
+        do {
+            var request = get("/api/inbox").header("Authorization", bearer(ada)).param("limit", "1");
+            if (cursor != null) request.param("cursor", cursor);
+            JsonNode page = data(mvc.perform(request)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.limit").value(1))
+                    .andReturn());
+            assertTrue(page.path("items").size() <= 1);
+            if (page.path("items").size() == 1) {
+                JsonNode item = page.path("items").path(0);
+                assertTrue(seen.add(item.path("kind").asText() + ":" + item.path("id").asLong()));
+            }
+            cursor = page.path("nextCursor").isNull() ? null : page.path("nextCursor").asText();
+            pages++;
+        } while (cursor != null && pages < 6);
+        assertEquals(3, seen.size());
+        assertTrue(seen.contains("meeting_invite:" + inviteId));
+        assertNull(cursor);
+
+        mvc.perform(get("/api/inbox?limit=1000").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.limit").value(50));
+        mvc.perform(get("/api/inbox?cursor=nope").header("Authorization", bearer(ada)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("参数不合法"));
+        mvc.perform(get("/api/inbox").header("Authorization", bearer(cee)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(0));
+        mvc.perform(get("/api/friends").header("Authorization", bearer(cee)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(0));
+        mvc.perform(get("/api/invitations/" + inviteId).header("Authorization", bearer(cee)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/invitations/" + inviteId + "/accept").header("Authorization", bearer(cee)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void oldDatabaseGainsTheDirectoryTables() {
+        String catalog = jdbc.queryForObject("SELECT DATABASE()", String.class);
+        if (!CATALOG.equals(catalog)) {
+            throw new IllegalStateException("refusing to upgrade catalog " + catalog);
+        }
+        jdbc.update("DROP TABLE IF EXISTS meeting_invitation");
+        jdbc.update("DROP TABLE IF EXISTS friendship");
+        jdbc.update("DROP TABLE IF EXISTS directory_replay");
+        try {
+            assertEquals(0, tableCount("friendship"));
+            new SchemaPatch(jdbc, CATALOG).run(null);
+            new SchemaPatch(jdbc, CATALOG).run(null);
+            assertEquals(1, tableCount("friendship"));
+            assertEquals(1, tableCount("meeting_invitation"));
+            assertEquals(1, tableCount("directory_replay"));
+            assertTrue(uniqueColumns("friendship", "uk_friend_pair") >= 2);
+            assertEquals(1, uniqueColumns("meeting_invitation", "uk_invite_active"));
+            assertTrue(uniqueColumns("directory_replay", "PRIMARY") >= 3);
+        } finally {
+            new SchemaPatch(jdbc, CATALOG).run(null);
+        }
+    }
+
+    private int tableCount(String table) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+                """, Integer.class, table);
+        return count == null ? 0 : count;
+    }
+
+    private int uniqueColumns(String table, String index) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.STATISTICS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? AND NON_UNIQUE = 0
+                """, Integer.class, table, index);
+        return count == null ? 0 : count;
+    }
+
+    private JsonNode request(Session from, String username) throws Exception {
+        return data(mvc.perform(post("/api/friends/requests").header("Authorization", bearer(from))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\"}"))
+                .andExpect(status().isOk()).andReturn());
+    }
+
+    private long befriend(Session from, Session to) throws Exception {
+        long id = request(from, to.username).path("friendshipId").asLong();
+        String status = data(mvc.perform(post("/api/friends/requests/" + id + "/accept")
+                        .header("Authorization", bearer(to)))
+                .andExpect(status().isOk()).andReturn()).path("status").asText();
+        if (!"ACCEPTED".equals(status) && !"friend".equals(data(mvc.perform(get("/api/friends")
+                .header("Authorization", bearer(from))).andReturn()).path("items").path(0).path("direction").asText())) {
+            assertEquals("ACCEPTED", status);
+        }
+        assertEquals("ACCEPTED", jdbc.queryForObject(
+                "SELECT status FROM friendship WHERE id = ?", String.class, id));
+        return id;
+    }
+
+    private JsonNode invite(Session from, String room, String username, String clientRequestId) throws Exception {
+        return data(mvc.perform(post("/api/invitations").header("Authorization", bearer(from))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inviteBody(room, username, clientRequestId)))
+                .andExpect(status().isOk()).andReturn());
+    }
+
+    private static String inviteBody(String room, String username, String clientRequestId) {
+        return "{\"roomId\":\"" + room + "\",\"username\":\"" + username + "\",\"clientRequestId\":\"" + clientRequestId + "\"}";
+    }
+
+    private static String historyBody(String source, String name, String password, String username, String clientRequestId) {
+        return "{\"sourceRoomId\":\"" + source + "\",\"roomName\":\"" + name + "\",\"password\":\"" + password
+                + "\",\"usernames\":[\"" + username + "\"],\"clientRequestId\":\"" + clientRequestId + "\"}";
+    }
+
+    private int activeParticipants(String room, long userId) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM meeting_participant p
+                JOIN meeting_room r ON r.id = p.room_id
+                WHERE r.room_id = ? AND p.user_id = ? AND p.leave_time IS NULL
+                """, Integer.class, room, userId);
+        return count == null ? 0 : count;
+    }
+
+    private int count(String sql) {
+        Integer count = jdbc.queryForObject(sql, Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    private JsonNode data(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString()).path("data");
+    }
+
+    private Session session(String username, String displayName) throws Exception {
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"correct-horse\",\"displayName\":\"" + displayName + "\"}"))
+                .andExpect(status().isOk());
+        MvcResult result = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"correct-horse\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode body = data(result);
+        return new Session(body.path("token").asText(), body.path("userId").asLong(), username);
+    }
+
+    private String create(Session host, String name, String password, int max) throws Exception {
+        String body = password == null
+                ? "{\"roomName\":\"" + name + "\",\"maxParticipants\":" + max + "}"
+                : "{\"roomName\":\"" + name + "\",\"password\":\"" + password + "\",\"maxParticipants\":" + max + "}";
+        MvcResult result = mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andReturn();
+        return data(result).path("roomId").asText();
+    }
+
+    private void join(Session user, String room, String password) throws Exception {
+        String body = password == null
+                ? "{\"roomId\":\"" + room + "\"}"
+                : "{\"roomId\":\"" + room + "\",\"password\":\"" + password + "\"}";
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+    }
+
+    private static String bearer(Session session) {
+        return "Bearer " + session.token;
+    }
+
+    private record Session(String token, long userId, String username) {
+    }
+}

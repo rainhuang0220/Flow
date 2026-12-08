@@ -1,0 +1,23 @@
+D friends and invitations
+Parent: a09f330bb7820b22b5028ff8a8b382b3e0acb68f
+Branch: feat/friends-invitations
+Worktree: /Users/rainhuang/Desktop/Flow-wt-d
+Database: flow_dev_d on 127.0.0.1:3306
+Ports: Spring 8084, Vite 5177
+
+Commands and exit codes
+- mvn -Dtest=SchemaPatchTest,DirectoryFlowTest test: SchemaPatchTest 5/5 passed. The first DirectoryFlowTest run failed 3 assertions; the assertions were corrected to the conditional updates. The rerun exited 0, DirectoryFlowTest 9/9.
+- node --test src/utils/friends-api.test.js: exit 0, 5/5.
+- mvn -DskipTests package: exit 0.
+  jar sha256 20157a8122f6c8f8a8f30de67bf0e9c8dc6acf9b45355422cbdf351aba070d7f
+- npx vite build --outDir /tmp/flow-friends-web: exit 0. Output was not committed.
+- scripts/dev-friends.sh spring and web: both stayed up. GET /api/health on 8084 returned 200. GET /friends on 5177 returned 200.
+- Headless Chrome on 127.0.0.1:5177: register two users, request, accept, create a password room, send the invite, accept it, open /meeting/368828944, submit a wrong password. The gate showed 会议密码错误. The room password was not rendered. Exit 0.
+- SELECT COUNT(*) FROM flow_dev_d.meeting_room WHERE room_id='368828944' returned 1. SELECT DATABASE() returned flow_dev_d.
+
+Not run
+- No change to macOS audio devices. No physical listen. The two-device script is in docs/collab/contracts/d-friends-contract.md.
+- No 200/300 person run.
+- No public publish, backup, or dump. flow_capstone, flow_capstone_test, flow_public, and txhy_meeting were not migrated.
+
+The Spring and Vite processes started for this walk are stopped after the notes above, so 8084 and 5177 are free again.
