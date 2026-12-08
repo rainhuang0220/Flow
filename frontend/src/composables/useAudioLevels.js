@@ -5,6 +5,7 @@
  * 用途：空房引导卡麦克风测试、自己磁贴说话电平柱、远端磁贴说话电平柱。
  */
 import { ref, onUnmounted } from 'vue'
+import { describeAudioTap, spectrumBands } from '../utils/audio-probe.js'
 
 function rawRms(analyser, buf) {
   analyser.getByteTimeDomainData(buf)
@@ -45,15 +46,21 @@ function linearSpectrum(analyser, bins) {
   }
 }
 
-export function readSpectrum(levelAnalyser, spectrumAnalyser, timeBuf, freqBuf) {
+export function readSpectrum(levelAnalyser, spectrumAnalyser, timeBuf, freqBuf, options) {
   if (!spectrumAnalyser) return null
   const tone = linearSpectrum(spectrumAnalyser, freqBuf)
   if (!tone) return null
   const level = rawRms(levelAnalyser || spectrumAnalyser, timeBuf)
-  return { ...level, ...tone }
+  const frame = { ...level, ...tone }
+  // Bands are experimental and only attached when a diagnostic asks for them.
+  if (options?.bands) {
+    const rate = spectrumAnalyser.context?.sampleRate || 48000
+    frame.bands = spectrumBands(freqBuf, rate, spectrumAnalyser.fftSize || 2048)
+  }
+  return frame
 }
 
-export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectrum } = {}) {
+export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectrum, diagnostics = false } = {}) {
   const micLevel = ref(0)
   const micPeak = ref(0)
   const remoteLevels = ref({})
@@ -111,14 +118,15 @@ export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectru
       micPeak.value = Math.max(micLevel.value, micPeak.value * 0.9) // 峰值缓降，状态文案不抖动
       if (diagCounter % 2 === 0) {
         const now = performance.now()
+        const readOptions = diagnostics ? { bands: true } : null
         if (localSpectrum && onLocalSpectrum) {
-          const frame = readSpectrum(localAnalyser || localSpectrum, localSpectrum, buf, freq)
+          const frame = readSpectrum(localAnalyser || localSpectrum, localSpectrum, buf, freq, readOptions)
           if (frame) onLocalSpectrum(frame, now)
         }
         if (onRemoteSpectrum) {
           for (const [pid, n] of Object.entries(remoteNodes)) {
             if (!n.spectrum) continue
-            const frame = readSpectrum(n.analyser, n.spectrum, buf, freq)
+            const frame = readSpectrum(n.analyser, n.spectrum, buf, freq, readOptions)
             if (frame) onRemoteSpectrum(pid, frame, now)
           }
         }
@@ -203,6 +211,22 @@ export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectru
     micPeak.value = 0
   }
 
+  // Identity of the analyser taps. No samples. rawRecording stays false.
+  function tapSnapshot() {
+    const localTrack = getLocalTrack?.() || null
+    const remotes = {}
+    for (const [pid, node] of Object.entries(remoteNodes)) {
+      const track = node.source?.mediaStream?.getAudioTracks?.()[0] || null
+      remotes[pid] = describeAudioTap(track, { role: 'remote-inbound', sink: 'analyser' })
+    }
+    return {
+      context: levelCtx ? levelCtx.state : '未启动',
+      rawRecording: false,
+      local: describeAudioTap(localTrack, { role: 'local-capture', sink: 'analyser' }),
+      remotes
+    }
+  }
+
   onUnmounted(stopLevelEngine)
 
   return {
@@ -219,6 +243,7 @@ export function useAudioLevels({ getLocalTrack, onLocalSpectrum, onRemoteSpectru
     detachRemoteMeter,
     stopLevelEngine,
     resetPeak,
+    tapSnapshot,
     getCtxState: () => (levelCtx ? levelCtx.state : '未启动')
   }
 }

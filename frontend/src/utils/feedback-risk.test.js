@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { audioIntent, createFeedbackRisk, feedbackRiskActions } from './feedback-risk.js'
+import {
+  audioDiagnosticsEnabled,
+  audioIntent,
+  createFeedbackRisk,
+  feedbackRiskActions,
+  protectionNotice,
+  RISK_THRESHOLDS
+} from './feedback-risk.js'
 
 const fast = { confirmGrowMs: 700, confirmHoldMs: 1600, extremeMs: 900, releaseMs: 1500, cooldownMs: 1200 }
 
@@ -228,4 +235,148 @@ test('risk actions follow the live mic and speaker, and intents do not toggle ba
     speakerMuted: true,
     micLive: false
   })
+})
+
+test('diagnostics stay off unless asked, and raw audio is never stored', () => {
+  assert.equal(audioDiagnosticsEnabled({}), false)
+  assert.equal(audioDiagnosticsEnabled({ location: { search: '' }, localStorage: { getItem: () => null } }), false)
+  assert.equal(audioDiagnosticsEnabled({ location: { search: '?audioDiag=1' } }), true)
+  assert.equal(audioDiagnosticsEnabled({ localStorage: { getItem: (key) => key === 'flow.audioDiag' ? '1' : null } }), true)
+  assert.equal(audioDiagnosticsEnabled({ location: { get search() { throw new Error('blocked') } } }), false)
+
+  const quiet = createFeedbackRisk({ ...fast, recordRaw: true })
+  push(quiet, howl(), 9)
+  const hidden = quiet.diagnostics()
+  assert.equal(hidden.enabled, false)
+  assert.equal(hidden.rawRecording, false)
+  assert.equal(hidden.rawRefused, true)
+  assert.deepEqual(hidden.events, [])
+  assert.equal(hidden.thresholds.narrow, 80)
+  assert.equal(hidden.thresholds.minRms, 0.05)
+  assert.equal(hidden.thresholds.minPeak, 0.11)
+  assert.equal(hidden.thresholds.cooldownMs, 12000)
+  assert.equal(RISK_THRESHOLDS.confirmGrowMs, 700)
+  assert.equal(RISK_THRESHOLDS.extremeMs, 900)
+  assert.equal(RISK_THRESHOLDS.confirmHoldMs, 1600)
+  assert.equal(protectionNotice(null), null)
+  assert.equal(protectionNotice({ ducked: true, gain: 0.45, notches: [] }), '已自动抑制疑似尖声')
+})
+
+test('explicit diagnostics record rejects for speech, music, beeps, and playback gates', () => {
+  const speech = createFeedbackRisk({ ...fast, diagnostics: true })
+  for (let i = 0; i < 30; i++) {
+    speech.push({
+      id: 'local',
+      rms: [0.04, 0.09, 0.03, 0.12, 0.05][i % 5],
+      peak: 0.4,
+      peakHz: 180 + (i % 4) * 90,
+      peakToMedian: 70,
+      playing: true,
+      playback: 'playing'
+    }, 100)
+  }
+  assert.equal(speech.status().alert, false)
+  assert.equal(speech.diagnostics().events.some((event) => event.reject === 'below-band' || event.reject === 'ratio-low'), true)
+
+  const music = createFeedbackRisk({ ...fast, diagnostics: true })
+  push(music, { id: 'local', rms: 0.16, peak: 0.5, peakHz: 440, peakToMedian: 8, playing: true }, 30)
+  assert.equal(music.status().alert, false)
+  assert.equal(music.diagnostics().events.every((event) => event.reject === 'ratio-low'), true)
+  assert.equal(music.diagnostics().events.every((event) => event.rawRecording === false), true)
+
+  const beep = createFeedbackRisk({ ...fast, diagnostics: true })
+  push(beep, howl({ rms: 0.18, peakHz: 880 }), 4)
+  push(beep, { id: 'local', rms: 0.001, peak: 0.004, peakHz: 0, peakToMedian: 1, playing: true }, 16)
+  assert.equal(beep.status().alert, false)
+  assert.equal(beep.diagnostics().events.some((event) => event.reject === 'released' || event.reject === 'below-band'), true)
+
+  const blocked = createFeedbackRisk({ ...fast, diagnostics: true })
+  push(blocked, howl({ playing: false, playback: 'blocked' }), 20)
+  assert.equal(blocked.status().alert, false)
+  assert.equal(blocked.diagnostics().events.every((event) => event.reject === 'autoplay-blocked'), true)
+
+  const muted = createFeedbackRisk({ ...fast, diagnostics: true })
+  push(muted, howl({ playing: false, playback: 'muted' }), 5)
+  assert.equal(muted.diagnostics().events.every((event) => event.reject === 'muted'), true)
+
+  const glide = createFeedbackRisk({ ...fast, diagnostics: true })
+  for (let i = 0; i < 12; i++) glide.push(howl({ peakHz: 440 + i * 220, rms: 0.12 }), 100)
+  assert.equal(glide.status().alert, false)
+  assert.equal(glide.diagnostics().events.some((event) => event.reject === 'frequency-changed'), true)
+})
+
+test('output switch clears one source, and a sampling gap is recorded without speeding cooldown', () => {
+  const risk = createFeedbackRisk({ ...fast, diagnostics: true })
+  push(risk, howl(), 9)
+  assert.equal(risk.status().alert, true)
+  const cleared = risk.clearSource('local', { reason: 'output-switched', playback: 'switched' })
+  assert.equal(cleared.alert, false)
+  const last = risk.diagnostics().events.at(-1)
+  assert.equal(last.reject, 'output-switched')
+  assert.equal(last.decision, 'cleared')
+  assert.equal(last.rawRecording, false)
+
+  const gapped = createFeedbackRisk({ diagnostics: true, extremeMs: 900 })
+  gapped.push(howl(), 100, 0)
+  const woke = gapped.push(howl(), 100, 1000)
+  assert.equal(woke.alert, true)
+  assert.equal(gapped.diagnostics().events.some((event) => event.gapMs >= 500), true)
+})
+
+test('a post-protection tap can miss the banner while the pre-protection tap still explains it', () => {
+  const post = createFeedbackRisk({ ...fast, diagnostics: true })
+  const preFrame = { rms: 0.08, peak: 0.2, peakHz: 2700, peakToMedian: 220 }
+  const protection = { ducked: true, gain: 0.45, notches: [{ hz: 2700, depthDb: -18 }] }
+  let status
+  for (let i = 0; i < 20; i++) {
+    status = post.push({
+      id: 'remote:guest',
+      rms: 0.008,
+      peak: 0.02,
+      peakHz: 2700,
+      peakToMedian: 30,
+      playing: true,
+      playback: 'playing',
+      protection,
+      pre: preFrame
+    }, 100)
+  }
+  assert.equal(status.alert, false)
+  assert.equal(post.diagnostics().events.every((event) => event.reject === 'protection-first'), true)
+  assert.equal(post.diagnostics().events.every((event) => event.rawRecording === false), true)
+  assert.equal(protectionNotice(protection), '已自动抑制疑似尖声')
+
+  const pre = createFeedbackRisk(fast)
+  status = push(pre, howl(preFrame), 9)
+  assert.equal(status.alert, true)
+  assert.equal(status.reason, 'extreme')
+})
+
+test('an enabled trace keeps the 12s cooldown and then alerts again', () => {
+  const risk = createFeedbackRisk({ ...fast, cooldownMs: 12000, diagnostics: true, build: 'test-sha' })
+  let now = 0
+  for (let step = 0; step < 9; step++) {
+    now += 100
+    risk.push(howl(), 100, now)
+  }
+  assert.equal(risk.status().alert, true)
+  risk.dismiss()
+  const dismissedAt = now
+  while (now + 100 < dismissedAt + 12000) {
+    now += 100
+    risk.push(howl(), 100, now)
+  }
+  assert.equal(risk.status().alert, false)
+  assert.equal(risk.diagnostics().events.some((event) => event.reject === 'cooldown'), true)
+  now = dismissedAt + 12000
+  risk.push(howl(), 100, now)
+  assert.equal(risk.status().alert, true)
+  assert.equal(now - dismissedAt, 12000)
+  const report = risk.diagnostics()
+  assert.equal(report.enabled, true)
+  assert.equal(report.build, 'test-sha')
+  assert.equal(report.rawRecording, false)
+  assert.equal(report.events.some((event) => event.samples || event.pcm), false)
+  risk.enableDiagnostics(false)
+  assert.deepEqual(risk.diagnostics().events, [])
 })

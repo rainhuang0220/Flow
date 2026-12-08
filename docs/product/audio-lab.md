@@ -47,3 +47,5 @@ Correlation is the Pearson correlation of the microphone with the far signal del
 ERLE is reported only when both an echo estimate and a canceller output exist. Scenario B has neither, so ERLE is left unset.
 
 Real browsers, a real SFU, real speakers, Windows, and Android are not part of this command.
+
+`node tools/audio-lab/run.mjs --diagnose` adds scenario E. It keeps the current risk thresholds and compares one synthetic 2700 Hz tone before and after `feedback-suppressor.process`. The pre-protection features are the raw-mic tap. The post-process features are what a remote analyser can see. The command stores no samples. It is not a physical howl and it does not lower a threshold. `--check` still only locks the legacy guard snapshot.

@@ -5,12 +5,23 @@
   <title>啸叫提示链路</title>
 </head>
 <body>
+  <p data-testid="build-sha"></p>
+  <p data-testid="raw-recording">rawRecording=false</p>
+  <p data-testid="thresholds"></p>
+  <p data-testid="tap-host"></p>
+  <p data-testid="tap-guest"></p>
   <div id="app"></div>
   <script type="module">
-    import { createFeedbackRisk, RISK_NOTICE, feedbackRiskActions, audioIntent } from '/src/utils/feedback-risk.js'
+    import { createFeedbackRisk, RISK_NOTICE, RISK_THRESHOLDS, feedbackRiskActions, audioIntent, audioDiagnosticsEnabled, protectionNotice } from '/src/utils/feedback-risk.js'
     import { readSpectrum } from '/src/composables/useAudioLevels.js'
+    import { describeAudioTap } from '/src/utils/audio-probe.js'
 
-    const risk = createFeedbackRisk()
+    const params = new URLSearchParams(location.search)
+    const sha = window.__FLOW_GIT_SHA__ || params.get('sha') || 'unverified'
+    document.querySelector('[data-testid=build-sha]').textContent = sha
+    document.querySelector('[data-testid=thresholds]').textContent = JSON.stringify(RISK_THRESHOLDS)
+
+    const risk = createFeedbackRisk({ diagnostics: true, build: sha })
     const app = document.querySelector('#app')
     let speakerMuted = false
     let micLive = true
@@ -33,28 +44,225 @@
       })
     }
 
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const analyser = ctx.createAnalyser()
+    function howl(over = {}) {
+      return { id: 'scripted', rms: 0.2, peak: 0.8, peakHz: 2700, peakToMedian: 220, playing: true, playback: 'playing', ...over }
+    }
+
+    function pushTimes(target, frame, times, dt = 100) {
+      let status
+      for (let i = 0; i < times; i++) status = target.push(frame, dt)
+      return status
+    }
+
+    function summarize(name, target) {
+      const report = target.diagnostics()
+      return {
+        name,
+        alert: target.status().alert,
+        suspected: target.status().suspected,
+        reason: target.status().reason,
+        rejects: [...new Set(report.events.map((event) => event.reject).filter(Boolean))],
+        gap: report.events.some((event) => event.gapMs >= 500),
+        rawRecording: report.events.some((event) => event.rawRecording !== false) || report.rawRecording !== false,
+        enabled: report.enabled,
+        bands: report.events.some((event) => Array.isArray(event.bands) && event.bands.length === 7),
+        events: report.events.length
+      }
+    }
+
+    const hostCtx = new AudioContext()
+    const osc = hostCtx.createOscillator()
+    const analyser = hostCtx.createAnalyser()
+    const hostDest = hostCtx.createMediaStreamDestination()
     analyser.fftSize = 2048
     osc.frequency.value = 2700
     osc.connect(analyser)
+    osc.connect(hostDest)
     osc.start()
-    await ctx.resume()
+    await hostCtx.resume()
+    const hostTrack = hostDest.stream.getAudioTracks()[0]
+    const hostTap = describeAudioTap(hostTrack, { role: 'local-capture', sink: 'analyser' })
+    document.querySelector('[data-testid=tap-host]').textContent = JSON.stringify({ ...hostTap, sha })
+
+    const guestCtx = new AudioContext()
+    const guestGain = guestCtx.createGain()
+    guestGain.gain.value = 0
+    const guestOsc = guestCtx.createOscillator()
+    const guestDest = guestCtx.createMediaStreamDestination()
+    guestOsc.connect(guestGain)
+    guestGain.connect(guestDest)
+    guestOsc.start()
+    const guestTrack = guestDest.stream.getAudioTracks()[0]
+    const guestTap = describeAudioTap(guestTrack, { role: 'remote-inbound', sink: 'analyser' })
+    document.querySelector('[data-testid=tap-guest]').textContent = JSON.stringify({ ...guestTap, sha })
+
     const time = new Uint8Array(analyser.fftSize)
     const freq = new Float32Array(analyser.frequencyBinCount)
     render(risk.status())
-    window.__riskDebug = { frames: 0, last: null, state: ctx.state }
+    window.__riskDebug = { frames: 0, last: null, state: hostCtx.state }
     setInterval(() => {
-      const frame = readSpectrum(analyser, analyser, time, freq)
+      const frame = readSpectrum(analyser, analyser, time, freq, { bands: true })
       window.__riskDebug.frames += 1
-      window.__riskDebug.state = ctx.state
+      window.__riskDebug.state = hostCtx.state
       if (!frame) return
       const now = performance.now()
-      const status = risk.push({ id: 'synth', ...frame, playing: true }, 100, now)
-      window.__riskDebug.last = { ...frame, ...status }
+      const status = risk.push({ id: 'host-local', ...frame, playing: true, playback: 'playing' }, 100, now)
+      window.__riskDebug.last = { peakHz: frame.peakHz, rms: frame.rms, peakToMedian: frame.peakToMedian, ...status }
       render(status)
     }, 100)
+
+    async function noiseProbe() {
+      const ctx = new AudioContext()
+      const frames = 12
+      const length = Math.floor(ctx.sampleRate * 0.1 * frames)
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+      const data = buffer.getChannelData(0)
+      let seed = 1
+      for (let i = 0; i < data.length; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0
+        data[i] = ((seed / 4294967296) * 2 - 1) * 0.15
+      }
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      const probe = ctx.createAnalyser()
+      probe.fftSize = 2048
+      source.connect(probe)
+      source.start()
+      await ctx.resume()
+      const target = createFeedbackRisk({ diagnostics: true, build: sha })
+      const timeBuf = new Uint8Array(probe.fftSize)
+      const freqBuf = new Float32Array(probe.frequencyBinCount)
+      for (let i = 0; i < frames; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const frame = readSpectrum(probe, probe, timeBuf, freqBuf, { bands: true })
+        if (!frame) continue
+        target.push({ id: 'noise', ...frame, playing: true, playback: 'playing' }, 100, performance.now())
+      }
+      try { source.stop() } catch { /* already ended */ }
+      await ctx.close()
+      return {
+        ...summarize('noise-analyser', target),
+        maxRatio: target.diagnostics().events.reduce((max, event) => Math.max(max, event.peakToMedian || 0), 0)
+      }
+    }
+
+    function scripted() {
+      const cases = []
+      const speech = createFeedbackRisk({ diagnostics: true, build: sha })
+      for (let i = 0; i < 30; i++) {
+        speech.push({
+          id: 'local',
+          rms: [0.04, 0.09, 0.03, 0.12, 0.05][i % 5],
+          peak: 0.4,
+          peakHz: 180 + (i % 4) * 90,
+          peakToMedian: 70,
+          playing: true,
+          playback: 'playing'
+        }, 100)
+      }
+      cases.push(summarize('speech', speech))
+
+      const music = createFeedbackRisk({ diagnostics: true, build: sha })
+      pushTimes(music, { id: 'local', rms: 0.16, peak: 0.5, peakHz: 440, peakToMedian: 8, playing: true, playback: 'playing' }, 30)
+      cases.push(summarize('music', music))
+
+      const beep = createFeedbackRisk({ diagnostics: true, build: sha })
+      pushTimes(beep, howl({ rms: 0.18, peakHz: 880 }), 4)
+      pushTimes(beep, { id: 'scripted', rms: 0.001, peak: 0.004, peakHz: 0, peakToMedian: 1, playing: true, playback: 'playing' }, 16)
+      cases.push(summarize('beep', beep))
+
+      const blocked = createFeedbackRisk({ diagnostics: true, build: sha })
+      pushTimes(blocked, howl({ playing: false, playback: 'blocked' }), 20)
+      cases.push(summarize('autoplay-blocked', blocked))
+
+      const switched = createFeedbackRisk({ diagnostics: true, build: sha })
+      pushTimes(switched, howl(), 9)
+      switched.clearSource('scripted', { reason: 'output-switched', playback: 'switched' })
+      cases.push(summarize('output-switched', switched))
+
+      const muted = createFeedbackRisk({ diagnostics: true, build: sha })
+      pushTimes(muted, howl({ playing: false, playback: 'muted' }), 5)
+      cases.push(summarize('muted', muted))
+
+      const glide = createFeedbackRisk({ diagnostics: true, build: sha })
+      for (let i = 0; i < 12; i++) glide.push(howl({ peakHz: 440 + i * 220, rms: 0.12 }), 100)
+      cases.push(summarize('frequency-changed', glide))
+
+      const gapped = createFeedbackRisk({ diagnostics: true, build: sha, extremeMs: 900 })
+      gapped.push(howl(), 100, 0)
+      gapped.push(howl(), 100, 1000)
+      cases.push(summarize('sampling-gap', gapped))
+
+      const post = createFeedbackRisk({ diagnostics: true, build: sha })
+      const pre = { rms: 0.08, peak: 0.2, peakHz: 2700, peakToMedian: 220 }
+      const protection = { ducked: true, gain: 0.45, notches: [{ hz: 2700, depthDb: -18 }] }
+      for (let i = 0; i < 20; i++) {
+        post.push({
+          id: 'remote:guest',
+          rms: 0.008,
+          peak: 0.02,
+          peakHz: 2700,
+          peakToMedian: 30,
+          playing: true,
+          playback: 'playing',
+          protection,
+          pre
+        }, 100)
+      }
+      const before = createFeedbackRisk({ diagnostics: true, build: sha })
+      pushTimes(before, howl(pre), 9)
+      cases.push({
+        ...summarize('protection-first', post),
+        beforeAlert: before.status().alert,
+        notice: protectionNotice(protection)
+      })
+
+      const cooled = createFeedbackRisk({ diagnostics: true, build: sha, cooldownMs: 12000 })
+      let now = 0
+      for (let step = 0; step < 9; step++) {
+        now += 100
+        cooled.push(howl(), 100, now)
+      }
+      cooled.dismiss()
+      const dismissedAt = now
+      while (now + 100 < dismissedAt + 12000) {
+        now += 100
+        cooled.push(howl(), 100, now)
+      }
+      const during = cooled.status().alert
+      now = dismissedAt + 12000
+      cooled.push(howl(), 100, now)
+      cases.push({
+        ...summarize('cooldown-12s', cooled),
+        during,
+        elapsed: now - dismissedAt
+      })
+      return cases
+    }
+
+    window.__audioLab = {
+      sha,
+      meetingFlag: audioDiagnosticsEnabled(),
+      rawRecording: false,
+      thresholds: RISK_THRESHOLDS,
+      taps: { host: hostTap, guest: guestTap },
+      positive() {
+        const report = risk.diagnostics()
+        return {
+          alert: risk.status().alert,
+          rawRecording: report.rawRecording,
+          enabled: report.enabled,
+          build: report.build,
+          bands: report.events.some((event) => Array.isArray(event.bands) && event.bands.length === 7),
+          latched: report.events.some((event) => event.decision === 'latched'),
+          sourceId: risk.status().sourceId
+        }
+      },
+      async runMatrix() {
+        const noise = await noiseProbe()
+        return { sha, rawRecording: false, cases: [...scripted(), noise] }
+      }
+    }
   </script>
 </body>
 </html>

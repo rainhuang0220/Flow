@@ -4,6 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHowlGuard } from './legacy-howl-guard.js'
+import { createFeedbackRisk, RISK_THRESHOLDS, protectionNotice } from '../../frontend/src/utils/feedback-risk.js'
+import { createFeedbackSuppressor } from '../../frontend/src/utils/feedback-suppressor.js'
 
 const SAMPLE_RATE = 48000
 const CLIP = 0.98
@@ -503,6 +505,87 @@ function assertReferenceTones() {
   }
 }
 
+// Same narrow-tone rule as useAudioLevels.linearSpectrum: a digital-silence
+// median is the narrowest peak, not a missing one. Scenarios A–D keep analyze().
+function asBrowser(spec) {
+  const ratio = spec.peakToMedian > 0 ? spec.peakToMedian : (spec.peakMag > 1e-6 ? 1000 : 0)
+  return {
+    rms: spec.rms,
+    peak: spec.peak,
+    peakHz: spec.peakHz || 0,
+    peakToMedian: ratio
+  }
+}
+
+// Borderline 2700 Hz tone. The pre-protection features are what the local
+// raw-mic tap sees. The post-process features are what a remote analyser
+// sees after feedback-suppressor.process. Thresholds are not changed.
+function scenarioE() {
+  const seconds = 2.4
+  const total = Math.round(seconds * SAMPLE_RATE)
+  const amplitude = 0.08 * Math.SQRT2
+  const input = new Float32Array(total)
+  for (let i = 0; i < total; i++) {
+    input[i] = amplitude * Math.sin((2 * Math.PI * 2700 * i) / SAMPLE_RATE)
+  }
+  const processed = createFeedbackSuppressor().process(input, SAMPLE_RATE)
+  const preRisk = createFeedbackRisk({ diagnostics: true, build: 'audio-lab' })
+  const postRisk = createFeedbackRisk({ diagnostics: true, build: 'audio-lab' })
+  const featureGuard = createFeedbackSuppressor()
+  const hop = Math.round(SAMPLE_RATE * 0.1)
+  let firstDuckMs = null
+  let postMinRms = null
+  let preRms = null
+  for (let start = 0, step = 0; start + 256 < total; start += hop, step++) {
+    const pre = asBrowser(analyze(input.subarray(0, start + hop)))
+    const post = asBrowser(analyze(processed.subarray(0, start + hop)))
+    const guard = featureGuard.push(pre, 100)
+    if (guard.ducked && firstDuckMs == null) firstDuckMs = step * 100
+    if (firstDuckMs != null) postMinRms = postMinRms == null ? post.rms : Math.min(postMinRms, post.rms)
+    preRms = pre.rms
+    const now = (step + 1) * 100
+    preRisk.push({ id: 'pre', ...pre, playing: true, playback: 'playing' }, 100, now)
+    postRisk.push({
+      id: 'post',
+      ...post,
+      playing: true,
+      playback: 'playing',
+      protection: {
+        ducked: guard.ducked,
+        gain: guard.gain,
+        notches: (guard.notches || []).map((notch) => ({ hz: notch.hz, depthDb: notch.depthDb }))
+      },
+      pre
+    }, 100, now)
+  }
+  const postEvents = postRisk.diagnostics().events
+  return {
+    kind: 'synthetic-feature-compare',
+    rawRecording: false,
+    thresholds: RISK_THRESHOLDS,
+    amplitude: round(amplitude, 4),
+    pre: {
+      alert: preRisk.status().alert,
+      reason: preRisk.status().reason,
+      hz: preRisk.status().hz,
+      rms: preRms == null ? null : round(preRms, 6)
+    },
+    post: {
+      alert: postRisk.status().alert,
+      reason: postRisk.status().reason,
+      rejects: [...new Set(postEvents.map((event) => event.reject).filter(Boolean))]
+    },
+    firstDuckMs,
+    postMinRms: postMinRms == null ? null : round(postMinRms, 6),
+    notice: protectionNotice({
+      ducked: firstDuckMs != null,
+      gain: firstDuckMs != null ? 0.45 : 1,
+      notches: firstDuckMs != null ? [{ hz: 2700, depthDb: -18 }] : []
+    }),
+    provesPhysicalHowl: false
+  }
+}
+
 function buildReport() {
   assertReferenceTones()
   const timeline = renderTimeline()
@@ -536,7 +619,8 @@ function buildReport() {
       A: scenarioA(),
       B: scenarioB(timeline.samples.subarray(far.start, far.start + far.length)),
       C: scenarioC(),
-      D: scenarioD()
+      D: scenarioD(),
+      E: scenarioE()
     },
     notRun: [
       'real browsers',
@@ -560,7 +644,8 @@ function summary(report) {
     `B  correlation ${b.correlation}, residual energy ${b.residualEnergy}. ERLE not applicable.`,
     `C  250 ms seed after near speech: gain cut ${c.nearSpeechThenStop.firstDuckSeconds == null ? 'none' : c.nearSpeechThenStop.firstDuckSeconds + 's'}, growth count ${c.nearSpeechThenStop.growthCount}, clipping ${c.nearSpeechThenStop.clippingFraction}, residual energy ${c.nearSpeechThenStop.afterExcitation.residualEnergy}.`,
     `C  sustained ${c.sustainedTone.excitationMs} ms tone: peak ${c.afterExcitation.peakHz ?? 'none'} Hz, growth count ${c.growthCount}, clipping fraction ${c.clippingFraction}, residual energy ${c.afterExcitation.residualEnergy}, first cut ${c.sustainedTone.firstDuckSeconds}s, releases ${c.sustainedTone.releaseCount}.`,
-    'D  mac with only windows: no self loop. mac with mac and windows: self loop. Not a live SFU run.'
+    'D  mac with only windows: no self loop. mac with mac and windows: self loop. Not a live SFU run.',
+    `E  pre-protection alert ${report.scenarios.E.pre.alert} (${report.scenarios.E.pre.reason || 'none'}). post-protection alert ${report.scenarios.E.post.alert}. first duck ${report.scenarios.E.firstDuckMs == null ? 'none' : report.scenarios.E.firstDuckMs + ' ms'}. Not a room.`
   ]
   return lines.join('\n')
 }
@@ -579,5 +664,22 @@ if (check) {
   console.log(pass
     ? 'check: pass'
     : 'check: fail. The legacy snapshot did not re-grow after a gain cut, or scenario A invented a howl.')
-  process.exitCode = pass ? 0 : 1
+  process.exitCode = pass ? process.exitCode : 1
+}
+
+const diagnose = process.argv.includes('--diagnose')
+if (diagnose) {
+  const found = report.scenarios.E
+  const thresholdsOk = found.thresholds.narrow === 80
+    && found.thresholds.minRms === 0.05
+    && found.thresholds.minPeak === 0.11
+    && found.thresholds.cooldownMs === 12000
+  const preOk = found.pre.alert === true
+  const postHidden = found.post.alert === false
+  const rawOk = found.rawRecording === false
+  const pass = thresholdsOk && preOk && postHidden && rawOk
+  console.log(pass
+    ? 'diagnose: pass. Thresholds unchanged. Pre-protection tap alerts. Post-protection tap does not. No threshold was lowered.'
+    : 'diagnose: fail. Thresholds moved, raw audio was stored, or the pre/post tap result changed.')
+  if (!pass) process.exitCode = 1
 }
