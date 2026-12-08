@@ -1,0 +1,37 @@
+{
+  "kind": "synthetic-feature-compare",
+  "rawRecording": false,
+  "thresholds": {
+    "narrow": 80,
+    "extreme": 140,
+    "minHz": 280,
+    "maxHz": 5200,
+    "hzTol": 40,
+    "minRms": 0.05,
+    "minPeak": 0.11,
+    "confirmGrowMs": 700,
+    "confirmHoldMs": 1600,
+    "extremeMs": 900,
+    "releaseMs": 1500,
+    "cooldownMs": 12000
+  },
+  "amplitude": 0.1131,
+  "pre": {
+    "alert": true,
+    "reason": "extreme",
+    "hz": 2695,
+    "rms": 0.080255
+  },
+  "post": {
+    "alert": false,
+    "reason": null,
+    "rejects": [
+      "confirming",
+      "protection-first"
+    ]
+  },
+  "firstDuckMs": 100,
+  "postMinRms": 0.010115,
+  "notice": "已自动抑制疑似尖声",
+  "provesPhysicalHowl": false
+}

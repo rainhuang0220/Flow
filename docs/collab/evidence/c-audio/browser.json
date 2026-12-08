@@ -1,0 +1,259 @@
+{
+  "sha": "0e091ada09c40a233a9ac0cb15d9f22e2361de81",
+  "port": 5176,
+  "backendPort": 8083,
+  "backendStarted": false,
+  "database": "not used",
+  "rawRecording": false,
+  "ok": true,
+  "thresholds": {
+    "narrow": 80,
+    "extreme": 140,
+    "minHz": 280,
+    "maxHz": 5200,
+    "hzTol": 40,
+    "minRms": 0.05,
+    "minPeak": 0.11,
+    "confirmGrowMs": 700,
+    "confirmHoldMs": 1600,
+    "extremeMs": 900,
+    "releaseMs": 1500,
+    "cooldownMs": 12000
+  },
+  "taps": {
+    "host": {
+      "role": "local-capture",
+      "sink": "analyser",
+      "trackId": "8cecad9b-8e43-4653-bfac-8e8e591247f4",
+      "label": "MediaStreamAudioDestinationNode",
+      "readyState": "live",
+      "muted": false,
+      "enabled": true,
+      "deviceId": "WebAudio-99e5f6e8-a69b-4f19-8a1a-54cfe98752aa",
+      "echoCancellation": null,
+      "noiseSuppression": null,
+      "autoGainControl": null,
+      "sampleRate": 48000,
+      "channelCount": 2,
+      "rawRecording": false,
+      "sha": "0e091ada09c40a233a9ac0cb15d9f22e2361de81"
+    },
+    "guest": {
+      "role": "remote-inbound",
+      "sink": "analyser",
+      "trackId": "439d78ad-149a-4270-943f-9db649551283",
+      "label": "MediaStreamAudioDestinationNode",
+      "readyState": "live",
+      "muted": false,
+      "enabled": true,
+      "deviceId": "WebAudio-5bef8c7f-3a0f-4475-b15f-6c9d2f244351",
+      "echoCancellation": null,
+      "noiseSuppression": null,
+      "autoGainControl": null,
+      "sampleRate": 48000,
+      "channelCount": 2,
+      "rawRecording": false,
+      "sha": "0e091ada09c40a233a9ac0cb15d9f22e2361de81"
+    }
+  },
+  "positive": {
+    "alert": true,
+    "rawRecording": false,
+    "enabled": true,
+    "build": "0e091ada09c40a233a9ac0cb15d9f22e2361de81",
+    "bands": true,
+    "latched": true,
+    "sourceId": "host-local"
+  },
+  "matrix": {
+    "sha": "0e091ada09c40a233a9ac0cb15d9f22e2361de81",
+    "rawRecording": false,
+    "cases": [
+      {
+        "name": "speech",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "below-band",
+          "ratio-low"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 30
+      },
+      {
+        "name": "music",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "ratio-low"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 30
+      },
+      {
+        "name": "beep",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "confirming",
+          "below-band"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 20
+      },
+      {
+        "name": "autoplay-blocked",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "autoplay-blocked"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 20
+      },
+      {
+        "name": "output-switched",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "confirming",
+          "output-switched"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 10
+      },
+      {
+        "name": "muted",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "muted"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 5
+      },
+      {
+        "name": "frequency-changed",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "confirming",
+          "frequency-changed"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 12
+      },
+      {
+        "name": "sampling-gap",
+        "alert": true,
+        "suspected": true,
+        "reason": "extreme",
+        "rejects": [
+          "confirming"
+        ],
+        "gap": true,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 2
+      },
+      {
+        "name": "protection-first",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "protection-first"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 20,
+        "beforeAlert": true,
+        "notice": "已自动抑制疑似尖声"
+      },
+      {
+        "name": "cooldown-12s",
+        "alert": true,
+        "suspected": true,
+        "reason": "extreme",
+        "rejects": [
+          "confirming",
+          "cooldown"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": false,
+        "events": 129,
+        "during": false,
+        "elapsed": 12000
+      },
+      {
+        "name": "noise-analyser",
+        "alert": false,
+        "suspected": false,
+        "reason": null,
+        "rejects": [
+          "above-band",
+          "ratio-low"
+        ],
+        "gap": false,
+        "rawRecording": false,
+        "enabled": true,
+        "bands": true,
+        "events": 12,
+        "maxRatio": 3.141530394290244
+      }
+    ]
+  },
+  "files": {
+    "src/utils/feedback-risk.js": {
+      "disk": "f82cfb87db53291cb9529d7621d8a2261e826219c93abf5b9683e62fc35eb30e",
+      "served": "086da1922fbb70954e5554aef9017bf85f564bd287fc5e98db67f832346f4fef",
+      "match": false,
+      "token": true
+    },
+    "src/utils/audio-probe.js": {
+      "disk": "1b20346ea3126314443fec71bbf39327fa981377acd5ad3941fd90a6cd4619eb",
+      "served": "9cf95e78a598f5a4c5ef1b4c8570c2dcc1346549354a068d67bbc0c4ca5e5a9a",
+      "match": false,
+      "token": true
+    },
+    "src/composables/useAudioLevels.js": {
+      "disk": "915c1ca1c56501e171416b002eb03dd2a857dd13efa3cffd474eced3cdbfd40b",
+      "served": "9e2f373e801cc679aef4ee6bbe8080f73c88ef3f1dfb179cab8bd2c5118d2716",
+      "match": false,
+      "token": true
+    }
+  }
+}
