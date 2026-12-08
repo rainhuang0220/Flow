@@ -1,7 +1,9 @@
 <template>
-  <div class="home">
+  <div class="home grain">
+    <canvas ref="waveRef" class="wave" aria-hidden="true"></canvas>
+
     <header class="topbar">
-      <div class="wordmark">Flow<span class="wordmark-sub">会议</span></div>
+      <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
       <div v-if="authStore.isLoggedIn" class="user-box">
         <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
         <router-link to="/history" class="login-link">我的会议</router-link>
@@ -12,10 +14,21 @@
     </header>
 
     <main class="stage">
-      <section class="intent">
+      <!-- 左：品牌与氛围 -->
+      <section class="left">
+        <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">READY</span></div>
+        <h1 class="display">FLOW<span class="display-dot">.</span></h1>
+        <p class="tagline">让想法流动起来</p>
+        <p class="subline">打开浏览器就开会 —— 输入会议号即可加入</p>
+        <div v-if="stats" class="stats" data-testid="service-status">
+          <span class="stat"><i class="dot dot-live"></i><span class="stat-num">{{ stats.rooms }}</span>个房间进行中</span>
+          <span class="stat-sep"></span>
+          <span class="stat"><i class="dot dot-peer"></i><span class="stat-num">{{ stats.peers }}</span>人在线</span>
+        </div>
+      </section>
+
+      <section class="right">
         <form class="panel" @submit.prevent="quickJoin">
-          <h1 class="intent-title">加入会议</h1>
-          <p class="intent-copy">输入九位会议号。可以从剪贴板直接粘贴，空格会自动分组。</p>
           <label class="field">
             <span class="field-label">会议号</span>
             <input
@@ -30,28 +43,22 @@
             />
           </label>
           <p v-if="roomError" class="room-error" role="alert" data-testid="room-id-error">{{ roomError }}</p>
-          <button class="btn btn-primary" type="submit" :disabled="joining">
-            <span v-if="joining" class="spinner"></span>{{ joining ? '接入中…' : '加入会议' }}
-          </button>
+          <div class="actions">
+            <button class="btn btn-primary" type="submit" :disabled="!joinForm.roomId.trim() || joining">
+              <span v-if="joining" class="spinner"></span>{{ joining ? '接入中…' : '加入会议' }}
+            </button>
+            <button class="btn btn-ghost" type="button" data-testid="create-meeting" :disabled="creating || joining" @click="quickCreate">
+              创建新会议
+            </button>
+          </div>
         </form>
-
-        <div class="panel create-entry">
-          <h2 class="intent-title">创建会议</h2>
-          <p class="intent-copy">生成一个九位会议号。可以选自由讨论或主持会议，密码可以留空。</p>
-          <button class="btn btn-ghost" type="button" data-testid="create-meeting" :disabled="creating || joining" @click="quickCreate">
-            创建新会议
-          </button>
-        </div>
-      </section>
-
-      <p v-if="!authStore.isLoggedIn" class="panel-foot">
-        需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
-      </p>
-      <p v-if="stats" class="service-line" data-testid="service-status">服务在线 · {{ stats.rooms }} 个房间 · {{ stats.peers }} 人</p>
-      <p v-else-if="stats === null" class="sfu-down" data-testid="service-status">
-        会议服务暂时不可用。请稍后再试，或联系部署这台 Flow 的人。
-      </p>
-
+        <p v-if="!authStore.isLoggedIn" class="panel-foot">
+          需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
+        </p>
+        <p v-else class="panel-foot">无需下载，浏览器即开</p>
+        <p v-if="stats === null" class="sfu-down" data-testid="service-status">
+          会议服务暂时不可用。请稍后再试，或联系部署这台 Flow 的人。
+        </p>
         <!-- PWA 安装（可选、轻量）：仍是浏览器内核，不是应用商店下载，与"无需下载"定位一致 -->
         <div v-if="showInstall" class="pwa-install">
           <button v-if="pwaState.canInstall" class="pwa-btn" @click="onInstall">安装到桌面</button>
@@ -63,21 +70,27 @@
         </div>
 
         <div v-if="recentRooms.length > 0" class="recent">
-          <h2 class="recent-title">我的会议</h2>
-          <div
-            v-for="r in recentRooms"
-            :key="r.roomId"
-            class="recent-row"
-            :class="{ dead: r.status !== 1 }"
-            @click="r.status === 1 && joinById(r.roomId)"
-          >
-            <span class="recent-id">{{ formatRoomId(r.roomId) }}</span>
-            <span class="recent-name">{{ r.roomName }}</span>
-            <span class="recent-status" :class="r.status === 1 ? 'live' : 'off'">
-              {{ r.status === 1 ? '进行中' : '已结束' }}
-            </span>
+          <div class="recent-head">
+            <h2 class="recent-title">我的会议</h2>
+            <router-link to="/history" class="recent-more">查看全部</router-link>
+          </div>
+          <div class="recent-list" tabindex="0" role="region" aria-label="最近会议记录" data-testid="recent-list">
+            <div
+              v-for="r in recentRooms"
+              :key="r.roomId"
+              class="recent-row"
+              :class="{ dead: r.status !== 1 }"
+              @click="r.status === 1 && joinById(r.roomId)"
+            >
+              <span class="recent-id">{{ formatRoomId(r.roomId) }}</span>
+              <span class="recent-name">{{ r.roomName }}</span>
+              <span class="recent-status" :class="r.status === 1 ? 'live' : 'off'">
+                {{ r.status === 1 ? '进行中' : '已结束' }}
+              </span>
+            </div>
           </div>
         </div>
+      </section>
     </main>
 
     <div v-if="showCreateDialog" class="overlay" @click.self="cancelCreate">
@@ -174,6 +187,9 @@ const creating = ref(false)
 const joining = ref(false)
 const recentRooms = ref([])
 const stats = ref(undefined)
+const waveRef = ref(null)
+let waveRaf = null
+let waveResize = null
 const roomError = ref('')
 let createEpoch = 0
 
@@ -185,6 +201,7 @@ const createForm = ref({ password: '', mode: 'open' })
 
 onMounted(async () => {
   authStore.initAuth()
+  startWave()
   fetchStats()
   window.addEventListener('keydown', onGlobalKeydown)
   if (authStore.isLoggedIn) {
@@ -198,6 +215,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (waveRaf) cancelAnimationFrame(waveRaf)
+  if (waveResize) window.removeEventListener('resize', waveResize)
   window.removeEventListener('keydown', onGlobalKeydown)
 })
 
@@ -234,6 +253,51 @@ async function fetchStats() {
   } catch (_) {
     stats.value = null
   }
+}
+
+// 「声音的流动」声纹：三层不同速度/振幅/频率的正弦波，信号色系低透明度
+function startWave() {
+  const cv = waveRef.value
+  if (!cv) return
+  const ctx = cv.getContext('2d')
+  const dpr = window.devicePixelRatio || 1
+
+  const resize = () => {
+    cv.width = cv.clientWidth * dpr
+    cv.height = cv.clientHeight * dpr
+  }
+  resize()
+  waveResize = resize
+  window.addEventListener('resize', resize)
+
+  const layers = [
+    { color: 'rgba(37, 99, 235, 0.15)', amp: 46, freq: 0.0038, speed: 0.55, phase: 0 },
+    { color: 'rgba(48, 209, 88, 0.08)', amp: 30, freq: 0.006, speed: -0.38, phase: 2.1 },
+    { color: 'rgba(17, 20, 24, 0.07)', amp: 20, freq: 0.0085, speed: 0.26, phase: 4.4 }
+  ]
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let t = 0
+
+  const draw = () => {
+    const w = cv.width
+    const h = cv.height
+    ctx.clearRect(0, 0, w, h)
+    for (const L of layers) {
+      ctx.beginPath()
+      const cy = h * 0.64
+      const breathe = 0.72 + 0.28 * Math.sin(t * 0.45 + L.phase)
+      for (let x = 0; x <= w; x += 3 * dpr) {
+        const y = cy + Math.sin((x / dpr) * L.freq + t * L.speed + L.phase) * L.amp * dpr * breathe
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
+      }
+      ctx.strokeStyle = L.color
+      ctx.lineWidth = 1.6 * dpr
+      ctx.stroke()
+    }
+    t += 0.016
+    if (!reduced) waveRaf = requestAnimationFrame(draw)
+  }
+  draw()
 }
 
 async function quickJoin() {
@@ -320,9 +384,24 @@ function joinById(roomId) {
 <style scoped>
 .home {
   min-height: 100vh;
-  background: var(--ink-1);
+  min-height: 100dvh;
+  background:
+    radial-gradient(1100px 520px at 78% -12%, rgba(37, 99, 235, 0.08), transparent 60%),
+    radial-gradient(700px 420px at 8% 108%, rgba(48, 209, 88, 0.05), transparent 60%),
+    var(--ink-1);
   display: flex;
   flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.wave {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .topbar {
@@ -337,15 +416,14 @@ function joinById(roomId) {
 .wordmark {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 18px;
-  letter-spacing: 0.02em;
+  font-size: 20px;
+  letter-spacing: 0.22em;
   white-space: nowrap;
 }
 .wordmark-dot { color: var(--signal); margin: 0 2px; }
 .wordmark-sub {
   font-size: 13px;
-  letter-spacing: 0.04em;
-  margin-left: 8px;
+  letter-spacing: 0.35em;
   color: var(--text-2);
   font-weight: 500;
 }
@@ -371,23 +449,21 @@ function joinById(roomId) {
 
 .stage {
   flex: 1;
-  width: 100%;
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 28px 24px 48px;
-}
-.intent {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 16px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 48px;
+  align-items: center;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 40px 32px;
+  position: relative;
+  z-index: 1;
 }
-.intent-title { margin: 0 0 6px; font-size: 22px; font-weight: 650; letter-spacing: 0; }
-.create-entry .intent-title { font-size: 22px; }
-.intent-copy { margin: 0 0 16px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+
 .room-error { margin: -8px 0 12px; color: var(--signal); font-size: 13px; line-height: 1.45; }
 .fi.invalid { border-color: var(--signal); }
-.service-line { margin: 14px 0 0; font-size: 13px; color: var(--text-2); }
+.left, .right { min-width: 0; }
 
 /* ---- 左：品牌 ---- */
 .onair-line {
@@ -447,10 +523,12 @@ function joinById(roomId) {
 
 /* ---- 右：面板 ---- */
 .panel {
-  background: var(--ink-2);
+  background: rgba(255, 255, 255, 0.82);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 22px 22px 20px;
+  border-radius: var(--radius-l);
+  padding: 28px 28px 24px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
 }
 
 .field { display: block; margin-bottom: 18px; }
@@ -573,8 +651,8 @@ function joinById(roomId) {
   margin-top: 14px;
   padding: 8px 10px 8px 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--ink-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
 }
 .pwa-btn {
   flex-shrink: 0;
@@ -602,13 +680,18 @@ function joinById(roomId) {
 .pwa-x:hover { color: var(--text-1); }
 
 /* ---- 最近会议 ---- */
-.recent { margin-top: 26px; }
+.recent { margin-top: 20px; min-width: 0; }
+.recent-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.recent-more { font-size: 12px; color: var(--text-2); text-decoration: none; }
+.recent-more:hover { color: var(--signal); }
+.recent-list { max-height: clamp(100px, 26vh, 240px); max-height: clamp(100px, 26dvh, 240px); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 6px; border: 1px solid var(--line-soft); border-radius: var(--radius-m); background: rgba(255, 255, 255, 0.35); }
+.recent-list .recent-row:last-child { margin-bottom: 0; }
 .recent-title {
   font-size: 12px;
   color: var(--text-3);
   font-weight: 500;
   letter-spacing: 0.1em;
-  margin-bottom: 10px;
+  margin: 0;
 }
 .recent-row {
   display: flex;
@@ -625,7 +708,8 @@ function joinById(roomId) {
 .recent-row:hover { background: var(--ink-2); border-color: var(--line); }
 .recent-row.dead { opacity: 0.45; cursor: default; }
 .recent-id { font-family: var(--font-mono); color: var(--text-2); font-size: 13px; }
-.recent-name { flex: 1; font-size: 14px; }
+.recent-name { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-id, .recent-status { flex-shrink: 0; }
 .recent-status { font-size: 12px; }
 .recent-status.live { color: var(--green); }
 .recent-status.off { color: var(--text-3); }
@@ -711,14 +795,20 @@ function joinById(roomId) {
 }
 .eye:hover { color: var(--text-1); background: var(--ink-3); }
 
-@media (max-width: 800px) {
-  .intent { grid-template-columns: 1fr; }
-  .stage { padding: 16px 16px 40px; }
+@media (max-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px 22px 32px; align-content: start; }
+  .display { font-size: clamp(56px, 13vw, 96px); }
+  .tagline { font-size: 20px; }
+  .stats { margin-top: 18px; }
   .login-hint { display: none; }
 }
-@media (max-width: 380px) {
-  .topbar { padding: 16px; }
+@media (max-width: 420px) {
+  .topbar { padding: 16px; flex-wrap: wrap; gap: 8px; }
+  .user-box { flex-wrap: wrap; gap: 8px; }
   .wordmark { font-size: 16px; letter-spacing: 0.08em; }
-  .intent-title { font-size: 20px; }
+  .stage { padding: 12px 16px 24px; }
+  .panel { padding: 18px; }
+  .recent-row { gap: 7px; padding: 9px 7px; }
+  .recent-id, .recent-status { font-size: 11px; }
 }
 </style>
