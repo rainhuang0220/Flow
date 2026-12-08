@@ -1,5 +1,6 @@
 D friends and invitations
 Parent: a09f330bb7820b22b5028ff8a8b382b3e0acb68f
+Code commit: a2480ea5cec741e51a22eb5aaedd154b451a6ab3
 Branch: feat/friends-invitations
 Worktree: /Users/rainhuang/Desktop/Flow-wt-d
 Database: flow_dev_d on 127.0.0.1:3306
