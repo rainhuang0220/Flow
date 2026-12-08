@@ -5,88 +5,35 @@
  * 被挡时给出"轻触恢复声音"的全局出口，并在手势/回到前台时逐个重试。
  */
 import { ref, onUnmounted } from 'vue'
+import { createPlaybackElements } from '../utils/playback-elements'
 
 export function useMediaPlayback() {
   const blockedCount = ref(0)
-  const els = new Map() // key -> { el, blocked, muted, onPause }
-
-  // 只有承载声音的元素（unmuted）被挡才算"声音被拦截"：
-  // 远端视频/本地共享预览都是 muted，画面被挡不影响声音，不该误报。
-  function recount() {
-    blockedCount.value = [...els.values()].filter(r => r.blocked && !r.muted).length
-  }
-
-  function mark(key, blocked) {
-    const rec = els.get(key)
-    if (!rec || rec.blocked === blocked) return
-    rec.blocked = blocked
-    recount()
-  }
-
-  function tryPlay(key) {
-    const rec = els.get(key)
-    if (!rec) return
-    const p = rec.el.play()
-    if (p && typeof p.then === 'function') {
-      p.then(() => mark(key, false)).catch(() => mark(key, true))
-    }
-  }
-
-  // 登记一个媒体元素并接管 srcObject / 播放。localScreen 静音防回授。
-  function attach(key, el, stream, { muted = false } = {}) {
-    if (!el) return
-    detach(key)
-    el.srcObject = stream || null
-    el.muted = muted
-    const onPause = () => {
-      // 非用户主动暂停（iOS 来电中断、系统休眠）→ 视为被挡，等待恢复
-      if (!el.paused) return
-      if (els.get(key)?.el === el) mark(key, true)
-    }
-    el.addEventListener('pause', onPause)
-    els.set(key, { el, blocked: false, muted, onPause })
-    if (stream) tryPlay(key)
-  }
-
-  function detach(key) {
-    const rec = els.get(key)
-    if (rec) {
-      rec.el.removeEventListener('pause', rec.onPause)
-      els.delete(key)
-      recount()
-    }
-  }
-
-  // 用户手势 / 回到前台：重试所有被挡的元素
-  function unlock() {
-    for (const key of els.keys()) tryPlay(key)
-  }
-
-  function retryAll() {
-    unlock()
-  }
-
-  // 远端音轨晚到或从静音恢复时再试一次，不重挂 srcObject。
-  function nudge(key) {
-    tryPlay(key)
-  }
+  const playback = createPlaybackElements(blockedCount)
 
   function onVisibility() {
-    if (document.visibilityState === 'visible') retryAll()
+    if (document.visibilityState === 'visible') playback.retryAll()
   }
 
-  window.addEventListener('pointerdown', unlock)
-  window.addEventListener('keydown', unlock)
+  window.addEventListener('pointerdown', playback.unlock)
+  window.addEventListener('keydown', playback.unlock)
   document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('pageshow', retryAll)
+  window.addEventListener('pageshow', playback.retryAll)
 
   onUnmounted(() => {
-    window.removeEventListener('pointerdown', unlock)
-    window.removeEventListener('keydown', unlock)
+    window.removeEventListener('pointerdown', playback.unlock)
+    window.removeEventListener('keydown', playback.unlock)
     document.removeEventListener('visibilitychange', onVisibility)
-    window.removeEventListener('pageshow', retryAll)
-    for (const key of [...els.keys()]) detach(key)
+    window.removeEventListener('pageshow', playback.retryAll)
+    playback.detachAll()
   })
 
-  return { blockedCount, attach, detach, unlock, retryAll, nudge }
+  return {
+    blockedCount,
+    attach: playback.attach,
+    detach: playback.detach,
+    unlock: playback.unlock,
+    retryAll: playback.retryAll,
+    nudge: playback.nudge
+  }
 }
