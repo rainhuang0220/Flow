@@ -35,6 +35,10 @@ sfu:
   base-url: ${SFU_BASE_URL:http://127.0.0.1:7100}
 
 flow:
+  push:
+    vapid-public-key: ${FLOW_PUSH_VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${FLOW_PUSH_VAPID_PRIVATE_KEY:}
+    vapid-subject: ${FLOW_PUSH_VAPID_SUBJECT:}
   admission-secret: ${FLOW_ADMISSION_SECRET}
   internal-token: ${FLOW_INTERNAL_TOKEN}
   # open: anyone who can reach the server may register. closed: register returns

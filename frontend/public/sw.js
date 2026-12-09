@@ -77,3 +77,41 @@ self.addEventListener('fetch', (event) => {
     })())
   }
 })
+function meetingInvite(data) {
+  const validId = value => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value)
+  return data?.type === 'meeting_invite' && validId(data.inviteId) && validId(data.recipient)
+    && typeof data.inviter === 'string'
+}
+
+self.addEventListener('push', (event) => {
+  let data
+  try { data = event.data?.json() } catch { return }
+  if (!meetingInvite(data)) return
+  event.waitUntil(self.registration.showNotification(data.inviter.slice(0, 60) + ' 邀请你加入会议', {
+    body: '点按通知进入 Flow',
+    icon: '/icons/icon-192.png',
+    tag: 'flow-invite-' + data.inviteId,
+    data
+  }))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  const data = event.notification.data
+  if (!meetingInvite(data)) return
+  event.notification.close()
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open('invite-clicks-v1')
+      await cache.put('/_flow-invite-click', new Response(JSON.stringify({
+        inviteId: data.inviteId, recipient: data.recipient, expires: Date.now() + 120000
+      })))
+    } catch {
+      // The invitation page still allows manual confirmation.
+    }
+    const url = new URL('/invite/' + data.inviteId, self.location.origin)
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const existing = windows.find(client => client.url === url.href)
+    if (existing) return existing.navigate(url.href).then(client => (client || existing).focus())
+    return self.clients.openWindow(url.href)
+  })())
+})

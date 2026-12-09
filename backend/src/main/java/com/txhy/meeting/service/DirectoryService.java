@@ -21,6 +21,7 @@ import com.txhy.meeting.model.entity.InvitationEntity;
 import com.txhy.meeting.model.entity.MeetingRoomEntity;
 import com.txhy.meeting.model.entity.UserEntity;
 import com.txhy.meeting.security.ApiException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -61,13 +62,15 @@ public class DirectoryService {
     private final ParticipantMapper participantMapper;
     private final com.txhy.meeting.mapper.MeetingRoomMapper meetingRoomMapper;
     private final MeetingService meetingService;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public DirectoryService(FriendshipMapper friendshipMapper, InvitationMapper invitationMapper,
                             DirectoryReplayMapper replayMapper, UserMapper userMapper,
                             ParticipantMapper participantMapper,
                             com.txhy.meeting.mapper.MeetingRoomMapper meetingRoomMapper,
-                            MeetingService meetingService, PlatformTransactionManager transactions) {
+                            MeetingService meetingService, PlatformTransactionManager transactions,
+                            ApplicationEventPublisher events) {
         this.friendshipMapper = friendshipMapper;
         this.invitationMapper = invitationMapper;
         this.replayMapper = replayMapper;
@@ -75,6 +78,7 @@ public class DirectoryService {
         this.participantMapper = participantMapper;
         this.meetingRoomMapper = meetingRoomMapper;
         this.meetingService = meetingService;
+        this.events = events;
         this.tx = new TransactionTemplate(transactions);
         this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -440,6 +444,7 @@ public class DirectoryService {
             }
             return present(raced, true);
         }
+        events.publishEvent(new WebPushInvitations.InviteCreated(created.getId(), created.getInviteeId()));
         InvitationEntity stored = invitationMapper.lockById(created.getId());
         return present(stored == null ? created : stored, false);
     }

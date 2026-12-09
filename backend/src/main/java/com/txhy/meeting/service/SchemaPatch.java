@@ -93,6 +93,17 @@ public class SchemaPatch implements ApplicationRunner {
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS web_push_subscription (
+                    endpoint_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    endpoint VARCHAR(2048) NOT NULL,
+                    p256dh VARCHAR(87) NOT NULL,
+                    auth_secret VARCHAR(22) NOT NULL,
+                    KEY idx_web_push_user (user_id),
+                    CONSTRAINT fk_web_push_user FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
         // Additive friend directory. An old build does not read these tables.
         // active_slot is NULL once an invitation leaves PENDING, so MySQL's
         // UNIQUE index can keep historical rows and still allow only one open invite.

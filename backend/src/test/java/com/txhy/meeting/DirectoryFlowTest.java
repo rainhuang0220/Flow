@@ -5,6 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.txhy.meeting.service.DirectoryService;
 import com.txhy.meeting.service.MeetingService;
 import com.txhy.meeting.service.SchemaPatch;
+import com.txhy.meeting.service.WebPushInvitations;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -45,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:mysql://127.0.0.1:${DB_PORT:3306}/flow_dev_d?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai",
         "flow.schema.catalogs=flow_dev_d",
@@ -60,6 +68,35 @@ class DirectoryFlowTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MeetingService meetings;
     @Autowired DirectoryService directory;
+    @Autowired ApplicationEvents applicationEvents;
+
+    private static String publicPushKey;
+
+    @DynamicPropertySource
+    static void pushKeys(DynamicPropertyRegistry properties) throws Exception {
+        var generator = java.security.KeyPairGenerator.getInstance("EC");
+        generator.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+        var keys = generator.generateKeyPair();
+        var point = ((java.security.interfaces.ECPublicKey) keys.getPublic()).getW();
+        byte[] publicBytes = new byte[65];
+        publicBytes[0] = 4;
+        copy32(point.getAffineX(), publicBytes, 1);
+        copy32(point.getAffineY(), publicBytes, 33);
+        byte[] privateBytes = new byte[32];
+        copy32(((java.security.interfaces.ECPrivateKey) keys.getPrivate()).getS(), privateBytes, 0);
+        var base64 = java.util.Base64.getUrlEncoder().withoutPadding();
+        publicPushKey = base64.encodeToString(publicBytes);
+        String secret = base64.encodeToString(privateBytes);
+        properties.add("flow.push.vapid-public-key", () -> publicPushKey);
+        properties.add("flow.push.vapid-private-key", () -> secret);
+        properties.add("flow.push.vapid-subject", () -> "mailto:test@example.org");
+    }
+
+    private static void copy32(java.math.BigInteger number, byte[] target, int offset) {
+        byte[] bytes = number.toByteArray();
+        int length = Math.min(bytes.length, 32);
+        System.arraycopy(bytes, bytes.length - length, target, offset + 32 - length, length);
+    }
 
     @BeforeEach
     void reset() {
@@ -229,6 +266,38 @@ class DirectoryFlowTest {
     }
 
     @Test
+    void pushSubscriptionsBelongToTheAuthenticatedUser() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        String path = "/api/push/subscription";
+        String endpoint = "https://fcm.googleapis.com/wp/test-subscription";
+        String valid = json.writeValueAsString(java.util.Map.of(
+                "endpoint", endpoint, "p256dh", publicPushKey, "auth", "AAAAAAAAAAAAAAAAAAAAAA"));
+        String endpointBody = json.writeValueAsString(java.util.Map.of("endpoint", endpoint));
+        mvc.perform(get("/api/push/config")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/push/config").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.publicKey").value(publicPushKey));
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(valid))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(path).header("Authorization", bearer(ada)).contentType(MediaType.APPLICATION_JSON)
+                .content(valid.replace(endpoint, "https://127.0.0.1/fixture"))).andExpect(status().isBadRequest());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(put(path).header("Authorization", bearer(ada)).contentType(MediaType.APPLICATION_JSON)
+                    .content(valid)).andExpect(status().isOk());
+        }
+        assertEquals(1, count("SELECT COUNT(*) FROM web_push_subscription"));
+        mvc.perform(put(path).header("Authorization", bearer(bob)).contentType(MediaType.APPLICATION_JSON)
+                .content(valid)).andExpect(status().isConflict());
+        mvc.perform(delete(path).header("Authorization", bearer(bob)).contentType(MediaType.APPLICATION_JSON)
+                .content(endpointBody)).andExpect(status().isOk());
+        assertEquals(1, count("SELECT COUNT(*) FROM web_push_subscription"));
+        mvc.perform(delete(path).header("Authorization", bearer(ada)).contentType(MediaType.APPLICATION_JSON)
+                .content(endpointBody)).andExpect(status().isOk());
+        assertEquals(0, count("SELECT COUNT(*) FROM web_push_subscription"));
+    }
+
+    @Test
     void invitationRequiresAFriendAndRoomPermissionThenReplays() throws Exception {
         Session ada = session("ada", "Ada");
         Session bob = session("bob", "Bob");
@@ -262,6 +331,9 @@ class DirectoryFlowTest {
         assertEquals(sent.path("id").asLong(), replay.path("id").asLong());
         assertEquals(sent.path("id").asLong(), samePending.path("id").asLong());
         assertEquals(1, count("SELECT COUNT(*) FROM meeting_invitation"));
+        var pushEvents = applicationEvents.stream(WebPushInvitations.InviteCreated.class).toList();
+        assertEquals(java.util.List.of(new WebPushInvitations.InviteCreated(sent.path("id").asLong(), bob.userId)),
+                pushEvents);
         assertEquals(0, activeParticipants(room, bob.userId));
 
         mvc.perform(post("/api/invitations").header("Authorization", bearer(cee))

@@ -70,6 +70,7 @@
           <button class="pwa-x" aria-label="关闭安装提示" @click="dismissInstall">✕</button>
         </div>
 
+        <InvitePushToggle v-if="authStore.isLoggedIn" :key="authStore.userId" />
         <MeetingInvites v-if="authStore.isLoggedIn" />
 
         <div v-if="recentRooms.length > 0" class="recent">
@@ -175,6 +176,7 @@ import { useMeetingStore } from '@/stores/meeting'
 import { api, useAuthStore } from '@/stores/auth'
 import { invitationBody, newClientRequestId } from '@/utils/friends-api'
 import MeetingInvites from '@/components/friends/MeetingInvites.vue'
+import InvitePushToggle from '@/components/friends/InvitePushToggle.vue'
 import FriendsPanel from '@/components/friends/FriendsPanel.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
 
@@ -398,8 +400,8 @@ function cancelCreate() {
   showCreateDialog.value = false
 }
 
-function logout() {
-  authStore.logout()
+async function logout() {
+  await authStore.logout()
   friendUnread.value = {}
   recentRooms.value = []
   toast.info('已退出登录')

@@ -79,6 +79,9 @@ services:
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
       FLOW_SCHEMA_CATALOGS: ${DB_NAME:-flow_deploy}
+      FLOW_PUSH_VAPID_PUBLIC_KEY: ${FLOW_PUSH_VAPID_PUBLIC_KEY:-}
+      FLOW_PUSH_VAPID_PRIVATE_KEY: ${FLOW_PUSH_VAPID_PRIVATE_KEY:-}
+      FLOW_PUSH_VAPID_SUBJECT: ${FLOW_PUSH_VAPID_SUBJECT:-}
       # open or closed. The edge CIDR list is not this switch: closed refuses
       # POST /api/auth/register even when the client is inside that list.
       # Bootstrap creates the first admin only when the user table is empty.

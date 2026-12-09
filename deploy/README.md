@@ -607,3 +607,21 @@ The configuration for those is in this directory; the boundary is stated in
 A healthy HTTP check is not a WebRTC check. `./flow status` says the edge
 answers; `deploy/test/e2e-https.js` is what proves media flows, from this
 computer.
+
+### 会议邀请 Web Push
+
+Web Push 默认关闭。要在公网实例启用，为该域名生成独立的 VAPID 密钥对，将下面三个环境变量写进受保护的服务环境文件（Docker 使用 `deploy/.env`，原生部署使用 `/etc/flow-public/app.env`）：
+
+- `FLOW_PUSH_VAPID_PUBLIC_KEY` 和 `FLOW_PUSH_VAPID_PRIVATE_KEY`：P-256 公钥（65 字节未压缩格式）和私钥（32 字节），均使用无填充的 Base64URL。
+- `FLOW_PUSH_VAPID_SUBJECT`：部署维护者的 `mailto:` 或 `https://` 联系地址。
+
+使用 Node.js 可生成符合上述格式的密钥。把输出直接重定向到只有部署账户可以读取的文件：
+
+```sh
+umask 077
+node -e 'const k=require("node:crypto").createECDH("prime256v1"); k.generateKeys(); const d=k.getPrivateKey(); const p=Buffer.concat([Buffer.alloc(32-d.length),d]); console.log("FLOW_PUSH_VAPID_PUBLIC_KEY="+k.getPublicKey().toString("base64url")); console.log("FLOW_PUSH_VAPID_PRIVATE_KEY="+p.toString("base64url"))' > flow-push.env
+```
+
+重启 Spring 并更新前端。Spring 启动时会在配置允许的数据目录中新增订阅表。服务器需要能出站访问浏览器推送服务。请长期保留同一对密钥，换钥后旧设备需要重新开启订阅。遇到推送失败时，站内邀请仍可查看。
+
+使用两个测试账号在 Android Chrome 及 iOS 16.4+ 主屏幕版 Flow 验收。收件人开启通知后退出前台或锁屏，发件人发送邀请，收件人点通知应直接进入对应的入会流程。分别检查带密码的会议、已关闭的会议、关闭通知和退出账号。已有 PWA 若提示更新，需先应用新版本。

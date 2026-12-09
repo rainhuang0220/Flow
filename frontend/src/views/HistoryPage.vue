@@ -114,8 +114,8 @@ function formatDuration(seconds) {
   return `${minutes} 分 ${rest} 秒`
 }
 
-function logout() {
-  auth.logout()
+async function logout() {
+  await auth.logout()
   router.push('/')
 }
 </script>

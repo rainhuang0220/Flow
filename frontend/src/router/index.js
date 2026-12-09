@@ -18,6 +18,11 @@ const routes = [
     props: true
   },
   {
+    path: '/invite/:id([1-9][0-9]{0,18})',
+    name: 'InviteLink',
+    component: () => import('@/views/InviteLinkPage.vue')
+  },
+  {
     path: '/history',
     name: 'History',
     component: () => import('@/views/HistoryPage.vue')
@@ -40,7 +45,7 @@ const router = createRouter({
 
 // 登录前置（设计文档 §1 决策）：会议页必须登录，未登录带 redirect 去登录页
 router.beforeEach((to) => {
-  const needsLogin = to.name === 'Meeting' || to.name === 'History' || to.name === 'Admin'
+  const needsLogin = to.name === 'Meeting' || to.name === 'InviteLink' || to.name === 'History' || to.name === 'Admin'
   if (needsLogin && !localStorage.getItem('token')) {
     return { name: 'Login', query: { redirect: to.fullPath } }
   }

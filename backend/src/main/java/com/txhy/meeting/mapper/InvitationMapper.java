@@ -131,6 +131,9 @@ public interface InvitationMapper {
             """)
     List<InvitationEntity> pageInboundAfter(@Param("me") long me, @Param("cursorId") long cursorId, @Param("limit") int limit);
 
+    @Select("SELECT i.* " + OPEN_INVITES + " AND i.id = #{id}")
+    InvitationEntity findPendingForDelivery(@Param("me") long me, @Param("id") long id);
+
     @Select("SELECT i.* " + OPEN_INVITES + " ORDER BY i.created_at DESC, i.id DESC LIMIT #{limit}")
     List<InvitationEntity> inboxFirst(@Param("me") long me, @Param("limit") int limit);
 

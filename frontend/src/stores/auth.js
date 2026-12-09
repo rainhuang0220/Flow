@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
+import { disableInvitePush } from '@/utils/invite-push'
 
 const api = axios.create({
   baseURL: '/api',
@@ -76,7 +77,8 @@ export const useAuthStore = defineStore('auth', () => {
     throw new Error(response.data.message)
   }
 
-  function logout() {
+  async function logout() {
+    await disableInvitePush(api).catch(() => {})
     token.value = null
     userId.value = null
     username.value = null
