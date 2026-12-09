@@ -221,13 +221,6 @@
         </div>
       </div>
 
-      <!-- 连接中骨架 -->
-      <div v-if="connState === 'connecting'" class="connecting">
-        <span class="onair-dot"></span>
-        <p class="connecting-text">正在接入频道…</p>
-        <div class="skeleton-tile"></div>
-      </div>
-
       <!-- 重连失败 -->
       <div v-if="connState === 'failed'" class="failed">
         <p class="failed-title">{{ failureTitle }}</p>
@@ -435,22 +428,19 @@
           <h3 class="set-title">消息提醒</h3>
           <label class="setting-toggle"><span>本机显示公屏消息<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
           <div class="popup-style-picker">
-            <div id="popup-style-label">会议提醒样式</div>
-            <div class="popup-style-controls" role="group" aria-labelledby="popup-style-label" data-testid="public-popup-style">
+            <div class="popup-style-controls" role="group" aria-label="会议提醒样式" data-testid="public-popup-style">
               <button v-for="option in popupStyleOptions" :key="option.value" type="button" class="popup-style-option"
-                :class="{ selected: publicChatPopupStyle === option.value }" :aria-pressed="publicChatPopupStyle === option.value"
+                :class="{ selected: publicChatPopupStyle === option.value }" :aria-label="option.label" :aria-pressed="publicChatPopupStyle === option.value"
                 :disabled="!isHost || !popupStyleReady || popupStyleBusy"
                 :data-testid="'public-popup-style-' + option.value" @click="changePublicPopupStyle(option.value)">
-                <span class="popup-style-option-title">{{ option.label }}<span v-if="publicChatPopupStyle === option.value" class="popup-style-selected">已选中</span></span>
                 <span class="popup-style-example" :class="'chat-floats--' + option.value" aria-hidden="true">
                   <span class="chat-float-item">
                     <span v-if="option.value === 'rail'" class="chat-float-mark"></span>
-                    <span class="chat-float-copy"><strong>Alex</strong><span class="chat-float-text">可以说慢一点吗？</span></span>
+                    <span class="chat-float-copy"><strong>Alex</strong><span class="chat-float-text">收到</span></span>
                   </span>
                 </span>
               </button>
             </div>
-            <p class="popup-style-note">{{ isHost ? '样式应用于本场会议的所有成员' : '由主持人统一设置' }}</p>
           </div>
         </section>
         <section class="set-sec" v-show="settingsTab === 'general'">
@@ -1799,10 +1789,10 @@ async function initSFUClient() {
         if (cur && (Number(data.floorGen) < Number(cur.floorGen) || Number(data.screenGen) < Number(cur.screenGen))) return
         refreshFloorAndNames()
       } else if (data.type === 'meeting-ended') {
-        if (!isServerMeetingEnded(from, data)) return
+        if (!isServerMeetingEnded(from, data) || endingMeeting) return
         // 主持人结束了会议：先停掉重连，再拆连接。否则服务端关插座会触发重连。
         sfuClient?.suppressReconnect()
-        toast.info('主持人已结束会议')
+        toast.info('主持人已结束会议', 'meeting-end')
         cleanup()
         router.push('/')
       } else if (data.type?.startsWith('anno-')) {
@@ -2568,7 +2558,9 @@ async function leaveMeeting() {
   router.push('/')
 }
 
+let endingMeeting = false
 async function endMeeting() {
+  if (endingMeeting) return
   try {
     await confirmBox({
       title: '结束会议',
@@ -2582,9 +2574,11 @@ async function endMeeting() {
   }
 
   try {
+    if (endingMeeting) return
+    endingMeeting = true
     sfuClient?.suppressReconnect()
     await meetingStore.endMeeting(roomId.value)
-    toast.success('会议已结束')
+    toast.success('会议已结束', 'meeting-end')
   } catch (e) {
     console.error('End meeting failed:', e)
   }
@@ -2956,31 +2950,6 @@ function cleanup() {
 }
 .mic-test-hint { font-size: 11px; color: var(--text-3); }
 
-/* ---- 连接中骨架 ---- */
-.connecting {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  z-index: 8;
-}
-.connecting-text { font-size: 14px; color: var(--text-2); letter-spacing: 0.05em; }
-.skeleton-tile {
-  width: min(56vw, 720px);
-  aspect-ratio: 16 / 10;
-  border-radius: var(--radius-m);
-  background: linear-gradient(100deg, var(--ink-2) 40%, var(--ink-3) 50%, var(--ink-2) 60%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-}
-@keyframes shimmer {
-  from { background-position: 120% 0; }
-  to { background-position: -80% 0; }
-}
-
 /* ---- 重连失败 ---- */
 .failed {
   position: absolute;
@@ -3292,20 +3261,21 @@ function cleanup() {
 .chat-float-move { transition: transform .42s cubic-bezier(.2,.8,.2,1); }
 .chat-float-enter-from { opacity: 0; transform: translateY(10px); }
 .chat-float-leave-to { opacity: 0; transform: translateY(-8px); }
-.popup-style-picker { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--text-2); }
-.popup-style-controls { display: grid; gap: 8px; margin-top: 7px; }
+.popup-style-picker { margin-top: 10px; }
+.popup-style-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .popup-style-option {
-  display: grid; gap: 8px; min-width: 0; text-align: left; font: inherit;
-  padding: 9px; border: 1px solid var(--line); border-radius: 10px;
-  color: var(--text-1); background: var(--ink-2); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; min-width: 0;
+  padding: 4px; border: 1px solid transparent; border-radius: 9px;
+  color: var(--text-1); background: transparent; cursor: pointer;
 }
-.popup-style-option.selected { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.popup-style-option.selected { border-color: var(--signal); }
+.popup-style-option:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .popup-style-option:disabled { cursor: default; }
-.popup-style-option-title { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; }
-.popup-style-selected { color: var(--signal); font-size: 11px; font-weight: 500; }
-.popup-style-example { display: flex; min-width: 0; padding: 8px; border-radius: 6px; background: #e7ebf0; }
+.popup-style-example { display: flex; min-width: 0; max-width: 100%; }
 .popup-style-example .chat-float-item { pointer-events: none; }
-.popup-style-note { margin: 6px 0 0; color: var(--text-3); font-size: 11px; }
+.popup-style-example .chat-float-copy { gap: 4px; }
+.popup-style-example .chat-float-text { white-space: nowrap; font-size: 12px; }
+.popup-style-example.chat-floats--glass .chat-float-item { padding: 8px; }
 .setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--text-1); cursor: pointer; }
 .setting-toggle small { display: block; margin-top: 4px; color: var(--text-3); font-size: 12px; }
 .setting-toggle input { width: 36px; height: 20px; accent-color: var(--signal); flex-shrink: 0; }

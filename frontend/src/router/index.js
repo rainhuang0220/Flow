@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { dismissToastScope } from '@/utils/feedback'
 
 const routes = [
   {
@@ -49,6 +50,10 @@ router.beforeEach((to) => {
   if (needsLogin && !localStorage.getItem('token')) {
     return { name: 'Login', query: { redirect: to.fullPath } }
   }
+})
+
+router.afterEach((to, from, failure) => {
+  if (!failure && to.name === 'Meeting' && to.path !== from.path) dismissToastScope('meeting-end')
 })
 
 export default router

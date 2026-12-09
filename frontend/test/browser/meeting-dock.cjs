@@ -100,7 +100,7 @@ async function main() {
       if (path === '/api/meeting/room/123456789') {
         return ok({ roomId: '123456789', roomName: '验收会议', status: 1, hostId: 1, mode: 'open', hasPassword: false })
       }
-      if (path === '/api/meeting/join') return ok({ joinToken: 'ticket', participantId: 1, displayName: 'rain' })
+      if (path === '/api/meeting/join') return delay(600).then(() => ok({ joinToken: 'ticket', participantId: 1, displayName: 'rain' }))
       if (path === '/api/meeting/123456789/floor') return ok({...floor,you:{host:fixtureHost}})
       if (path === '/api/meeting/123456789/public-popup-style') {
         assert(fixtureHost,'member attempted a style mutation')
@@ -119,7 +119,19 @@ async function main() {
     })
 
     await page.setViewport({ width: 1440, height: 900 })
-    await page.goto(base + '/meeting/123456789', { waitUntil: 'domcontentloaded' })
+    await page.goto(base)
+    await page.waitForSelector('[data-testid="create-meeting"]')
+    await page.evaluate(async () => {
+      const { toast } = await import('/src/utils/feedback.js')
+      toast.info('主持人已结束会议', 'meeting-end')
+      const { default: router } = await import('/src/router/index.js')
+      await router.push('/meeting/123456789')
+    })
+    await page.waitForSelector('.stage .tile')
+    assert.equal(await page.$('.skeleton-tile'), null, 'loading must not overlay a real participant tile')
+    await page.waitForFunction(() => ![...document.querySelectorAll('.fb-toast')].some(el => el.textContent.includes('主持人已结束会议')))
+    console.log('PASS: no blocking join skeleton or old meeting-end toast')
+    await page.waitForSelector('[data-testid=conn-chip].connected', { timeout: 15000 })
     await page.waitForFunction(() => {
       const el = document.querySelector('[data-testid="share-btn"] .share-label')
       return el && el.textContent.includes('共享屏幕')
@@ -210,6 +222,7 @@ async function main() {
     await page.click('.settings-nav button:nth-child(3)')
     assert.equal(await page.$$eval('[data-testid=public-popup-style] .popup-style-option',els=>els.length),2)
     assert.equal(await page.$$eval('[data-testid=public-popup-style] .popup-style-example .chat-float-item',els=>els.length),2)
+    assert.equal(await page.$$('.popup-style-option-title, .popup-style-note').then(els=>els.length),0, 'no redundant visible labels')
     for (const width of [320,375,768,1440]) {
       await page.setViewport({width,height:900})
       await delay(200)

@@ -84,9 +84,9 @@ export const useAuthStore = defineStore('auth', () => {
     username.value = null
     displayName.value = null
     role.value = 'USER'
-    // Preserve only the non-secret consent-prompt markers across logout.
+    // Keep consent markers and explicitly browser-local, per-account pocket data across logout.
     for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith('flow.push.prompted.')) localStorage.removeItem(key)
+      if (!key.startsWith('flow.push.prompted.') && !key.startsWith('flow.pocket.')) localStorage.removeItem(key)
     }
     delete api.defaults.headers.common['Authorization']
   }

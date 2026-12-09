@@ -17,15 +17,10 @@
     <main class="stage">
       <!-- 左：品牌与氛围 -->
       <section class="left">
-        <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">READY</span></div>
-        <h1 class="display">FLOW<span class="display-dot">.</span></h1>
+        <div class="onair-line" :data-testid="stats ? 'service-status' : undefined"><span class="onair-dot"></span><span class="onair-text">READY</span></div>
+        <h1 class="display" aria-label="Flow">FL<FlowClock />W<FlowPocket v-if="authStore.isLoggedIn && authStore.userId" :key="authStore.userId" :account="authStore.userId" /><span v-else class="display-dot">.</span></h1>
         <p class="tagline">让想法流动起来</p>
         <p class="subline">打开浏览器就开会 —— 输入会议号即可加入</p>
-        <div v-if="stats" class="stats" data-testid="service-status">
-          <span class="stat"><i class="dot dot-live"></i><span class="stat-num">{{ stats.rooms }}</span>个房间进行中</span>
-          <span class="stat-sep"></span>
-          <span class="stat"><i class="dot dot-peer"></i><span class="stat-num">{{ stats.peers }}</span>人在线</span>
-        </div>
       </section>
 
       <section class="right">
@@ -177,6 +172,8 @@ import { api, useAuthStore } from '@/stores/auth'
 import { invitationBody, newClientRequestId } from '@/utils/friends-api'
 import MeetingInvites from '@/components/friends/MeetingInvites.vue'
 import InvitePushToggle from '@/components/friends/InvitePushToggle.vue'
+import FlowClock from '@/components/FlowClock.vue'
+import FlowPocket from '@/components/FlowPocket.vue'
 import FriendsPanel from '@/components/friends/FriendsPanel.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
 
@@ -292,7 +289,7 @@ function onRoomInput(e) {
   roomError.value = roomMessage(inspectRoomId(joinForm.value.roomId))
 }
 
-// SFU 实时数据（mono 读数，让首页"活"起来；静默失败不显示）
+// 保留服务健康检测，仅在异常时提示，不展示全站人数。
 async function fetchStats() {
   try {
     const res = await fetch('/sfu/health', { signal: AbortSignal.timeout(3000) })
@@ -579,25 +576,6 @@ button.login-link[aria-pressed="true"] { color: var(--signal); }
   color: var(--text-2);
   font-size: 14.5px;
 }
-
-.stats {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 34px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-3);
-}
-.stat { display: flex; align-items: center; gap: 7px; }
-.stat-num { color: var(--text-1); font-size: 13px; }
-.dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  display: inline-block;
-}
-.dot-live { background: var(--green); box-shadow: 0 0 6px rgba(48, 209, 88, 0.7); }
-.dot-peer { background: var(--signal); box-shadow: 0 0 6px rgba(37, 99, 235, 0.6); }
-.stat-sep { width: 1px; height: 12px; background: var(--line); }
 
 /* ---- 右：面板 ---- */
 .panel {
@@ -909,7 +887,6 @@ button.login-link[aria-pressed="true"] { color: var(--signal); }
   .display { font-size: clamp(40px, 11vw, 72px); }
   .tagline { margin-top: 6px; font-size: 18px; }
   .subline { margin-top: 4px; font-size: 13px; }
-  .stats { margin-top: 10px; }
   .right {
     flex: 1 1 auto;
     min-height: 0;
@@ -947,7 +924,6 @@ button.login-link[aria-pressed="true"] { color: var(--signal); }
   .subline { display: none; }
   .display { font-size: 36px; }
   .onair-line { margin-bottom: 4px; }
-  .stats { margin-top: 6px; }
   .recent-list { flex: none; max-height: 140px; min-height: 72px; }
 }
 @media (max-width: 420px) {

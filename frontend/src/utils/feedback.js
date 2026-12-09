@@ -21,17 +21,23 @@ function dismiss(id) {
   if (i !== -1) feedbackState.toasts.splice(i, 1)
 }
 
-function show(message, type) {
+function show(message, type, scope) {
   const id = ++seq
-  feedbackState.toasts.push({ id, message: String(message), type })
+  feedbackState.toasts.push({ id, message: String(message), type, scope })
   setTimeout(() => dismiss(id), 2600)
 }
 
 export const toast = {
-  success: (m) => show(m, 'success'),
-  info: (m) => show(m, 'info'),
-  warning: (m) => show(m, 'warning'),
-  error: (m) => show(m, 'error')
+  success: (m, scope) => show(m, 'success', scope),
+  info: (m, scope) => show(m, 'info', scope),
+  warning: (m, scope) => show(m, 'warning', scope),
+  error: (m, scope) => show(m, 'error', scope)
+}
+
+export function dismissToastScope(scope) {
+  for (const t of [...feedbackState.toasts]) {
+    if (t.scope === scope) dismiss(t.id)
+  }
 }
 
 export function confirmBox({ title, message, confirmText = '确定', cancelText = '取消', danger = false }) {
