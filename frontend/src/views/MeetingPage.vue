@@ -435,14 +435,20 @@
           <h3 class="set-title">消息提醒</h3>
           <label class="setting-toggle"><span>本机显示公屏消息<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
           <div class="popup-style-picker">
-            <label for="popup-style">会议提醒样式</label>
-            <div class="popup-style-controls">
-              <select id="popup-style" :value="publicChatPopupStyle" :disabled="!isHost || !popupStyleReady || popupStyleBusy" data-testid="public-popup-style" @change="changePublicPopupStyle">
-                <option value="rail">微通知 · 细边</option>
-                <option value="glass">轻透 · 浮层</option>
-                <option value="caption">字幕 · 横向</option>
-              </select>
-              <button type="button" data-testid="public-popup-preview" :disabled="!publicChatPopups || !popupStyleReady || popupStyleBusy" @click="previewPublicBubble">预览</button>
+            <div id="popup-style-label">会议提醒样式</div>
+            <div class="popup-style-controls" role="group" aria-labelledby="popup-style-label" data-testid="public-popup-style">
+              <button v-for="option in popupStyleOptions" :key="option.value" type="button" class="popup-style-option"
+                :class="{ selected: publicChatPopupStyle === option.value }" :aria-pressed="publicChatPopupStyle === option.value"
+                :disabled="!isHost || !popupStyleReady || popupStyleBusy"
+                :data-testid="'public-popup-style-' + option.value" @click="changePublicPopupStyle(option.value)">
+                <span class="popup-style-option-title">{{ option.label }}<span v-if="publicChatPopupStyle === option.value" class="popup-style-selected">已选中</span></span>
+                <span class="popup-style-example" :class="'chat-floats--' + option.value" aria-hidden="true">
+                  <span class="chat-float-item">
+                    <span v-if="option.value === 'rail'" class="chat-float-mark"></span>
+                    <span class="chat-float-copy"><strong>Alex</strong><span class="chat-float-text">可以说慢一点吗？</span></span>
+                  </span>
+                </span>
+              </button>
             </div>
             <p class="popup-style-note">{{ isHost ? '样式应用于本场会议的所有成员' : '由主持人统一设置' }}</p>
           </div>
@@ -773,6 +779,7 @@ const chatSupported = ref(false)
 const chatUnread = computed(() => chatPanel.value?.badge || '')
 const publicChatPopups = ref(true)
 const publicChatPopupStyle = ref('rail')
+const popupStyleOptions = [{ value: 'rail', label: '微通知 · 细边' }, { value: 'glass', label: '轻透 · 浮层' }]
 const popupStyleReady = ref(false)
 const popupStyleBusy = ref(false)
 let popupStyleGen = -1
@@ -781,13 +788,10 @@ function applyPublicPopupStyle(snapshot) {
   const nextGen = Number(snapshot.publicPopupGen)
   if (!Number.isSafeInteger(nextGen) || nextGen < popupStyleGen) return
   popupStyleGen = nextGen
-  publicChatPopupStyle.value = snapshot.publicPopupStyle
+  publicChatPopupStyle.value = snapshot.publicPopupStyle === 'glass' ? 'glass' : 'rail'
   popupStyleReady.value = true
 }
-async function changePublicPopupStyle(event) {
-  const target = event.target
-  const style = target.value
-  target.value = publicChatPopupStyle.value
+async function changePublicPopupStyle(style) {
   if (!isHost.value || !popupStyleReady.value || popupStyleBusy.value || style === publicChatPopupStyle.value) return
   popupStyleBusy.value = true
   try {
@@ -799,7 +803,6 @@ async function changePublicPopupStyle(event) {
     refreshFloor()
   } finally {
     popupStyleBusy.value = false
-    target.value = publicChatPopupStyle.value
   }
 }
 
@@ -808,14 +811,6 @@ watch(publicChatPopups, (value) => { try { localStorage.setItem('flow.publicChat
 const publicBubbles = ref([])
 const bubbleTimers = new Map()
 let bubbleSequence = 0
-function previewPublicBubble() {
-  drawerOpen.value = false
-  for (const timer of bubbleTimers.values()) clearTimeout(timer)
-  bubbleTimers.clear()
-  publicBubbles.value = []
-  showPublicBubble({ senderName: '样式预览', text: '可以说慢一点吗？' })
-  showPublicBubble({ senderName: '样式预览', text: '收到，没问题。' })
-}
 function showPublicBubble(message) {
   if (!publicChatPopups.value || fullscreenShare.value || (drawerOpen.value && drawerTab.value === 'chat')) return
   const key = ++bubbleSequence
@@ -3281,15 +3276,6 @@ function cleanup() {
   padding: 8px 14px; color: #19222e; box-shadow: 0 3px 14px #14243814;
 }
 .chat-floats--glass strong { color: #2563eb; }
-/* B: a caption, not a speech bubble. The edge fades into the shared content. */
-.chat-floats--caption { gap: 3px; }
-.chat-floats--caption .chat-float-item {
-  color: #19222e; padding: 5px 30px 5px 10px; border-radius: 4px 0 0 4px;
-  background: linear-gradient(90deg, rgba(248,250,252,.96) 0%, rgba(248,250,252,.94) calc(100% - 30px), rgba(248,250,252,0) 100%);
-  text-shadow: 0 1px 2px #ffffff44;
-}
-.chat-floats--caption strong { color: #2563eb; }
-.chat-floats--caption .chat-float-copy { gap: 8px; }
 /* C: small notification rail, independent of conversation-bubble shapes. */
 .chat-floats--rail .chat-float-item {
   gap: 10px; padding: 8px 12px 8px 9px; color: #19222e;
@@ -3307,13 +3293,18 @@ function cleanup() {
 .chat-float-enter-from { opacity: 0; transform: translateY(10px); }
 .chat-float-leave-to { opacity: 0; transform: translateY(-8px); }
 .popup-style-picker { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--text-2); }
-.popup-style-controls { display: flex; gap: 8px; margin-top: 7px; }
-.popup-style-controls select, .popup-style-controls button {
-  min-height: 36px; border: 1px solid var(--line); border-radius: 7px; background: var(--ink-2); color: var(--text-1); font: inherit; padding: 0 10px;
+.popup-style-controls { display: grid; gap: 8px; margin-top: 7px; }
+.popup-style-option {
+  display: grid; gap: 8px; min-width: 0; text-align: left; font: inherit;
+  padding: 9px; border: 1px solid var(--line); border-radius: 10px;
+  color: var(--text-1); background: var(--ink-2); cursor: pointer;
 }
-.popup-style-controls select { flex: 1; min-width: 0; }
-.popup-style-controls button { cursor: pointer; color: var(--signal); }
-.popup-style-controls :disabled { opacity: .65; cursor: not-allowed; }
+.popup-style-option.selected { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.popup-style-option:disabled { cursor: default; }
+.popup-style-option-title { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; }
+.popup-style-selected { color: var(--signal); font-size: 11px; font-weight: 500; }
+.popup-style-example { display: flex; min-width: 0; padding: 8px; border-radius: 6px; background: #e7ebf0; }
+.popup-style-example .chat-float-item { pointer-events: none; }
 .popup-style-note { margin: 6px 0 0; color: var(--text-3); font-size: 11px; }
 .setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--text-1); cursor: pointer; }
 .setting-toggle small { display: block; margin-top: 4px; color: var(--text-3); font-size: 12px; }

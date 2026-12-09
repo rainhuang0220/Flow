@@ -119,27 +119,35 @@ class FloorControlTest {
         mvc.perform(post(path + "/public-popup-style").header("Authorization", bearer(host))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"style\":\"invalid\"}"))
                 .andExpect(status().isBadRequest());
-        int pushesBefore = SFU.floorGens.size();
         mvc.perform(post(path + "/public-popup-style").header("Authorization", bearer(host))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"style\":\"caption\"}"))
+                .andExpect(status().isBadRequest());
+        int pushesBefore = SFU.floorGens.size();
+        mvc.perform(post(path + "/public-popup-style").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"style\":\"glass\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.publicPopupStyle").value("caption"))
+                .andExpect(jsonPath("$.data.publicPopupStyle").value("glass"))
                 .andExpect(jsonPath("$.data.publicPopupGen").value(1))
                 .andExpect(jsonPath("$.data.floorGen").value(0))
                 .andExpect(jsonPath("$.data.screenGen").value(0));
         assertEquals(pushesBefore + 1, SFU.floorGens.size());
         mvc.perform(get(path + "/floor").header("Authorization", bearer(member)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.publicPopupStyle").value("caption"));
+                .andExpect(jsonPath("$.data.publicPopupStyle").value("glass"));
         join(late, room);
         mvc.perform(get(path + "/floor").header("Authorization", bearer(late)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.publicPopupStyle").value("caption"))
+                .andExpect(jsonPath("$.data.publicPopupStyle").value("glass"))
                 .andExpect(jsonPath("$.data.you.host").value(false));
         mvc.perform(post(path + "/public-popup-style").header("Authorization", bearer(host))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"style\":\"caption\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"style\":\"glass\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.publicPopupGen").value(1));
+        jdbc.update("UPDATE meeting_room SET public_popup_style = 'caption', public_popup_gen = 2 WHERE room_id = ?", room);
+        mvc.perform(get(path + "/floor").header("Authorization", bearer(member)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.publicPopupStyle").value("rail"))
+                .andExpect(jsonPath("$.data.publicPopupGen").value(2));
     }
 
     @Test

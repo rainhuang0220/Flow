@@ -55,7 +55,7 @@ public class FloorService {
     /** Room-owned presentation setting, not a media grant. Reuse the existing
      * server-origin snapshot invalidation, without moving either media generation. */
     public FloorView setPublicPopupStyle(String roomCode, long userId, String style) {
-        if (!List.of("rail", "glass", "caption").contains(style) || roomCode == null || roomCode.isBlank()) {
+        if (!List.of("rail", "glass").contains(style) || roomCode == null || roomCode.isBlank()) {
             throw new ApiException(400, "参数不合法");
         }
         if (!limiter.allow("floor:" + userId + ":" + roomCode)) {
@@ -385,7 +385,7 @@ public class FloorService {
         FloorView view = new FloorView();
         view.setMode(room.getMeetingMode() == null ? "open" : room.getMeetingMode());
         view.setModeGen(gen(room.getModeGen()));
-        view.setPublicPopupStyle(room.getPublicPopupStyle() == null ? "rail" : room.getPublicPopupStyle());
+        view.setPublicPopupStyle("glass".equals(room.getPublicPopupStyle()) ? "glass" : "rail");
         view.setPublicPopupGen(gen(room.getPublicPopupGen()));
         view.setFloorParticipantId(room.getFloorPid());
         view.setFloorGen(gen(room.getFloorGen()));
