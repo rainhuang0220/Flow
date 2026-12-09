@@ -1,25 +1,27 @@
 <template>
   <section class="chat-panel" data-testid="chat-panel">
-    <button type="button" class="chat-entry" data-testid="chat-open" :aria-expanded="state.open" @click="toggle">
+    <button v-if="open === null" type="button" class="chat-entry" data-testid="chat-open" :aria-expanded="state.open" @click="toggle">
       聊天
       <span v-if="badge" class="chat-unread" data-testid="chat-unread">{{ badge }}</span>
     </button>
 
     <div v-if="state.open" class="chat-body" data-testid="chat-body">
       <p class="chat-target" data-testid="chat-target">{{ label }}</p>
-      <div class="chat-members" role="listbox" aria-label="发送对象">
+      <div class="chat-members" role="group" aria-label="发送对象">
         <button
           type="button"
           data-testid="chat-member-room"
           :class="{ on: state.target.scope !== 'direct' }"
+          :aria-pressed="state.target.scope !== 'direct'"
           @click="chooseRoom"
         >所有人</button>
         <button
-          v-for="member in members"
+          v-for="member in state.members"
           :key="member.participantId"
           type="button"
           :data-testid="`chat-member-${member.participantId}`"
           :class="{ on: selected(member), away: member.present === false }"
+          :aria-pressed="selected(member)"
           @click="choose(member)"
         >
           {{ member.name }}
@@ -29,6 +31,7 @@
       </div>
 
       <p v-if="state.notice" class="chat-notice" data-testid="chat-notice">{{ state.notice }}</p>
+      <p v-if="!connected" class="chat-notice">连接恢复后可发送，草稿会保留。</p>
       <p v-if="state.target.scope === 'direct' && !state.supported" class="chat-notice" data-testid="chat-unsupported">
         当前服务器不支持私聊，不会改为群发
       </p>
@@ -44,7 +47,7 @@
           <span class="chat-who">{{ message.self ? '我' : (message.senderName || '参会者') }}</span>
           <span class="chat-text" data-testid="chat-text">{{ displayText(message.text) }}</span>
           <span v-if="message.self" class="chat-state" data-testid="chat-status">{{ statusText(message.status) }}</span>
-          <button v-if="canRetry(message)" type="button" data-testid="chat-retry" @click="onRetry(message)">重试</button>
+          <button v-if="canRetry(message)" type="button" data-testid="chat-retry" :disabled="!connected" @click="onRetry(message)">重试</button>
         </li>
       </ol>
 
@@ -65,20 +68,21 @@
           data-testid="chat-draft"
           rows="2"
           :value="draft"
+          :aria-label="label"
           :placeholder="label"
           @input="onInput"
           @compositionstart="onComposition(true)"
           @compositionend="onCompositionEnd"
           @keydown="onKeydown"
         ></textarea>
-        <button type="button" data-testid="chat-send" @click="submit">发送</button>
+        <button type="button" data-testid="chat-send" :disabled="!connected || !draft.trim()" @click="submit">发送</button>
       </div>
     </div>
   </section>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import {
   applyIncoming,
   applyLegacy,
@@ -103,8 +107,10 @@ import {
 
 const props = defineProps({
   members: { type: Array, default: () => [] },
-  selfParticipantId: { type: Number, required: true },
-  supported: { type: Boolean, default: false }
+  selfParticipantId: { type: Number, default: null },
+  supported: { type: Boolean, default: false },
+  open: { type: Boolean, default: null },
+  connected: { type: Boolean, default: true }
 })
 
 const emit = defineEmits(['send', 'ack'])
@@ -116,6 +122,7 @@ const state = ref(setMembers(
 ))
 const draftBox = ref(null)
 let composing = false
+const pending = new Map()
 
 watch(() => props.members, (members) => {
   state.value = setMembers(state.value, members)
@@ -127,6 +134,22 @@ watch(() => props.supported, (supported) => {
 
 watch(() => props.selfParticipantId, (id) => {
   state.value = setSelf(state.value, id)
+})
+
+watch(() => props.open, (open) => {
+  if (open !== null) state.value = setOpen(state.value, open)
+}, { immediate: true })
+
+watch(() => props.connected, (connected) => {
+  if (connected) return
+  for (const clientMessageId of pending.keys()) {
+    result({ clientMessageId, status: 'superseded' })
+  }
+})
+
+onUnmounted(() => {
+  for (const timer of pending.values()) clearTimeout(timer)
+  pending.clear()
 })
 
 const badge = computed(() => unreadLabel(state.value))
@@ -186,19 +209,36 @@ function newId() {
 }
 
 function submit() {
+  if (!props.connected) return
   const result = prepareSend(state.value, { now: Date.now(), clientMessageId: newId() })
   state.value = result.state
-  if (result.send) emit('send', result.send)
+  if (result.send) send(result.send)
 }
 
 function onRetry(message) {
+  if (!props.connected) return
   const result = retry(state.value, message.clientMessageId, Date.now())
   state.value = result.state
-  if (result.send) emit('send', result.send)
+  if (result.send) send(result.send)
+}
+
+function send(message) {
+  if (!message.legacy) {
+    const { clientMessageId } = message
+    pending.set(clientMessageId, setTimeout(() => {
+      result({ clientMessageId, status: 'unconfirmed' })
+    }, 5000))
+  }
+  emit('send', message)
+}
+
+function clearPending(id) {
+  clearTimeout(pending.get(id))
+  pending.delete(id)
 }
 
 function canRetry(message) {
-  return message.self && ['queue_full', 'rejected', 'rate_limited', 'recipient_left', 'superseded'].includes(message.status)
+  return message.self && ['queue_full', 'rejected', 'rate_limited', 'recipient_left', 'superseded', 'unconfirmed'].includes(message.status)
 }
 
 function statusText(status) {
@@ -212,6 +252,7 @@ function statusText(status) {
     case 'rate_limited': return '发送太快，请稍后再试'
     case 'rejected': return '这条消息没有通过校验'
     case 'superseded': return '这条连接已更换，请重试'
+    case 'unconfirmed': return '服务器未确认，可重试'
     case 'legacy': return '已按旧协议群发，服务器不确认送达'
     default: return ''
   }
@@ -230,11 +271,18 @@ function receive(data) {
 }
 
 function result(data) {
+  if (data?.clientMessageId) clearPending(data.clientMessageId)
+  else if (data?.status === 'unsupported') {
+    for (const message of state.value.messages) {
+      if (message.self && message.scope === 'direct') clearPending(message.clientMessageId)
+    }
+  }
   state.value = applyResult(state.value, data)
   if (data?.status === 'unsupported') state.value = setSupported(state.value, false)
 }
 
 function receipt(data) {
+  if (data?.status === 'received') clearPending(data.clientMessageId)
   state.value = applyReceipt(state.value, data)
 }
 
@@ -242,7 +290,7 @@ function legacy(data) {
   state.value = applyLegacy(state.value, data)
 }
 
-defineExpose({ receive, result, receipt, legacy, state })
+defineExpose({ receive, result, receipt, legacy, badge, state })
 </script>
 
 <style scoped>
@@ -299,6 +347,9 @@ defineExpose({ receive, result, receipt, legacy, state })
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  max-height: 72px;
+  overflow-y: auto;
+  flex-shrink: 0;
 }
 .chat-members button, .chat-compose button, .chat-emoji button, .chat-log button {
   border: 1px solid var(--line);
@@ -351,6 +402,7 @@ defineExpose({ receive, result, receipt, legacy, state })
 .chat-compose { display: flex; gap: 8px; align-items: flex-end; }
 .chat-compose textarea {
   flex: 1;
+  min-width: 0;
   resize: none;
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
@@ -366,4 +418,5 @@ defineExpose({ receive, result, receipt, legacy, state })
   border-color: transparent;
   padding: 8px 12px;
 }
+.chat-compose button:disabled, .chat-log button:disabled { opacity: 0.5; cursor: default; }
 </style>

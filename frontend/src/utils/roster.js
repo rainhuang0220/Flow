@@ -24,6 +24,17 @@ function peerName(person) {
   return String(person.name || person.displayName || '')
 }
 
+function rosterEntry(person, previous, id) {
+  const participantId = Number(person.participantId)
+  const entry = {
+    ...previous,
+    userId: id,
+    displayName: peerName(person) || previous?.displayName || '参会者'
+  }
+  if (Number.isSafeInteger(participantId) && participantId > 0) entry.participantId = participantId
+  return entry
+}
+
 export function rosterFromSnapshot(raw, selfId, previous = []) {
   const prior = new Map(previous.map((person) => [person.userId, person]))
   const seen = new Set()
@@ -32,9 +43,7 @@ export function rosterFromSnapshot(raw, selfId, previous = []) {
     const id = peerId(person)
     if (!id || id === selfId || seen.has(id)) continue
     seen.add(id)
-    const kept = prior.get(id)
-    const name = peerName(person) || kept?.displayName || '参会者'
-    next.push({ ...(kept || {}), userId: id, displayName: name })
+    next.push(rosterEntry(person, prior.get(id), id))
   }
   return next
 }
@@ -42,14 +51,13 @@ export function rosterFromSnapshot(raw, selfId, previous = []) {
 export function rosterUpsert(list, person) {
   const id = peerId(person)
   if (!id) return list
-  const name = peerName(person)
   const index = list.findIndex((item) => item.userId === id)
-  if (index === -1) {
-    return [...list, { userId: id, displayName: name || '参会者' }]
-  }
-  if (!name || list[index].displayName === name) return list
+  const current = list[index]
+  const entry = rosterEntry(person, current, id)
+  if (!current) return [...list, entry]
+  if (current.displayName === entry.displayName && current.participantId === entry.participantId) return list
   const next = list.slice()
-  next[index] = { ...list[index], displayName: name }
+  next[index] = entry
   return next
 }
 

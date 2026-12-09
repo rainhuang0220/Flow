@@ -34,11 +34,12 @@ type chatRequest struct {
 }
 
 type chatRecord struct {
-	scope     string
-	sender    int64
-	recipient int64
-	id        string
-	room      string
+	scope        string
+	sender       int64
+	recipient    int64
+	id           string
+	room         string
+	acknowledged bool
 }
 
 func parseChat(raw json.RawMessage) (chatRequest, error) {
@@ -137,26 +138,44 @@ func chatTextOK(text string) bool {
 func (s *Server) handleChat(p *peer.Peer, raw json.RawMessage) {
 	req, err := parseChat(raw)
 	if err != nil {
+		if fields, parseErr := strictObject(raw); parseErr == nil {
+			id, _ := requiredString(fields, "clientMessageId")
+			if chatID(id) {
+				s.replyChat(p, chatRequest{ClientMessageID: id}, "rejected")
+				return
+			}
+		}
 		p.SendError("chat rejected")
 		return
 	}
-	if !s.senderIsCurrent(p) {
+	// Pin the connection generation until delivery and receipt registration
+	// finish. An ACK from the target also takes this lock.
+	s.admitMu.Lock()
+	defer s.admitMu.Unlock()
+	if s.currentPeerLocked(p.RoomID, p.ParticipantID) != p {
 		s.replyChat(p, req, "superseded")
 		return
 	}
-	if _, ok := s.chatSeen(p.RoomID, p.ParticipantID, req.ClientMessageID); ok {
+	if record, ok := s.chatKept[chatKey(p.RoomID, p.ParticipantID, req.ClientMessageID)]; ok {
+		if record.scope != req.Scope || record.recipient != req.Recipient {
+			s.replyChat(p, req, "rejected")
+			return
+		}
 		s.replyChat(p, req, "accepted")
+		if record.acknowledged {
+			s.sendChatReceipt(p, record)
+		}
 		return
 	}
 	if req.Scope == "direct" && req.Recipient == p.ParticipantID {
 		s.replyChat(p, req, "rejected")
 		return
 	}
-	if !s.chatAllow(p.RoomID, p.ParticipantID, time.Now()) {
+	if !s.chatAllowLocked(p.RoomID, p.ParticipantID, time.Now()) {
 		s.replyChat(p, req, "rate_limited")
 		return
 	}
-	targets, status := s.chatTargets(p, req)
+	targets, status := s.chatTargetsLocked(p, req)
 	if status != "" {
 		s.replyChat(p, req, status)
 		return
@@ -180,28 +199,35 @@ func (s *Server) handleChat(p *peer.Peer, raw json.RawMessage) {
 			return
 		}
 	}
-	s.rememberChat(p, req)
+	s.rememberChatLocked(p, req)
 	s.replyChat(p, req, "accepted")
 }
 
 func (s *Server) handleChatAck(p *peer.Peer, raw json.RawMessage) {
 	id, sender, err := parseChatAck(raw)
-	if err != nil || !s.senderIsCurrent(p) {
+	s.admitMu.Lock()
+	defer s.admitMu.Unlock()
+	if err != nil || s.currentPeerLocked(p.RoomID, p.ParticipantID) != p {
 		p.SendError("chat ack rejected")
 		return
 	}
-	rec, ok := s.chatSeen(p.RoomID, sender, id)
+	key := chatKey(p.RoomID, sender, id)
+	rec, ok := s.chatKept[key]
 	if !ok || rec.scope != "direct" || rec.recipient != p.ParticipantID || rec.room != p.RoomID {
 		p.SendError("chat ack rejected")
 		return
 	}
-	current := s.currentPeer(rec.room, rec.sender)
-	if current == nil {
-		return
+	rec.acknowledged = true
+	s.chatKept[key] = rec
+	if current := s.currentPeerLocked(rec.room, rec.sender); current != nil {
+		s.sendChatReceipt(current, rec)
 	}
+}
+
+func (s *Server) sendChatReceipt(current *peer.Peer, rec chatRecord) {
 	payload, err := json.Marshal(map[string]any{
 		"v":                      chatVersion,
-		"clientMessageId":        id,
+		"clientMessageId":        rec.id,
 		"status":                 "received",
 		"recipientParticipantId": rec.recipient,
 		"senderParticipantId":    rec.sender,
@@ -275,16 +301,7 @@ func chatWire(p *peer.Peer, req chatRequest) ([]byte, error) {
 	return json.Marshal(peer.Message{Type: "chat-message", Data: raw})
 }
 
-func (s *Server) senderIsCurrent(p *peer.Peer) bool {
-	s.admitMu.Lock()
-	defer s.admitMu.Unlock()
-	live := s.byPID[pidKey(p.RoomID, p.ParticipantID)]
-	return live != nil && live.peer == p && live.room == p.RoomID
-}
-
-func (s *Server) currentPeer(room string, pid int64) *peer.Peer {
-	s.admitMu.Lock()
-	defer s.admitMu.Unlock()
+func (s *Server) currentPeerLocked(room string, pid int64) *peer.Peer {
 	live := s.byPID[pidKey(room, pid)]
 	if live == nil || live.room != room {
 		return nil
@@ -292,9 +309,7 @@ func (s *Server) currentPeer(room string, pid int64) *peer.Peer {
 	return live.peer
 }
 
-func (s *Server) chatTargets(p *peer.Peer, req chatRequest) ([]*peer.Peer, string) {
-	s.admitMu.Lock()
-	defer s.admitMu.Unlock()
+func (s *Server) chatTargetsLocked(p *peer.Peer, req chatRequest) ([]*peer.Peer, string) {
 	if req.Scope == "direct" {
 		live := s.byPID[pidKey(p.RoomID, req.Recipient)]
 		if live == nil || live.peer == nil || live.room != p.RoomID {
@@ -311,9 +326,7 @@ func (s *Server) chatTargets(p *peer.Peer, req chatRequest) ([]*peer.Peer, strin
 	return targets, ""
 }
 
-func (s *Server) chatAllow(room string, pid int64, now time.Time) bool {
-	s.chatMu.Lock()
-	defer s.chatMu.Unlock()
+func (s *Server) chatAllowLocked(room string, pid int64, now time.Time) bool {
 	if s.chatHits == nil {
 		s.chatHits = map[string][]time.Time{}
 	}
@@ -333,16 +346,7 @@ func (s *Server) chatAllow(room string, pid int64, now time.Time) bool {
 	return true
 }
 
-func (s *Server) chatSeen(room string, sender int64, id string) (chatRecord, bool) {
-	s.chatMu.Lock()
-	defer s.chatMu.Unlock()
-	rec, ok := s.chatKept[chatKey(room, sender, id)]
-	return rec, ok
-}
-
-func (s *Server) rememberChat(p *peer.Peer, req chatRequest) {
-	s.chatMu.Lock()
-	defer s.chatMu.Unlock()
+func (s *Server) rememberChatLocked(p *peer.Peer, req chatRequest) {
 	if s.chatKept == nil {
 		s.chatKept = map[string]chatRecord{}
 		s.chatOrder = map[string][]string{}

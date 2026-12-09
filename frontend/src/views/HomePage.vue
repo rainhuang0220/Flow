@@ -6,6 +6,7 @@
       <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
       <div v-if="authStore.isLoggedIn" class="user-box">
         <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
+        <router-link to="/friends" class="login-link">好友</router-link>
         <router-link to="/history" class="login-link">我的会议</router-link>
         <router-link v-if="authStore.role === 'ADMIN'" to="/admin" class="login-link">管理</router-link>
         <button class="login-link as-btn" @click="logout">退出</button>

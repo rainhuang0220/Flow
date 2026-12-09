@@ -104,6 +104,31 @@ test('the unread badge is only a count and hides private text', () => {
   assert.equal(unreadLabel(state), '')
 })
 
+test('unread private messages and drafts remain reachable after a sender leaves', () => {
+  let state = setMembers(roomState(), [{ participantId: 9, name: '贝' }])
+  state = applyIncoming(state, {
+    scope: 'direct', clientMessageId: 'before-leave', text: '先离开了',
+    senderParticipantId: 9, senderName: '贝', recipientParticipantId: 7
+  }).state
+  state = setMembers(state, [])
+  assert.deepEqual(state.members, [{ participantId: 9, name: '贝', present: false }])
+  state = setOpen(selectTarget(state, { scope: 'direct', participantId: 9 }), true)
+  assert.equal(unreadLabel(state), '')
+  assert.equal(visibleMessages(state)[0].text, '先离开了')
+  state = setDraft(state, '回头见')
+  assert.equal(prepareSend(state, { now: 1000, clientMessageId: 'after-leave' }).blocked, 'recipient_left')
+})
+
+test('pasted control characters leave an editable draft instead of a pending message', () => {
+  const text = '汉字\u202E text'
+  const state = setDraft(roomState(), text)
+  const result = prepareSend(state, { now: 1000, clientMessageId: 'bad-char-test' })
+  assert.equal(result.send, undefined)
+  assert.equal(currentDraft(result.state), text)
+  assert.equal(result.state.messages.length, 0)
+  assert.ok(result.state.notice)
+})
+
 test('queue full stays failed and retry keeps the same client message id', () => {
   let state = setMembers(roomState(), [
     { participantId: 9, name: '贝', present: true }

@@ -65,9 +65,8 @@ type Server struct {
 	stopSweep chan struct{}
 	stopOnce  sync.Once
 
-	// chatMu guards the per-sender rate window and the accepted-message
-	// dedup log. It is not held while a peer queue is written.
-	chatMu    sync.Mutex
+	// The per-sender rate window and accepted-message log use admitMu so
+	// peer replacement cannot interleave with a chat or its receipt.
 	chatHits  map[string][]time.Time
 	chatKept  map[string]chatRecord
 	chatOrder map[string][]string
@@ -295,19 +294,6 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 	go s.writePump(conn, p)
 
-	// Notify everyone else, then welcome the new peer with the roster.
-	rm.Router.BroadcastExcept(p.ID, "peer-joined", map[string]any{
-		"id":            p.ID,
-		"name":          p.Name,
-		"participantId": p.ParticipantID,
-	})
-	_ = p.SendJSON("joined", map[string]any{
-		"peer_id":      p.ID,
-		"room_id":      roomID,
-		"participants": participantList(rm),
-		"chat":         chatVersion,
-	})
-
 	s.readPump(conn, p, rm) // blocks until the socket closes or "leave"
 
 	// Cleanup path (shared by disconnect and explicit leave).
@@ -367,6 +353,21 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 	}
 	if policy, ok := s.grants[roomID]; ok {
 		rm.Router.SetPolicy(policy)
+	}
+	if conn != nil {
+		// Queue the capability frame before other peers can send chat to this
+		// connection. A new client can then acknowledge its first delivery.
+		_ = p.SendJSON("joined", map[string]any{
+			"peer_id":      p.ID,
+			"room_id":      roomID,
+			"participants": participantList(rm),
+			"chat":         chatVersion,
+		})
+		rm.Router.BroadcastExcept(p.ID, "peer-joined", map[string]any{
+			"id":            p.ID,
+			"name":          p.Name,
+			"participantId": p.ParticipantID,
+		})
 	}
 	return rm, replaced, nil
 }

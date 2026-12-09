@@ -30,7 +30,7 @@ const emit = defineEmits(['send'])
 const username = ref('')
 let clientRequestId = newClientRequestId()
 
-watch(() => props.roomId, () => {
+watch([() => props.roomId, username], () => {
   clientRequestId = newClientRequestId()
 })
 
@@ -42,7 +42,7 @@ function submit() {
 
 <style scoped>
 .composer { display: flex; gap: 8px; align-items: flex-end; }
-.grow { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .lbl { font-size: 12px; color: var(--text-3); font-weight: 600; }
 select {
   width: 100%; border: 1px solid var(--line); background: var(--ink-2); color: var(--text-1);

@@ -186,6 +186,40 @@ func TestAcceptedRetryDoesNotDeliverTwice(t *testing.T) {
 	}
 }
 
+func TestChatRetryReplaysReceiptAfterSenderReconnects(t *testing.T) {
+	server := testServer(t)
+	a := admitChat(t, server, "room-1", 1, 1, "peer-a", "甲")
+	b := admitChat(t, server, "room-1", 2, 1, "peer-b", "乙")
+	body := mustChat(t, map[string]any{
+		"v": 1, "scope": "direct", "recipientParticipantId": 2,
+		"clientMessageId": "receipt-retry", "text": "一次",
+	})
+	server.handleChat(a, body)
+	drainRaw(b)
+	server.handleChatAck(b, mustChat(t, map[string]any{
+		"v": 1, "clientMessageId": "receipt-retry", "senderParticipantId": 1,
+	}))
+	a2 := admitChat(t, server, "room-1", 1, 2, "peer-a2", "甲")
+	server.handleChat(a2, body)
+	if got := drainRaw(a2); !strings.Contains(got, `"type":"chat-receipt"`) || !strings.Contains(got, `"status":"received"`) {
+		t.Fatalf("retry did not replay the receipt: %s", got)
+	}
+	if got := drainRaw(b); strings.Contains(got, "receipt-retry") {
+		t.Fatalf("retry delivered the body again: %s", got)
+	}
+}
+
+func TestChatRejectsInvalidTextWithAResultForItsMessageID(t *testing.T) {
+	server := testServer(t)
+	a := admitChat(t, server, "room-1", 1, 1, "peer-a", "甲")
+	server.handleChat(a, mustChat(t, map[string]any{
+		"v": 1, "scope": "room", "clientMessageId": "invalid-text", "text": "x\u202Ey",
+	}))
+	if got := drainRaw(a); !strings.Contains(got, `"status":"rejected"`) || !strings.Contains(got, "invalid-text") {
+		t.Fatalf("invalid text did not receive a correlated result: %s", got)
+	}
+}
+
 func TestOldGenerationCannotSendAndReceiptFollowsTheNewSenderConnection(t *testing.T) {
 	server := testServer(t)
 	old := admitChat(t, server, "room-1", 1, 1, "peer-old", "甲")

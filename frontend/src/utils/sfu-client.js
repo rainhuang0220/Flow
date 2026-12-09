@@ -148,6 +148,7 @@ export class SFUClient {
         }
 
         ws.onmessage = async (event) => {
+          if (this.ws !== ws) return
           try {
             const msg = JSON.parse(event.data)
             await this.handleMessage(msg, () => {

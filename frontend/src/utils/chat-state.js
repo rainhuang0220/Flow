@@ -6,7 +6,8 @@ export const CHAT_BUFFER_MAX = 200
 export const CHAT_RATE_MAX = 20
 export const CHAT_RATE_WINDOW_MS = 10_000
 
-const RETRYABLE = new Set(['queue_full', 'rejected', 'rate_limited', 'recipient_left', 'superseded'])
+const RETRYABLE = new Set(['queue_full', 'rejected', 'rate_limited', 'recipient_left', 'superseded', 'unconfirmed'])
+const UNSUPPORTED_TEXT = /[\u0000-\u0008\u000B-\u000D\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/
 
 export function createChatState() {
   return {
@@ -53,7 +54,19 @@ export function setComposing(state, composing) {
 }
 
 export function setMembers(state, members) {
-  const next = { ...state, members: members || [] }
+  const current = new Map((members || []).map(member => [keyOf(member.participantId), member]))
+  const relevant = new Set(Object.keys(state.drafts.direct).filter(id => state.drafts.direct[id]))
+  if (state.target.scope === 'direct') relevant.add(keyOf(state.target.participantId))
+  for (const message of state.messages) {
+    if (message.scope === 'direct') {
+      relevant.add(keyOf(message.self ? message.recipientParticipantId : message.senderParticipantId))
+    }
+  }
+  for (const member of state.members) {
+    const id = keyOf(member.participantId)
+    if (!current.has(id) && relevant.has(id)) current.set(id, { ...member, present: false })
+  }
+  const next = { ...state, members: [...current.values()] }
   if (next.target.scope !== 'direct') return next
   if (isPresent(next, next.target.participantId)) {
     if (next.notice === '对方已离开，草稿已保留') next.notice = ''
@@ -112,7 +125,10 @@ export function visibleMessages(state) {
 export function prepareSend(state, { now, clientMessageId }) {
   if (state.composing) return { state, blocked: 'composing' }
   const text = currentDraft(state)
-  if (text.trim() === '' || [...text].length > CHAT_TEXT_MAX) return { state, blocked: 'empty' }
+  if (text.trim() === '') return { state, blocked: 'empty' }
+  if ([...text].length > CHAT_TEXT_MAX || UNSUPPORTED_TEXT.test(text)) {
+    return { state: { ...state, notice: '消息过长或含有不支持的字符，请修改后重试。' }, blocked: 'invalid_text' }
+  }
   const scope = state.target.scope === 'direct' ? 'direct' : 'room'
   if (scope === 'direct' && !state.supported) {
     return { state: { ...state, notice: '当前服务器不支持私聊，不会改为群发' }, blocked: 'unsupported' }
@@ -164,7 +180,7 @@ export function applyResult(state, result) {
   if (!result?.clientMessageId) return state
   const messages = state.messages.map((message) => {
     if (!message.self || message.clientMessageId !== result.clientMessageId) return message
-    if (message.status === 'received' && result.status === 'accepted') return message
+    if (message.status === 'received') return message
     return { ...message, status: result.status }
   })
   return { ...state, messages, notice: noticeFor(result.status, state.notice) }

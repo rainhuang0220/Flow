@@ -240,11 +240,11 @@
       </div>
     </main>
 
-    <!-- 侧栏抽屉：参与者 / 转录 Tab 二合一（设计文档 5.2） -->
+    <!-- 会中各面板共享一个抽屉 -->
     <aside
       ref="drawerRef"
       class="drawer"
-      :class="{ open: drawerOpen }"
+      :class="{ open: drawerOpen, 'chat-open': drawerTab === 'chat' }"
       :style="drawerStyle"
       role="dialog"
       :aria-label="drawerLabel"
@@ -273,6 +273,13 @@
             :class="{ active: drawerTab === 'floor' }"
             @click="drawerTab = 'floor'"
           >发言权<span v-if="pendingApprovals" class="dtab-badge">{{ pendingApprovals }}</span></button>
+          <button
+            v-if="joined"
+            type="button"
+            class="dtab"
+            :class="{ active: drawerTab === 'chat' }"
+            @click="drawerTab = 'chat'"
+          >聊天<span v-if="chatUnread" class="dtab-badge">{{ chatUnread }}</span></button>
           <button
             v-if="transcriptionUi"
             class="dtab"
@@ -376,6 +383,19 @@
         </div>
       </div>
 
+      <div v-show="drawerTab === 'chat'" class="drawer-list drawer-chat" data-testid="slot-chat">
+        <ChatPanel
+          ref="chatPanel"
+          :members="chatMembers"
+          :self-participant-id="participantId"
+          :supported="chatSupported"
+          :open="drawerOpen && drawerTab === 'chat'"
+          :connected="joined && connState === 'connected'"
+          @send="onChatSend"
+          @ack="onChatAck"
+        />
+      </div>
+
       <!-- 转录 -->
       <div v-show="drawerTab === 'transcription'" class="drawer-list" ref="transcriptionListRef">
         <div v-for="(item, index) in transcriptions" :key="index" class="t-item">
@@ -426,7 +446,14 @@
         <section class="set-sec">
           <h3 class="set-title">同屋音频</h3>
           <p class="set-note">两台设备在同一房间外放时，麦克风和扬声器会连成回路。啸叫提示只说明听到了持续尖声，不能证明你们在同一个房间，也不会根据 IP 或账号下结论。</p>
-          <p class="howl-note" data-testid="howl-effect">防啸叫保护仍按上一版工作，本轮没有加大强度。{{ howlEffectText }}</p>
+          <p class="howl-note" data-testid="howl-effect">{{ howlEffectText }}</p>
+          <button
+            v-if="audioDiagnostics"
+            type="button"
+            class="set-row"
+            data-testid="audio-diagnostics-export"
+            @click="downloadAudioDiagnostics"
+          >导出音频诊断</button>
         </section>
         <section id="connection-settings" class="set-sec">
           <h3 class="set-title">网络与连接</h3>
@@ -495,14 +522,19 @@
           <span class="share-label">{{ shareLabel.visible }}</span>
         </button>
         <button
-          v-if="meetingExtensions.chat"
+          v-if="joined"
           type="button"
-          class="dock-btn"
+          class="dock-btn chat-dock"
+          :class="{ on: drawerOpen && drawerTab === 'chat' }"
           data-testid="chat-btn"
-          aria-label="聊天"
+          :aria-label="chatUnread ? `聊天，${chatUnread} 条未读` : '聊天'"
+          :aria-expanded="drawerOpen && drawerTab === 'chat'"
           title="聊天"
-          @click="onChatOpen"
-        >聊天</button>
+          @click="toggleDrawer('chat')"
+        >
+          <el-icon :size="20"><ChatDotSquare /></el-icon>
+          <span v-if="chatUnread" class="dtab-badge chat-dock-badge" data-testid="chat-unread" aria-hidden="true">{{ chatUnread }}</span>
+        </button>
         <button
           v-if="currentScreenShare || sharingPeerId"
           class="dock-btn"
@@ -541,22 +573,6 @@
         <button v-if="isHost" class="leave-btn danger" @click="endMeeting">结束会议</button>
       </div>
     </footer>
-
-    <div data-slot="chat" data-testid="slot-chat" class="meeting-slot" :hidden="!meetingExtensions.chat">
-      <component
-        :is="meetingExtensions.chat"
-        v-if="meetingExtensions.chat"
-        :room-id="roomId"
-        :self-participant-id="participantId"
-        :peers="participants"
-        :connection-generation="sfuPeerId"
-        :can-send="joined && connState === 'connected'"
-        @send="onChatSend"
-        @retry="onChatRetry"
-        @select-peer="onChatSelectPeer"
-        @close="onChatClose"
-      />
-    </div>
 
     <!-- 全屏观看共享画面：视口级原生呈现，消除磁贴缩放损失（object-fit:contain 保内容比例） -->
     <div v-if="fullscreenShare" ref="fsOverlayRef" class="fs-overlay">
@@ -607,16 +623,20 @@
             <el-icon v-if="inviteCopied"><Check /></el-icon>{{ inviteCopied ? '已复制' : '复制' }}
           </button>
         </div>
-        <div data-slot="friends-invite" data-testid="slot-friends-invite" :hidden="!meetingExtensions.friendsInvite">
-          <component
-            :is="meetingExtensions.friendsInvite"
-            v-if="meetingExtensions.friendsInvite"
+        <div class="invite-friends" data-testid="slot-friends-invite">
+          <InviteComposer
             :room-id="roomId"
-            :self-user-id="authStore.userId"
-            :invite-link="inviteLink"
-            @invited="onFriendInvited"
-            @close="closeInvite"
+            :friends="inviteFriends"
+            :disabled="inviteFriendsLoading"
+            :sending="inviteSending"
+            @send="sendFriendInvite"
           />
+          <p v-if="inviteFriendsLoading" class="invite-tip" role="status">正在加载好友…</p>
+          <p v-else-if="inviteError" class="invite-tip" role="alert">{{ inviteError }}</p>
+          <p v-else-if="!inviteFriends.length" class="invite-tip">
+            暂无好友。<router-link to="/friends">前往好友页</router-link>
+          </p>
+          <button v-if="inviteFriendsCursor" type="button" class="ir-copy" :disabled="inviteFriendsLoading" @click="loadInviteFriends(inviteFriendsCursor)">更多好友</button>
         </div>
         <p class="invite-tip">把会议号或链接发给伙伴，对方打开即可加入。</p>
       </div>
@@ -625,11 +645,11 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
-import { useAuthStore } from '@/stores/auth'
+import { api, useAuthStore } from '@/stores/auth'
 import { SFUClient } from '@/utils/sfu-client'
 import { classifyApiError, countExpectedAudioSenders, problem } from '@/utils/connection-diagnostics'
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
@@ -639,8 +659,10 @@ import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelBars from '@/components/LevelBars.vue'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import ConnectionDiagnostics from '@/components/ConnectionDiagnostics.vue'
+import ChatPanel from '@/components/ChatPanel.vue'
+import InviteComposer from '@/components/friends/InviteComposer.vue'
+import { invitationBody, PAGE_LIMIT } from '@/utils/friends-api'
 import { shareDockLabel } from '@/utils/share-control'
-import { meetingExtensions as meetingExtensionSource } from '@/meeting/extensions'
 import { useAudioLevels } from '@/composables/useAudioLevels'
 import { useViewport } from '@/composables/useViewport'
 import { useMediaPlayback } from '@/composables/useMediaPlayback'
@@ -649,7 +671,7 @@ import { mediaErrorInfo } from '@/utils/mediaErrors'
 import { loadAudioProfile, loadMicPreference, micStatusLine, rejoinAudioPlan, saveAudioProfile } from '@/utils/mic-preference'
 import { onTranscriptionAudioProcess, remoteAudioElement, routeMuted, stopTranscriptionGraph, transcriptionSinkGain } from '@/utils/playback-routes'
 import { createHowlGuard } from '@/utils/howl-guard'
-import { RISK_NOTICE, audioIntent, createFeedbackRisk, feedbackRiskActions } from '@/utils/feedback-risk'
+import { RISK_NOTICE, audioDiagnosticsEnabled, audioIntent, createFeedbackRisk, feedbackRiskActions, protectionNotice } from '@/utils/feedback-risk'
 import { createAudioGate } from '@/utils/audio-gate'
 import { liveAudioTrack, remoteAudible } from '@/utils/remote-audible'
 import { formatRoomId } from '@/utils/roomId'
@@ -661,7 +683,6 @@ const authStore = useAuthStore()
 const caps = detectCapabilities()
 // 动态视口：把 visualViewport 实测高度/键盘侵占写入 --vvh/--vvtop/--kbd（CSS 消费）
 const { isMedium, isCompact } = useViewport()
-const meetingExtensions = reactive(meetingExtensionSource)
 const linkReading = ref(null)
 function onLinkReading(reading) { linkReading.value = reading }
 
@@ -721,15 +742,20 @@ const watchMode = ref(false)
 const howlGain = ref(1)
 const howlGuard = createHowlGuard()
 const howlEffect = ref({ ducked: false, gain: 1, notches: [] })
-const feedbackRisk = createFeedbackRisk()
+const audioDiagnostics = audioDiagnosticsEnabled()
+const feedbackRisk = createFeedbackRisk({
+  diagnostics: audioDiagnostics,
+  build: import.meta.env.VITE_FLOW_BUILD_SHA || null
+})
 const riskView = ref(feedbackRisk.status())
 const riskWhyOpen = ref(false)
 const riskNotice = RISK_NOTICE
 const howlEffectText = computed(() => {
   const effect = howlEffect.value
-  if (!effect.ducked && effect.gain >= 0.999 && !effect.notches.length) return '当前未介入。'
+  const notice = protectionNotice(effect)
+  if (!notice) return '防啸叫保护当前未介入。'
   const notches = effect.notches.map((notch) => `${notch.hz} Hz`).join('、')
-  return `增益 ${Math.round(effect.gain * 100)}%${notches ? `，陷波 ${notches}` : ''}。`
+  return `${notice}。增益 ${Math.round(effect.gain * 100)}%${notches ? `，陷波 ${notches}` : ''}。`
 })
 const isScreenSharing = ref(false)
 const currentScreenShare = ref(null)
@@ -742,9 +768,21 @@ const isRecording = ref(false)
 const joined = ref(false)
 // ---- P2：侧栏抽屉（参与者/转录 Tab 二合一，任一时刻最多开一个）----
 const drawerOpen = ref(false)
-const drawerTab = ref('participants') // participants | floor | settings | transcription
+const drawerTab = ref('participants')
 const drawerRef = ref(null)
 let drawerOpener = null
+const chatPanel = ref(null)
+const chatSupported = ref(false)
+const chatUnread = computed(() => chatPanel.value?.badge || '')
+const chatMembers = computed(() => {
+  const members = new Map()
+  for (const person of participants.value) {
+    if (person.participantId) {
+      members.set(person.participantId, { participantId: person.participantId, name: person.displayName })
+    }
+  }
+  return [...members.values()]
+})
 const participantCount = computed(() => participants.value.length + 1)
 const connLabel = computed(() => {
   const link = linkReading.value
@@ -767,6 +805,7 @@ const connTitle = computed(() => {
 const drawerLabel = computed(() => {
   if (drawerTab.value === 'settings') return '会议设置'
   if (drawerTab.value === 'floor') return '发言权'
+  if (drawerTab.value === 'chat') return '聊天'
   if (drawerTab.value === 'transcription') return '转录'
   return '参与者'
 })
@@ -1083,7 +1122,9 @@ function publishRisk() {
 }
 
 function clearRemoteRisk() {
-  for (const peerId of Object.keys(remoteStreams.value)) feedbackRisk.clearSource(`remote:${peerId}`)
+  for (const peerId of Object.keys(remoteStreams.value)) {
+    feedbackRisk.clearSource(`remote:${peerId}`, { reason: 'muted', playback: 'muted' })
+  }
   publishRisk()
 }
 
@@ -1165,12 +1206,21 @@ const shareLabel = computed(() => shareDockLabel({
   blocked: screenShareBlocked.value,
   blockText: screenBlockText.value
 }))
-function onChatOpen() {}
-function onChatSend() {}
-function onChatRetry() {}
-function onChatSelectPeer() {}
-function onChatClose() {}
-function onFriendInvited() {}
+function onChatSend(message) {
+  let result = { status: 'superseded', clientMessageId: message.clientMessageId, scope: message.scope }
+  if (sfuClient?.ws?.readyState === WebSocket.OPEN) {
+    try {
+      result = sfuClient.sendChat(message)
+    } catch {
+      // The socket can close while the user is composing.
+    }
+  }
+  if (result.status !== 'sent') chatPanel.value?.result(result)
+}
+
+function onChatAck(message) {
+  sfuClient?.sendChatAck(message)
+}
 
 async function refreshFloor() {
   try { floor.value = await meetingStore.getFloor(roomId.value) } catch (_) { /* 未入会/已结束：保留上一份 */ }
@@ -1540,6 +1590,7 @@ async function initSFUClient() {
       const epoch = rosterSession.begin()
       const selfId = data.peer_id || sfuClient.localPeerId
       sfuPeerId.value = selfId || 'me'
+      chatSupported.value = data.chat === 1
       // 快照在第一个 await 之前归一化。之后到达的加入/离开改这份名单，
       // 旧连接恢复后若 epoch 已变，不得再写回。
       participants.value = rosterFromSnapshot(data.participants, selfId, participants.value)
@@ -1656,9 +1707,15 @@ async function initSFUClient() {
       })
     },
 
+    onChatMessage: (data) => chatPanel.value?.receive(data),
+    onChatResult: (data) => {
+      if (data.status === 'unsupported') chatSupported.value = false
+      chatPanel.value?.result(data)
+    },
+    onChatReceipt: (data) => chatPanel.value?.receipt(data),
     onMessage: (from, data) => {
       if (data.type === 'chat') {
-        toast.info(`${from}: ${data.message}`)
+        chatPanel.value?.legacy({ message: data.message, text: data.text, fromPeerId: from })
       } else if (data.type === 'mute' || data.type === 'unmute') {
         // 业务静音态：媒体观测据此排除预期发送者（from 由 SFU 覆写为真实 peerID，可信）
         updateParticipant(from, { muted: data.type === 'mute' })
@@ -1859,15 +1916,57 @@ const inviteOpen = ref(false)
 const inviteLink = ref('')
 const inviteCopied = ref(false)
 const roomIdCopied = ref(false)
+const inviteFriends = ref([])
+const inviteFriendsCursor = ref(null)
+const inviteFriendsLoading = ref(false)
+const inviteSending = ref(false)
+const inviteError = ref('')
 function flashCopied(flag) {
   flag.value = true
   setTimeout(() => (flag.value = false), 1500)
 }
-async function openInvite() {
+function openInvite() {
   inviteOpen.value = true
-  if (!inviteLink.value) inviteLink.value = inviteUrl(roomId.value, await loadPublicConfig())
+  if (!inviteLink.value) {
+    loadPublicConfig().then(config => { inviteLink.value = inviteUrl(roomId.value, config) })
+  }
+  loadInviteFriends()
 }
 function closeInvite() { inviteOpen.value = false }
+
+async function loadInviteFriends(cursor) {
+  if (inviteFriendsLoading.value) return
+  inviteFriendsLoading.value = true
+  inviteError.value = ''
+  try {
+    const { data } = await api.get('/friends', { params: { limit: PAGE_LIMIT, cursor } })
+    const { items, nextCursor } = data.data
+    inviteFriends.value = cursor ? [...inviteFriends.value, ...items] : items
+    inviteFriendsCursor.value = nextCursor
+  } catch (error) {
+    inviteError.value = error?.message || '无法加载好友'
+  } finally {
+    inviteFriendsLoading.value = false
+  }
+}
+
+async function sendFriendInvite(payload) {
+  if (inviteSending.value) return
+  inviteSending.value = true
+  inviteError.value = ''
+  try {
+    const { data } = await api.post('/invitations', invitationBody(payload))
+    if (data.data.status === 'PENDING' && data.data.enterable) {
+      toast.success('站内邀请已发送')
+    } else {
+      inviteError.value = '这条邀请已处理，请重新选择好友后发送。'
+    }
+  } catch (error) {
+    inviteError.value = error?.message || '发送邀请失败'
+  } finally {
+    inviteSending.value = false
+  }
+}
 function joinErrorText(error) {
   if (error?.diagnostic?.title) return error.diagnostic.title
   if (!error?.response) {
@@ -1891,8 +1990,9 @@ async function copyInvite() {
 const {
   micLevel, micPeak, remoteLevels, diagCtx, diagTrack, diagDevice,
   ensureLevelCtx, resumeLevelCtx, attachLocalMeter, attachRemoteMeter,
-  detachRemoteMeter, resetPeak
+  detachRemoteMeter, resetPeak, tapSnapshot
 } = useAudioLevels({
+  diagnostics: audioDiagnostics,
   getLocalTrack: () => sfuClient?.captureTrack?.() || sfuClient?.localStream?.getAudioTracks?.()[0],
   onLocalSpectrum: (frame, now) => {
     const decision = howlGuard.push(frame, 100)
@@ -1906,17 +2006,51 @@ const {
       howlGain.value = decision.gain
       syncRemoteAudio()
     }
-    if (micLive.value) feedbackRisk.push({ id: 'local', ...frame, playing: true }, 100, now)
-    else feedbackRisk.clearSource('local')
+    if (micLive.value) {
+      const metadata = audioDiagnostics ? { playback: 'playing', protection: howlEffect.value } : {}
+      feedbackRisk.push({ id: 'local', ...frame, ...metadata, playing: true }, 100, now)
+    } else {
+      feedbackRisk.clearSource('local', { reason: 'muted', playback: 'muted' })
+    }
     publishRisk()
   },
   onRemoteSpectrum: (peerId, frame, now) => {
     const id = `remote:${peerId}`
-    if (!remotePlaying(peerId)) feedbackRisk.clearSource(id)
+    if (!remotePlaying(peerId)) {
+      if (!audioDiagnostics) feedbackRisk.clearSource(id)
+      else {
+        const blocked = playbackBlocked(`a-${peerId}`)
+        const muted = speakerMuted.value || watchMode.value
+        feedbackRisk.clearSource(id, {
+          reason: blocked ? 'autoplay-blocked' : muted ? 'muted' : 'not-playing',
+          playback: blocked ? 'blocked' : muted ? 'muted' : 'paused'
+        })
+      }
+    }
     else feedbackRisk.push({ id, ...frame, playing: true }, 100, now)
     publishRisk()
   }
 })
+
+function downloadAudioDiagnostics() {
+  if (!audioDiagnostics) return
+  const taps = tapSnapshot()
+  const withoutDeviceId = ({ deviceId, label, ...tap }) => tap
+  const report = {
+    ...feedbackRisk.diagnostics(),
+    taps: {
+      context: taps.context,
+      local: withoutDeviceId(taps.local),
+      remotes: Object.fromEntries(Object.entries(taps.remotes).map(([id, tap]) => [id, withoutDeviceId(tap)]))
+    }
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'flow-audio-diagnostics.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 
 function remotePlaying(peerId) {
   if (speakerMuted.value || watchMode.value) return false
@@ -1963,7 +2097,7 @@ function armRemoteAudio(peerId, stream) {
 
 // 设备切换后由父组件重挂电平（枚举与 switchMic 在 DeviceTestPanel 内）
 function onMicSwitched(stream) {
-  feedbackRisk.clearSource('local')
+  feedbackRisk.clearSource('local', { reason: 'input-switched', playback: 'switched' })
   publishRisk()
   attachLocalMeter(stream)
   resetPeak()
@@ -2013,10 +2147,19 @@ function armMicEndedWatch() {
   }
 }
 
-// ---- P1：快捷键（M/V/S/P/Esc，输入框聚焦时不触发）----
+// Editable controls and the invitation dialog own their keystrokes.
 function onKeydown(e) {
-  if (e.repeat || e.target?.matches?.('input, textarea, [contenteditable]')) return
-  switch (e.key.toLowerCase()) {
+  if (e.repeat || e.isComposing) return
+  const key = e.key.toLowerCase()
+  if (key === 'escape') {
+    if (inviteOpen.value) closeInvite()
+    else if (fullscreenShare.value) closeFullscreen()
+    else if (annoEnabled.value) annoEnabled.value = false
+    else drawerOpen.value = false
+    return
+  }
+  if (inviteOpen.value || e.target?.closest?.('input, textarea, select, [contenteditable]')) return
+  switch (key) {
     case 'm':
       onMicButton()
       break
@@ -2028,17 +2171,6 @@ function onKeydown(e) {
       break
     case 'i':
       openInvite()
-      break
-    case 'escape':
-      if (inviteOpen.value) {
-        closeInvite()
-      } else if (fullscreenShare.value) {
-        closeFullscreen()
-      } else if (annoEnabled.value) {
-        annoEnabled.value = false
-      } else {
-        drawerOpen.value = false
-      }
       break
   }
 }
@@ -2697,7 +2829,9 @@ function cleanup() {
 .invite-dialog {
   width: min(420px, 100%);
   max-width: 100%;
+  max-height: calc(var(--vvh, 100dvh) - 40px);
   min-width: 0;
+  overflow-y: auto;
   background: var(--ink-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
@@ -2730,6 +2864,8 @@ function cleanup() {
 .ir-copy:disabled { opacity: 0.5; cursor: default; }
 .ir-copy.ok { background: var(--green); }
 .invite-tip { margin-top: 12px; font-size: 12px; color: var(--text-3); line-height: 1.5; }
+.invite-friends { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.invite-friends .ir-copy { margin-top: 8px; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .mic-test {
   display: flex;
@@ -2882,6 +3018,7 @@ function cleanup() {
 .drawer-close { cursor: pointer; color: var(--text-3); }
 .drawer-close:hover { color: var(--text-1); }
 .drawer-list { flex: 1; overflow-x: hidden; overflow-y: auto; padding: 10px 14px 24px; }
+.drawer-chat { min-height: 0; padding: 10px 8px 16px; }
 .set-note, .test-hint, .howl-note, .mode-note { overflow-wrap: anywhere; }
 .p-row {
   display: flex;
@@ -3038,7 +3175,8 @@ function cleanup() {
   gap: 6px;
 }
 .share-label { font-size: 13px; font-weight: 650; line-height: 1; white-space: nowrap; }
-.meeting-slot[hidden] { display: none; }
+.chat-dock { position: relative; }
+.chat-dock .chat-dock-badge { position: absolute; top: -3px; right: -3px; margin: 0; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 .leave-btn {
   border: 1px solid var(--signal);
@@ -3207,9 +3345,14 @@ function cleanup() {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .drawer.open { transform: translateY(0); }
+  .drawer.chat-open {
+    bottom: max(0px, calc(var(--kbd, 0px) - var(--vvtop, 0px)));
+    height: min(76dvh, 520px, var(--vvh, 100dvh));
+  }
   /* 抽屉为贴底全宽形态，控制坞（z-index 30）浮在其底部之上；
      列表预留坞高度，末尾内容（诊断复制按钮/最后一位参与者）可滚到坞上方，不被遮挡 */
   .drawer-list { padding-bottom: 96px; }
+  .drawer-chat { padding-bottom: max(12px, calc(96px - var(--kbd, 0px))); }
   .drawer-grip {
     display: flex;
     justify-content: center;
