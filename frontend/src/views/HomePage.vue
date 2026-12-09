@@ -1,12 +1,12 @@
 <template>
-  <div class="home grain">
+  <div class="home grain" :class="{ 'with-friends': friendsOpen }">
     <canvas ref="waveRef" class="wave" aria-hidden="true"></canvas>
 
     <header class="topbar">
       <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
       <div v-if="authStore.isLoggedIn" class="user-box">
         <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
-        <router-link to="/friends" class="login-link">好友</router-link>
+        <button type="button" class="login-link" data-testid="open-friends" :aria-pressed="friendsOpen" @click="toggleFriends">好友</button>
         <router-link to="/history" class="login-link">我的会议</router-link>
         <router-link v-if="authStore.role === 'ADMIN'" to="/admin" class="login-link">管理</router-link>
         <button class="login-link as-btn" @click="logout">退出</button>
@@ -96,6 +96,8 @@
       </section>
     </main>
 
+    <FriendsPanel v-if="friendsOpen" @close="closeFriends" />
+
     <div v-if="showCreateDialog" class="overlay" @click.self="cancelCreate">
       <form class="create-card" role="dialog" aria-modal="true" aria-label="创建会议" @submit.prevent="createMeetingBackend">
         <h2 class="create-title">创建会议</h2>
@@ -161,19 +163,39 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
 import { formatRoomId, inspectRoomId } from '@/utils/roomId'
 import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
 import MeetingInvites from '@/components/friends/MeetingInvites.vue'
+import FriendsPanel from '@/components/friends/FriendsPanel.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
 
 const router = useRouter()
+const route = useRoute()
 const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
+const friendsOpen = computed(() => route.query.friends === '1' && authStore.isLoggedIn)
+
+function toggleFriends() {
+  if (friendsOpen.value) closeFriends()
+  else router.replace({ path: '/', query: { ...route.query, friends: '1' } })
+}
+
+function closeFriends() {
+  const query = { ...route.query }
+  delete query.friends
+  router.replace({ path: '/', query })
+}
+
+watch(() => route.query.friends, (value) => {
+  if (value === '1' && !authStore.isLoggedIn) {
+    router.replace({ name: 'Login', query: { redirect: '/?friends=1' } })
+  }
+}, { immediate: true })
 
 // PWA 安装提示：未安装、未关闭、且平台支持（Chromium 可一键安装 / iOS 走指引）才出现
 const showInstall = computed(() =>
@@ -398,6 +420,10 @@ function joinById(roomId) {
   position: relative;
   overflow: hidden;
 }
+.home.with-friends { padding-right: 360px; }
+@media (max-width: 720px) {
+  .home.with-friends { padding-right: 0; }
+}
 
 .wave {
   position: fixed;
@@ -438,6 +464,15 @@ function joinById(roomId) {
   text-decoration: none;
   transition: color 0.2s;
 }
+button.login-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+button.login-link[aria-pressed="true"] { color: var(--text-1); }
 .login-link:hover { color: var(--text-1); }
 .login-hint { color: var(--text-3); }
 .user-box { display: flex; align-items: center; gap: 12px; }

@@ -45,7 +45,10 @@ async function openFriends(page, person) {
       localStorage.setItem(key, String(login[key] ?? ''))
     }
   }, data)
-  await page.goto(base + '/friends', { waitUntil: 'domcontentloaded', timeout: 8000 })
+  await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 8000 })
+  await until(page, 'home', () => document.body.innerText.includes('加入会议'))
+  await page.evaluate(() => document.querySelector('[data-testid=open-friends]').click())
+  await until(page, 'panel', () => !!document.querySelector('[data-testid=friends-page]'))
 }
 
 async function press(page, selector) {
@@ -74,7 +77,7 @@ async function main() {
     await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
     await openFriends(desktop, ada)
     await openFriends(phone, bob)
-    await until(desktop, 'empty', () => document.body.innerText.includes('还没有好友'))
+    await until(desktop, 'empty', () => document.body.innerText.includes('还没有好友') && document.body.innerText.includes('加入会议'))
     await shot(desktop, 'desktop-empty')
 
     await press(desktop, '[data-testid=friends-add]')
@@ -87,7 +90,7 @@ async function main() {
     })
     await shot(desktop, 'desktop-lookup')
     await press(desktop, '[data-testid=lookup-send]')
-    await until(desktop, 'sent', () => document.body.innerText.includes('已发送申请'))
+    await until(desktop, 'sent', () => document.body.innerText.includes('已申请'))
 
     await phone.reload({ waitUntil: 'domcontentloaded', timeout: 8000 })
     await until(phone, 'badge', () => !!document.querySelector('[data-testid=friends-request-count]'))
