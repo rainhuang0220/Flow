@@ -90,7 +90,7 @@ async function main() {
     })
     await shot(desktop, 'desktop-lookup')
     await press(desktop, '[data-testid=lookup-send]')
-    await until(desktop, 'sent', () => document.body.innerText.includes('已申请'))
+    await until(desktop, 'sent', () => document.body.innerText.includes('等待对方接受'))
 
     await phone.reload({ waitUntil: 'domcontentloaded', timeout: 8000 })
     await until(phone, 'badge', () => !!document.querySelector('[data-testid=friends-request-count]'))
@@ -106,12 +106,16 @@ async function main() {
       return !!(row && row.textContent.includes('Bob'))
     })
     await desktop.type('[data-testid=friends-search]', 'bo')
-    await until(desktop, 'filtered', () => document.body.innerText.includes('@' + document.querySelector('[data-testid=friend-row] .user')?.textContent?.slice(1)))
+    await until(desktop, 'filtered', () => {
+      const row = document.querySelector('[data-testid=friend-row]')
+      return !!(row && row.textContent.toLowerCase().includes('bob'))
+    })
     await shot(desktop, 'desktop-list')
     await phone.reload({ waitUntil: 'domcontentloaded', timeout: 8000 })
     await until(phone, 'phone list', () => !!document.querySelector('[data-testid=friend-row]'))
     await shot(phone, 'phone-list')
 
+    await press(desktop, '[data-testid=friend-more]')
     await press(desktop, '[data-testid=friend-remove]')
     await press(desktop, '[data-testid=friend-remove-confirm]')
     await until(desktop, 'removed', () => document.body.innerText.includes('还没有好友'))

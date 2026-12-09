@@ -1,5 +1,5 @@
 <template>
-  <div class="home grain" :class="{ 'with-friends': friendsOpen }">
+  <div class="home grain">
     <canvas ref="waveRef" class="wave" aria-hidden="true"></canvas>
 
     <header class="topbar">
@@ -96,7 +96,9 @@
       </section>
     </main>
 
-    <FriendsPanel v-if="friendsOpen" @close="closeFriends" />
+    <Transition name="friends-drawer">
+      <FriendsPanel v-if="friendsOpen" @close="closeFriends" />
+    </Transition>
 
     <div v-if="showCreateDialog" class="overlay" @click.self="cancelCreate">
       <form class="create-card" role="dialog" aria-modal="true" aria-label="创建会议" @submit.prevent="createMeetingBackend">
@@ -419,10 +421,6 @@ function joinById(roomId) {
   flex-direction: column;
   position: relative;
   overflow: hidden;
-}
-.home.with-friends { padding-right: 360px; }
-@media (max-width: 720px) {
-  .home.with-friends { padding-right: 0; }
 }
 
 .wave {
