@@ -4,6 +4,7 @@ import com.txhy.meeting.model.dto.ApiResponse;
 import com.txhy.meeting.model.dto.ContactCard;
 import com.txhy.meeting.model.dto.CursorPage;
 import com.txhy.meeting.model.dto.FriendCard;
+import com.txhy.meeting.model.dto.FriendLookup;
 import com.txhy.meeting.model.dto.HistoryMeetingBody;
 import com.txhy.meeting.model.dto.HistoryMeetingView;
 import com.txhy.meeting.model.dto.UsernameBody;
@@ -28,6 +29,12 @@ public class FriendController {
 
     public FriendController(DirectoryService directory) {
         this.directory = directory;
+    }
+
+    @GetMapping("/lookup")
+    public ResponseEntity<ApiResponse<FriendLookup>> lookup(@RequestParam String username) {
+        return ResponseEntity.ok(ApiResponse.success(
+                directory.lookup(CurrentUser.require().userId(), username)));
     }
 
     @PostMapping("/requests")

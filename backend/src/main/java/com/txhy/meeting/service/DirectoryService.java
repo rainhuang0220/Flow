@@ -10,6 +10,7 @@ import com.txhy.meeting.model.dto.ContactRow;
 import com.txhy.meeting.model.dto.CreateRoomRequest;
 import com.txhy.meeting.model.dto.CursorPage;
 import com.txhy.meeting.model.dto.FriendCard;
+import com.txhy.meeting.model.dto.FriendLookup;
 import com.txhy.meeting.model.dto.HistoryMeetingView;
 import com.txhy.meeting.model.dto.InboxItem;
 import com.txhy.meeting.model.dto.InvitationCard;
@@ -86,6 +87,25 @@ public class DirectoryService {
             throw new ApiException(400, "参数不合法");
         }
         return Math.min(requested, 50);
+    }
+
+    public FriendLookup lookup(long me, String rawUsername) {
+        String username = normalizeUsername(rawUsername);
+        UserEntity other = userMapper.findByUsername(username);
+        if (other == null || other.getId() == null) {
+            throw new ApiException(404, "用户不存在");
+        }
+        if (other.getId() == me) {
+            throw new ApiException(400, "不能添加自己");
+        }
+        FriendshipEntity row = friendshipMapper.findPair(
+                Math.min(me, other.getId()), Math.max(me, other.getId()));
+        if (row == null) {
+            return new FriendLookup(null, "NONE", other.getUsername(), other.getDisplayName(), "none");
+        }
+        FriendCard card = friendCard(row, me);
+        return new FriendLookup(card.friendshipId(), card.status(), card.username(),
+                card.displayName(), card.direction());
     }
 
     public FriendCard request(long me, String rawUsername) {

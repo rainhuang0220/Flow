@@ -37,6 +37,7 @@ api.interceptors.response.use(
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token') || null)
+  if (token.value) api.defaults.headers.common['Authorization'] = `Bearer ${token.value}`
   const userId = ref(localStorage.getItem('userId') || null)
   const username = ref(localStorage.getItem('username') || null)
   const displayName = ref(localStorage.getItem('displayName') || null)

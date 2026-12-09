@@ -70,6 +70,8 @@
           <button class="pwa-x" aria-label="关闭安装提示" @click="dismissInstall">✕</button>
         </div>
 
+        <MeetingInvites v-if="authStore.isLoggedIn" />
+
         <div v-if="recentRooms.length > 0" class="recent">
           <div class="recent-head">
             <h2 class="recent-title">我的会议</h2>
@@ -166,6 +168,7 @@ import { formatRoomId, inspectRoomId } from '@/utils/roomId'
 import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { useAuthStore } from '@/stores/auth'
+import MeetingInvites from '@/components/friends/MeetingInvites.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
 
 const router = useRouter()

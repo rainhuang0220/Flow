@@ -1,296 +1,284 @@
 <template>
-  <div class="friends" data-testid="friends-page">
-    <header class="top">
-      <router-link to="/" class="mark">FLOW<span>·</span>好友</router-link>
-      <span class="who">{{ auth.displayName || auth.username }}</span>
-      <button type="button" class="text" @click="logout">退出</button>
+  <div class="page" data-testid="friends-page">
+    <header class="bar">
+      <router-link to="/" class="back">FLOW</router-link>
+      <label class="search">
+        <span class="sr">搜索好友</span>
+        <input
+          v-model="query"
+          type="search"
+          autocomplete="off"
+          placeholder="搜索"
+          data-testid="friends-search"
+        />
+      </label>
+      <button type="button" class="text" data-testid="friends-add" @click="openAdd">添加</button>
+      <button type="button" class="text" data-testid="friends-requests" @click="requestsOpen = true">
+        申请
+        <span v-if="inbound.length" class="count" data-testid="friends-request-count">{{ inbound.length }}</span>
+      </button>
     </header>
 
-    <main class="grid">
-      <section class="card">
-        <h2>好友</h2>
-        <FriendDirectory
-          :friends="friends"
-          :inbound="inbound"
-          :outbound="outbound"
-          :busy="busy"
-          @request="onRequest"
-          @accept="onFriend('accept', $event)"
-          @reject="onFriend('reject', $event)"
-          @cancel="onFriend('cancel', $event)"
-          @remove="onRemove"
-        />
-      </section>
+    <p v-if="note" class="note" :class="{ bad: noteBad }" role="status" data-testid="friends-note">{{ note }}</p>
 
-      <section class="card">
-        <h2>收件箱</h2>
-        <InboxList
-          :items="inbox"
-          :next-cursor="inboxCursor || ''"
-          :loading="inboxLoading"
-          @accept="onInboxAccept"
-          @reject="onInboxReject"
-          @open="onOpen"
-          @load-more="loadInbox($event.cursor)"
-        />
-        <p v-if="ready" class="ready" data-testid="invite-ready">
-          可以进入 {{ ready.roomName || '会议' }}。
-          <button type="button" data-testid="invite-enter" @click="onOpen({ joinPath: ready.joinPath })">进入会议</button>
-          <span v-if="ready.hasPassword">对方仍要输入会议密码。</span>
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>已建好的房间</h2>
-        <form class="stack" @submit.prevent="createRoom">
-          <input v-model="roomName" class="fi" data-testid="new-room-name" placeholder="会议名称" />
-          <input v-model="roomPassword" class="fi" type="password" autocomplete="off" placeholder="密码，可留空" />
-          <button class="btn" type="submit" :disabled="busy || !roomName.trim()">创建房间</button>
-        </form>
-        <p v-if="roomId" class="meta" data-testid="created-room">会议号 {{ roomId }}</p>
-        <InviteComposer
-          :room-id="roomId"
-          :friends="friends"
-          :sending="busy"
-          @send="onInvite"
-        />
-      </section>
-
-      <section class="card">
-        <h2>会后再约</h2>
-        <HistoryContacts
-          :meetings="ended"
-          :contacts="contacts"
-          :source-room-id="sourceRoomId"
-          :creating="busy"
-          @select-meeting="onSelectMeeting"
-          @create="onHistory"
-        />
-      </section>
+    <main class="list-wrap">
+      <p v-if="loading" class="quiet">正在读取联系人</p>
+      <p v-else-if="!friends.length" class="quiet" data-testid="friends-empty">还没有好友</p>
+      <p v-else-if="!visible.length" class="quiet">没有匹配的联系人</p>
+      <ul v-else class="list" data-testid="friend-list">
+        <li v-for="person in visible" :key="person.friendshipId" data-testid="friend-row">
+          <div class="who">
+            <span class="name">{{ person.displayName }}</span>
+            <span class="user">@{{ person.username }}</span>
+          </div>
+          <div v-if="confirming === person.friendshipId" class="confirm">
+            <button type="button" data-testid="friend-remove-confirm" :disabled="busy" @click="remove(person)">确认删除</button>
+            <button type="button" class="muted" :disabled="busy" @click="confirming = 0">取消</button>
+          </div>
+          <button v-else type="button" class="muted" data-testid="friend-remove" @click="confirming = person.friendshipId">删除</button>
+        </li>
+      </ul>
+      <button v-if="friendCursor" type="button" class="more" :disabled="busy" @click="moreFriends">更多</button>
     </main>
-    <p v-if="error" class="err" role="alert" data-testid="friends-error">{{ error }}</p>
+
+    <div v-if="addOpen" class="shade" @click.self="addOpen = false">
+      <form class="sheet" role="dialog" aria-modal="true" aria-label="添加好友" data-testid="add-dialog" @submit.prevent="lookup">
+        <div class="sheet-head">
+          <h2>添加好友</h2>
+          <button type="button" class="muted" @click="addOpen = false">关闭</button>
+        </div>
+        <label class="field">
+          <span>用户名</span>
+          <input
+            v-model="lookupName"
+            name="username"
+            autocomplete="username"
+            data-testid="lookup-username"
+            @input="found = null"
+          />
+        </label>
+        <button type="submit" data-testid="lookup-submit" :disabled="busy || !lookupName.trim()">查找</button>
+        <p v-if="lookupNote" class="quiet">{{ lookupNote }}</p>
+        <div v-if="found" class="found" data-testid="lookup-result">
+          <div class="who">
+            <span class="name">{{ found.displayName }}</span>
+            <span class="user">@{{ found.username }}</span>
+          </div>
+          <button
+            v-if="canRequest(found)"
+            type="button"
+            data-testid="lookup-send"
+            :disabled="busy"
+            @click="sendRequest"
+          >发送申请</button>
+          <span v-else-if="found.status === 'ACCEPTED'" class="quiet">已是好友</span>
+          <span v-else-if="found.direction === 'outbound'" class="quiet">已申请</span>
+          <button
+            v-else-if="found.direction === 'inbound'"
+            type="button"
+            :disabled="busy"
+            @click="decide('accept', found.friendshipId)"
+          >接受</button>
+        </div>
+      </form>
+    </div>
+
+    <div v-if="requestsOpen" class="shade" @click.self="requestsOpen = false">
+      <section class="sheet" role="dialog" aria-modal="true" aria-label="好友申请" data-testid="request-sheet">
+        <div class="sheet-head">
+          <h2>好友申请</h2>
+          <button type="button" class="muted" @click="requestsOpen = false">关闭</button>
+        </div>
+        <p v-if="!inbound.length && !outbound.length" class="quiet">没有待处理的申请</p>
+        <template v-if="inbound.length">
+          <h3>需要处理</h3>
+          <ul class="list">
+            <li v-for="person in inbound" :key="person.friendshipId">
+              <div class="who">
+                <span class="name">{{ person.displayName }}</span>
+                <span class="user">@{{ person.username }}</span>
+              </div>
+              <div class="pair">
+                <button type="button" data-testid="request-accept" :disabled="busy" @click="decide('accept', person.friendshipId)">接受</button>
+                <button type="button" class="muted" data-testid="request-reject" :disabled="busy" @click="decide('reject', person.friendshipId)">拒绝</button>
+              </div>
+            </li>
+          </ul>
+        </template>
+        <template v-if="outbound.length">
+          <h3>等待对方</h3>
+          <ul class="list">
+            <li v-for="person in outbound" :key="person.friendshipId">
+              <div class="who">
+                <span class="name">{{ person.displayName }}</span>
+                <span class="user">@{{ person.username }}</span>
+              </div>
+              <button type="button" class="muted" data-testid="request-cancel" :disabled="busy" @click="decide('cancel', person.friendshipId)">取消</button>
+            </li>
+          </ul>
+        </template>
+      </section>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { api, useAuthStore } from '@/stores/auth'
-import { INBOX_POLL_MS, PAGE_LIMIT, friendRequestBody, historyMeetingBody, invitationBody, joinPathOf } from '@/utils/friends-api'
-import FriendDirectory from '@/components/friends/FriendDirectory.vue'
-import InboxList from '@/components/friends/InboxList.vue'
-import InviteComposer from '@/components/friends/InviteComposer.vue'
-import HistoryContacts from '@/components/friends/HistoryContacts.vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { api } from '@/stores/auth'
+import { INBOX_POLL_MS, PAGE_LIMIT, friendRequestBody } from '@/utils/friends-api'
 
-const auth = useAuthStore()
-const router = useRouter()
 const friends = ref([])
 const inbound = ref([])
 const outbound = ref([])
-const inbox = ref([])
-const inboxCursor = ref(null)
-const inboxLoading = ref(false)
-const ended = ref([])
-const contacts = ref([])
-const sourceRoomId = ref('')
-const roomName = ref('')
-const roomPassword = ref('')
-const roomId = ref('')
-const ready = ref(null)
+const friendCursor = ref(null)
+const query = ref('')
+const loading = ref(true)
 const busy = ref(false)
-const error = ref('')
+const note = ref('')
+const noteBad = ref(false)
+const addOpen = ref(false)
+const requestsOpen = ref(false)
+const lookupName = ref('')
+const lookupNote = ref('')
+const found = ref(null)
+const confirming = ref(0)
 let timer = 0
 
-function fail(err) {
-  error.value = err?.message || '请求失败'
+const visible = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return friends.value
+  return friends.value.filter(person =>
+    String(person.displayName || '').toLowerCase().includes(q) ||
+    String(person.username || '').toLowerCase().includes(q))
+})
+
+function say(text, bad = false) {
+  note.value = text
+  noteBad.value = bad
 }
 
-async function loadLists() {
-  const [friendPage, inPage, outPage] = await Promise.all([
-    api.get('/friends', { params: { limit: PAGE_LIMIT } }),
-    api.get('/friends/requests', { params: { box: 'inbound', limit: PAGE_LIMIT } }),
-    api.get('/friends/requests', { params: { box: 'outbound', limit: PAGE_LIMIT } })
-  ])
-  friends.value = friendPage.data.data.items
-  inbound.value = inPage.data.data.items
-  outbound.value = outPage.data.data.items
+function canRequest(card) {
+  return card.status === 'NONE' || card.status === 'REJECTED' || card.status === 'REMOVED'
 }
 
-async function loadInbox(cursor) {
-  inboxLoading.value = true
-  try {
-    const response = await api.get('/inbox', { params: { limit: PAGE_LIMIT, cursor: cursor || undefined } })
-    const page = response.data.data
-    if (cursor) {
-      const known = new Set(inbox.value.map(item => item.kind + ':' + item.id))
-      inbox.value = inbox.value.concat(page.items.filter(item => !known.has(item.kind + ':' + item.id)))
-    } else {
-      inbox.value = page.items
-    }
-    inboxCursor.value = page.nextCursor
-  } finally {
-    inboxLoading.value = false
+async function pageOf(path, params) {
+  const response = await api.get(path, { params })
+  return response.data.data
+}
+
+async function loadBox(box) {
+  const page = await pageOf('/friends/requests', { box, limit: PAGE_LIMIT })
+  return page.items || []
+}
+
+async function loadFriends(cursor) {
+  const page = await pageOf('/friends', { limit: PAGE_LIMIT, cursor: cursor || undefined })
+  if (cursor) {
+    const known = new Set(friends.value.map(item => item.friendshipId))
+    friends.value = friends.value.concat((page.items || []).filter(item => !known.has(item.friendshipId)))
+  } else {
+    friends.value = page.items || []
   }
-}
-
-async function loadEnded() {
-  const response = await api.get('/meeting/mine', { params: { page: 1, size: 8, status: 0 } })
-  ended.value = response.data.data.items || []
+  friendCursor.value = page.nextCursor || null
 }
 
 async function refresh() {
-  error.value = ''
-  await Promise.all([loadLists(), loadInbox(null), loadEnded()])
+  const [inPage, outPage] = await Promise.all([loadBox('inbound'), loadBox('outbound'), loadFriends(null)])
+  inbound.value = inPage
+  outbound.value = outPage
 }
 
-async function onRequest(payload) {
+async function moreFriends() {
+  if (!friendCursor.value) return
   busy.value = true
   try {
-    await api.post('/friends/requests', friendRequestBody(payload.username))
-    await loadLists()
+    await loadFriends(friendCursor.value)
   } catch (err) {
-    fail(err)
+    say(err?.message || '没有加载更多', true)
   } finally {
     busy.value = false
   }
 }
 
-async function onFriend(action, payload) {
+function openAdd() {
+  lookupName.value = ''
+  lookupNote.value = ''
+  found.value = null
+  addOpen.value = true
+}
+
+async function lookup() {
+  lookupNote.value = ''
+  found.value = null
   busy.value = true
   try {
-    await api.post(`/friends/requests/${payload.id}/${action}`)
+    const name = friendRequestBody(lookupName.value).username
+    const response = await api.get('/friends/lookup', { params: { username: name } })
+    found.value = response.data.data
+  } catch (err) {
+    lookupNote.value = err?.message || '没有找到'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function sendRequest() {
+  busy.value = true
+  try {
+    const response = await api.post('/friends/requests', friendRequestBody(found.value.username))
+    found.value = response.data.data
+    lookupNote.value = ''
+    say('已发送申请')
     await refresh()
   } catch (err) {
-    fail(err)
+    lookupNote.value = err?.message || '没有发出'
   } finally {
     busy.value = false
   }
 }
 
-async function onRemove(payload) {
+async function decide(action, id) {
   busy.value = true
   try {
-    await api.post(`/friends/${payload.id}/remove`)
+    await api.post(`/friends/requests/${id}/${action}`)
+    const text = { accept: '已添加', reject: '已拒绝', cancel: '已取消' }[action]
+    say(text)
+    if (found.value?.friendshipId === id) found.value = null
     await refresh()
   } catch (err) {
-    fail(err)
+    say(err?.message || '没有完成', true)
   } finally {
     busy.value = false
   }
 }
 
-async function createRoom() {
+async function remove(person) {
   busy.value = true
   try {
-    const body = { roomName: roomName.value.trim() }
-    if (roomPassword.value) body.password = roomPassword.value
-    const response = await api.post('/meeting/create', body)
-    roomId.value = response.data.data.roomId
-    roomPassword.value = ''
-    error.value = ''
-  } catch (err) {
-    fail(err)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function onInvite(payload) {
-  busy.value = true
-  try {
-    await api.post('/invitations', invitationBody(payload))
-    error.value = ''
-  } catch (err) {
-    fail(err)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function onInboxAccept(payload) {
-  busy.value = true
-  try {
-    if (payload.kind === 'friend_request') {
-      await api.post(`/friends/requests/${payload.id}/accept`)
-    } else {
-      const response = await api.post(`/invitations/${payload.id}/accept`)
-      const card = response.data.data
-      const path = joinPathOf(card)
-      if (path) ready.value = { roomName: card.roomName, joinPath: path, hasPassword: card.hasPassword }
-    }
+    await api.post(`/friends/${person.friendshipId}/remove`)
+    confirming.value = 0
+    say('已删除')
     await refresh()
   } catch (err) {
-    fail(err)
+    say(err?.message || '没有删除', true)
   } finally {
     busy.value = false
   }
-}
-
-async function onInboxReject(payload) {
-  busy.value = true
-  try {
-    const path = payload.kind === 'friend_request'
-      ? `/friends/requests/${payload.id}/reject`
-      : `/invitations/${payload.id}/reject`
-    await api.post(path)
-    await refresh()
-  } catch (err) {
-    fail(err)
-  } finally {
-    busy.value = false
-  }
-}
-
-function onOpen(payload) {
-  const path = joinPathOf({ enterable: true, joinPath: payload.joinPath })
-  if (path) router.push(path)
-}
-
-async function onSelectMeeting(payload) {
-  sourceRoomId.value = payload.roomId
-  contacts.value = []
-  if (!payload.roomId) return
-  try {
-    const response = await api.get(`/friends/history/${payload.roomId}/contacts`)
-    contacts.value = response.data.data
-  } catch (err) {
-    fail(err)
-  }
-}
-
-async function onHistory(payload) {
-  busy.value = true
-  try {
-    const response = await api.post('/friends/history/meetings', historyMeetingBody(payload))
-    const view = response.data.data
-    roomId.value = view.roomId
-    if (view.joinPath) ready.value = { roomName: view.roomName, joinPath: view.joinPath, hasPassword: view.hasPassword }
-    error.value = ''
-  } catch (err) {
-    fail(err)
-  } finally {
-    busy.value = false
-  }
-}
-
-function logout() {
-  auth.logout()
-  router.push('/login')
 }
 
 function onVisible() {
-  if (!document.hidden) loadInbox(null).catch(fail)
+  if (!document.hidden) refresh().catch(err => say(err?.message || '没有刷新', true))
 }
 
 onMounted(async () => {
   try {
     await refresh()
   } catch (err) {
-    fail(err)
+    say(err?.message || '没有读到联系人', true)
+  } finally {
+    loading.value = false
   }
-  timer = window.setInterval(() => {
-    if (!document.hidden) loadInbox(null).catch(fail)
-  }, INBOX_POLL_MS)
+  timer = window.setInterval(onVisible, INBOX_POLL_MS)
   document.addEventListener('visibilitychange', onVisible)
 })
 
@@ -301,35 +289,128 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.friends { min-height: 100%; background: var(--ink-1); color: var(--text-1); }
-.top { display: flex; align-items: center; gap: 12px; padding: 16px 20px; }
-.mark { color: var(--text-1); text-decoration: none; font-family: var(--font-display); font-weight: 600; }
-.mark span { color: var(--signal); }
-.who { margin-left: auto; color: var(--text-2); font-size: 13px; }
-.text { border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
-.grid {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
-  width: min(1080px, calc(100% - 32px)); margin: 0 auto 24px;
+.page {
+  min-height: 100%;
+  background: var(--ink-1);
+  color: var(--text-1);
 }
-.card {
-  background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--radius-m); padding: 16px;
-  display: flex; flex-direction: column; gap: 10px;
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 56px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ink-2);
 }
-h2 { font-family: var(--font-display); font-size: 16px; font-weight: 600; }
-.stack { display: flex; flex-direction: column; gap: 8px; }
-.fi {
-  width: 100%; border: 1px solid var(--line); background: var(--ink-2); color: var(--text-1);
-  border-radius: var(--radius-s); padding: 8px 10px; font: inherit;
+.back {
+  color: var(--text-1);
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
-.btn, .ready button {
-  border: 0; background: var(--signal); color: #fff; border-radius: var(--radius-s);
-  padding: 8px 12px; font: inherit; cursor: pointer;
+.search { flex: 1; min-width: 0; }
+.search input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #c5ccd4;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 0;
+  border-radius: 0;
 }
-.meta, .ready { font-size: 13px; color: var(--text-2); }
-.ready button { margin: 0 6px; }
-.err { width: min(1080px, calc(100% - 32px)); margin: 0 auto 20px; color: var(--signal); font-size: 13px; }
-button:disabled { opacity: 0.5; }
-@media (max-width: 800px) {
-  .grid { grid-template-columns: 1fr; }
+.search input:focus { outline: none; border-bottom-color: var(--text-1); }
+.text, .muted, .more, .sheet button {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.text { color: var(--text-1); font-size: 14px; padding: 6px 0; }
+.count {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 4px;
+  color: var(--signal);
+  font-variant-numeric: tabular-nums;
+}
+.list-wrap { padding: 4px 20px 32px; }
+.list { list-style: none; margin: 0; padding: 0; }
+li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.who { min-width: 0; flex: 1; }
+.name { display: block; font-size: 15px; }
+.user { display: block; margin-top: 2px; color: var(--text-3); font-size: 12px; font-family: var(--font-mono); }
+.muted { color: var(--text-2); font-size: 13px; }
+.confirm { display: flex; gap: 12px; }
+.confirm button { color: var(--signal); font-size: 13px; }
+.note { width: min(640px, calc(100% - 40px)); margin: 12px auto 0; font-size: 13px; color: var(--text-2); }
+.note.bad { color: var(--signal); }
+.quiet { color: var(--text-3); font-size: 13px; margin: 18px 0; }
+.more { margin-top: 12px; color: var(--text-2); font-size: 13px; }
+.shade {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 20, 24, 0.28);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 11vh 16px 24px;
+  overflow: auto;
+}
+.sheet {
+  width: min(400px, 100%);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 16px 8px;
+}
+.sheet-head, .found, .field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sheet-head { justify-content: space-between; margin-bottom: 12px; }
+h2, h3 { margin: 0; font-size: 15px; font-weight: 600; }
+h3 { margin: 14px 0 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+.field { margin-bottom: 8px; }
+.field span { width: 48px; color: var(--text-2); font-size: 13px; }
+.field input {
+  flex: 1;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 0;
+  border-radius: 0;
+}
+.sheet > button, .found > button { color: var(--signal); font-size: 14px; padding: 8px 0; }
+.found { min-height: 52px; border-top: 1px solid var(--line-soft); margin-top: 8px; }
+.pair { display: flex; gap: 12px; }
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+button:disabled { opacity: 0.4; }
+@media (max-width: 640px) {
+  .bar { gap: 12px; padding: 0 14px; }
+  .list-wrap { padding: 4px 14px 28px; }
+  .shade { padding-top: 8vh; }
 }
 </style>

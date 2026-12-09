@@ -159,8 +159,6 @@ async function main() {
 
     for (const recipient of [b, c]) {
       await recipient.page.goto(base.href)
-      await recipient.page.waitForSelector('a[href="/friends"]', { visible: true })
-      await recipient.page.click('a[href="/friends"]')
       await recipient.page.waitForSelector(selector('inbox-accept'), { visible: true })
       await recipient.page.click(selector('inbox-accept'))
       await recipient.page.waitForSelector(selector('invite-enter'), { visible: true })
