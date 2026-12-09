@@ -3,37 +3,50 @@
     <div class="scrim" @click="$emit('close')"></div>
     <aside
       class="panel"
+      tabindex="-1"
+      ref="panelRef"
       role="dialog"
       aria-label="好友"
       :style="panelStyle"
     >
       <header class="head">
-        <button v-if="view !== 'list'" type="button" class="text" data-testid="friends-back" @click="view = 'list'">返回</button>
-        <h2>{{ title }}</h2>
-        <button v-if="view === 'list'" type="button" class="text" data-testid="friends-add" @click="openAdd">添加</button>
-        <button v-if="view === 'list'" type="button" class="text" data-testid="friends-requests" @click="view = 'requests'">
-          申请<span v-if="inbound.length" class="count" data-testid="friends-request-count">{{ inbound.length }}</span>
+        <button v-if="view !== 'list'" type="button" class="icon-button back" data-testid="friends-back" aria-label="返回联系人" title="返回联系人" @click="view = 'list'">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5-5 5 5 5"/></svg>
         </button>
-        <button type="button" class="text close" data-testid="friends-close" @click="$emit('close')">关闭</button>
+        <h2>{{ title }}</h2>
+        <button v-if="view === 'list'" type="button" class="tool" data-testid="friends-add" @click="openAdd">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>添加
+        </button>
+        <button v-if="view === 'list'" type="button" class="tool" data-testid="friends-requests" @click="view = 'requests'">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM3 6l7 5 7-5"/></svg>申请<span v-if="inbound.length" class="count" data-testid="friends-request-count">{{ inbound.length }}</span>
+        </button>
+        <button type="button" class="icon-button close" data-testid="friends-close" aria-label="关闭好友" title="关闭好友" @click="$emit('close')">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+        </button>
       </header>
 
       <template v-if="view === 'list'">
         <label class="search">
           <span class="sr">搜索好友</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4"/></svg>
           <input
             ref="searchRef"
             v-model="query"
             type="search"
             enterkeyhint="search"
             autocomplete="off"
-            placeholder="搜索"
+            placeholder="搜索联系人"
             data-testid="friends-search"
           />
         </label>
         <p v-if="note" class="note" :class="{ bad: noteBad }" role="status" data-testid="friends-note">{{ note }}</p>
         <div class="body" @click="closeMenu" @scroll="closeMenu">
           <p v-if="loading" class="quiet">正在读取</p>
-          <p v-else-if="!friends.length" class="quiet" data-testid="friends-empty">还没有好友</p>
+          <div v-else-if="!friends.length" class="empty" data-testid="friends-empty">
+            <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span>
+            <p>还没有好友</p>
+            <button type="button" class="empty-action" @click="openAdd">添加好友</button>
+          </div>
           <p v-else-if="!visible.length" class="quiet">没有匹配的联系人</p>
           <ul v-else class="list" data-testid="friend-list">
             <li v-for="person in visible" :key="person.friendshipId" data-testid="friend-row">
@@ -145,8 +158,9 @@ const menuStyle = ref(null)
 const kb = ref(0)
 const narrow = ref(false)
 const dockTop = ref(0)
-const cover = ref(352)
-const panelHeight = ref(0)
+const dockRight = ref(16)
+const panelHeight = ref(460)
+const panelRef = ref(null)
 const searchRef = ref(null)
 const lookupRef = ref(null)
 let timer = 0
@@ -164,7 +178,7 @@ const visible = computed(() => {
 const hostStyle = computed(() => {
   const style = {
     '--dock': dockTop.value + 'px',
-    '--cover': cover.value + 'px'
+    '--dock-right': dockRight.value + 'px'
   }
   if (panelHeight.value) style['--panel-h'] = panelHeight.value + 'px'
   return style
@@ -368,21 +382,11 @@ function measure() {
 
 function readPlace() {
   narrow.value = window.matchMedia('(max-width: 900px)').matches
-  const bar = document.querySelector('.home .topbar')
-  dockTop.value = !narrow.value && bar ? Math.round(bar.getBoundingClientRect().bottom) : 0
-  const column = document.querySelector('.home .stage .right')
-  if (narrow.value || !column) {
-    cover.value = 352
-  } else {
-    const rect = column.getBoundingClientRect()
-    const brand = document.querySelector('.home .stage .left')
-    const clears = window.innerWidth - 352 >= rect.right + 16
-    let width = clears ? 352 : Math.max(352, Math.round(window.innerWidth - rect.left + 36))
-    if (brand) width = Math.min(width, Math.round(window.innerWidth - brand.getBoundingClientRect().right - 12))
-    cover.value = Math.max(280, width)
-    const room = window.innerHeight - dockTop.value
-    panelHeight.value = Math.min(room, Math.max(360, Math.round(rect.bottom + 28 - dockTop.value)))
-  }
+  const anchor = document.querySelector('[data-testid="open-friends"]')
+  const rect = anchor?.getBoundingClientRect()
+  dockTop.value = rect ? Math.round(rect.bottom + 12) : 68
+  dockRight.value = rect ? Math.max(16, Math.round(window.innerWidth - rect.right)) : 16
+  panelHeight.value = Math.max(140, Math.min(460, window.innerHeight - dockTop.value - 16))
   const vv = window.visualViewport
   if (!vv || !narrow.value) {
     kb.value = 0
@@ -399,10 +403,8 @@ onMounted(async () => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('resize', measure)
   observer = new ResizeObserver(measure)
-  const column = document.querySelector('.home .stage .right')
-  const bar = document.querySelector('.home .topbar')
-  if (column) observer.observe(column)
-  if (bar) observer.observe(bar)
+  const anchor = document.querySelector('[data-testid="open-friends"]')
+  if (anchor) observer.observe(anchor)
   window.visualViewport?.addEventListener('resize', measure)
   window.visualViewport?.addEventListener('scroll', measure)
   measure()
@@ -415,7 +417,8 @@ onMounted(async () => {
   }
   await nextTick()
   measure()
-  if (!narrow.value) searchRef.value?.focus()
+  // Do not autofocus the search field: opening the panel should not imply typing.
+  if (!narrow.value) panelRef.value?.focus({ preventScroll: true })
   timer = window.setInterval(onVisible, INBOX_POLL_MS)
   document.addEventListener('visibilitychange', onVisible)
 })
@@ -429,6 +432,8 @@ onUnmounted(() => {
   window.visualViewport?.removeEventListener('scroll', measure)
   window.clearInterval(timer)
   document.removeEventListener('visibilitychange', onVisible)
+  const anchor = document.querySelector('[data-testid="open-friends"]')
+  if (anchor && document.activeElement === document.body) anchor.focus({ preventScroll: true })
 })
 </script>
 
@@ -438,205 +443,106 @@ onUnmounted(() => {
 .scrim { position: absolute; inset: 0; background: transparent; }
 .panel {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 352px;
+  top: var(--dock, 68px);
+  right: var(--dock-right, 16px);
+  width: min(360px, calc(100vw - 32px));
+  max-height: var(--panel-h, 460px);
   display: flex;
   flex-direction: column;
   background: var(--ink-2);
-  border-left: 1px solid var(--line);
-  border-top: 1px solid var(--line);
-  box-shadow: -12px 0 32px rgba(17, 20, 24, 0.08);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(17,20,24,.09), 0 20px 42px rgba(17,20,24,.06);
   color: var(--text-1);
 }
+.panel:focus { outline: none; }
 .head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 48px;
-  padding: 0 12px 0 16px;
-  flex: none;
-  min-width: 0;
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+  min-height: 56px; padding: 8px 12px 8px 16px; flex: none;
 }
-h2 {
-  margin: 0;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
+h2 { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 650; }
 button { border: 0; background: none; font: inherit; cursor: pointer; padding: 0; }
-.text { color: var(--text-2); font-size: 13px; white-space: nowrap; }
-.text:hover { color: var(--text-1); }
-.send { color: var(--signal); }
-.count { margin-left: 4px; color: var(--signal); font-variant-numeric: tabular-nums; }
-.search { display: block; margin: 0 0 4px; padding: 0 16px; }
+.tool, .icon-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 34px; flex: none; border-radius: 7px; color: var(--text-2); font-size: 12px; white-space: nowrap;
+}
+.tool { padding: 0 7px; }
+.icon-button { width: 34px; }
+.close { margin-left: 2px; }
+.back { margin-left: -6px; }
+.tool:hover, .icon-button:hover { background: var(--ink-3); color: var(--text-1); }
+.tool svg, .icon-button svg, .search svg, .empty-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.count { min-width: 17px; height: 17px; padding: 0 3px; display: grid; place-items: center; border-radius: 9px; background: var(--signal); color: white; font-size: 10px; font-variant-numeric: tabular-nums; }
+.text { color: var(--text-2); font-size: 13px; white-space: nowrap; border-radius: 6px; padding: 6px 8px; }
+.text:hover { color: var(--text-1); background: var(--ink-3); }
+.send { color: var(--signal); font-weight: 550; background: var(--signal-soft); }
+.send:hover { color: var(--signal); background: var(--ink-4); }
+.search { position: relative; display: block; margin: 0 16px 8px; flex: none; }
+.search svg { position: absolute; left: 11px; top: 11px; color: var(--text-2); pointer-events: none; }
 .lookup { display: block; flex: 1; min-width: 0; }
 .search input, .lookup input {
-  width: 100%;
-  height: 36px;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--ink-1);
-  color: var(--text-1);
-  font: inherit;
-  font-size: 14px;
-  padding: 0 10px;
+  width: 100%; height: 38px; box-sizing: border-box; border: 1px solid transparent;
+  border-radius: 8px; background: var(--ink-3); color: var(--text-1); font: inherit; font-size: 14px; padding: 0 11px;
 }
-.search input:focus, .lookup input:focus { outline: none; border-color: var(--text-2); }
-.note { margin: 8px 16px 0; font-size: 12px; color: var(--text-2); }
-.note.bad { color: var(--signal); }
-.body, .sub {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding-bottom: 12px;
-}
-.quiet { margin: 20px 16px; color: var(--text-3); font-size: 13px; }
-.list { list-style: none; margin: 8px 0 0; padding: 0; }
-li {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 60px;
-  padding: 0 8px 0 16px;
-}
-li + li { box-shadow: inset 0 1px 0 var(--line-soft); }
-li:hover { background: var(--ink-1); }
-.avatar {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--ink-0);
-  color: var(--text-1);
-  font-size: 13px;
-  font-weight: 600;
-  display: grid;
-  place-items: center;
-}
+.search input { padding-left: 34px; }
+.search input:focus, .lookup input:focus { outline: none; border-color: var(--signal); background: var(--ink-2); }
+.note { margin: 4px 16px 6px; font-size: 12px; color: var(--text-2); }
+.note.bad { color: #b42318; }
+.body, .sub { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 8px 8px; }
+.quiet { margin: 20px 12px; text-align: center; color: var(--text-2); font-size: 13px; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 20px 16px 24px; }
+.empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ink-3); color: var(--text-2); }
+.empty-icon svg { width: 22px; height: 22px; }
+.empty p { margin: 0; color: var(--text-2); font-size: 13px; }
+.empty-action { color: var(--signal); font-size: 13px; font-weight: 550; padding: 7px 12px; border-radius: 6px; }
+.empty-action:hover { background: var(--signal-soft); }
+.list { list-style: none; margin: 0; padding: 0; }
+li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 8px; border-radius: 7px; }
+li:hover, li:focus-within { background: var(--ink-1); }
+.avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--ink-0); color: var(--text-2); font-size: 14px; font-weight: 600; display: grid; place-items: center; }
 .who { min-width: 0; flex: 1; }
 .name, .user, .state { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.name { font-size: 14px; line-height: 1.25; }
-.user, .state { margin-top: 1px; color: var(--text-3); font-size: 12px; }
-.more {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-s);
-  color: var(--text-3);
-}
+.name { font-size: 14px; font-weight: 550; line-height: 1.3; }
+.user, .state { margin-top: 2px; color: var(--text-2); font-size: 12px; }
+.more { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 7px; color: var(--text-2); }
 .more svg { display: block; fill: currentColor; }
-.more:hover { background: var(--ink-0); color: var(--text-2); }
-.menu {
-  position: fixed;
-  z-index: 3;
-  min-width: 128px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--ink-2);
-  box-shadow: 0 8px 20px rgba(17, 20, 24, 0.08);
-}
-.menu button {
-  display: block;
-  width: 100%;
-  height: 32px;
-  text-align: left;
-  padding: 0 8px;
-  border-radius: 4px;
-  color: var(--text-1);
-  font-size: 13px;
-}
+.more:hover { background: var(--ink-0); }
+.menu { position: fixed; z-index: 3; min-width: 128px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-2); box-shadow: 0 8px 20px rgba(17,20,24,.12); }
+.menu button { display: block; width: 100%; height: 36px; text-align: left; padding: 0 8px; border-radius: 5px; color: var(--text-1); font-size: 13px; }
 .menu button:hover { background: var(--ink-0); }
-.menu button[data-testid="friend-remove"],
-.menu button[data-testid="friend-remove-confirm"] { color: var(--signal); }
-.more-rows { margin: 8px 16px; color: var(--text-2); font-size: 13px; }
-.sub { padding-top: 4px; }
-.lookup-row { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; }
-.lookup-go {
-  height: 36px;
-  flex: none;
-  padding: 0 2px;
-  color: var(--signal);
-  font-size: 14px;
-}
-.lookup-go:hover { color: var(--text-1); }
-.hit {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 60px;
-  margin: 8px 0 0;
-  padding: 0 16px;
-  border-top: 1px solid var(--line-soft);
-}
-.rel { flex: none; color: var(--text-3); font-size: 12px; white-space: nowrap; }
-.wait { margin-top: 4px; }
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  border: 0;
-}
-button:disabled { opacity: 0.4; }
-.host.friends-drawer-enter-active,
-.host.friends-drawer-leave-active { transition: opacity 200ms ease; }
-.host.friends-drawer-enter-active .panel,
-.host.friends-drawer-leave-active .panel { transition: transform 200ms ease; }
-.host.friends-drawer-enter-from,
-.host.friends-drawer-leave-to { opacity: 0; }
-.host.friends-drawer-enter-from .panel,
-.host.friends-drawer-leave-to .panel { transform: translateX(24px); }
-@media (prefers-reduced-motion: reduce) {
-  .host.friends-drawer-enter-active,
-  .host.friends-drawer-leave-active,
-  .host.friends-drawer-enter-active .panel,
-  .host.friends-drawer-leave-active .panel { transition: none; }
-  .host.friends-drawer-enter-from .panel,
-  .host.friends-drawer-leave-to .panel { transform: none; }
-}
-@media (min-width: 901px) {
-  .scrim { top: var(--dock, 68px); }
-  .panel {
-    top: var(--dock, 68px);
-    bottom: auto;
-    width: var(--cover, 352px);
-    height: var(--panel-h, calc(100vh - var(--dock, 68px)));
-    border-bottom: 1px solid var(--line);
-  }
-}
-@media (max-width: 420px) {
-  .head { gap: 8px; padding: 0 10px 0 12px; }
-}
+.menu button[data-testid="friend-remove"], .menu button[data-testid="friend-remove-confirm"] { color: #b42318; }
+.more-rows { display: block; margin: 8px auto; color: var(--signal); font-size: 13px; padding: 6px 10px; }
+.sub { padding: 0 16px 16px; }
+.lookup-row { display: flex; align-items: center; gap: 8px; }
+.lookup-go { height: 38px; flex: none; padding: 0 14px; border-radius: 8px; background: var(--signal); color: white; font-size: 13px; font-weight: 550; }
+.lookup-go:hover:not(:disabled) { filter: brightness(.94); }
+.hit { display: flex; align-items: center; gap: 9px; min-height: 60px; margin: 8px 0 0; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.rel { flex: none; color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.wait { margin-top: 4px; border-top: 1px solid var(--line-soft); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+button:disabled { opacity: .45; cursor: default; }
+.host.friends-drawer-enter-active, .host.friends-drawer-leave-active { transition: opacity 160ms ease; }
+.host.friends-drawer-enter-active .panel, .host.friends-drawer-leave-active .panel { transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
+.host.friends-drawer-enter-from, .host.friends-drawer-leave-to { opacity: 0; }
+.host.friends-drawer-enter-from .panel, .host.friends-drawer-leave-to .panel { transform: translateY(-6px); }
+@media (min-width: 901px) { .scrim { top: var(--dock, 68px); } }
 @media (max-width: 900px) {
-  .scrim { background: rgba(17, 20, 24, 0.28); }
-  .panel {
-    top: auto;
-    left: 0;
-    right: 0;
-    width: auto;
-    height: auto;
-    max-height: calc(100dvh - var(--kb, 0px) - 8px);
-    border-left: 0;
-    border-radius: 12px 12px 0 0;
-    box-shadow: 0 -8px 24px rgba(17, 20, 24, 0.08);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .body, .sub { flex: none; max-height: min(46dvh, calc(100dvh - var(--kb, 0px) - 120px)); }
-  .host.friends-drawer-enter-from .panel,
-  .host.friends-drawer-leave-to .panel { transform: translateY(16px); }
+  .scrim { background: rgba(17,20,24,.20); }
+  .panel { top: auto; left: 0; right: 0; width: auto; max-height: min(72dvh, calc(100dvh - var(--kb,0px) - 12px)); border-radius: 16px 16px 0 0; border: 0; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 32px rgba(17,20,24,.12); }
+  .panel::before { content: ''; display: block; margin: 8px auto 0; width: 30px; height: 4px; background: var(--ink-4); border-radius: 4px; flex: none; }
+  .head { min-height: 58px; }
+  .tool, .icon-button, .more { height: 44px; }
+  .icon-button, .more { width: 44px; }
+  .text { min-height: 42px; }
+  .search input, .lookup input { height: 44px; font-size: 16px; }
+  .search svg { top: 14px; }
+  .lookup-go { height: 44px; }
+  .host.friends-drawer-enter-from .panel, .host.friends-drawer-leave-to .panel { transform: translateY(14px); }
+}
+@media (min-width: 601px) and (max-width: 900px) { .panel { left: 50%; right: auto; width: min(480px, calc(100vw - 32px)); margin-left: calc(-1 * min(240px, (100vw - 32px) / 2)); } }
+@media (max-width: 350px) { .head { padding-left: 12px; padding-right: 8px; gap: 1px; } .tool { padding: 0 4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .host.friends-drawer-enter-active, .host.friends-drawer-leave-active, .host.friends-drawer-enter-active .panel, .host.friends-drawer-leave-active .panel { transition: none; }
+  .host.friends-drawer-enter-from .panel, .host.friends-drawer-leave-to .panel { transform: none; }
 }
 </style>

@@ -470,7 +470,7 @@ button.login-link {
   font-size: 13px;
   cursor: pointer;
 }
-button.login-link[aria-pressed="true"] { color: var(--text-1); }
+button.login-link[aria-pressed="true"] { color: var(--signal); }
 .login-link:hover { color: var(--text-1); }
 .login-hint { color: var(--text-3); }
 .user-box { display: flex; align-items: center; gap: 12px; }
