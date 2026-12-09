@@ -52,6 +52,33 @@ public class FloorService {
         return view;
     }
 
+    /** Room-owned presentation setting, not a media grant. Reuse the existing
+     * server-origin snapshot invalidation, without moving either media generation. */
+    public FloorView setPublicPopupStyle(String roomCode, long userId, String style) {
+        if (!List.of("rail", "glass", "caption").contains(style) || roomCode == null || roomCode.isBlank()) {
+            throw new ApiException(400, "参数不合法");
+        }
+        if (!limiter.allow("floor:" + userId + ":" + roomCode)) {
+            throw new ApiException(429, "尝试过多，请稍后再试");
+        }
+        FloorView view = tx.execute(status -> {
+            MeetingRoomEntity room = lockLive(roomCode);
+            if (!room.getHostId().equals(userId)) {
+                throw new ApiException(403, "只有主持人可以设置消息样式");
+            }
+            if (!style.equals(room.getPublicPopupStyle())) {
+                rooms.setPublicPopupStyle(room.getId(), style);
+                // The existing SFU invalidation also broadcasts unchanged grants.
+                grants.enqueue(rooms.findByIdFresh(room.getId()));
+                audit.record(userId, "PUBLIC_POPUP_STYLE", room.getRoomId(), style);
+            }
+            return snapshot(room.getId(), userId);
+        });
+        grants.dispatchRoom(roomCode);
+        view.setMediaApplied(grants.synced(roomCode));
+        return view;
+    }
+
     /**
      * The host changes the mode of this room. The meeting number stays.
      * Switching to open does not open anyone's microphone. Switching to
@@ -358,6 +385,8 @@ public class FloorService {
         FloorView view = new FloorView();
         view.setMode(room.getMeetingMode() == null ? "open" : room.getMeetingMode());
         view.setModeGen(gen(room.getModeGen()));
+        view.setPublicPopupStyle(room.getPublicPopupStyle() == null ? "rail" : room.getPublicPopupStyle());
+        view.setPublicPopupGen(gen(room.getPublicPopupGen()));
         view.setFloorParticipantId(room.getFloorPid());
         view.setFloorGen(gen(room.getFloorGen()));
         view.setScreenParticipantId(room.getScreenPid());

@@ -56,6 +56,9 @@ public interface MeetingRoomMapper {
     @Options(flushCache = Options.FlushCachePolicy.TRUE)
     MeetingRoomEntity findByIdFresh(@Param("id") Long id);
 
+    @Update("UPDATE meeting_room SET public_popup_gen = public_popup_gen + 1, public_popup_style = #{style} WHERE id = #{id}")
+    int setPublicPopupStyle(@Param("id") long id, @Param("style") String style);
+
     /** Generation first, then the holder, so the bump sees the previous row. */
     @Update("""
             UPDATE meeting_room

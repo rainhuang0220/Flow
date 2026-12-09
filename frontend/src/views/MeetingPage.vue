@@ -433,17 +433,18 @@
         </section>
         <section class="set-sec settings-preferences" v-show="settingsTab === 'general'">
           <h3 class="set-title">消息提醒</h3>
-          <label class="setting-toggle"><span>公屏消息浮层<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
-          <div v-if="publicChatPopups" class="popup-style-picker">
-            <label for="popup-style">提醒样式</label>
+          <label class="setting-toggle"><span>本机显示公屏消息<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
+          <div class="popup-style-picker">
+            <label for="popup-style">会议提醒样式</label>
             <div class="popup-style-controls">
-              <select id="popup-style" v-model="publicChatPopupStyle" data-testid="public-popup-style">
+              <select id="popup-style" :value="publicChatPopupStyle" :disabled="!isHost || !popupStyleReady || popupStyleBusy" data-testid="public-popup-style" @change="changePublicPopupStyle">
+                <option value="rail">微通知 · 细边</option>
                 <option value="glass">轻透 · 浮层</option>
                 <option value="caption">字幕 · 横向</option>
-                <option value="rail">微通知 · 细边</option>
               </select>
-              <button type="button" data-testid="public-popup-preview" @click="previewPublicBubble">预览</button>
+              <button type="button" data-testid="public-popup-preview" :disabled="!publicChatPopups || !popupStyleReady || popupStyleBusy" @click="previewPublicBubble">预览</button>
             </div>
+            <p class="popup-style-note">{{ isHost ? '样式应用于本场会议的所有成员' : '由主持人统一设置' }}</p>
           </div>
         </section>
         <section class="set-sec" v-show="settingsTab === 'general'">
@@ -771,12 +772,36 @@ const chatPanel = ref(null)
 const chatSupported = ref(false)
 const chatUnread = computed(() => chatPanel.value?.badge || '')
 const publicChatPopups = ref(true)
-const publicChatPopupStyle = ref('glass')
-try {
-  const savedStyle = localStorage.getItem('flow.publicChatPopupStyle')
-  if (['glass', 'caption', 'rail'].includes(savedStyle)) publicChatPopupStyle.value = savedStyle
-} catch {}
-watch(publicChatPopupStyle, value => { try { localStorage.setItem('flow.publicChatPopupStyle', value) } catch {} })
+const publicChatPopupStyle = ref('rail')
+const popupStyleReady = ref(false)
+const popupStyleBusy = ref(false)
+let popupStyleGen = -1
+function applyPublicPopupStyle(snapshot) {
+  if (!['glass', 'caption', 'rail'].includes(snapshot?.publicPopupStyle)) return
+  const nextGen = Number(snapshot.publicPopupGen)
+  if (!Number.isSafeInteger(nextGen) || nextGen < popupStyleGen) return
+  popupStyleGen = nextGen
+  publicChatPopupStyle.value = snapshot.publicPopupStyle
+  popupStyleReady.value = true
+}
+async function changePublicPopupStyle(event) {
+  const target = event.target
+  const style = target.value
+  target.value = publicChatPopupStyle.value
+  if (!isHost.value || !popupStyleReady.value || popupStyleBusy.value || style === publicChatPopupStyle.value) return
+  popupStyleBusy.value = true
+  try {
+    const snapshot = await meetingStore.floorPost(roomId.value, 'public-popup-style', { style })
+    applyPublicPopupStyle(snapshot)
+    if (!snapshot.mediaApplied) toast.info('已保存，正在同步给其他成员')
+  } catch (e) {
+    toast.error(e.message || '样式更新失败')
+    refreshFloor()
+  } finally {
+    popupStyleBusy.value = false
+    target.value = publicChatPopupStyle.value
+  }
+}
 
 try { publicChatPopups.value = localStorage.getItem('flow.publicChatPopups') !== 'off' } catch {}
 watch(publicChatPopups, (value) => { try { localStorage.setItem('flow.publicChatPopups', value ? 'on' : 'off') } catch {} })
@@ -1258,6 +1283,11 @@ function onChatSend(message) {
 function onChatAck(message) {
   sfuClient?.sendChatAck(message)
 }
+
+watch(floor, snapshot => {
+  applyPublicPopupStyle(snapshot)
+  if (typeof snapshot?.you?.host === 'boolean') isHost.value = snapshot.you.host
+}, { flush: 'sync' })
 
 async function refreshFloor() {
   try { floor.value = await meetingStore.getFloor(roomId.value) } catch (_) { /* 未入会/已结束：保留上一份 */ }
@@ -3254,11 +3284,11 @@ function cleanup() {
 /* B: a caption, not a speech bubble. The edge fades into the shared content. */
 .chat-floats--caption { gap: 3px; }
 .chat-floats--caption .chat-float-item {
-  color: #fff; padding: 5px 30px 5px 10px; border-radius: 4px 0 0 4px;
-  background: linear-gradient(90deg, rgba(16,24,40,.82) 0%, rgba(16,24,40,.72) 78%, rgba(16,24,40,0) 100%);
-  text-shadow: 0 1px 3px #101828aa;
+  color: #19222e; padding: 5px 30px 5px 10px; border-radius: 4px 0 0 4px;
+  background: linear-gradient(90deg, rgba(248,250,252,.96) 0%, rgba(248,250,252,.94) calc(100% - 30px), rgba(248,250,252,0) 100%);
+  text-shadow: 0 1px 2px #ffffff44;
 }
-.chat-floats--caption strong { color: #b8d5ff; }
+.chat-floats--caption strong { color: #2563eb; }
 .chat-floats--caption .chat-float-copy { gap: 8px; }
 /* C: small notification rail, independent of conversation-bubble shapes. */
 .chat-floats--rail .chat-float-item {
@@ -3283,6 +3313,8 @@ function cleanup() {
 }
 .popup-style-controls select { flex: 1; min-width: 0; }
 .popup-style-controls button { cursor: pointer; color: var(--signal); }
+.popup-style-controls :disabled { opacity: .65; cursor: not-allowed; }
+.popup-style-note { margin: 6px 0 0; color: var(--text-3); font-size: 11px; }
 .setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--text-1); cursor: pointer; }
 .setting-toggle small { display: block; margin-top: 4px; color: var(--text-3); font-size: 12px; }
 .setting-toggle input { width: 36px; height: 20px; accent-color: var(--signal); flex-shrink: 0; }

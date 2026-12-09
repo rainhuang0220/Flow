@@ -24,6 +24,16 @@ public class FloorController {
         return ok(floor.read(roomId, CurrentUser.require().userId()));
     }
 
+    @PostMapping("/{roomId}/public-popup-style")
+    public ResponseEntity<ApiResponse<FloorView>> setPublicPopupStyle(@PathVariable String roomId,
+                                                                      @RequestBody Map<String, Object> body) {
+        Object style = body == null ? null : body.get("style");
+        if (!(style instanceof String text)) {
+            throw new ApiException(400, "参数不合法");
+        }
+        return ok(floor.setPublicPopupStyle(roomId, CurrentUser.require().userId(), text));
+    }
+
     @PostMapping("/{roomId}/mode")
     public ResponseEntity<ApiResponse<FloorView>> switchMode(@PathVariable String roomId,
                                                              @RequestBody Map<String, Object> body) {

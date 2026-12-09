@@ -19,6 +19,8 @@ public class MeetingRoomEntity {
     /** open keeps today's meeting. hosted allows one floor and one screen grant. */
     private String meetingMode;
     private Long modeGen;
+    private String publicPopupStyle;
+    private Long publicPopupGen;
     private Long floorPid;
     private Long floorGen;
     private Long screenPid;

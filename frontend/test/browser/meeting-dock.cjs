@@ -6,7 +6,7 @@ const port = Number(process.env.FLOW_HOME_PORT || 5174)
 const base = 'http://127.0.0.1:' + port
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 const floor = {
-  mode: 'open', you: {}, floorParticipantId: null, screenParticipantId: null,
+  mode: 'open', you: {host:true}, publicPopupStyle:'rail', publicPopupGen:0, floorParticipantId: null, screenParticipantId: null,
   hands: [], screenRequests: [], mediaApplied: true
 }
 
@@ -92,6 +92,7 @@ async function main() {
         }
       }
     })
+    let fixtureHost = true
     await page.setRequestInterception(true)
     page.on('request', req => {
       const path = new URL(req.url()).pathname
@@ -100,7 +101,15 @@ async function main() {
         return ok({ roomId: '123456789', roomName: '验收会议', status: 1, hostId: 1, mode: 'open', hasPassword: false })
       }
       if (path === '/api/meeting/join') return ok({ joinToken: 'ticket', participantId: 1, displayName: 'rain' })
-      if (path === '/api/meeting/123456789/floor') return ok(floor)
+      if (path === '/api/meeting/123456789/floor') return ok({...floor,you:{host:fixtureHost}})
+      if (path === '/api/meeting/123456789/public-popup-style') {
+        assert(fixtureHost,'member attempted a style mutation')
+        const {style}=JSON.parse(req.postData())
+        if (style !== floor.publicPopupStyle) {
+          floor.publicPopupStyle=style; floor.publicPopupGen++
+        }
+        return ok({...floor,you:{host:fixtureHost}})
+      }
       if (path === '/api/meeting/participants/123456789') return ok([])
       if (path === '/api/friends') return ok({items:[{friendshipId:1,username:'alex',displayName:'Alex'},{friendshipId:2,username:'aurora',displayName:'Aurora'}]})
       if (path === '/api/meeting/ice') return ok({ iceServers: [] })
@@ -187,7 +196,7 @@ async function main() {
       send({clientMessageId:'public-one',scope:'room',senderParticipantId:2,senderName:'Alex',text:'可以说慢一点吗？'})
       send({clientMessageId:'private-one',scope:'direct',senderParticipantId:2,senderName:'Alex',recipientParticipantId:1,text:'PRIVATE-SECRET'})
     })
-    await page.waitForSelector('.chat-float-item')
+    await page.waitForSelector('.chat-floats--rail .chat-float-item')
     assert.match(await page.$eval('.chat-floats', el => el.innerText), /可以说慢一点吗/)
     assert.doesNotMatch(await page.$eval('.chat-floats', el => el.innerText), /PRIVATE-SECRET/)
     await delay(400)
@@ -202,15 +211,16 @@ async function main() {
       await delay(350)
       await page.click('.settings-nav button:nth-child(3)')
       await page.select('[data-testid=public-popup-style]', style)
+      await page.waitForFunction(s=>document.querySelector('[data-testid=public-popup-style]')?.value===s && !document.querySelector('[data-testid=public-popup-style]')?.disabled, {}, style)
       await page.click('[data-testid=public-popup-preview]')
       await page.waitForFunction(s=>document.querySelector('.chat-floats--'+s)?.querySelectorAll('.chat-float-item').length===2,{},style)
       await delay(500)
-      assert.equal(await page.evaluate(()=>localStorage.getItem('flow.publicChatPopupStyle') || 'glass'),style)
+      assert.equal(floor.publicPopupStyle,style)
       const clip=await page.$eval('.chat-floats',e=>{const r=e.getBoundingClientRect();return {x:0,y:Math.max(0,r.top-28),width:440,height:r.height+56}})
       await page.screenshot({path:'/tmp/flow-polish-'+style+'.png',clip})
       await page.waitForFunction(()=>!document.querySelector('.chat-float-item'),{timeout:8000})
     }
-    console.log('PASS: three public reminder styles appear, persist and fade')
+    console.log('PASS: three public reminder styles are host-controlled and fade')
 
 
     await page.focus('[data-testid="share-btn"]')
@@ -230,6 +240,24 @@ async function main() {
     console.log('capture track after stop', stopped)
     await page.waitForFunction(() => document.querySelector('[data-testid="share-btn"] .share-label').textContent.includes('共享屏幕'))
     console.log('PASS: stopping the capture track clears 停止共享')
+
+    // A late-joining ordinary member sees the room style and cannot edit it.
+    fixtureHost = false
+    floor.publicPopupStyle='glass'; floor.publicPopupGen++
+    await page.evaluateOnNewDocument(()=>{localStorage.setItem('userId','2')})
+    await page.goto(base+'/meeting/123456789',{waitUntil:'domcontentloaded'})
+    await page.waitForFunction(()=>document.querySelector('.chat-floats--glass'))
+    const rect=await page.$eval('[data-testid=settings-btn]',e=>{const r=e.getBoundingClientRect();return {x:r.left+3,y:r.top+3}})
+    await page.mouse.click(rect.x,rect.y)
+    await page.waitForSelector('[data-testid=settings-panel]',{visible:true})
+    await delay(350)
+    await page.click('.settings-nav button:nth-child(3)')
+    await page.waitForFunction(()=>{const s=document.querySelector('[data-testid=public-popup-style]');return s?.disabled && s.value==='glass'})
+    floor.publicPopupStyle='caption'; floor.publicPopupGen++
+    await page.evaluate(()=>window.__flowTestSocket.onmessage({data:JSON.stringify({type:'broadcast',data:{type:'floor-state',source:'sfu',floorGen:0,screenGen:0}})}))
+    await page.waitForFunction(()=>{const s=document.querySelector('[data-testid=public-popup-style]');return s?.disabled && s.value==='caption'})
+    await page.keyboard.press('Escape')
+    console.log('PASS: late member receives style, cannot edit and follows host update')
 
     const other = await browser.newPage()
     await other.goto('about:blank')

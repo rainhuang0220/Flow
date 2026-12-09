@@ -10,6 +10,8 @@ import java.util.List;
 public class FloorView {
     private String mode;
     private long modeGen;
+    private String publicPopupStyle;
+    private long publicPopupGen;
     private Long floorParticipantId;
     private long floorGen;
     private Long screenParticipantId;

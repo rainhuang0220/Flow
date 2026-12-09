@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS `meeting_room` (
     `admit_seq` BIGINT NOT NULL DEFAULT 0,
     `meeting_mode` VARCHAR(16) NOT NULL DEFAULT 'open',
     `mode_gen` BIGINT NOT NULL DEFAULT 0,
+    `public_popup_style` VARCHAR(16) NOT NULL DEFAULT 'rail',
+    `public_popup_gen` BIGINT NOT NULL DEFAULT 0,
     `floor_pid` BIGINT DEFAULT NULL,
     `floor_gen` BIGINT NOT NULL DEFAULT 0,
     `screen_pid` BIGINT DEFAULT NULL,
