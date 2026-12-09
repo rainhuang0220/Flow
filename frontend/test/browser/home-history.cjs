@@ -87,10 +87,21 @@ async function main() {
     await page.setViewport({ width: 1440, height: 900 })
     await page.goto(base)
     await page.waitForSelector('[data-testid="flow-pocket"]')
-    await page.waitForFunction(() => /^\d{4}\.\d{2}\.\d{2} · \d{2}:\d{2} ·/.test(document.querySelector('.clock-ink textPath')?.textContent))
+    await page.waitForFunction(() => /^\d{4}\.\d{2}\.\d{2} · \d{2}:\d{2} ·/.test(document.querySelector('.clock-ink')?.dataset.time))
     assert.equal(await page.$eval('.clock-fallback', el => getComputedStyle(el).visibility), 'hidden')
-    assert.equal(await page.$$('.clock-ink textPath').then(nodes => nodes.length), 1)
-    await page.screenshot({ path: '/tmp/flow-clock-v3.png' })
+    assert.equal(await page.$$('.clock-ink').then(nodes => nodes.length), 1)
+    const ring = await page.$eval('.clock-ink', canvas => {
+      const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+      const mid = (canvas.height / 2 * canvas.width + canvas.width / 2) * 4
+      return { center: data[mid + 3], painted: data.filter((v,i)=>i%4===3&&v>128).length }
+    })
+    assert.equal(ring.center, 0, 'clock should have a real open center')
+    assert(ring.painted > 25000 && ring.painted < 160000, 'clock should paint a substantial typographic ring')
+    assert.equal(await page.$eval('.clock-ink', el => getComputedStyle(el).animationName), 'none')
+    await page.screenshot({ path: '/tmp/flow-clock-v4.png' })
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
+    assert.equal(await page.$eval('.clock-ink', el => getComputedStyle(el).animationDuration), '100s')
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
     // Import the previous schema into a separate, account-scoped space.
     await page.evaluate(() => {
       localStorage.setItem('flow.pocket.42', JSON.stringify({ notes: 'Meeting note', tasks: [{text:'Follow up',done:true}], links:[{text:'https://example.com/document'}] }))
