@@ -487,6 +487,7 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 			id     string
 			local  *webrtc.TrackLocalStaticRTP
 			sub    *subscription
+			layer  string
 			wanted string
 		}
 		ts.mu.RLock()
@@ -495,7 +496,7 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 			if sub.layer != ls.rid && sub.wanted != ls.rid {
 				continue
 			}
-			ready = append(ready, pending{id: subID, local: sub.local, sub: sub, wanted: sub.wanted})
+			ready = append(ready, pending{id: subID, local: sub.local, sub: sub, layer: sub.layer, wanted: sub.wanted})
 		}
 		ts.mu.RUnlock()
 
@@ -513,7 +514,7 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 				item.sub.lastIn.Store(uint32(pkt.SequenceNumber))
 				item.sub.lastOut.Store(uint32(out.SequenceNumber))
 			}
-			if item.sub.layer != ls.rid {
+			if item.layer != ls.rid && item.wanted == ls.rid {
 				ts.mu.Lock()
 				if item.sub.wanted == ls.rid {
 					item.sub.layer = ls.rid
