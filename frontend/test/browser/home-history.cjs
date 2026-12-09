@@ -90,18 +90,98 @@ async function main() {
     await page.waitForFunction(() => /^\d{4}\.\d{2}\.\d{2} · \d{2}:\d{2} ·/.test(document.querySelector('.clock-ink')?.dataset.time))
     assert.equal(await page.$eval('.clock-fallback', el => getComputedStyle(el).visibility), 'hidden')
     assert.equal(await page.$$('.clock-ink').then(nodes => nodes.length), 1)
-    const ring = await page.$eval('.clock-ink', canvas => {
-      const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
-      const mid = (canvas.height / 2 * canvas.width + canvas.width / 2) * 4
-      return { center: data[mid + 3], painted: data.filter((v,i)=>i%4===3&&v>128).length }
+    const clock = await page.$eval('.clock-ink', svg => {
+      const text = svg.querySelector('text')
+      const track = svg.querySelector('defs path')
+      return { label: text.textContent.trim(), orbitLength: track.getTotalLength(), animation: getComputedStyle(text).animationName }
     })
-    assert.equal(ring.center, 0, 'clock should have a real open center')
-    assert(ring.painted > 25000 && ring.painted < 160000, 'clock should paint a substantial typographic ring')
-    assert.equal(await page.$eval('.clock-ink', el => getComputedStyle(el).animationName), 'none')
-    await page.screenshot({ path: '/tmp/flow-clock-v4.png' })
+    assert.equal(clock.label, await page.$eval('.clock-ink', svg => svg.dataset.time))
+    assert(clock.orbitLength > 240, 'date and time share the circular track')
+    assert.equal(clock.animation, 'none')
+    await page.screenshot({ path: '/tmp/flow-v5-home.png' })
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
-    assert.equal(await page.$eval('.clock-ink', el => getComputedStyle(el).animationDuration), '100s')
+    assert.equal(await page.$eval('.clock-orbit', el => getComputedStyle(el).animationDuration), '100s')
+    const dot = await page.$eval('.dot-core', el => {
+      const rect = el.getBoundingClientRect()
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })
+    await page.mouse.move(dot.x, dot.y)
+    await page.mouse.down()
+    await page.mouse.move(dot.x + 18, dot.y, { steps: 3 })
+    await delay(480)
+    await page.mouse.up()
+    assert.equal(await page.$('dialog[open]'), null, 'drag should cancel the press')
+    await page.mouse.move(dot.x, dot.y)
+    await page.mouse.down()
+    const arcade = '[data-testid="flow-arcade"]'
+    await page.waitForSelector(arcade + '[open]')
+    const entering = await page.$eval(arcade, el => {
+      const flight = el.querySelector('.flight')
+      const transform = new DOMMatrixReadOnly(getComputedStyle(flight).transform)
+      return { x: transform.e, y: transform.f, color: getComputedStyle(flight).backgroundColor,
+        dialogColor: getComputedStyle(el).backgroundColor, interactive: el.querySelector('.scene').classList.contains('revealed') }
+    })
+    assert(Math.hypot(entering.x - dot.x, entering.y - dot.y) < 28, 'travel should begin at the dot')
+    assert.equal(entering.color, 'rgb(37, 99, 235)')
+    assert.equal(entering.dialogColor, 'rgba(0, 0, 0, 0)', 'the dialog should not flash full-screen blue')
+    assert.equal(entering.interactive, false)
+    await page.mouse.up()
+    await page.waitForSelector(arcade + ' .scene.revealed')
+    assert.equal(await page.$eval(arcade + ' .flight', el => getComputedStyle(el).visibility), 'hidden')
+    assert.equal(await page.$eval(arcade + ' .hud', el => /[\u4e00-\u9fff]/.test(el.textContent)), false)
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.scene')).opacity === '1')
+    await page.screenshot({ path: '/tmp/flow-v6-arcade.png' })
+    assert.equal(await page.$('dialog.pocket[open]'), null, 'release must not open notes after long press')
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForFunction(() => Number(document.querySelector('[data-testid="arcade-score"]').textContent) > 0)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('[data-testid="flow-arcade"]').open)
+    await page.waitForFunction(() => document.activeElement.matches('[data-testid="flow-pocket"]'))
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await page.keyboard.down('Shift')
+    await page.keyboard.press('Enter')
+    await page.keyboard.up('Shift')
+    await page.waitForSelector(arcade + ' .scene.revealed')
+    assert.equal(await page.$eval(arcade, el => el.getAnimations().length), 0)
+    await page.click(arcade + ' .exit')
+    await page.waitForFunction(() => !document.querySelector('[data-testid="flow-arcade"]').open)
+    const phone = await browser.newPage()
+    try {
+      await phone.setViewport({ width: 375, height: 740, isMobile: true, hasTouch: true })
+      await phone.evaluateOnNewDocument(() => {
+        localStorage.setItem('token', 'fixture')
+        localStorage.setItem('username', 'rain')
+        localStorage.setItem('userId', '42')
+      })
+      await phone.setRequestInterception(true)
+      phone.on('request', req => {
+        if (new URL(req.url()).pathname.startsWith('/api/')) {
+          return req.respond({ contentType: 'application/json', body: '{"code":200,"data":{}}' })
+        }
+        return req.continue()
+      })
+      await phone.goto(base)
+      await phone.waitForSelector('[data-testid="flow-pocket"]')
+      const core = await boxOf(phone, '.dot-core')
+      const x = core.x + core.width / 2
+      const y = core.y + core.height / 2
+      await phone.touchscreen.tap(x, y)
+      await phone.waitForSelector('.pocket[open]')
+      await phone.tap('.pocket .close')
+      await phone.waitForFunction(() => !document.querySelector('.pocket').open)
+      await phone.touchscreen.touchStart(x, y)
+      await phone.waitForSelector(arcade + '[open]')
+      await phone.touchscreen.touchEnd()
+      await phone.waitForSelector(arcade + ' .scene.revealed')
+      await phone.tap(arcade + ' .directions .left')
+      await phone.waitForFunction(() => Number(document.querySelector('[data-testid="arcade-score"]').textContent) > 0)
+      assert(await phone.$eval(arcade, el => el.scrollWidth <= el.clientWidth + 1))
+      await phone.tap(arcade + ' .exit')
+      await phone.waitForFunction(() => !document.querySelector('[data-testid="flow-arcade"]').open)
+    } finally {
+      await phone.close()
+    }
+    console.log('PASS: optical clock, canceled drag, long-press dot flight, gameplay, return focus and reduced motion')
     // Import the previous schema into a separate, account-scoped space.
     await page.evaluate(() => {
       localStorage.setItem('flow.pocket.42', JSON.stringify({ notes: 'Meeting note', tasks: [{text:'Follow up',done:true}], links:[{text:'https://example.com/document'}] }))
