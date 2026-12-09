@@ -194,6 +194,24 @@ async function main() {
     await page.screenshot({path:'/tmp/flow-interaction-bubble.png'})
     await page.waitForFunction(() => !document.querySelector('.chat-float-item'), {timeout:8000})
     console.log('PASS: public bubble appears and fades; private text excluded')
+    for (const style of ['glass','caption','rail']) {
+      const settingsRect=await page.$eval('[data-testid=settings-btn]',e=>{const r=e.getBoundingClientRect();return {x:r.left+3,y:r.top+3}})
+      await page.mouse.click(settingsRect.x,settingsRect.y)
+      await page.waitForSelector('[data-testid=settings-panel]',{visible:true})
+      await page.waitForFunction(()=>document.querySelector('.drawer-title')?.textContent==='会议设置')
+      await delay(350)
+      await page.click('.settings-nav button:nth-child(3)')
+      await page.select('[data-testid=public-popup-style]', style)
+      await page.click('[data-testid=public-popup-preview]')
+      await page.waitForFunction(s=>document.querySelector('.chat-floats--'+s)?.querySelectorAll('.chat-float-item').length===2,{},style)
+      await delay(500)
+      assert.equal(await page.evaluate(()=>localStorage.getItem('flow.publicChatPopupStyle') || 'glass'),style)
+      const clip=await page.$eval('.chat-floats',e=>{const r=e.getBoundingClientRect();return {x:0,y:Math.max(0,r.top-28),width:440,height:r.height+56}})
+      await page.screenshot({path:'/tmp/flow-polish-'+style+'.png',clip})
+      await page.waitForFunction(()=>!document.querySelector('.chat-float-item'),{timeout:8000})
+    }
+    console.log('PASS: three public reminder styles appear, persist and fade')
+
 
     await page.focus('[data-testid="share-btn"]')
     await page.keyboard.press('Enter')

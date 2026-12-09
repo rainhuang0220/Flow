@@ -26,6 +26,7 @@ async function main() {
       if(!p.startsWith('/api/')) return req.continue()
       if(p==='/api/meeting/mine')data={items:[],total:0}
       if(p==='/api/friends')data={items:people}
+      if(p==='/api/friends/messages/unread')data=people.length?[{friendshipId:1,count:2}]:[]
       if(p==='/api/friends/requests')data={items:u.searchParams.get('box')==='inbound'?inbound:[]}
       if(p==='/api/friends/1/messages'){
         if(req.method()==='POST') { const body=JSON.parse(req.postData()); messages.push({id:messages.length+1,self:true,text:body.text,at:'2026-12-09T20:00:00'});data=messages.at(-1) }
@@ -46,6 +47,10 @@ async function main() {
       await page.keyboard.press('Escape');await page.waitForSelector('[data-testid=friends-search]');await page.keyboard.press('Escape');await page.waitForSelector('[data-testid=friends-page]',{hidden:true})
       people=Array.from({length:15},(_,i)=>person(i));inbound=[{...person(22),status:'PENDING'}]
       await open();await page.waitForSelector('[data-testid=friend-row]');m=await metrics();console.log('list',w,h,m);assert(m.scroll);assert(m.bottom<=h+1);assert(!m.overflow)
+      await page.waitForSelector('[data-testid=friend-unread-dot]')
+      assert(await page.$eval('[data-testid=friend-unread-dot]', e=>!!e.closest('[data-testid=friend-chat]')))
+      assert.equal(await page.$eval('[data-testid=friend-row] .name', e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)')
+      assert(!await page.$eval('[data-testid=friends-start-meeting]',e=>!!e.closest('footer')))
       await page.screenshot({path:dir+'/'+w+'-list.png'})
       if(w===1440 || w===390){
         messages=[{id:1,self:false,text:'今晚开会吗？',at:'2026-12-09T20:00:00'}]
@@ -69,6 +74,10 @@ async function main() {
       }
       await page.click('[data-testid=friends-requests]');await page.waitForSelector('[data-testid=request-accept]');await page.screenshot({path:dir+'/'+w+'-requests.png'})
     }
+    await page.setViewport({width:1440,height:900,deviceScaleFactor:2})
+    people=[{...person(0),displayName:'admin',username:'admin'},{...person(1),displayName:'hzy',username:'hzy'}];inbound=[]
+    await open();await page.waitForSelector('[data-testid=friend-unread-dot]')
+    await (await page.$('[data-testid=friends-page] .panel')).screenshot({path:'/tmp/flow-polish-friends.png'})
     console.log('PASS compact friends layout and keyboard')
   }finally{await browser?.close();try{process.kill(-vite.pid,'SIGTERM')}catch{}}
 }

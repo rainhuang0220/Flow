@@ -434,6 +434,17 @@
         <section class="set-sec settings-preferences" v-show="settingsTab === 'general'">
           <h3 class="set-title">消息提醒</h3>
           <label class="setting-toggle"><span>公屏消息浮层<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
+          <div v-if="publicChatPopups" class="popup-style-picker">
+            <label for="popup-style">提醒样式</label>
+            <div class="popup-style-controls">
+              <select id="popup-style" v-model="publicChatPopupStyle" data-testid="public-popup-style">
+                <option value="glass">轻透 · 浮层</option>
+                <option value="caption">字幕 · 横向</option>
+                <option value="rail">微通知 · 细边</option>
+              </select>
+              <button type="button" data-testid="public-popup-preview" @click="previewPublicBubble">预览</button>
+            </div>
+          </div>
         </section>
         <section class="set-sec" v-show="settingsTab === 'general'">
           <h3 class="set-title">会议模式</h3>
@@ -449,9 +460,10 @@
     </aside>
 
     <!-- 仅收到的公屏消息；私聊始终留在聊天面板 -->
-    <TransitionGroup v-if="publicChatPopups && !fullscreenShare && !(drawerOpen && drawerTab === 'chat')" name="chat-float" tag="div" class="chat-floats" aria-hidden="true">
+    <TransitionGroup v-if="publicChatPopups && !fullscreenShare && !(drawerOpen && drawerTab === 'chat')" name="chat-float" tag="div" class="chat-floats" :class="'chat-floats--' + publicChatPopupStyle" aria-hidden="true">
       <div v-for="message in publicBubbles" :key="message.key" class="chat-float-item">
-        <strong>{{ message.name }}</strong><span>{{ message.text }}</span>
+        <span v-if="publicChatPopupStyle === 'rail'" class="chat-float-mark" aria-hidden="true"></span>
+        <div class="chat-float-copy"><strong>{{ message.name }}</strong><span class="chat-float-text">{{ message.text }}</span></div>
       </div>
     </TransitionGroup>
     <!-- 控制坞 -->
@@ -759,11 +771,26 @@ const chatPanel = ref(null)
 const chatSupported = ref(false)
 const chatUnread = computed(() => chatPanel.value?.badge || '')
 const publicChatPopups = ref(true)
+const publicChatPopupStyle = ref('glass')
+try {
+  const savedStyle = localStorage.getItem('flow.publicChatPopupStyle')
+  if (['glass', 'caption', 'rail'].includes(savedStyle)) publicChatPopupStyle.value = savedStyle
+} catch {}
+watch(publicChatPopupStyle, value => { try { localStorage.setItem('flow.publicChatPopupStyle', value) } catch {} })
+
 try { publicChatPopups.value = localStorage.getItem('flow.publicChatPopups') !== 'off' } catch {}
 watch(publicChatPopups, (value) => { try { localStorage.setItem('flow.publicChatPopups', value ? 'on' : 'off') } catch {} })
 const publicBubbles = ref([])
 const bubbleTimers = new Map()
 let bubbleSequence = 0
+function previewPublicBubble() {
+  drawerOpen.value = false
+  for (const timer of bubbleTimers.values()) clearTimeout(timer)
+  bubbleTimers.clear()
+  publicBubbles.value = []
+  showPublicBubble({ senderName: '样式预览', text: '可以说慢一点吗？' })
+  showPublicBubble({ senderName: '样式预览', text: '收到，没问题。' })
+}
 function showPublicBubble(message) {
   if (!publicChatPopups.value || fullscreenShare.value || (drawerOpen.value && drawerTab.value === 'chat')) return
   const key = ++bubbleSequence
@@ -3198,18 +3225,68 @@ function cleanup() {
 .share-label { font-size: 13px; font-weight: 650; line-height: 1; white-space: nowrap; }
 .chat-dock { position: relative; width: auto; min-width: 46px; border-radius: 999px; gap: 6px; padding: 0 12px; }
 .chat-dock-label { font-size: 13px; font-weight: 650; white-space: nowrap; }
-.chat-floats { position: fixed; z-index: 19; left: max(20px, env(safe-area-inset-left)); bottom: calc(104px + env(safe-area-inset-bottom)); max-width: min(320px, calc(100vw - 40px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
-.chat-float-item { display: flex; flex-direction: column; gap: 3px; max-width: 100%; padding: 9px 13px; border-radius: 12px 12px 12px 4px; color: #fff; background: rgba(24,31,43,.88); box-shadow: 0 3px 12px #0f172a17; font-size: 13px; overflow: hidden; }
-.chat-float-item strong { color: #c5d9ff; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.chat-float-item span { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.chat-float-enter-active, .chat-float-leave-active, .chat-float-move { transition: transform .34s ease, opacity .34s ease; }
-.chat-float-enter-from { opacity: 0; transform: translateY(12px); }
-.chat-float-leave-to { opacity: 0; transform: translateY(-15px); }
-.chat-float-leave-active { position: absolute; }
+.chat-floats {
+  position: fixed; z-index: 19; left: max(24px, env(safe-area-inset-left));
+  bottom: calc(104px + env(safe-area-inset-bottom)); max-width: min(420px, calc(100vw - 48px));
+  display: flex; flex-direction: column; align-items: flex-start; gap: 7px; pointer-events: none;
+}
+.chat-float-item {
+  position: relative; display: flex; align-items: flex-start; max-width: 100%;
+  min-width: 0; font-size: 13px; line-height: 1.55; transform-origin: left bottom;
+}
+.chat-float-copy { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.chat-float-copy strong {
+  flex: 0 1 auto; max-width: 112px; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 12px; font-weight: 650;
+}
+.chat-float-text {
+  flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+/* A: subtle light surface, matching the meeting dock and blue accent. */
+.chat-floats--glass .chat-float-item {
+  background: rgba(255,255,255,.86); backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.66); border-radius: 18px;
+  padding: 8px 14px; color: #19222e; box-shadow: 0 3px 14px #14243814;
+}
+.chat-floats--glass strong { color: #2563eb; }
+/* B: a caption, not a speech bubble. The edge fades into the shared content. */
+.chat-floats--caption { gap: 3px; }
+.chat-floats--caption .chat-float-item {
+  color: #fff; padding: 5px 30px 5px 10px; border-radius: 4px 0 0 4px;
+  background: linear-gradient(90deg, rgba(16,24,40,.82) 0%, rgba(16,24,40,.72) 78%, rgba(16,24,40,0) 100%);
+  text-shadow: 0 1px 3px #101828aa;
+}
+.chat-floats--caption strong { color: #b8d5ff; }
+.chat-floats--caption .chat-float-copy { gap: 8px; }
+/* C: small notification rail, independent of conversation-bubble shapes. */
+.chat-floats--rail .chat-float-item {
+  gap: 10px; padding: 8px 12px 8px 9px; color: #19222e;
+  background: rgba(248,250,252,.95); border-radius: 7px;
+  box-shadow: 0 2px 10px #1424381c; backdrop-filter: blur(10px);
+}
+.chat-floats--rail .chat-float-mark {
+  align-self: stretch; width: 3px; flex: none; border-radius: 2px; background: #2563eb;
+}
+.chat-floats--rail .chat-float-copy { flex-direction: column; align-items: flex-start; gap: 1px; }
+.chat-floats--rail strong { color: #69778b; font-size: 11px; }
+.chat-float-enter-active { transition: transform .4s cubic-bezier(.2,.8,.2,1), opacity .3s ease; }
+.chat-float-leave-active { position: absolute; left: 0; transition: transform .48s ease, opacity .48s ease; }
+.chat-float-move { transition: transform .42s cubic-bezier(.2,.8,.2,1); }
+.chat-float-enter-from { opacity: 0; transform: translateY(10px); }
+.chat-float-leave-to { opacity: 0; transform: translateY(-8px); }
+.popup-style-picker { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--text-2); }
+.popup-style-controls { display: flex; gap: 8px; margin-top: 7px; }
+.popup-style-controls select, .popup-style-controls button {
+  min-height: 36px; border: 1px solid var(--line); border-radius: 7px; background: var(--ink-2); color: var(--text-1); font: inherit; padding: 0 10px;
+}
+.popup-style-controls select { flex: 1; min-width: 0; }
+.popup-style-controls button { cursor: pointer; color: var(--signal); }
 .setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--text-1); cursor: pointer; }
 .setting-toggle small { display: block; margin-top: 4px; color: var(--text-3); font-size: 12px; }
 .setting-toggle input { width: 36px; height: 20px; accent-color: var(--signal); flex-shrink: 0; }
-@media (max-width: 768px) { .dock-btn.chat-dock { width: 44px; padding: 0; } .chat-dock-label { display: none; } .chat-floats { bottom: calc(142px + env(safe-area-inset-bottom)); left: 12px; } }
+@media (max-width: 768px) { .dock-btn.chat-dock { width: 44px; padding: 0; } .chat-dock-label { display: none; } .chat-floats { bottom: calc(142px + env(safe-area-inset-bottom)); left: 12px; max-width: calc(100vw - 24px); } .chat-float-copy strong { max-width: 88px; } }
 @media (prefers-reduced-motion: reduce) { .chat-float-enter-active, .chat-float-leave-active, .chat-float-move { transition: none; } }
 .chat-dock .chat-dock-badge { position: absolute; top: -3px; right: -3px; margin: 0; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
