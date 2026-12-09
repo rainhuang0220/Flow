@@ -52,14 +52,18 @@
             <li v-for="person in visible" :key="person.friendshipId" data-testid="friend-row">
               <span class="avatar" aria-hidden="true">{{ mark(person) }}</span>
               <span class="who">
-                <span class="name">{{ person.displayName || person.username }}</span>
+                <span class="name">{{ person.displayName || person.username }} <span v-if="unread[person.friendshipId]" class="message-count">{{ Math.min(99, unread[person.friendshipId]) }}{{ unread[person.friendshipId] > 99 ? "+" : "" }}</span></span>
                 <span v-if="secondary(person)" class="user">{{ secondary(person) }}</span>
               </span>
+              <button type="button" class="more row-action" :aria-label="'私聊 ' + person.username" title="私聊" data-testid="friend-chat" @click.stop="openChat(person)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v10h-7l-4 3v-3H3z"/></svg>
+              </button>
               <button type="button" class="more" data-testid="friend-more" aria-label="更多操作" @click.stop="toggleMenu(person.friendshipId, $event)">
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
               </button>
               <div v-if="menu === person.friendshipId" class="menu" :style="menuStyle" @click.stop>
                 <template v-if="confirming !== person.friendshipId">
+                  <button type="button" @click="invitePeople([person])">邀请入会</button>
                   <button type="button" data-testid="friend-remove" @click="confirming = person.friendshipId">删除好友</button>
                 </template>
                 <template v-else>
@@ -71,8 +75,20 @@
           </ul>
           <button v-if="friendCursor" type="button" class="more-rows" :disabled="busy" @click="moreFriends">更多</button>
         </div>
+        <footer v-if="friends.length" class="friend-footer"><button type="button" data-testid="friends-start-meeting" @click="openSelect">邀请好友开会</button></footer>
       </template>
 
+      <FriendConversation v-else-if="view === 'chat' && activePerson" :key="activePerson.friendshipId" :person="activePerson" @read="$emit('read')" />
+      <template v-else-if="view === 'select'">
+        <div class="body">
+          <p class="select-hint">选择要邀请的好友（最多 19 位）</p>
+          <ul class="list"><li v-for="person in friends" :key="person.friendshipId">
+            <label class="pick-row"><span class="avatar">{{ mark(person) }}</span><span class="who"><span class="name">{{ person.displayName || person.username }}</span></span><input type="checkbox" v-model="selected" :value="person.username" :disabled="selected.length >= 19 && !selected.includes(person.username)" /></label>
+          </li></ul>
+          <button v-if="friendCursor" type="button" class="more-rows" @click="moreFriends">更多好友</button>
+        </div>
+        <footer class="friend-footer"><button type="button" :disabled="!selected.length" @click="invitePeople(friends.filter(p => selected.includes(p.username)))">创建会议并邀请{{ selected.length ? ' ' + selected.length + ' 人' : '' }}</button></footer>
+      </template>
       <form v-else-if="view === 'add'" class="sub" data-testid="add-dialog" @submit.prevent="lookup">
         <div class="lookup-row">
           <label class="lookup">
@@ -136,9 +152,11 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '@/stores/auth'
+import FriendConversation from './FriendConversation.vue'
 import { INBOX_POLL_MS, PAGE_LIMIT, friendRequestBody } from '@/utils/friends-api'
 
-const emit = defineEmits(['close'])
+defineProps({ unread: { type: Object, default: () => ({}) } })
+const emit = defineEmits(['close', 'invite', 'read'])
 const friends = ref([])
 const inbound = ref([])
 const outbound = ref([])
@@ -149,6 +167,11 @@ const busy = ref(false)
 const note = ref('')
 const noteBad = ref(false)
 const view = ref('list')
+const activePerson = ref(null)
+const selected = ref([])
+function openChat(person) { closeMenu(); activePerson.value = person; view.value = 'chat' }
+function openSelect() { selected.value = []; view.value = 'select' }
+function invitePeople(people) { closeMenu(); if (people.length) emit('invite', people) }
 const lookupName = ref('')
 const lookupNote = ref('')
 const found = ref(null)
@@ -167,7 +190,7 @@ let timer = 0
 let frame = 0
 let observer = null
 
-const title = computed(() => view.value === 'add' ? '添加好友' : view.value === 'requests' ? '好友申请' : '好友')
+const title = computed(() => view.value === 'chat' ? (activePerson.value?.displayName || activePerson.value?.username || '私聊') : view.value === 'select' ? '邀请好友开会' : view.value === 'add' ? '添加好友' : view.value === 'requests' ? '好友申请' : '好友')
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return friends.value
@@ -240,7 +263,7 @@ function toggleMenu(id, event) {
     return
   }
   const rect = event.currentTarget.getBoundingClientRect()
-  const openUp = window.innerHeight - rect.bottom < 112
+  const openUp = window.innerHeight - rect.bottom < 140
   menuStyle.value = openUp
     ? { top: 'auto', bottom: `${Math.round(window.innerHeight - rect.top + 4)}px`, right: `${Math.round(window.innerWidth - rect.right)}px` }
     : { top: `${Math.round(rect.bottom + 4)}px`, right: `${Math.round(window.innerWidth - rect.right)}px` }
@@ -396,7 +419,7 @@ function readPlace() {
 }
 
 function onVisible() {
-  if (!document.hidden) refresh().catch(err => say(failText(err, '没有刷新'), true))
+  if (!document.hidden && view.value !== 'select') refresh().catch(err => say(failText(err, '没有刷新'), true))
 }
 
 onMounted(async () => {
@@ -501,12 +524,20 @@ li { position: relative; display: flex; align-items: center; gap: 10px; min-heig
 li:hover, li:focus-within { background: var(--ink-1); }
 .avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--ink-0); color: var(--text-2); font-size: 14px; font-weight: 600; display: grid; place-items: center; }
 .who { min-width: 0; flex: 1; }
-.name, .user, .state { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name, .message-count { display: inline-block; margin-left: 4px; color: var(--signal); background: var(--signal-soft); font-size: 10px; padding: 2px 5px; border-radius: 8px; }
+.user, .state { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name { font-size: 14px; font-weight: 550; line-height: 1.3; }
+.message-count { display: inline-block; margin-left: 4px; color: var(--signal); background: var(--signal-soft); font-size: 10px; padding: 2px 5px; border-radius: 8px; }
 .user, .state { margin-top: 2px; color: var(--text-2); font-size: 12px; }
 .more { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 7px; color: var(--text-2); }
 .more svg { display: block; fill: currentColor; }
 .more:hover { background: var(--ink-0); }
+.row-action svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; fill: none; }
+.friend-footer { border-top: 1px solid var(--line-soft); padding: 10px 12px; }
+.friend-footer button { width: 100%; min-height: 38px; border-radius: 8px; color: var(--signal); background: var(--signal-soft); font-size: 13px; font-weight: 600; }
+.pick-row { display: flex; width: 100%; align-items: center; gap: 10px; cursor: pointer; }
+.pick-row input { accent-color: var(--signal); width: 18px; height: 18px; }
+.select-hint { font-size: 12px; color: var(--text-3); padding: 0 8px; }
 .menu { position: fixed; z-index: 3; min-width: 128px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-2); box-shadow: 0 8px 20px rgba(17,20,24,.12); }
 .menu button { display: block; width: 100%; height: 36px; text-align: left; padding: 0 8px; border-radius: 5px; color: var(--text-1); font-size: 13px; }
 .menu button:hover { background: var(--ink-0); }

@@ -141,6 +141,22 @@ public class SchemaPatch implements ApplicationRunner {
                     CONSTRAINT fk_replay_actor FOREIGN KEY (actor_id) REFERENCES `user`(id)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS friend_message (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    friendship_id BIGINT NOT NULL,
+                    sender_id BIGINT NOT NULL,
+                    client_id VARCHAR(64) NOT NULL,
+                    body VARCHAR(2000) NOT NULL,
+                    read_at DATETIME(3) DEFAULT NULL,
+                    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                    UNIQUE KEY uk_friend_message_request (friendship_id, sender_id, client_id),
+                    KEY idx_friend_message_thread (friendship_id, id),
+                    CONSTRAINT fk_friend_message_friend FOREIGN KEY (friendship_id) REFERENCES friendship(id),
+                    CONSTRAINT fk_friend_message_sender FOREIGN KEY (sender_id) REFERENCES `user`(id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        addColumn("friend_message", "read_at", "ALTER TABLE friend_message ADD COLUMN read_at DATETIME(3) DEFAULT NULL");
     }
 
     private void addColumn(String table, String column, String ddl) {

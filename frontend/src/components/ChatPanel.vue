@@ -113,7 +113,7 @@ const props = defineProps({
   connected: { type: Boolean, default: true }
 })
 
-const emit = defineEmits(['send', 'ack'])
+const emit = defineEmits(['send', 'ack', 'public-message'])
 
 const emojis = ['😀', '👍', '🎉', '❤️', '😂', '🙏']
 const state = ref(setMembers(
@@ -260,7 +260,9 @@ function statusText(status) {
 
 function receive(data) {
   const found = applyIncoming(state.value, data)
+  const changed = found.state !== state.value
   state.value = found.state
+  if (changed && data.scope === 'room') emit('public-message', { senderName: data.senderName, text: displayText(data.text) })
   if (found.ack) {
     emit('ack', {
       scope: 'direct',
@@ -287,7 +289,9 @@ function receipt(data) {
 }
 
 function legacy(data) {
-  state.value = applyLegacy(state.value, data)
+  const next = applyLegacy(state.value, data)
+  if (next !== state.value) emit('public-message', { senderName: '参会者', text: displayText(data.text || data.message) })
+  state.value = next
 }
 
 defineExpose({ receive, result, receipt, legacy, badge, state })

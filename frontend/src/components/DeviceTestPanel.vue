@@ -22,11 +22,11 @@
       <select class="dev-select" v-model="selectedMicId" aria-label="选择麦克风" @change="switchMic">
         <option v-for="d in selectOptions" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
       </select>
-      <p v-if="deviceLine" class="test-diag">{{ deviceLine }}</p>
-      <p class="test-diag">{{ processingText }}</p>
-      <div class="meter big"><div class="meter-fill" :style="{ width: (micLevel * 100).toFixed(1) + '%' }"></div></div>
-      <p class="test-status" :class="{ ok: micOk }">{{ micStatusText }}</p>
-      <p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}<template v-if="diagDevice"> · {{ diagDevice }}</template></p>
+
+      <div class="meter big"><div class="meter-fill" :style="{ width: ((micTesting ? localLevel : micLevel) * 100).toFixed(1) + '%' }"></div></div>
+      <p class="test-status" :class="{ ok: micTesting ? localPeak > .035 : micOk }">{{ micTesting ? (localPeak > .035 ? '检测到声音 · 仅本机测试' : '请说句话 · 不会发送到会议') : (localNote || micStatusText) }}</p>
+      <button v-if="isMuted || micTesting" type="button" class="test-btn" :disabled="testPending" @click="micTesting ? stopMicTest() : startMicTest()">{{ testPending ? '正在申请权限…' : micTesting ? '停止测试' : '测试麦克风' }}</button>
+      <details class="technical"><summary>高级音频信息</summary><p v-if="deviceLine" class="test-diag">{{ deviceLine }}</p><p class="test-diag">{{ processingText }}</p><p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}<template v-if="diagDevice"> · {{ diagDevice }}</template></p></details>
       <button v-if="micDenied" class="test-btn retry" @click="$emit('retry-mic')">重试麦克风</button>
     </div>
     <div class="test-sec">
@@ -155,10 +155,68 @@ async function switchMic() {
 const micOk = computed(() => props.micPeak > 0.05 && !props.isMuted && !props.micDenied)
 const micStatusText = computed(() => {
   if (props.micDenied) return '麦克风未授权或被占用——点下方重试，或检查浏览器权限'
-  if (props.isMuted) return '已静音：取消静音后说话即可看到电平'
+  if (props.isMuted) return '已静音。可在不向会议开麦的情况下测试。'
   if (props.micPeak > 0.05) return '正常：正在接收你的声音'
   return '检测不到声音——说句话试试；若一直无变化，在上方换个输入设备，或检查系统麦克风权限'
 })
+
+// Local-only capture; never attaches to SFU or an audible destination.
+const micTesting = ref(false)
+const testPending = ref(false)
+const localLevel = ref(0)
+const localPeak = ref(0)
+const localNote = ref('')
+let testStream, testCtx, testFrame, testTimeout, testEpoch = 0
+function stopMicTest(finished = false) {
+  testEpoch += 1
+  clearTimeout(testTimeout)
+  cancelAnimationFrame(testFrame)
+  testStream?.getTracks().forEach(track => track.stop())
+  testStream = null
+  if (testCtx) testCtx.close().catch(() => {})
+  testCtx = null
+  if (finished) localNote.value = localPeak.value > .035 ? '测试完成：检测到声音，会议仍然静音。' : '测试完成：未检测到声音，请检查输入设备。'
+  micTesting.value = false
+  testPending.value = false
+  localLevel.value = 0
+}
+async function startMicTest() {
+  if (testPending.value || micTesting.value || !props.active || !props.isMuted) return
+  localNote.value = ''
+  localPeak.value = 0
+  testPending.value = true
+  const epoch = ++testEpoch
+  try {
+    const chosen = selectedMicId.value
+    const audio = { echoCancellation: true, ...(chosen && chosen !== FOLLOW_DEFAULT_ID ? { deviceId: { exact: chosen } } : {}) }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false })
+    if (epoch !== testEpoch || !props.active || !props.isMuted) { stream.getTracks().forEach(track => track.stop()); return }
+    testStream = stream
+    testCtx = new (window.AudioContext || window.webkitAudioContext)()
+    await testCtx.resume()
+    if (epoch !== testEpoch) return
+    const analyser = testCtx.createAnalyser()
+    analyser.fftSize = 1024
+    testCtx.createMediaStreamSource(stream).connect(analyser)
+    const values = new Float32Array(analyser.fftSize)
+    micTesting.value = true
+    testPending.value = false
+    function tick() {
+      if (epoch !== testEpoch) return
+      analyser.getFloatTimeDomainData(values)
+      const rms = Math.sqrt(values.reduce((sum, x) => sum + x * x, 0) / values.length)
+      localLevel.value = Math.min(1, rms * 4)
+      localPeak.value = Math.max(localPeak.value, rms)
+      testFrame = requestAnimationFrame(tick)
+    }
+    tick()
+    testTimeout = setTimeout(() => stopMicTest(true), 10000)
+  } catch {
+    if (epoch !== testEpoch) return
+    stopMicTest()
+    localNote.value = '无法测试麦克风，请检查设备及浏览器权限。'
+  }
+}
 
 // 扬声器测试：三声递增蜂鸣（点击即手势，AudioContext 必被允许运行）
 function playTestTone() {
@@ -180,7 +238,9 @@ function playTestTone() {
   }
 }
 
-watch(() => props.active, (v) => { if (v) loadMicDevices() })
+watch(() => props.active, (v) => { if (v) loadMicDevices(); else stopMicTest() })
+watch(() => props.isMuted, (muted) => { if (!muted) stopMicTest() })
+watch(selectedMicId, () => { if (micTesting.value || testPending.value) stopMicTest() })
 // 设备热插拔（USB 麦克风插拔、蓝牙耳机连断）→ 刷新输入设备列表。
 // 面板常驻挂载（抽屉用 v-show），故整个会中都能感知 devicechange。
 function onDeviceChange() { loadMicDevices() }
@@ -189,6 +249,7 @@ onMounted(() => {
   navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange)
 })
 onUnmounted(() => {
+  stopMicTest()
   navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange)
 })
 
@@ -196,8 +257,11 @@ defineExpose({ refresh: loadMicDevices })
 </script>
 
 <style scoped>
-.test-sec { padding: 16px 18px; border-bottom: 1px solid var(--line-soft); }
-.audio-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.technical { margin: 8px 0; font-size: 12px; color: var(--text-2); }
+.technical summary { cursor: pointer; padding: 4px 0; }
+.test-sec { padding: 14px 4px; border-bottom: 1px solid var(--line-soft); }
+.audio-modes { display: flex; gap: 6px; margin-bottom: 8px; }
+.audio-modes .test-btn { flex: 1; width: auto; min-width: 0; padding: 0 6px; }
 .test-btn.on { background: var(--signal-soft); color: var(--signal); border: 1px solid var(--signal); }
 .test-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; letter-spacing: 0.04em; }
 .meter {

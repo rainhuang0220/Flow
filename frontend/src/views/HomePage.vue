@@ -6,7 +6,7 @@
       <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
       <div v-if="authStore.isLoggedIn" class="user-box">
         <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
-        <button type="button" class="login-link" data-testid="open-friends" :aria-pressed="friendsOpen" @click="toggleFriends">好友</button>
+        <button type="button" class="login-link" data-testid="open-friends" :aria-pressed="friendsOpen" @click="toggleFriends">好友<span v-if="Object.keys(friendUnread).length" class="friend-unread-dot" aria-label="有未读私聊"></span></button>
         <router-link to="/history" class="login-link">我的会议</router-link>
         <router-link v-if="authStore.role === 'ADMIN'" to="/admin" class="login-link">管理</router-link>
         <button class="login-link as-btn" @click="logout">退出</button>
@@ -97,13 +97,14 @@
     </main>
 
     <Transition name="friends-drawer">
-      <FriendsPanel v-if="friendsOpen" @close="closeFriends" />
+      <FriendsPanel v-if="friendsOpen" @close="closeFriends" @invite="createWithFriends" :unread="friendUnread" @read="fetchFriendUnread" />
     </Transition>
 
     <div v-if="showCreateDialog" class="overlay" @click.self="cancelCreate">
       <form class="create-card" role="dialog" aria-modal="true" aria-label="创建会议" @submit.prevent="createMeetingBackend">
         <h2 class="create-title">创建会议</h2>
         <p class="create-sub">会议号随机生成。自由讨论最多 20 人，主持会议最多 50 人。</p>
+        <p v-if="inviteOnCreate.length" class="create-hint">将邀请 {{ inviteOnCreate.length }} 位好友：{{ inviteOnCreate.map(p => p.displayName || p.username).join('、') }}</p>
         <div class="field">
           <span class="field-label">会议模式</span>
           <div class="mode-pick" role="radiogroup" aria-label="会议模式">
@@ -171,7 +172,8 @@ import { toast } from '@/utils/feedback'
 import { formatRoomId, inspectRoomId } from '@/utils/roomId'
 import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
-import { useAuthStore } from '@/stores/auth'
+import { api, useAuthStore } from '@/stores/auth'
+import { invitationBody, newClientRequestId } from '@/utils/friends-api'
 import MeetingInvites from '@/components/friends/MeetingInvites.vue'
 import FriendsPanel from '@/components/friends/FriendsPanel.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
@@ -180,9 +182,23 @@ const router = useRouter()
 const route = useRoute()
 const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
+const friendUnread = ref({})
+let unreadTimer
+async function fetchFriendUnread() {
+  if (!authStore.isLoggedIn) { friendUnread.value = {}; return }
+  const account = authStore.userId
+  try {
+    const { data } = await api.get('/friends/messages/unread')
+    if (authStore.userId !== account || !authStore.isLoggedIn) return
+    friendUnread.value = Object.fromEntries((Array.isArray(data.data) ? data.data : []).filter(row => row.count > 0).map(row => [row.friendshipId, row.count]))
+  } catch {}
+}
+onMounted(() => { fetchFriendUnread(); unreadTimer = setInterval(() => { if (!document.hidden) fetchFriendUnread() }, 10000) })
+onUnmounted(() => clearInterval(unreadTimer))
 const friendsOpen = computed(() => route.query.friends === '1' && authStore.isLoggedIn)
 
 function toggleFriends() {
+  fetchFriendUnread()
   if (friendsOpen.value) closeFriends()
   else router.replace({ path: '/', query: { ...route.query, friends: '1' } })
 }
@@ -209,6 +225,12 @@ async function onInstall() {
 }
 
 const showCreateDialog = ref(false)
+const inviteOnCreate = ref([])
+function createWithFriends(people) {
+  closeFriends()
+  quickCreate()
+  inviteOnCreate.value = people
+}
 const showCreatePw = ref(false)
 const openModeRef = ref(null)
 const creating = ref(false)
@@ -362,6 +384,7 @@ function quickCreate() {
     router.push('/login')
     return
   }
+  inviteOnCreate.value = []
   createForm.value.password = ''
   createForm.value.mode = 'open'
   showCreateDialog.value = true
@@ -369,6 +392,7 @@ function quickCreate() {
 }
 
 function cancelCreate() {
+  if (creating.value && inviteOnCreate.value.length) return
   createEpoch += 1
   creating.value = false
   showCreateDialog.value = false
@@ -376,6 +400,7 @@ function cancelCreate() {
 
 function logout() {
   authStore.logout()
+  friendUnread.value = {}
   recentRooms.value = []
   toast.info('已退出登录')
 }
@@ -394,6 +419,19 @@ async function createMeetingBackend() {
     )
     if (epoch !== createEpoch) return
     toast.success(`会议已创建：${formatRoomId(room.roomId)}`)
+    const people = inviteOnCreate.value
+    let sent = 0
+    const failed = []
+    for (const person of people) {
+      try {
+        const { data } = await api.post('/invitations', invitationBody({ roomId: room.roomId, username: person.username, clientRequestId: newClientRequestId() }))
+        if (data.data.status === 'PENDING' && data.data.enterable) sent += 1
+        else failed.push(person.username)
+      } catch { failed.push(person.username) }
+    }
+    if (sent) toast.success(`已邀请 ${sent} 位好友`)
+    if (failed.length) toast.error(`未能邀请：${failed.join('、')}，可在会中重试`)
+    inviteOnCreate.value = []
     showCreateDialog.value = false
     router.push(`/meeting/${room.roomId}`)
   } catch (e) {
@@ -410,6 +448,7 @@ function joinById(roomId) {
 </script>
 
 <style scoped>
+.friend-unread-dot { display: inline-block; width: 6px; height: 6px; background: var(--signal); border-radius: 50%; margin-left: 4px; vertical-align: top; }
 .home {
   min-height: 100vh;
   min-height: 100dvh;

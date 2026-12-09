@@ -1,56 +1,53 @@
 <template>
   <form class="composer" data-testid="invite-composer" @submit.prevent="submit">
-    <label class="grow">
-      <span class="lbl">邀请好友入会</span>
-      <select v-model="username" data-testid="invite-username" :disabled="disabled || sending || !roomId">
-        <option value="">选择好友</option>
-        <option v-for="item in friends" :key="item.friendshipId" :value="item.username">
-          {{ item.displayName }} (@{{ item.username }})
-        </option>
-      </select>
-    </label>
-    <button class="btn" type="submit" data-testid="invite-send" :disabled="disabled || sending || !roomId || !username">
-      {{ sending ? '发送中…' : '发送邀请' }}
-    </button>
+    <div class="invite-section-title"><strong>邀请好友</strong><span v-if="selected.length">已选 {{ selected.length }} 人</span></div>
+    <template v-if="friends.length">
+      <input v-model="query" type="search" class="search" placeholder="搜索好友" aria-label="搜索好友" />
+      <div class="people" role="group" aria-label="选择好友">
+        <label v-for="person in filtered" :key="person.friendshipId" class="person">
+          <span class="avatar">{{ (person.displayName || person.username).slice(0, 1).toUpperCase() }}</span>
+          <span class="who"><strong>{{ person.displayName || person.username }}</strong><small v-if="person.displayName && person.displayName !== person.username">@{{ person.username }}</small></span>
+          <input type="checkbox" v-model="selected" :value="person.username" :data-testid="'invite-person-' + person.username" :disabled="sending || disabled || (selected.length >= max && !selected.includes(person.username))" />
+        </label>
+        <p v-if="!filtered.length" class="empty">没有匹配的好友</p>
+      </div>
+      <button class="btn" type="submit" data-testid="invite-send" :disabled="disabled || sending || !roomId || !selected.length">{{ sending ? '发送中…' : selected.length ? '邀请 ' + selected.length + ' 位好友' : '选择好友后发送' }}</button>
+    </template>
+    <p v-else class="empty">{{ disabled ? '正在加载…' : '暂无好友，可复制上方会议号或链接邀请。' }}</p>
   </form>
 </template>
-
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { newClientRequestId } from '@/utils/friends-api'
-
-const props = defineProps({
-  roomId: { type: String, default: '' },
-  friends: { type: Array, default: () => [] },
-  disabled: { type: Boolean, default: false },
-  sending: { type: Boolean, default: false }
-})
-
+const props = defineProps({ roomId: { type: String, default: '' }, friends: { type: Array, default: () => [] }, disabled: Boolean, sending: Boolean, max: { type: Number, default: 19 } })
 const emit = defineEmits(['send'])
-const username = ref('')
-let clientRequestId = newClientRequestId()
-
-watch([() => props.roomId, username], () => {
-  clientRequestId = newClientRequestId()
-})
-
+const selected = ref([])
+const query = ref('')
+const ids = new Map()
+const filtered = computed(() => props.friends.filter(p => [p.displayName, p.username].some(v => String(v || '').toLowerCase().includes(query.value.trim().toLowerCase()))))
+watch(() => props.roomId, () => { selected.value = []; ids.clear() })
+watch(() => props.friends, friends => { selected.value = selected.value.filter(name => friends.some(p => p.username === name)) })
 function submit() {
-  if (!props.roomId || !username.value) return
-  emit('send', { username: username.value, clientRequestId, roomId: props.roomId })
+  if (!props.roomId || !selected.value.length || props.sending || props.disabled) return
+  emit('send', selected.value.map(username => {
+    if (!ids.has(username)) ids.set(username, newClientRequestId())
+    return { username, roomId: props.roomId, clientRequestId: ids.get(username) }
+  }))
 }
 </script>
-
 <style scoped>
-.composer { display: flex; gap: 8px; align-items: flex-end; }
-.grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.lbl { font-size: 12px; color: var(--text-3); font-weight: 600; }
-select {
-  width: 100%; border: 1px solid var(--line); background: var(--ink-2); color: var(--text-1);
-  border-radius: var(--radius-s); padding: 8px 10px; font: inherit;
-}
-.btn {
-  border: 0; background: var(--signal); color: #fff; border-radius: var(--radius-s);
-  padding: 8px 12px; font: inherit; cursor: pointer;
-}
-button:disabled, select:disabled { opacity: 0.5; }
+.composer { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.invite-section-title { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-1); }
+.invite-section-title span, small { color: var(--text-3); font-size: 12px; }
+.search { width: 100%; box-sizing: border-box; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-3); color: var(--text-1); font: inherit; font-size: 13px; }
+.people { max-height: 192px; overflow: auto; }
+.person { display: flex; align-items: center; gap: 10px; padding: 8px; min-height: 44px; border-radius: 8px; cursor: pointer; }
+.person:hover, .person:has(input:checked) { background: var(--signal-soft); }
+.avatar { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--ink-4); color: var(--text-2); font-weight: 600; font-size: 13px; }
+.who { flex: 1; min-width: 0; display: grid; gap: 3px; font-size: 13px; }
+.who strong, .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person input { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--signal); }
+.btn { min-height: 40px; border: 0; background: var(--signal); color: white; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.btn:disabled { opacity: .5; cursor: default; }
+.empty { margin: 4px 0 8px; color: var(--text-3); font-size: 13px; line-height: 1.5; }
 </style>

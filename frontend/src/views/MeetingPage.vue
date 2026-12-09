@@ -1,5 +1,5 @@
 <template>
-  <div class="mp">
+  <div class="mp" :class="{ 'drawer-visible': drawerOpen }">
     <!-- 私密会议密码门：未过门前不 join、不连 SFU -->
     <div v-if="pwGate" class="gate">
       <form class="gate-card" @submit.prevent="submitPw">
@@ -244,7 +244,7 @@
     <aside
       ref="drawerRef"
       class="drawer"
-      :class="{ open: drawerOpen, 'chat-open': drawerTab === 'chat' }"
+      :class="{ open: drawerOpen, 'chat-open': drawerTab === 'chat', 'settings-open': drawerTab === 'settings' }"
       :style="drawerStyle"
       role="dialog"
       :aria-label="drawerLabel"
@@ -260,40 +260,9 @@
         @pointercancel="onSheetUp"
       ></div>
       <div class="drawer-head">
-        <div class="drawer-tabs">
-          <button
-            class="dtab"
-            :class="{ active: drawerTab === 'participants' }"
-            @click="drawerTab = 'participants'"
-          >参与者 {{ participants.length + 1 }}</button>
-          <button
-            v-if="isHosted"
-            class="dtab"
-            data-testid="floor-tab"
-            :class="{ active: drawerTab === 'floor' }"
-            @click="drawerTab = 'floor'"
-          >发言权<span v-if="pendingApprovals" class="dtab-badge">{{ pendingApprovals }}</span></button>
-          <button
-            v-if="joined"
-            type="button"
-            class="dtab"
-            :class="{ active: drawerTab === 'chat' }"
-            @click="drawerTab = 'chat'"
-          >聊天<span v-if="chatUnread" class="dtab-badge">{{ chatUnread }}</span></button>
-          <button
-            v-if="transcriptionUi"
-            class="dtab"
-            :class="{ active: drawerTab === 'transcription' }"
-            @click="drawerTab = 'transcription'"
-          >转录</button>
-          <button
-            class="dtab"
-            data-testid="settings-tab"
-            :class="{ active: drawerTab === 'settings' }"
-            @click="drawerTab = 'settings'"
-          >设置</button>
-        </div>
-        <el-icon class="drawer-close" data-testid="drawer-close" @click="drawerOpen = false"><Close /></el-icon>
+        <h2 class="drawer-title">{{ drawerLabel }}</h2>
+        <button v-if="transcriptionUi && drawerTab === 'participants'" class="dtab" @click="drawerTab = 'transcription'">转录</button>
+        <button type="button" class="drawer-close" data-testid="drawer-close" aria-label="关闭面板" @click="drawerOpen = false"><el-icon><Close /></el-icon></button>
       </div>
 
       <!-- 参与者 -->
@@ -393,6 +362,7 @@
           :connected="joined && connState === 'connected'"
           @send="onChatSend"
           @ack="onChatAck"
+          @public-message="showPublicBubble"
         />
       </div>
 
@@ -409,21 +379,14 @@
       </div>
 
       <div v-show="drawerTab === 'settings'" class="drawer-list settings-panel" data-testid="settings-panel">
-        <section class="set-sec">
-          <h3 class="set-title">会议模式</h3>
-          <div v-if="isHost" class="mode-switch" role="group" aria-label="会议模式">
-            <button type="button" class="mode-opt" :class="{ on: !isHosted }" :disabled="modeBusy" @click="switchMode('open')">自由讨论</button>
-            <button type="button" class="mode-opt" :class="{ on: isHosted }" :disabled="modeBusy" @click="switchMode('hosted')">主持会议</button>
-          </div>
-          <p v-else class="set-note">当前是{{ isHosted ? '主持会议' : '自由讨论' }}。只有主持人可以切换。</p>
-          <p class="mode-note">自由讨论：多人自由发言。主持会议：按发言权组织，单人发言、单人共享。切换不会重建房间，也不会自动打开麦克风。</p>
-          <button v-if="transcriptionUi" type="button" class="set-row" @click="toggleRecording">{{ isRecording ? '停止转录' : '开始转录' }}</button>
-        </section>
-        <section class="set-sec">
-          <h3 class="set-title">音频</h3>
+        <nav class="settings-nav" aria-label="设置类别">
+          <button v-for="tab in settingsTabs" :key="tab.id" type="button" :class="{ active: settingsTab === tab.id }" :aria-pressed="settingsTab === tab.id" @click="settingsTab = tab.id">{{ tab.name }}</button>
+        </nav>
+        <section v-show="settingsTab === 'audio'" class="set-sec">
+          <h3 class="set-title">声音设备</h3>
           <DeviceTestPanel
             :sfu="sfuClient"
-            :active="drawerOpen && drawerTab === 'settings'"
+            :active="drawerOpen && drawerTab === 'settings' && settingsTab === 'audio'"
             :mic-level="micLevel"
             :mic-peak="micPeak"
             :diag-ctx="diagCtx"
@@ -443,7 +406,7 @@
             @toggle-watch="toggleWatch"
           />
         </section>
-        <section class="set-sec">
+        <section v-show="settingsTab === 'audio'" class="set-sec">
           <h3 class="set-title">同屋音频</h3>
           <p class="set-note">两台设备在同一房间外放时，麦克风和扬声器会连成回路。啸叫提示只说明听到了持续尖声，不能证明你们在同一个房间，也不会根据 IP 或账号下结论。</p>
           <p class="howl-note" data-testid="howl-effect">{{ howlEffectText }}</p>
@@ -455,12 +418,12 @@
             @click="downloadAudioDiagnostics"
           >导出音频诊断</button>
         </section>
-        <section id="connection-settings" class="set-sec">
+        <section v-show="settingsTab === 'network'" id="connection-settings" class="set-sec">
           <h3 class="set-title">网络与连接</h3>
           <ConnectionDiagnostics
             :sfu="sfuClient"
             :live="joined && !pwGate"
-            :active="drawerOpen && drawerTab === 'settings'"
+            :active="drawerOpen && drawerTab === 'settings' && settingsTab === 'network'"
             :link-state="connState"
             :playback-blocked="blockedCount > 0"
             :room-id="roomId"
@@ -468,9 +431,29 @@
             @reading="onLinkReading"
           />
         </section>
+        <section class="set-sec settings-preferences" v-show="settingsTab === 'general'">
+          <h3 class="set-title">消息提醒</h3>
+          <label class="setting-toggle"><span>公屏消息浮层<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
+        </section>
+        <section class="set-sec" v-show="settingsTab === 'general'">
+          <h3 class="set-title">会议模式</h3>
+          <div v-if="isHost" class="mode-switch" role="group" aria-label="会议模式">
+            <button type="button" class="mode-opt" :class="{ on: !isHosted }" :disabled="modeBusy" @click="switchMode('open')">自由讨论</button>
+            <button type="button" class="mode-opt" :class="{ on: isHosted }" :disabled="modeBusy" @click="switchMode('hosted')">主持会议</button>
+          </div>
+          <p v-else class="set-note">当前是{{ isHosted ? '主持会议' : '自由讨论' }}。只有主持人可以切换。</p>
+          <p class="mode-note">自由讨论：多人自由发言。主持会议：按发言权组织，单人发言、单人共享。切换不会重建房间，也不会自动打开麦克风。</p>
+          <button v-if="transcriptionUi" type="button" class="set-row" @click="toggleRecording">{{ isRecording ? '停止转录' : '开始转录' }}</button>
+        </section>
       </div>
     </aside>
 
+    <!-- 仅收到的公屏消息；私聊始终留在聊天面板 -->
+    <TransitionGroup v-if="publicChatPopups && !fullscreenShare && !(drawerOpen && drawerTab === 'chat')" name="chat-float" tag="div" class="chat-floats" aria-hidden="true">
+      <div v-for="message in publicBubbles" :key="message.key" class="chat-float-item">
+        <strong>{{ message.name }}</strong><span>{{ message.text }}</span>
+      </div>
+    </TransitionGroup>
     <!-- 控制坞 -->
     <footer class="dock-wrap">
       <div class="dock" role="toolbar" aria-label="会议控制">
@@ -532,7 +515,8 @@
           title="聊天"
           @click="toggleDrawer('chat')"
         >
-          <el-icon :size="20"><ChatDotSquare /></el-icon>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v13h-9l-5 4v-4H4z"/><path d="M8 9h8M8 13h5"/></svg>
+          <span class="chat-dock-label">聊天</span>
           <span v-if="chatUnread" class="dtab-badge chat-dock-badge" data-testid="chat-unread" aria-hidden="true">{{ chatUnread }}</span>
         </button>
         <button
@@ -604,7 +588,7 @@
     <div v-if="inviteOpen" class="invite-overlay" @click.self="closeInvite">
       <div class="invite-dialog" role="dialog" aria-modal="true" aria-label="邀请伙伴加入">
         <div class="invite-head">
-          <h3 class="invite-title">邀请伙伴加入</h3>
+          <h3 class="invite-title">邀请入会</h3>
           <button class="invite-x" aria-label="关闭" @click="closeInvite">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
@@ -633,12 +617,10 @@
           />
           <p v-if="inviteFriendsLoading" class="invite-tip" role="status">正在加载好友…</p>
           <p v-else-if="inviteError" class="invite-tip" role="alert">{{ inviteError }}</p>
-          <p v-else-if="!inviteFriends.length" class="invite-tip">
-            暂无好友。<router-link to="/friends">前往好友页</router-link>
-          </p>
+
           <button v-if="inviteFriendsCursor" type="button" class="ir-copy" :disabled="inviteFriendsLoading" @click="loadInviteFriends(inviteFriendsCursor)">更多好友</button>
         </div>
-        <p class="invite-tip">把会议号或链接发给伙伴，对方打开即可加入。</p>
+
       </div>
     </div>
   </div>
@@ -768,12 +750,39 @@ const isRecording = ref(false)
 const joined = ref(false)
 // ---- P2：侧栏抽屉（参与者/转录 Tab 二合一，任一时刻最多开一个）----
 const drawerOpen = ref(false)
+const settingsTab = ref('audio')
+const settingsTabs = [{ id: 'audio', name: '音频' }, { id: 'network', name: '网络' }, { id: 'general', name: '通用' }]
 const drawerTab = ref('participants')
 const drawerRef = ref(null)
 let drawerOpener = null
 const chatPanel = ref(null)
 const chatSupported = ref(false)
 const chatUnread = computed(() => chatPanel.value?.badge || '')
+const publicChatPopups = ref(true)
+try { publicChatPopups.value = localStorage.getItem('flow.publicChatPopups') !== 'off' } catch {}
+watch(publicChatPopups, (value) => { try { localStorage.setItem('flow.publicChatPopups', value ? 'on' : 'off') } catch {} })
+const publicBubbles = ref([])
+const bubbleTimers = new Map()
+let bubbleSequence = 0
+function showPublicBubble(message) {
+  if (!publicChatPopups.value || fullscreenShare.value || (drawerOpen.value && drawerTab.value === 'chat')) return
+  const key = ++bubbleSequence
+  const next = [...publicBubbles.value, { key, name: message.senderName || '参会者', text: message.text }]
+  for (const old of next.slice(0, -3)) { clearTimeout(bubbleTimers.get(old.key)); bubbleTimers.delete(old.key) }
+  publicBubbles.value = next.slice(-3)
+  bubbleTimers.set(key, setTimeout(() => {
+    publicBubbles.value = publicBubbles.value.filter(m => m.key !== key)
+    bubbleTimers.delete(key)
+  }, 5500))
+}
+onUnmounted(() => { for (const timer of bubbleTimers.values()) clearTimeout(timer); bubbleTimers.clear() })
+watch([drawerOpen, drawerTab, publicChatPopups], ([open, tab, enabled]) => {
+  if (!enabled || (open && tab === 'chat')) {
+    for (const timer of bubbleTimers.values()) clearTimeout(timer)
+    bubbleTimers.clear()
+    publicBubbles.value = []
+  }
+})
 const chatMembers = computed(() => {
   const members = new Map()
   for (const person of participants.value) {
@@ -812,7 +821,7 @@ const drawerLabel = computed(() => {
 function focusDrawer() {
   const root = drawerRef.value
   if (!root) return
-  const target = root.querySelector('.dtab.active') || root.querySelector('button, [href], input, select, textarea')
+  const target = root.querySelector('.drawer-close')
   ;(target || root).focus()
 }
 function openDrawer(tab) {
@@ -822,6 +831,7 @@ function openDrawer(tab) {
   nextTick(() => focusDrawer())
 }
 function openConnection() {
+  settingsTab.value = 'network'
   openDrawer('settings')
   nextTick(() => document.getElementById('connection-settings')?.scrollIntoView({ block: 'nearest' }))
 }
@@ -1950,17 +1960,22 @@ async function loadInviteFriends(cursor) {
   }
 }
 
-async function sendFriendInvite(payload) {
+async function sendFriendInvite(payloads) {
   if (inviteSending.value) return
   inviteSending.value = true
   inviteError.value = ''
   try {
-    const { data } = await api.post('/invitations', invitationBody(payload))
-    if (data.data.status === 'PENDING' && data.data.enterable) {
-      toast.success('站内邀请已发送')
-    } else {
-      inviteError.value = '这条邀请已处理，请重新选择好友后发送。'
+    let sent = 0
+    const failures = []
+    for (const payload of payloads) {
+      try {
+        const { data } = await api.post('/invitations', invitationBody(payload))
+        if (data.data.status === 'PENDING' && data.data.enterable) sent += 1
+        else failures.push(payload.username)
+      } catch { failures.push(payload.username) }
     }
+    if (sent) toast.success(`已邀请 ${sent} 位好友`)
+    if (failures.length) inviteError.value = `未能邀请：${failures.join('、')}，可重试`
   } catch (error) {
     inviteError.value = error?.message || '发送邀请失败'
   } finally {
@@ -2827,7 +2842,7 @@ function cleanup() {
   animation: fade-in 0.18s ease both;
 }
 .invite-dialog {
-  width: min(420px, 100%);
+  width: min(460px, 100%);
   max-width: 100%;
   max-height: calc(var(--vvh, 100dvh) - 40px);
   min-width: 0;
@@ -2856,13 +2871,13 @@ function cleanup() {
 .ir-value.link { font-size: 12.5px; color: var(--text-2); }
 .ir-copy {
   display: flex; align-items: center; gap: 4px; flex-shrink: 0;
-  background: var(--signal); border: none; color: #fff;
-  border-radius: var(--radius-s); padding: 7px 14px;
+  background: var(--ink-3); border: 1px solid var(--line); color: var(--text-1);
+  border-radius: var(--radius-s); padding: 7px 12px;
   font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s;
 }
-.ir-copy:hover { background: #3b74f0; }
+.ir-copy:hover { background: var(--signal-soft); color: var(--signal); }
 .ir-copy:disabled { opacity: 0.5; cursor: default; }
-.ir-copy.ok { background: var(--green); }
+.ir-copy.ok { background: var(--signal-soft); color: var(--signal); }
 .invite-tip { margin-top: 12px; font-size: 12px; color: var(--text-3); line-height: 1.5; }
 .invite-friends { border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .invite-friends .ir-copy { margin-top: 8px; }
@@ -3015,10 +3030,15 @@ function cleanup() {
 }
 .dtab:hover { color: var(--text-1); }
 .dtab.active { background: var(--signal-soft); color: var(--signal); }
-.drawer-close { cursor: pointer; color: var(--text-3); }
+.drawer-title { margin: 0; font-size: 16px; font-weight: 650; color: var(--text-1); letter-spacing: 0; flex: 1; }
+.drawer-close { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; color: var(--text-3); font-size: 18px; }
 .drawer-close:hover { color: var(--text-1); }
 .drawer-list { flex: 1; overflow-x: hidden; overflow-y: auto; padding: 10px 14px 24px; }
 .drawer-chat { min-height: 0; padding: 10px 8px 16px; }
+.settings-nav { display: flex; gap: 4px; background: var(--ink-3); padding: 4px; border-radius: 9px; margin: 2px 2px 10px; }
+.settings-nav button { flex: 1; border: 0; background: transparent; color: var(--text-2); padding: 9px 4px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; }
+.settings-nav button.active { background: var(--ink-2); color: var(--text-1); font-weight: 650; box-shadow: 0 1px 4px #151b2710; }
+.settings-panel .set-sec { padding: 4px 4px 16px; }
 .set-note, .test-hint, .howl-note, .mode-note { overflow-wrap: anywhere; }
 .p-row {
   display: flex;
@@ -3136,6 +3156,7 @@ function cleanup() {
   pointer-events: none;
   padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
+@media (min-width: 1200px) { .drawer-visible .dock-wrap { right: 360px; } }
 .dock {
   pointer-events: auto;
   display: flex;
@@ -3175,7 +3196,21 @@ function cleanup() {
   gap: 6px;
 }
 .share-label { font-size: 13px; font-weight: 650; line-height: 1; white-space: nowrap; }
-.chat-dock { position: relative; }
+.chat-dock { position: relative; width: auto; min-width: 46px; border-radius: 999px; gap: 6px; padding: 0 12px; }
+.chat-dock-label { font-size: 13px; font-weight: 650; white-space: nowrap; }
+.chat-floats { position: fixed; z-index: 19; left: max(20px, env(safe-area-inset-left)); bottom: calc(104px + env(safe-area-inset-bottom)); max-width: min(320px, calc(100vw - 40px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.chat-float-item { display: flex; flex-direction: column; gap: 3px; max-width: 100%; padding: 9px 13px; border-radius: 12px 12px 12px 4px; color: #fff; background: rgba(24,31,43,.88); box-shadow: 0 3px 12px #0f172a17; font-size: 13px; overflow: hidden; }
+.chat-float-item strong { color: #c5d9ff; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.chat-float-item span { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.chat-float-enter-active, .chat-float-leave-active, .chat-float-move { transition: transform .34s ease, opacity .34s ease; }
+.chat-float-enter-from { opacity: 0; transform: translateY(12px); }
+.chat-float-leave-to { opacity: 0; transform: translateY(-15px); }
+.chat-float-leave-active { position: absolute; }
+.setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--text-1); cursor: pointer; }
+.setting-toggle small { display: block; margin-top: 4px; color: var(--text-3); font-size: 12px; }
+.setting-toggle input { width: 36px; height: 20px; accent-color: var(--signal); flex-shrink: 0; }
+@media (max-width: 768px) { .dock-btn.chat-dock { width: 44px; padding: 0; } .chat-dock-label { display: none; } .chat-floats { bottom: calc(142px + env(safe-area-inset-bottom)); left: 12px; } }
+@media (prefers-reduced-motion: reduce) { .chat-float-enter-active, .chat-float-leave-active, .chat-float-move { transition: none; } }
 .chat-dock .chat-dock-badge { position: absolute; top: -3px; right: -3px; margin: 0; }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 .leave-btn {
@@ -3345,6 +3380,7 @@ function cleanup() {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .drawer.open { transform: translateY(0); }
+  .drawer.settings-open { height: min(75dvh, 560px); }
   .drawer.chat-open {
     bottom: max(0px, calc(var(--kbd, 0px) - var(--vvtop, 0px)));
     height: min(76dvh, 520px, var(--vvh, 100dvh));

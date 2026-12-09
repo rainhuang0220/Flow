@@ -69,6 +69,7 @@ class DirectoryFlowTest {
             throw new IllegalStateException("refusing to delete rows in catalog " + catalog);
         }
         jdbc.update("DELETE FROM meeting_invitation");
+        jdbc.update("DELETE FROM friend_message");
         jdbc.update("DELETE FROM friendship");
         jdbc.update("DELETE FROM directory_replay");
         jdbc.update("DELETE FROM media_revoke");
@@ -79,6 +80,40 @@ class DirectoryFlowTest {
         jdbc.update("DELETE FROM meeting_participant");
         jdbc.update("DELETE FROM meeting_room");
         jdbc.update("DELETE FROM `user`");
+    }
+
+    @Test
+    void friendMessagesRequireAcceptedPairAndRejectThirdParty() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        Session eve = session("eve", "Eve");
+        JsonNode request = data(mvc.perform(post("/api/friends/requests").header("Authorization", bearer(ada))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"bob\"}")).andExpect(status().isOk()).andReturn());
+        long id = request.path("friendshipId").asLong();
+        String path = "/api/friends/" + id + "/messages";
+        String body = "{\"text\":\"secret\",\"clientId\":\"test-one\"}";
+        mvc.perform(post(path).header("Authorization", bearer(ada)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/friends/requests/" + id + "/accept").header("Authorization", bearer(bob))).andExpect(status().isOk());
+        JsonNode first = data(mvc.perform(post(path).header("Authorization", bearer(ada))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn());
+        JsonNode replay = data(mvc.perform(post(path).header("Authorization", bearer(ada))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn());
+        assertEquals(first.path("id").asLong(), replay.path("id").asLong());
+        mvc.perform(get(path).header("Authorization", bearer(bob))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].text").value("secret"))
+                .andExpect(jsonPath("$.data.items[0].self").value(false));
+        mvc.perform(get("/api/friends/messages/unread").header("Authorization", bearer(bob))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].count").value(1));
+        mvc.perform(post(path + "/read").header("Authorization", bearer(bob)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"through\":" + first.path("id").asLong() + "}")).andExpect(status().isOk());
+        mvc.perform(get("/api/friends/messages/unread").header("Authorization", bearer(bob))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(get(path).header("Authorization", bearer(eve))).andExpect(status().isNotFound());
+        mvc.perform(post(path).header("Authorization", bearer(eve)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/friends/" + id + "/remove").header("Authorization", bearer(bob))).andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization", bearer(ada))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -492,6 +527,7 @@ class DirectoryFlowTest {
         if (!CATALOG.equals(catalog)) {
             throw new IllegalStateException("refusing to upgrade catalog " + catalog);
         }
+        jdbc.update("DROP TABLE IF EXISTS friend_message");
         jdbc.update("DROP TABLE IF EXISTS meeting_invitation");
         jdbc.update("DROP TABLE IF EXISTS friendship");
         jdbc.update("DROP TABLE IF EXISTS directory_replay");
@@ -502,6 +538,7 @@ class DirectoryFlowTest {
             assertEquals(1, tableCount("friendship"));
             assertEquals(1, tableCount("meeting_invitation"));
             assertEquals(1, tableCount("directory_replay"));
+            assertEquals(1, tableCount("friend_message"));
             assertTrue(uniqueColumns("friendship", "uk_friend_pair") >= 2);
             assertEquals(1, uniqueColumns("meeting_invitation", "uk_invite_active"));
             assertTrue(uniqueColumns("directory_replay", "PRIMARY") >= 3);

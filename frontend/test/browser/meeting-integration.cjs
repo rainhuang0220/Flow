@@ -131,7 +131,7 @@ async function main() {
     await a.page.click(selector('invite-btn'))
     assert.ok(await a.page.$('button.ir-copy'), 'the copy-link entry is still available')
     await a.page.waitForSelector(selector('invite-composer'), { visible: true, timeout: 5000 })
-    await a.page.focus(selector('invite-username'))
+    await a.page.focus('[aria-label="搜索好友"]')
     const micCapture = await a.page.evaluate(() => {
       const devices = navigator.mediaDevices
       const getUserMedia = devices.getUserMedia.bind(devices)
@@ -145,15 +145,16 @@ async function main() {
     })
     assert.equal(micCapture, 0, 'the invite selector must not activate the mic shortcut')
     for (const recipient of [guest, observer]) {
-      await a.page.waitForFunction(name => Array.from(document.querySelectorAll('[data-testid="invite-username"] option'))
-        .some(option => option.value === name), {}, recipient.username)
-      await a.page.select(selector('invite-username'), recipient.username)
+      await a.page.waitForSelector(selector('invite-person-' + recipient.username))
+      await a.page.click(selector('invite-person-' + recipient.username))
       const sent = a.page.waitForResponse(res => new URL(res.url()).pathname === '/api/invitations' &&
         res.request().method() === 'POST')
       await a.page.click(selector('invite-send'))
       const response = await (await sent).json()
       assert.equal(response.code, 200)
       assert.equal(response.data.inviteeUsername, recipient.username)
+      await a.page.waitForFunction(() => !document.querySelector('[data-testid="invite-send"]')?.textContent.includes('发送中'))
+      await a.page.click(selector('invite-person-' + recipient.username))
     }
     await a.page.keyboard.press('Escape')
 

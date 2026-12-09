@@ -29,7 +29,7 @@ async function main() {
     browser = await puppeteer.launch({
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       headless: true,
-      args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required']
+      args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required']
     })
     const page = await browser.newPage()
     page.on('pageerror', err => console.error('PAGE', err.message))
@@ -45,6 +45,7 @@ async function main() {
       const Original = WebSocket
       function FlowSocket(url, protocols) {
         if (!String(url).includes('/sfu/')) return new Original(url, protocols)
+        window.__flowTestSocket = this
         this.readyState = 0
         const pc = new RTCPeerConnection()
         let chain = Promise.resolve()
@@ -68,7 +69,7 @@ async function main() {
           this.readyState = 1
           if (this.onopen) this.onopen({})
           if (this.onmessage) {
-            this.onmessage({ data: JSON.stringify({ type: 'joined', data: { peer_id: 'self', participants: [] } }) })
+            this.onmessage({ data: JSON.stringify({ type: 'joined', data: { peer_id: 'self', participants: [], chat: 1 } }) })
           }
         }, 30)
       }
@@ -101,6 +102,7 @@ async function main() {
       if (path === '/api/meeting/join') return ok({ joinToken: 'ticket', participantId: 1, displayName: 'rain' })
       if (path === '/api/meeting/123456789/floor') return ok(floor)
       if (path === '/api/meeting/participants/123456789') return ok([])
+      if (path === '/api/friends') return ok({items:[{friendshipId:1,username:'alex',displayName:'Alex'},{friendshipId:2,username:'aurora',displayName:'Aurora'}]})
       if (path === '/api/meeting/ice') return ok({ iceServers: [] })
       if (path === '/sfu/health') return req.respond({ contentType: 'application/json', body: '{"rooms":1,"peers":1}' })
       if (path.startsWith('/api/')) return ok({})
@@ -151,6 +153,18 @@ async function main() {
     console.log('settings hit', JSON.stringify(hit))
     await page.mouse.click(hit.box.left + 3, hit.box.top + 3)
     await page.waitForSelector('[data-testid="settings-panel"]')
+    await page.waitForFunction(() => document.querySelector('.drawer-title')?.textContent === '会议设置')
+    assert.equal(await page.$('.drawer-tabs'), null)
+    await delay(350)
+    await page.screenshot({path:'/tmp/flow-interaction-settings.png'})
+    await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll('.device-test button')];
+      const test = buttons.find(b => b.textContent.trim() === '测试麦克风'); test?.click()
+    })
+    await page.waitForFunction(() => document.querySelector('.device-test')?.innerText.includes('停止测试'), {timeout:10000})
+    assert.equal(await page.$eval('[aria-label="麦克风"]',el=>el.getAttribute('aria-pressed')), 'false')
+    await page.evaluate(()=>[...document.querySelectorAll('.device-test button')].find(b=>b.textContent.trim()==='停止测试')?.click())
+    await page.click('.settings-nav button:nth-child(2)')
     await page.waitForFunction(() => document.body.innerText.includes('连接诊断'))
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('.drawer.open'))
@@ -158,6 +172,28 @@ async function main() {
     assert(stage, 'main stage missing after closing settings')
     assert(await page.$eval('[data-testid="share-btn"]', el => el.innerText.includes('停止共享')))
     console.log('PASS: closing settings leaves the shared stage')
+    await page.click('[data-testid=participants-btn]')
+    await page.waitForFunction(() => document.querySelector('.drawer-title')?.textContent === '参与者')
+    await page.keyboard.press('Escape')
+    await page.click('[data-testid=invite-btn]')
+    await page.waitForSelector('[data-testid=invite-person-alex]')
+    await page.click('[data-testid=invite-person-alex]')
+    await page.click('[data-testid=invite-person-aurora]')
+    assert.match(await page.$eval('[data-testid=invite-send]', el => el.textContent), /2 位好友/)
+    await page.screenshot({path:'/tmp/flow-interaction-invite.png'})
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => {
+      const send = data => window.__flowTestSocket.onmessage({data:JSON.stringify({type:'chat-message',data})})
+      send({clientMessageId:'public-one',scope:'room',senderParticipantId:2,senderName:'Alex',text:'可以说慢一点吗？'})
+      send({clientMessageId:'private-one',scope:'direct',senderParticipantId:2,senderName:'Alex',recipientParticipantId:1,text:'PRIVATE-SECRET'})
+    })
+    await page.waitForSelector('.chat-float-item')
+    assert.match(await page.$eval('.chat-floats', el => el.innerText), /可以说慢一点吗/)
+    assert.doesNotMatch(await page.$eval('.chat-floats', el => el.innerText), /PRIVATE-SECRET/)
+    await delay(400)
+    await page.screenshot({path:'/tmp/flow-interaction-bubble.png'})
+    await page.waitForFunction(() => !document.querySelector('.chat-float-item'), {timeout:8000})
+    console.log('PASS: public bubble appears and fades; private text excluded')
 
     await page.focus('[data-testid="share-btn"]')
     await page.keyboard.press('Enter')
