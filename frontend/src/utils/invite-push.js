@@ -2,6 +2,20 @@ const OWNER = 'flow.push.owner'
 const CLICK_CACHE = 'invite-clicks-v1'
 const CLICK_MARKER = '/_flow-invite-click'
 
+// Remember per account and browser, including dismissal, to avoid repeated prompts.
+export function claimInvitePushPrompt(user, storage = localStorage) {
+  if (!user) return false
+  try {
+    const key = 'flow.push.prompted.' + String(user)
+    if (storage.getItem(key)) return false
+    storage.setItem(key, '1')
+    return true
+  } catch {
+    // If storage is unavailable, leave the manual control rather than nag.
+    return false
+  }
+}
+
 export function decodeVapidKey(key) {
   const base64 = key.replace(/-/g, '+').replace(/_/g, '/')
   return Uint8Array.from(atob(base64), char => char.charCodeAt(0))

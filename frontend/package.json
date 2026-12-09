@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:diagnostics": "node --test src/utils/connection-diagnostics.test.js src/utils/network-sample.test.js src/utils/share-control.test.js src/utils/public-config.test.js src/utils/copy-text.test.js src/utils/roster.test.js src/utils/mic-preference.test.js src/utils/howl-guard.test.js src/utils/feedback-suppressor.test.js src/utils/audio-chain.test.js src/utils/space-audio.test.js src/utils/feedback-risk.test.js src/utils/roomId.test.js src/utils/remote-audible.test.js src/utils/audio-gate.test.js src/composables/useMediaPlayback.test.js src/utils/audio-probe.test.js src/utils/friends-api.test.js",
+    "test:diagnostics": "node --test src/utils/connection-diagnostics.test.js src/utils/network-sample.test.js src/utils/share-control.test.js src/utils/public-config.test.js src/utils/copy-text.test.js src/utils/roster.test.js src/utils/mic-preference.test.js src/utils/howl-guard.test.js src/utils/feedback-suppressor.test.js src/utils/audio-chain.test.js src/utils/space-audio.test.js src/utils/feedback-risk.test.js src/utils/roomId.test.js src/utils/remote-audible.test.js src/utils/audio-gate.test.js src/composables/useMediaPlayback.test.js src/utils/audio-probe.test.js src/utils/friends-api.test.js src/utils/invite-push.test.js",
     "test:chat": "node --test src/utils/chat-state.test.js"
   },
   "dependencies": {

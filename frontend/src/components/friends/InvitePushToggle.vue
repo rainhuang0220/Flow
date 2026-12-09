@@ -6,14 +6,25 @@
       {{ enabled ? '关闭会议邀请通知' : '开启会议邀请通知' }}
     </button>
     <p v-if="message" role="status">{{ message }}</p>
+    <Teleport to="body">
+      <dialog ref="promptDialog" class="invite-push-prompt" aria-labelledby="push-prompt-title"
+        aria-describedby="push-prompt-description" @cancel.prevent="dismissPrompt">
+        <h2 id="push-prompt-title">开启会议邀请通知？</h2>
+        <p id="push-prompt-description">即使 Flow 不在前台，也能收到好友的会议邀请，点击通知即可入会。仅发送会议邀请，可随时在首页关闭。</p>
+        <div class="prompt-actions">
+          <button type="button" autofocus data-testid="invite-push-later" @click="dismissPrompt">稍后再说</button>
+          <button type="button" class="prompt-primary" data-testid="invite-push-allow" @click="acceptPrompt">开启通知</button>
+        </div>
+      </dialog>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { api, useAuthStore } from '@/stores/auth'
 import { pwaState } from '@/utils/pwa'
-import { decodeVapidKey, disableInvitePush, isEnabledFor, rememberPushOwner } from '@/utils/invite-push'
+import { claimInvitePushPrompt, decodeVapidKey, disableInvitePush, isEnabledFor, rememberPushOwner } from '@/utils/invite-push'
 
 const auth = useAuthStore()
 const key = ref('')
@@ -22,6 +33,7 @@ const enabled = ref(false)
 const busy = ref(false)
 const blocked = ref(false)
 const message = ref('')
+const promptDialog = ref(null)
 const needsInstall = computed(() => pwaState.isIosSafari && !pwaState.isStandalone)
 let registration
 let subscription
@@ -36,14 +48,30 @@ onMounted(async () => {
     enabled.value = isEnabledFor(auth.userId, subscription)
     blocked.value = Notification.permission === 'denied'
     ready.value = true
+    await nextTick()
+    if (promptDialog.value && !registration.waiting && !enabled.value && !blocked.value &&
+        claimInvitePushPrompt(auth.userId)) {
+      promptDialog.value.showModal()
+    }
   } catch {
     // The in-app invitation inbox remains available.
   }
 })
 
+function dismissPrompt() {
+  promptDialog.value?.close()
+}
+
+function acceptPrompt() {
+  dismissPrompt()
+  // Do not await anything before subscribing: Safari requires a direct tap.
+  void toggle()
+}
+
 async function toggle() {
   const owner = auth.userId
   if (!owner || busy.value) return
+  claimInvitePushPrompt(owner)
   busy.value = true
   message.value = ''
   try {
@@ -106,4 +134,29 @@ async function toggle() {
   cursor: pointer;
 }
 .invite-push button:disabled { opacity: .55; cursor: wait; }
+.invite-push-prompt {
+  box-sizing: border-box;
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--line, #bbb);
+  border-radius: 16px;
+  background: var(--ink-2, Canvas);
+  color: var(--text-1, CanvasText);
+  font: inherit;
+}
+.invite-push-prompt::backdrop { background: rgb(0 0 0 / 44%); }
+.invite-push-prompt h2 { margin: 0 0 12px; font-size: 20px; }
+.invite-push-prompt p { margin: 0; line-height: 1.6; font-size: 14px; }
+.prompt-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.prompt-actions button {
+  border: 1px solid var(--line, #bbb);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.prompt-actions .prompt-primary { background: var(--signal, #2563eb); color: #fff; border-color: transparent; }
 </style>
