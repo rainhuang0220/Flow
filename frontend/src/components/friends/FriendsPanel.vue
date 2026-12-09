@@ -14,11 +14,14 @@
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5-5 5 5 5"/></svg>
         </button>
         <h2>{{ title }}</h2>
-        <button v-if="view === 'list'" type="button" class="tool" data-testid="friends-add" @click="openAdd">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>添加
+        <button v-if="view === 'list'" type="button" class="tool" data-testid="friends-add" aria-label="添加好友" title="添加好友" @click="openAdd">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span class="tool-label">添加</span>
         </button>
-        <button v-if="view === 'list'" type="button" class="tool" data-testid="friends-requests" @click="view = 'requests'">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM3 6l7 5 7-5"/></svg>申请<span v-if="inbound.length" class="count" data-testid="friends-request-count">{{ inbound.length }}</span>
+        <button v-if="view === 'list'" type="button" class="tool" data-testid="friends-requests" aria-label="好友申请" title="好友申请" @click="view = 'requests'">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM3 6l7 5 7-5"/></svg><span class="tool-label">申请</span><span v-if="inbound.length" class="count" data-testid="friends-request-count">{{ inbound.length }}</span>
+        </button>
+        <button v-if="view === 'list'" type="button" class="tool invite-tool" data-testid="friends-start-meeting" aria-label="邀请入会" title="邀请入会" :disabled="!friends.length" @click="openSelect">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.5"/><path d="M2.5 15v-1a4.5 4.5 0 0 1 9 0v1M15 6v6M12 9h6"/></svg><span>邀请入会</span>
         </button>
         <button type="button" class="icon-button close" data-testid="friends-close" aria-label="关闭好友" title="关闭好友" @click="$emit('close')">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
@@ -52,15 +55,18 @@
             <li v-for="person in visible" :key="person.friendshipId" data-testid="friend-row">
               <span class="avatar" aria-hidden="true">{{ mark(person) }}</span>
               <span class="who">
-                <span class="name">{{ person.displayName || person.username }} <span v-if="unread[person.friendshipId]" class="message-count">{{ Math.min(99, unread[person.friendshipId]) }}{{ unread[person.friendshipId] > 99 ? "+" : "" }}</span></span>
+                <span class="name">{{ person.displayName || person.username }}</span>
                 <span v-if="secondary(person)" class="user">{{ secondary(person) }}</span>
               </span>
-              <button type="button" class="more row-action" :aria-label="'私聊 ' + person.username" title="私聊" data-testid="friend-chat" @click.stop="openChat(person)">
+              <div class="row-actions">
+              <button type="button" class="more row-action" :aria-label="'私聊 ' + person.username + (unread[person.friendshipId] ? '，' + unread[person.friendshipId] + ' 条未读' : '')" title="私聊" data-testid="friend-chat" @click.stop="openChat(person)">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v10h-7l-4 3v-3H3z"/></svg>
+                <span v-if="unread[person.friendshipId]" class="message-dot" data-testid="friend-unread-dot" aria-hidden="true"></span>
               </button>
               <button type="button" class="more" data-testid="friend-more" aria-label="更多操作" @click.stop="toggleMenu(person.friendshipId, $event)">
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
               </button>
+              </div>
               <div v-if="menu === person.friendshipId" class="menu" :style="menuStyle" @click.stop>
                 <template v-if="confirming !== person.friendshipId">
                   <button type="button" @click="invitePeople([person])">邀请入会</button>
@@ -75,14 +81,15 @@
           </ul>
           <button v-if="friendCursor" type="button" class="more-rows" :disabled="busy" @click="moreFriends">更多</button>
         </div>
-        <footer v-if="friends.length" class="friend-footer"><button type="button" data-testid="friends-start-meeting" @click="openSelect">邀请好友开会</button></footer>
       </template>
 
       <FriendConversation v-else-if="view === 'chat' && activePerson" :key="activePerson.friendshipId" :person="activePerson" @read="$emit('read')" />
       <template v-else-if="view === 'select'">
+        <label class="search"><span class="sr">搜索待邀请好友</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4"/></svg><input v-model="selectQuery" type="search" placeholder="搜索好友" data-testid="friends-select-search" /></label>
         <div class="body">
-          <p class="select-hint">选择要邀请的好友（最多 19 位）</p>
-          <ul class="list"><li v-for="person in friends" :key="person.friendshipId">
+          <p class="select-hint">最多 19 位 <span>已选 {{ selected.length }} 人</span></p>
+          <p v-if="!selectVisible.length" class="quiet">没有匹配的好友</p>
+          <ul class="list"><li v-for="person in selectVisible" :key="person.friendshipId">
             <label class="pick-row"><span class="avatar">{{ mark(person) }}</span><span class="who"><span class="name">{{ person.displayName || person.username }}</span></span><input type="checkbox" v-model="selected" :value="person.username" :disabled="selected.length >= 19 && !selected.includes(person.username)" /></label>
           </li></ul>
           <button v-if="friendCursor" type="button" class="more-rows" @click="moreFriends">更多好友</button>
@@ -169,8 +176,13 @@ const noteBad = ref(false)
 const view = ref('list')
 const activePerson = ref(null)
 const selected = ref([])
+const selectQuery = ref('')
+const selectVisible = computed(() => {
+  const q = selectQuery.value.trim().toLowerCase()
+  return friends.value.filter(person => !q || [person.displayName, person.username].some(name => String(name || '').toLowerCase().includes(q)))
+})
 function openChat(person) { closeMenu(); activePerson.value = person; view.value = 'chat' }
-function openSelect() { selected.value = []; view.value = 'select' }
+function openSelect() { closeMenu(); selected.value = []; selectQuery.value = ''; view.value = 'select' }
 function invitePeople(people) { closeMenu(); if (people.length) emit('invite', people) }
 const lookupName = ref('')
 const lookupNote = ref('')
@@ -489,7 +501,8 @@ button { border: 0; background: none; font: inherit; cursor: pointer; padding: 0
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   height: 34px; flex: none; border-radius: 7px; color: var(--text-2); font-size: 12px; white-space: nowrap;
 }
-.tool { padding: 0 7px; }
+.tool { padding: 0 5px; }
+.invite-tool { color: var(--signal); font-weight: 550; }
 .icon-button { width: 34px; }
 .close { margin-left: 2px; }
 .back { margin-left: -6px; }
@@ -522,12 +535,15 @@ button { border: 0; background: none; font: inherit; cursor: pointer; padding: 0
 .list { list-style: none; margin: 0; padding: 0; }
 li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 8px; border-radius: 7px; }
 li:hover, li:focus-within { background: var(--ink-1); }
+li:has(.row-action:focus-visible) .message-dot { box-shadow: 0 0 0 2px var(--ink-1); }
 .avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--ink-0); color: var(--text-2); font-size: 14px; font-weight: 600; display: grid; place-items: center; }
 .who { min-width: 0; flex: 1; }
-.name, .message-count { display: inline-block; margin-left: 4px; color: var(--signal); background: var(--signal-soft); font-size: 10px; padding: 2px 5px; border-radius: 8px; }
+.name { display: block; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user, .state { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name { font-size: 14px; font-weight: 550; line-height: 1.3; }
-.message-count { display: inline-block; margin-left: 4px; color: var(--signal); background: var(--signal-soft); font-size: 10px; padding: 2px 5px; border-radius: 8px; }
+.row-actions { display: flex; flex: none; align-items: center; gap: 2px; }
+.row-action { position: relative; }
+.message-dot { position: absolute; top: 7px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px var(--ink-2); pointer-events: none; }
 .user, .state { margin-top: 2px; color: var(--text-2); font-size: 12px; }
 .more { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 7px; color: var(--text-2); }
 .more svg { display: block; fill: currentColor; }
@@ -537,9 +553,10 @@ li:hover, li:focus-within { background: var(--ink-1); }
 .friend-footer button { width: 100%; min-height: 38px; border-radius: 8px; color: var(--signal); background: var(--signal-soft); font-size: 13px; font-weight: 600; }
 .pick-row { display: flex; width: 100%; align-items: center; gap: 10px; cursor: pointer; }
 .pick-row input { accent-color: var(--signal); width: 18px; height: 18px; }
-.select-hint { font-size: 12px; color: var(--text-3); padding: 0 8px; }
-.menu { position: fixed; z-index: 3; min-width: 128px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-2); box-shadow: 0 8px 20px rgba(17,20,24,.12); }
-.menu button { display: block; width: 100%; height: 36px; text-align: left; padding: 0 8px; border-radius: 5px; color: var(--text-1); font-size: 13px; }
+.select-hint { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); padding: 0 8px; }
+.select-hint span { color: var(--signal); }
+.menu { position: fixed; z-index: 3; min-width: 108px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-2); box-shadow: 0 8px 20px rgba(17,20,24,.12); }
+.menu button { display: block; width: 100%; height: 36px; text-align: center; padding: 0 10px; white-space: nowrap; border-radius: 5px; color: var(--text-1); font-size: 13px; }
 .menu button:hover { background: var(--ink-0); }
 .menu button[data-testid="friend-remove"], .menu button[data-testid="friend-remove-confirm"] { color: #b42318; }
 .more-rows { display: block; margin: 8px auto; color: var(--signal); font-size: 13px; padding: 6px 10px; }
@@ -571,7 +588,7 @@ button:disabled { opacity: .45; cursor: default; }
   .host.friends-drawer-enter-from .panel, .host.friends-drawer-leave-to .panel { transform: translateY(14px); }
 }
 @media (min-width: 601px) and (max-width: 900px) { .panel { left: 50%; right: auto; width: min(480px, calc(100vw - 32px)); margin-left: calc(-1 * min(240px, (100vw - 32px) / 2)); } }
-@media (max-width: 350px) { .head { padding-left: 12px; padding-right: 8px; gap: 1px; } .tool { padding: 0 4px; } }
+@media (max-width: 405px) { .head { padding-left: 12px; padding-right: 8px; gap: 2px; } .tool { padding: 0 4px; } .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); } .tool:not(.invite-tool) { min-width: 44px; } .message-dot { top: 10px; right: 9px; } }
 @media (prefers-reduced-motion: reduce) {
   .host.friends-drawer-enter-active, .host.friends-drawer-leave-active, .host.friends-drawer-enter-active .panel, .host.friends-drawer-leave-active .panel { transition: none; }
   .host.friends-drawer-enter-from .panel, .host.friends-drawer-leave-to .panel { transform: none; }
