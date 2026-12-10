@@ -23,11 +23,11 @@ Flow 将会议业务状态与实时媒体传输分离：Spring Boot 负责用户
 
 | 模块 | 技术栈 | 职责 |
 | --- | --- | --- |
-| [Web 客户端](frontend/) | Vue 3、Vite、Pinia | 会议界面、媒体采集、WebRTC 信令、消息与批注 |
+| [前端](frontend/) | Vue 3、Vite、Pinia | 会议界面、媒体采集、WebRTC 信令、消息与批注 |
 | [控制平面](backend/) | Java 17、Spring Boot、Spring Security、MyBatis | REST API、JWT 身份认证、会议管理、邀请及权限控制 |
 | [媒体服务](sfu/) | Go、Pion WebRTC | SFU 转发、WebSocket 信令、媒体发布与订阅 |
 | 数据存储 | MySQL | 用户、会议、参会记录及关系数据 |
-| [部署与网络](deploy/) | Docker Compose、Caddy、Coturn（可选） | HTTPS 接入、反向代理、服务编排与 TURN 中继 |
+| [部署](deploy/) | Docker Compose、Caddy、Coturn（可选） | HTTPS 接入、反向代理、服务编排与 TURN 中继 |
 
 浏览器通过 HTTPS 访问前端及业务接口，通过 WebSocket 交换媒体信令。WebRTC 媒体通常经 UDP 直接连接 SFU，而非经过 HTTP 反向代理；在受限网络环境下，可配置 STUN/TURN 辅助连接。
 
@@ -79,7 +79,7 @@ Flow 已提供公网实例，仍处于持续开发阶段。现阶段优先支持
 | 会议规模 | 自由讨论模式最多 20 人，主持会议模式最多 50 人；实际媒体质量受设备与网络条件影响 |
 | 移动端 | 支持参会、观看共享画面与触控批注；发起屏幕共享取决于浏览器采集能力 |
 | 后台邀请 | Web Push 需要浏览器授权、服务端 VAPID 配置与可达的推送服务；iOS 需使用支持 Web Push 的已安装 Web App |
-| 媒体与扩展 | 桌面和移动真机兼容性、弱网恢复及长时间会议仍需持续验证；录像、实时转写和多节点 SFU 尚未作为正式功能提供 |
+| 媒体扩展 | 桌面和移动真机兼容性、弱网恢复及长时间会议仍需持续验证；录像、实时转写和多节点 SFU 尚未作为正式功能提供 |
 
 更多兼容性与验证边界见 [客户端已知限制](docs/client/known-limitations.md) 和 [媒体工程记录](docs/product/media-engineering.md)。
 
