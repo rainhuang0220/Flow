@@ -1,8 +1,99 @@
 # Flow
 
-打开浏览器就开会。输入会议号加入，用电脑或手机说话，看对方共享的屏幕。Flow 跑在你自己的机器上，不经过一家会议云。
+> 面向个人与小型团队的开源实时会议工具，以语音交流、屏幕共享和协作为核心。
 
-自建一台：`deploy/README.md`。本地开发：`docs/product/development.md`。做到哪一步：`docs/product/roadmap.md`。
+Flow 提供基于浏览器的会议体验，无需安装原生客户端。用户可以通过会议号或邀请链接加入会议，在同一个界面中进行语音讨论、演示和实时批注。
+
+项目采用 Spring Boot 控制平面与 Go SFU 媒体服务分离的架构，支持独立部署，使会议服务和业务数据由部署者自行管理。
+
+**在线体验：** [flow.plainlist.space](https://flow.plainlist.space) · [自托管部署](deploy/README.md) · [本地开发](docs/product/development.md)
+
+## 核心功能
+
+- **会议管理**：创建、加入和结束会议，设置会议密码、查看参会成员与个人会议历史，支持主持人交接。
+- **实时语音**：基于 WebRTC 的多人语音通信，支持麦克风控制、音频设备检测及连接质量诊断。
+- **屏幕共享与批注**：共享桌面、窗口或浏览器标签页，参会者可在共享画面上实时批注。
+- **会议秩序**：支持自由讨论和主持会议两种模式；在主持模式下，发言权与屏幕共享权独立管理。
+- **消息与邀请**：支持会议公屏消息、好友管理、私聊及会议邀请。启用 Web Push 后，可在受支持的设备上接收系统通知并进入对应的入会流程。
+- **跨端使用**：适配桌面与移动浏览器，支持以 PWA 形式安装至系统桌面或主屏幕。
+
+## 技术架构
+
+Flow 将会议业务状态与实时媒体传输分离：Spring Boot 负责用户身份、会议成员关系及权限管理，SFU 负责 WebRTC 连接和媒体转发。客户端首先通过 REST API 获得短期入会票据，再建立媒体连接；房间状态与媒体发布权限由服务端协调。
+
+| 模块 | 技术栈 | 职责 |
+| --- | --- | --- |
+| [Web 客户端](frontend/) | Vue 3、Vite、Pinia | 会议界面、媒体采集、WebRTC 信令、消息与批注 |
+| [控制平面](backend/) | Java 17、Spring Boot、Spring Security、MyBatis | REST API、JWT 身份认证、会议管理、邀请及权限控制 |
+| [媒体服务](sfu/) | Go、Pion WebRTC | SFU 转发、WebSocket 信令、媒体发布与订阅 |
+| 数据存储 | MySQL | 用户、会议、参会记录及关系数据 |
+| [部署与网络](deploy/) | Docker Compose、Caddy、Coturn（可选） | HTTPS 接入、反向代理、服务编排与 TURN 中继 |
+
+浏览器通过 HTTPS 访问前端及业务接口，通过 WebSocket 交换媒体信令。WebRTC 媒体通常经 UDP 直接连接 SFU，而非经过 HTTP 反向代理；在受限网络环境下，可配置 STUN/TURN 辅助连接。
+
+## 快速开始
+
+### 自托管部署（Docker Compose）
+
+准备 Docker、Compose v2 和可供客户端访问的主机。以下命令启动一个局域网实例：
+
+```bash
+git clone https://github.com/rainhuang0220/Flow.git
+cd Flow/deploy
+
+./flow init
+./flow check
+./flow up --build
+./flow status
+```
+
+初始化命令生成部署配置和服务密钥。启动后，通过配置中的 HTTPS 地址访问 Flow。局域网部署需要在其他设备上安装并验证本地 CA 证书；公网部署则需配置域名、可信 HTTPS 证书及 SFU 对外可达的媒体端口。
+
+完整配置、注册策略、证书、TURN、备份与升级操作见 [自托管部署指南](deploy/README.md)。已有 Nginx、MySQL 的 Linux 主机也可以采用 [原生服务部署](deploy/native/README.md)。
+
+### 本地开发
+
+推荐环境：JDK 17、Maven、Go 1.25、Node.js 24、MySQL。
+
+在仓库根目录执行：
+
+```bash
+cp .env.example .env.local
+# 按样例配置数据库连接及服务密钥
+
+(cd frontend && npm ci)
+./scripts/init-db.sh
+./scripts/dev.sh
+```
+
+MySQL 需提前启动。开发脚本会启动 Vite（3000）、Spring Boot（8080）和 SFU（7100），浏览器访问 [http://localhost:3000](http://localhost:3000)。
+
+数据库初始化、端口及测试环境配置见 [本地开发指南](docs/product/development.md)。
+
+## 当前状态与使用边界
+
+Flow 已提供公网实例，仍处于持续开发阶段。现阶段优先支持语音会议和共享演示，而非大型视频会议。
+
+| 项目 | 当前范围 |
+| --- | --- |
+| 会议规模 | 自由讨论模式最多 20 人，主持会议模式最多 50 人；实际媒体质量受设备与网络条件影响 |
+| 移动端 | 支持参会、观看共享画面与触控批注；发起屏幕共享取决于浏览器采集能力 |
+| 后台邀请 | Web Push 需要浏览器授权、服务端 VAPID 配置与可达的推送服务；iOS 需使用支持 Web Push 的已安装 Web App |
+| 媒体与扩展 | 桌面和移动真机兼容性、弱网恢复及长时间会议仍需持续验证；录像、实时转写和多节点 SFU 尚未作为正式功能提供 |
+
+更多兼容性与验证边界见 [客户端已知限制](docs/client/known-limitations.md) 和 [媒体工程记录](docs/product/media-engineering.md)。
+
+## 开发与测试
+
+仓库包含 Java 集成测试、Go 信令与媒体测试、前端单元测试、跨浏览器测试及部署验收脚本。
+
+```bash
+(cd backend && mvn test)
+(cd sfu && go test ./...)
+(cd frontend && npm run test:diagnostics && npm run test:chat && npm run build)
+```
+
+后端测试依赖独立测试数据库，运行前请参考 [测试环境配置](docs/product/development.md)。跨浏览器与端到端测试见 [测试指南](frontend/test/xplat/README.md)；持续集成状态见 [GitHub Actions](https://github.com/rainhuang0220/Flow/actions)。
 
 ## 同系列 Toolkit
 
@@ -14,33 +105,6 @@
 | DocxEditor | 🔨 进行中 (35%) | 文档编辑器 | <https://github.com/rainhuang0220/docxeditor> |
 | whereToken | 🔨 进行中 (75%) | Token 用量看板 | <https://github.com/rainhuang0220/whereToken> |
 
-## 一台机器上有什么
+## License
 
-浏览器里的页面、Spring Boot 管账号和房间、Go SFU 转发音视频。电话和页面之间的媒体走 UDP，不走页面的 HTTPS 连接。边缘用 Caddy：局域网用它自己的根证书，公网名字用 Let's Encrypt。公网签发这一条还没有在真实域名上跑过。
-
-登录之后才能开会。注册可以打开，也可以关掉。关掉之后，已有账号仍能登录、入会。空库要先有一个引导管理员，避免谁都进不去。没有邀请系统。
-
-## 设备
-
-| 目标 | 状态 |
-| --- | --- |
-| macOS 桌面浏览器 | 支持目标。实体验收还没做 |
-| Windows 桌面浏览器 | 支持目标。实体验收还没做 |
-| Android Chrome | 支持目标。实体验收还没做 |
-| iPhone Safari | 没有实体机。有 Playwright WebKit 引擎构建和平台文档。这不是实体通过 |
-
-手机浏览器不能主动共享屏幕，可以看桌面共享并批注。后台通话和听筒、扬声器、蓝牙的切换没有实体证据。输出跟着系统默认设备，应用没有做 `setSinkId` 路由。细节在 `docs/client/known-limitations.md`。
-
-## 网络
-
-本机 `localhost` 是安全上下文，麦克风可用。手机用 `http://` 加局域网地址不是安全上下文，麦克风不会开。手机要装部署导出的根证书，再打开 `https://` 那台机器的地址。
-
-同一局域网里，浏览器把媒体发到 SFU 公布的地址。没有公网地址、没有可用的 TURN 时，NAT 后面的两个人不一定连得上。Docker Desktop 上的 Coturn 在虚拟机的网络里，手机不一定够得到。STUN 默认是公共服务器，只帮助发现地址，不转发媒体。
-
-## 还没验证的能力
-
-500 人、多台 SFU、录制、转写、付费 API，都不是现在的产品。Simulcast 能协商层，但不能写成稳定。课程里的旧数字在 `docs/capstone/control-plane.md`，那是当时那次运行，不是这一版的累计通过。集成候选的命令和证据在 `docs/product/rc1.md`。后续媒体测量在 `docs/product/media-engineering.md`。
-
-## 许可
-
-MIT
+Flow 采用 [MIT License](LICENSE) 开源协议。
