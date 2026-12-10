@@ -140,11 +140,39 @@ jobs:
           if resolve -H 'X-Flow-Internal: x' https://192.0.2.10/internal/rooms/000000000 | jq -e . >/dev/null 2>&1; then
             echo "/internal answered with JSON through the edge"; exit 1
           fi
-          # Inside the compose network Spring reaches the SFU, and a wrong token is refused.
-          internal=$(docker compose -f deploy/docker-compose.yml exec -T spring wget -qO- --content-on-error --header "X-Flow-Internal: $FLOW_INTERNAL_TOKEN" http://sfu:7100/internal/rooms/000000000)
-          test "$internal" = '{"peers":0,"present":false}'
-          status=$(docker compose -f deploy/docker-compose.yml exec -T spring wget -qO- --server-response --header 'X-Flow-Internal: wrong' http://sfu:7100/internal/rooms/000000000 2>&1 | awk '/^  HTTP\// { code = $2 } END { print code }')
-          test "$status" = 401
+          # Inside the compose network Spring reaches the SFU. A room the process
+          # does not hold is HTTP 404 with {"peers":0,"present":false}. A wrong
+          # token is HTTP 401 with the plain refusal, never that room document.
+          # GNU wget exits 8 for any 4xx/5xx. That exit is the response itself;
+          # the status and the body still have to match. Any other exit, or a
+          # response with no status line, fails the job.
+          probe_sfu() {
+            local token=$1 want_code=$2 want_body=$3
+            local err rc=0 code body
+            err=$(mktemp)
+            body=$(docker compose -f deploy/docker-compose.yml exec -T spring \
+              wget -qO- --server-response --content-on-error \
+              --header "X-Flow-Internal: ${token}" \
+              http://sfu:7100/internal/rooms/000000000 2>"$err") || rc=$?
+            code=$(awk '/^  HTTP\// { c = $2 } END { print c }' "$err")
+            if [ -z "$code" ]; then
+              echo "SFU probe produced no HTTP status (wget exit $rc)" >&2
+              cat "$err" >&2
+              rm -f "$err"
+              exit 1
+            fi
+            rm -f "$err"
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 8 ]; then
+              echo "SFU probe HTTP $code arrived with wget exit $rc" >&2
+              exit 1
+            fi
+            if [ "$code" != "$want_code" ] || [ "$body" != "$want_body" ]; then
+              echo "SFU probe: HTTP $code body '$body' (wget exit $rc), want $want_code '$want_body'" >&2
+              exit 1
+            fi
+          }
+          probe_sfu "$FLOW_INTERNAL_TOKEN" 404 '{"peers":0,"present":false}'
+          probe_sfu wrong 401 unauthorized
           echo "edge: SPA, /api, /sfu/health, public config; /internal and /sfu/internal not routed; Spring reaches the SFU inside"
       - name: Services are healthy and internal ports are unpublished
         run: |
