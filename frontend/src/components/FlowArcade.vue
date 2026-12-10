@@ -10,9 +10,9 @@
           <button ref="exitButton" class="exit" type="button" aria-label="Exit game" @click="leave">×</button>
         </header>
         <div class="board" @pointerdown="startSwipe" @pointerup="endSwipe" @pointercancel="swipe = null">
-          <canvas ref="canvas" :width="columns * tile * 2" :height="rows * tile * 2" aria-label="Maze board"></canvas>
+          <canvas ref="canvas" :width="columns * tile * 2" :height="rows * tile * 2" aria-label="Maze board" tabindex="-1"></canvas>
           <div v-if="stats.status === 'over'" class="result" aria-live="polite">
-            <strong>GAME OVER</strong><button type="button" @click="restart">RETRY</button>
+            <strong>GAME OVER</strong><button type="button" @click="retry">RETRY</button>
           </div>
           <div v-else-if="stats.status === 'clear'" class="stage-next" role="status">STAGE {{ stats.stage + 1 }}</div>
         </div>
@@ -75,6 +75,12 @@ function restart() {
   stop()
   run = newRun()
   prepareBoard()
+}
+
+function retry() {
+  restart()
+  // The Retry button disappears on reset. Keep focus inside the game.
+  canvas.value?.focus({ preventScroll: true })
 }
 
 function steer(key) {

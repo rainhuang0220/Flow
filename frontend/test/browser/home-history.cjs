@@ -143,6 +143,20 @@ async function main() {
     await page.keyboard.up('Shift')
     await page.waitForSelector(arcade + ' .scene.revealed')
     assert.equal(await page.$eval(arcade, el => el.getAnimations().length), 0)
+    // Stay in the blocked downward lane until each life is lost.
+    // Retry must restore keyboard input without another click on the board.
+    await page.waitForFunction(() => document.activeElement.closest('[data-testid="flow-arcade"]'))
+    for (const hp of [2, 1, 0]) {
+      await page.keyboard.press('ArrowDown')
+      await page.waitForFunction(expected => Number(document.querySelector('[data-testid="arcade-hp"]').textContent) === expected, { timeout: 15000 }, hp)
+    }
+    await page.waitForSelector(arcade + ' .result button')
+    await page.click(arcade + ' .result button')
+    await page.waitForFunction(() => Number(document.querySelector('[data-testid="arcade-hp"]').textContent) === 3)
+    assert.equal(await page.$eval(arcade + ' [data-testid="arcade-score"]', el => el.textContent), '0')
+    assert(await page.$eval(arcade + ' canvas', el => document.activeElement === el), 'Retry must hand focus back to the board')
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForFunction(() => Number(document.querySelector('[data-testid="arcade-score"]').textContent) > 0, { timeout: 3000 })
     await page.click(arcade + ' .exit')
     await page.waitForFunction(() => !document.querySelector('[data-testid="flow-arcade"]').open)
     const phone = await browser.newPage()
