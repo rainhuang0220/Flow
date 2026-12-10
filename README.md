@@ -4,6 +4,16 @@
 
 自建一台：`deploy/README.md`。本地开发：`docs/product/development.md`。做到哪一步：`docs/product/roadmap.md`。
 
+## 同系列 Toolkit
+
+| 工具 | 状态 | 简介 | GitHub |
+| --- | --- | --- | --- |
+| PlainList | 稳定发布 (v3.0.0) | 计划清单 | <https://github.com/rainhuang0220/PlainList> |
+| ***Flow*** | 🔨 进行中 (30%) | 在线会议 | <https://github.com/rainhuang0220/Flow> |
+| Untitled | 🔨 幻想中 (0%) | 私人网盘 | <https://github.com/rainhuang0220/Untitled> |
+| DocxEditor | 🔨 进行中 (35%) | 文档编辑器 | <https://github.com/rainhuang0220/docxeditor> |
+| whereToken | 🔨 进行中 (75%) | Token 用量看板 | <https://github.com/rainhuang0220/whereToken> |
+
 ## 一台机器上有什么
 
 浏览器里的页面、Spring Boot 管账号和房间、Go SFU 转发音视频。电话和页面之间的媒体走 UDP，不走页面的 HTTPS 连接。边缘用 Caddy：局域网用它自己的根证书，公网名字用 Let's Encrypt。公网签发这一条还没有在真实域名上跑过。
