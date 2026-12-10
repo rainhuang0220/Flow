@@ -215,7 +215,9 @@ function moveKey(event, card) {
 .dot-core.flying { visibility: hidden; }
 .dot-core.holding { transform: translateX(-50%) scale(1.14); }
 @media (prefers-reduced-motion: reduce) { .dot-core { transition: none; } }
-.pocket-dot:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 6px; }
+/* Keep keyboard focus visible on the dot, not the full-height typographic box. */
+.pocket-dot:focus-visible { outline: none; }
+.pocket-dot:focus-visible .dot-core { outline: 2px solid var(--signal); outline-offset: 3px; }
 .pocket { position: fixed; inset: 0; margin: auto; width: min(800px, calc(100% - 28px)); max-height: calc(100% - 28px); border: 1px solid var(--line); border-radius: 18px; background: var(--ink-2); color: var(--text-1); box-shadow: 0 24px 80px #0f172a24; padding: 0; }
 .pocket::backdrop { background: #0f172a20; }
 .pocket-body { padding: 18px; font: 14px/1.5 var(--font-body, sans-serif); }

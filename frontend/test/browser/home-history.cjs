@@ -137,6 +137,17 @@ async function main() {
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('[data-testid="flow-arcade"]').open)
     await page.waitForFunction(() => document.activeElement.matches('[data-testid="flow-pocket"]'))
+    // Escape restores the trigger's keyboard focus, but the type-sized glyph
+    // box must never receive a rectangular outline.
+    const returnFocus = await page.$eval('[data-testid="flow-pocket"]', el => {
+      const core = el.querySelector('.dot-core')
+      return { visible: el.matches(':focus-visible'), triggerOutline: getComputedStyle(el).outlineStyle,
+        coreOutline: getComputedStyle(core).outlineStyle, coreRadius: getComputedStyle(core).borderRadius }
+    })
+    assert.equal(returnFocus.visible, true, 'keyboard return should remain visible')
+    assert.equal(returnFocus.triggerOutline, 'none', 'no rectangular focus outline around the dot glyph')
+    assert.equal(returnFocus.coreOutline, 'solid', 'focus ring belongs on the circular dot')
+    assert.equal(returnFocus.coreRadius, '50%')
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
     await page.keyboard.down('Shift')
     await page.keyboard.press('Enter')
