@@ -21,13 +21,42 @@ Flow 提供基于浏览器的会议体验，无需安装原生客户端。用户
 
 Flow 将会议业务状态与实时媒体传输分离：Spring Boot 负责用户身份、会议成员关系及权限管理，SFU 负责 WebRTC 连接和媒体转发。客户端首先通过 REST API 获得短期入会票据，再建立媒体连接；房间状态与媒体发布权限由服务端协调。
 
-| 模块 | 技术栈 | 职责 |
-| --- | --- | --- |
-| [前端](frontend/) | Vue 3、Vite、Pinia | 会议界面、媒体采集、WebRTC 信令、消息与批注 |
-| [控制平面](backend/) | Java 17、Spring Boot、Spring Security、MyBatis | REST API、JWT 身份认证、会议管理、邀请及权限控制 |
-| [媒体服务](sfu/) | Go、Pion WebRTC | SFU 转发、WebSocket 信令、媒体发布与订阅 |
-| 数据存储 | MySQL | 用户、会议、参会记录及关系数据 |
-| [部署](deploy/) | Docker Compose、Caddy、Coturn（可选） | HTTPS 接入、反向代理、服务编排与 TURN 中继 |
+<table>
+  <thead>
+    <tr>
+      <th width="140">模块</th>
+      <th>技术栈</th>
+      <th>职责</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td nowrap><a href="frontend/">Web 客户端</a></td>
+      <td>Vue 3、Vite、Pinia</td>
+      <td>会议界面、媒体采集、WebRTC 信令、消息与批注</td>
+    </tr>
+    <tr>
+      <td nowrap><a href="backend/">控制平面</a></td>
+      <td>Java 17、Spring Boot、Spring Security、MyBatis</td>
+      <td>REST API、JWT 身份认证、会议管理、邀请及权限控制</td>
+    </tr>
+    <tr>
+      <td nowrap><a href="sfu/">媒体服务</a></td>
+      <td>Go、Pion WebRTC</td>
+      <td>SFU 转发、WebSocket 信令、媒体发布与订阅</td>
+    </tr>
+    <tr>
+      <td nowrap>数据存储</td>
+      <td>MySQL</td>
+      <td>用户、会议、参会记录及关系数据</td>
+    </tr>
+    <tr>
+      <td nowrap><a href="deploy/">部署与网络</a></td>
+      <td>Docker Compose、Caddy、Coturn（可选）</td>
+      <td>HTTPS 接入、反向代理、服务编排与 TURN 中继</td>
+    </tr>
+  </tbody>
+</table>
 
 浏览器通过 HTTPS 访问前端及业务接口，通过 WebSocket 交换媒体信令。WebRTC 媒体通常经 UDP 直接连接 SFU，而非经过 HTTP 反向代理；在受限网络环境下，可配置 STUN/TURN 辅助连接。
 
@@ -74,12 +103,32 @@ MySQL 需提前启动。开发脚本会启动 Vite（3000）、Spring Boot（808
 
 Flow 已提供公网实例，仍处于持续开发阶段。现阶段优先支持语音会议和共享演示，而非大型视频会议。
 
-| 项目 | 当前范围 |
-| --- | --- |
-| 会议规模 | 自由讨论模式最多 20 人，主持会议模式最多 50 人；实际媒体质量受设备与网络条件影响 |
-| 移动端 | 支持参会、观看共享画面与触控批注；发起屏幕共享取决于浏览器采集能力 |
-| 后台邀请 | Web Push 需要浏览器授权、服务端 VAPID 配置与可达的推送服务；iOS 需使用支持 Web Push 的已安装 Web App |
-| 媒体扩展 | 桌面和移动真机兼容性、弱网恢复及长时间会议仍需持续验证；录像、实时转写和多节点 SFU 尚未作为正式功能提供 |
+<table>
+  <thead>
+    <tr>
+      <th width="140">项目</th>
+      <th>当前范围</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td nowrap>会议规模</td>
+      <td>自由讨论模式最多 20 人，主持会议模式最多 50 人；实际媒体质量受设备与网络条件影响</td>
+    </tr>
+    <tr>
+      <td nowrap>移动端</td>
+      <td>支持参会、观看共享画面与触控批注；发起屏幕共享取决于浏览器采集能力</td>
+    </tr>
+    <tr>
+      <td nowrap>后台邀请</td>
+      <td>Web Push 需要浏览器授权、服务端 VAPID 配置与可达的推送服务；iOS 需使用支持 Web Push 的已安装 Web App</td>
+    </tr>
+    <tr>
+      <td nowrap>媒体与扩展</td>
+      <td>桌面和移动真机兼容性、弱网恢复及长时间会议仍需持续验证；录像、实时转写和多节点 SFU 尚未作为正式功能提供</td>
+    </tr>
+  </tbody>
+</table>
 
 更多兼容性与验证边界见 [客户端已知限制](docs/client/known-limitations.md) 和 [媒体工程记录](docs/product/media-engineering.md)。
 
