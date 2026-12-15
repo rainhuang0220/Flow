@@ -170,7 +170,9 @@ async function registerAndLogin(page, username) {
 }
 
 async function createPrivateRoom(page) {
-  await page.click("button.btn-ghost");
+  const later = await page.$("[data-testid=invite-push-later]");
+  if (later) await later.click();
+  await page.click("[data-testid=create-meeting]");
   await page.waitForSelector("input[placeholder='留空为公开会议']");
   await page.type("input[placeholder='留空为公开会议']", roomPassword);
   await page.click("form.create-card button[type=submit]");
@@ -433,8 +435,8 @@ async function main() {
     }
     log("audio-after-remute", { guestReceived: again, playing });
 
-    await host.click("[aria-label='屏幕共享']");
-    await host.waitForSelector("[aria-label='屏幕共享'].warn", { timeout: 15000 });
+    await host.click("[data-testid=share-btn]");
+    await host.waitForSelector("[data-testid=share-btn].warn", { timeout: 15000 });
     await guest.waitForFunction(
       async () => {
         const pcs = (window.__pcs || []).filter((pc) => pc.connectionState !== "closed");
@@ -533,8 +535,8 @@ async function main() {
     );
     log("host-migrated", { host: guestName });
 
-    await guest.click("button.leave-btn.solid");
-    await guest.waitForFunction(() => [...document.querySelectorAll("button")].some((button) => button.textContent.trim() === "结束会议"));
+    await guest.click("button.leave-btn.danger");
+    await guest.waitForSelector(".fb-btn");
     await guest.evaluate(() => {
       const button = [...document.querySelectorAll(".fb-btn")].find((item) => item.textContent.trim() === "结束会议");
       button.click();
