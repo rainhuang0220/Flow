@@ -160,6 +160,45 @@ async function main() {
       console.log(width + 'x' + height, box.text.replace(/\s+/g, ' '), metrics)
     }
 
+    await page.setViewport({ width: 320, height: 568 })
+    const localMeter = await page.$eval('.stage .tile', el => ({
+      ring: !!el.querySelector('.level-ring'),
+      mute: !!el.querySelector('.tag-ico'),
+      bars: !!el.querySelector('.lv')
+    }))
+    assert(localMeter.ring !== localMeter.mute, 'local tile shows either the level ring or the mute icon')
+    assert.equal(localMeter.bars, false, 'level bars must be gone')
+    const barCount = await page.$$eval('[data-testid="network-bars"] .nq-bar', nodes => nodes.length)
+    assert.equal(barCount, 3)
+    await page.click('[data-testid=conn-chip]')
+    await page.waitForSelector('[data-testid=network-quality-pop]')
+    const pop = await page.$eval('[data-testid=network-quality-pop]', el => {
+      const r = el.getBoundingClientRect()
+      return { text: el.innerText, left: r.left, right: r.right, top: r.top }
+    })
+    assert(pop.text.includes('往返时延') && pop.text.includes('丢包率') && pop.text.includes('抖动') && pop.text.includes('音频下行'), pop.text)
+    assert(pop.text.includes('完整连接诊断'), pop.text)
+    assert(pop.left >= -1 && pop.right <= 321 && pop.top >= 0, JSON.stringify(pop))
+    await page.click('[data-testid=open-connection-diagnostics]')
+    await page.waitForSelector('#connection-settings', { visible: true })
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.settings-nav button')].find(el => el.textContent.trim() === '音频')
+      button.click()
+    })
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('.drawer.open') && !document.querySelector('[data-testid=network-quality-pop]'))
+
+    await page.setViewport({ width: 375, height: 812 })
+    await page.click('[data-testid=conn-chip]')
+    await page.waitForSelector('[data-testid=network-quality-pop]')
+    const pop375 = await page.$eval('[data-testid=network-quality-pop]', el => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, right: r.right, width: document.documentElement.scrollWidth }
+    })
+    assert(pop375.left >= -1 && pop375.right <= 376, JSON.stringify(pop375))
+    assert(pop375.width <= 376, 'popover overflow ' + JSON.stringify(pop375))
+    await page.keyboard.press('Escape')
+
     await page.setViewport({ width: 1440, height: 900 })
     await delay(200)
     const hit = await page.evaluate(() => {
@@ -179,8 +218,13 @@ async function main() {
     await delay(350)
     await page.screenshot({path:'/tmp/flow-interaction-settings.png'})
     await page.evaluate(() => {
-      const buttons = [...document.querySelectorAll('.device-test button')];
-      const test = buttons.find(b => b.textContent.trim() === '测试麦克风'); test?.click()
+      const audio = [...document.querySelectorAll('.settings-nav button')].find(el => el.textContent.trim() === '音频')
+      audio.click()
+    })
+    await page.waitForFunction(() => document.querySelector('.settings-nav button[aria-pressed="true"]')?.textContent.trim() === '音频')
+    await page.evaluate(() => {
+      const test = [...document.querySelectorAll('.device-test button')].find(el => el.textContent.trim() === '测试麦克风')
+      test.click()
     })
     await page.waitForFunction(() => document.querySelector('.device-test')?.innerText.includes('停止测试'), {timeout:10000})
     assert.equal(await page.$eval('[aria-label="麦克风"]',el=>el.getAttribute('aria-pressed')), 'false')

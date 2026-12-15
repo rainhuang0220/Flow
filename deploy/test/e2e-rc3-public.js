@@ -242,9 +242,9 @@ async function createRoom(page, { password = null, mode = "open" } = {}) {
   await page.waitForSelector("input[placeholder='留空为公开会议']");
   if (password) await page.type("input[placeholder='留空为公开会议']", password);
   if (mode !== "open") await clickText(page, ".mode-card .mc-name", "主持会议");
-  await page.click("button[type=submit]");
+  await page.click("form.create-card button[type=submit]");
   await page.waitForFunction(() => /^\/meeting\/\d{9}$/.test(location.pathname), { timeout: 20000 });
-  await page.waitForSelector(".onair-dot", { timeout: 20000 });
+  await page.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
   const room = await page.evaluate(() => location.pathname.split("/").pop());
   await joinedSocket(page);
   log("room-created", { room, mode, password: Boolean(password) });
@@ -278,7 +278,7 @@ async function joinFromHome(page, room, password = null) {
     }, password);
     await page.click("form.gate-card button[type=submit]");
   }
-  await page.waitForSelector(".onair-dot", { timeout: 20000 });
+  await page.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
   await joinedSocket(page);
   log("joined", { room, password: Boolean(password) });
 }

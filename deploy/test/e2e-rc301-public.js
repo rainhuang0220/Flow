@@ -138,9 +138,9 @@ async function createHosted(page) {
     const card = [...document.querySelectorAll(".mode-card .mc-name")].find((item) => item.textContent.trim() === "主持会议");
     card.click();
   });
-  await page.click("button[type=submit]");
+  await page.click("form.create-card button[type=submit]");
   await page.waitForFunction(() => /^\/meeting\/\d{9}$/.test(location.pathname), { timeout: 20000 });
-  await page.waitForSelector(".onair-dot", { timeout: 20000 });
+  await page.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
   await page.waitForFunction(() => window.__sfu && window.__sfu.localPeerId, { timeout: 20000 });
   return page.evaluate(() => location.pathname.split("/").pop());
 }
@@ -153,7 +153,7 @@ async function joinRoom(page, room) {
     [...document.querySelectorAll("button")].find((item) => item.textContent.includes("加入会议")).click();
   });
   await page.waitForFunction(() => location.pathname.startsWith("/meeting/"), { timeout: 20000 });
-  await page.waitForSelector(".onair-dot", { timeout: 20000 });
+  await page.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
   await page.waitForFunction(() => window.__sfu && window.__sfu.localPeerId, { timeout: 20000 });
 }
 

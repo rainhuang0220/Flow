@@ -189,9 +189,9 @@ async function createPrivateRoom(page) {
   await page.click("button.btn-ghost");
   await page.waitForSelector("input[placeholder='留空为公开会议']");
   await page.type("input[placeholder='留空为公开会议']", roomPassword);
-  await page.click("button[type=submit]");
+  await page.click("form.create-card button[type=submit]");
   await page.waitForFunction(() => /^\/meeting\/\d{9}$/.test(location.pathname), { timeout: 20000 });
-  await page.waitForSelector(".onair-dot", { timeout: 20000 });
+  await page.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
   const room = await page.evaluate(() => location.pathname.split("/").pop());
   // The socket opens after the ICE config and the ticket: wait for it.
   await page.waitForFunction(() => (window.__sockets || []).some((socket) => socket.readyState === 1 && String(socket.url).includes("/sfu/ws")), { timeout: 20000 });
@@ -314,7 +314,7 @@ async function main() {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }, roomPassword);
     await guest.click("form.gate-card button[type=submit]");
-    await guest.waitForSelector(".onair-dot", { timeout: 20000 });
+    await guest.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
     log("guest-joined");
     await shot(guest, "04-guest-meeting");
 

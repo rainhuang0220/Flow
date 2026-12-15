@@ -120,7 +120,11 @@ function applySample(view) {
     phase: view.phase,
     explain: view.explain,
     grade: view.grade,
-    pill: view.pill
+    pill: view.pill,
+    rttMs: view.rttMs,
+    lossPct: view.lossPct,
+    jitterMs: view.jitterMs,
+    audioKbps: view.audioKbps
   })
 }
 

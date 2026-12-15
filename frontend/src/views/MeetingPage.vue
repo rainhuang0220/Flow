@@ -37,18 +37,45 @@
     <header class="topbar">
       <div class="tb-left">
         <span class="room-name">{{ room?.roomName || '会议' }}</span>
-        <button
-          v-if="!pwGate"
-          type="button"
-          class="conn-status"
-          :class="[connState, linkReading?.phase]"
-          data-testid="conn-chip"
-          :title="connTitle"
-          @click="openConnection"
-        >
-          <span class="onair-dot" :class="{ amber: connState !== 'connected' }"></span>
-          <span>{{ connLabel }}</span>
-        </button>
+        <div v-if="!pwGate" ref="qualityWrap" class="nq-wrap">
+          <button
+            type="button"
+            class="conn-status"
+            :class="[connState, linkReading?.phase, 'q-' + quality.tier]"
+            data-testid="conn-chip"
+            :title="connTitle"
+            :aria-expanded="qualityOpen"
+            aria-controls="network-quality-pop"
+            :aria-label="qualityAria"
+            @click="toggleQuality"
+          >
+            <span class="nq" data-testid="network-bars" :data-quality="quality.tier" aria-hidden="true">
+              <i
+                v-for="(state, index) in quality.bars"
+                :key="index"
+                class="nq-bar"
+                :class="state === 'on' ? ['on', quality.color] : 'off'"
+              ></i>
+            </span>
+            <span v-if="quality.tier === 'pending'">{{ quality.pendingLabel }}</span>
+            <span v-else class="sr-only">{{ quality.pendingLabel }}</span>
+          </button>
+          <div
+            v-if="qualityOpen"
+            id="network-quality-pop"
+            class="nq-pop"
+            role="dialog"
+            aria-label="网络质量"
+            data-testid="network-quality-pop"
+          >
+            <p class="nq-pop-title">{{ quality.pendingLabel }}</p>
+            <div class="nq-row"><span>往返时延</span><span>{{ formatMillis(linkReading?.rttMs) }}</span></div>
+            <div class="nq-row"><span>丢包率</span><span>{{ formatLoss(linkReading?.lossPct) }}</span></div>
+            <div class="nq-row"><span>抖动</span><span>{{ formatMillis(linkReading?.jitterMs) }}</span></div>
+            <div class="nq-row"><span>音频下行</span><span>{{ formatKbps(linkReading?.audioKbps) }}</span></div>
+            <button type="button" class="nq-more" data-testid="open-connection-diagnostics" @click="openFullDiagnostics">完整连接诊断</button>
+          </div>
+        </div>
         <span v-if="room && !pwGate" class="mode-chip" :class="{ hosted: isHosted }" data-testid="mode-chip">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
       </div>
       <div class="tb-right">
@@ -132,7 +159,7 @@
           <div class="tag">
             <span class="tag-name">{{ displayName }}（我）</span>
             <el-icon v-if="!micLive" class="tag-ico"><Mute /></el-icon>
-            <LevelBars v-else :level="micLevel" />
+            <LevelRing v-else :level="micLevel" />
           </div>
         </div>
 
@@ -174,7 +201,7 @@
           <div class="tag">
             <span class="tag-name">{{ person.displayName }}</span>
             <el-icon v-if="person.muted || !hasLiveAudio(person.userId)" class="tag-ico"><Mute /></el-icon>
-            <LevelBars v-else :level="remoteLevels[person.userId] || 0" />
+            <LevelRing v-else :level="remoteLevels[person.userId] || 0" />
           </div>
         </div>
 
@@ -647,7 +674,8 @@ import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import { copyText } from '@/utils/copy-text'
 import { createRosterSession, rosterFromSnapshot, rosterRemove, rosterUpsert } from '@/utils/roster'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
-import LevelBars from '@/components/LevelBars.vue'
+import LevelRing from '@/components/LevelRing.vue'
+import { formatKbps, formatLoss, formatMillis, networkQualityView } from '@/utils/network-quality'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import ConnectionDiagnostics from '@/components/ConnectionDiagnostics.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
@@ -830,23 +858,29 @@ const chatMembers = computed(() => {
   return [...members.values()]
 })
 const participantCount = computed(() => participants.value.length + 1)
-const connLabel = computed(() => {
-  const link = linkReading.value
-  if (link?.phase === 'reconnecting' || connState.value === 'reconnecting') return '正在重连'
-  if (link?.phase === 'failed' || connState.value === 'failed') return '连接失败'
-  if (link?.phase === 'joining' || connState.value === 'connecting') return '正在加入'
-  if (link?.phase === 'background') return '已转入后台'
-  if (link?.phase === 'unstable') return '网络不稳'
-  if (link?.phase === 'playback-blocked') return '播放受限'
-  if (techHint.value) return '连接异常'
-  if (link?.phase === 'measuring') return '测量中'
-  return '已连接'
-})
+const quality = computed(() => networkQualityView({
+  phase: linkReading.value?.phase,
+  grade: linkReading.value?.grade,
+  linkState: connState.value
+}))
+const qualityAria = computed(() => `${quality.value.pendingLabel}，查看实时网络读数`)
+const qualityOpen = ref(false)
+const qualityWrap = ref(null)
+function toggleQuality() { qualityOpen.value = !qualityOpen.value }
+function openFullDiagnostics() {
+  qualityOpen.value = false
+  openConnection()
+}
+function onQualityPointer(event) {
+  if (!qualityOpen.value) return
+  const root = qualityWrap.value
+  if (root && !root.contains(event.target)) qualityOpen.value = false
+}
 const connTitle = computed(() => {
   if (linkReading.value?.explain) return linkReading.value.explain
   if (techHint.value) return `${techHint.value.title}。${techHint.value.detail}`
   if (connState.value === 'reconnecting') return '连接中断，正在重新连接'
-  return '打开网络与连接诊断'
+  return '查看网络质量'
 })
 const drawerLabel = computed(() => {
   if (drawerTab.value === 'settings') return '会议设置'
@@ -1499,6 +1533,7 @@ onMounted(async () => {
   inputDeviceText.value = micStatusLine({ preference: loadMicPreference(localStorage), track: null }).text
   authStore.initAuth()
   window.addEventListener('keydown', onKeydown)
+  document.addEventListener('pointerdown', onQualityPointer)
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pageshow', onPageShow)
   window.addEventListener('pointerdown', resumeLevelCtx) // autoplay 策略唤醒电平引擎
@@ -1510,6 +1545,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('pointerdown', onQualityPointer)
   window.removeEventListener('pagehide', onPageHide)
   window.removeEventListener('pageshow', onPageShow)
   window.removeEventListener('pointerdown', resumeLevelCtx)
@@ -2209,6 +2245,7 @@ function onKeydown(e) {
   if (e.repeat || e.isComposing) return
   const key = e.key.toLowerCase()
   if (key === 'escape') {
+    if (qualityOpen.value) { qualityOpen.value = false; return }
     if (inviteOpen.value) closeInvite()
     else if (fullscreenShare.value) closeFullscreen()
     else if (annoEnabled.value) annoEnabled.value = false
@@ -2696,7 +2733,67 @@ function cleanup() {
 .conn-status.unstable,
 .conn-status.playback-blocked,
 .conn-status.background { color: var(--amber); }
-.conn-status .onair-dot { width: 7px; height: 7px; }
+.nq-wrap { position: relative; flex-shrink: 0; }
+.nq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.nq-bar {
+  width: 3px;
+  border-radius: 0;
+  background: #c5ccd4;
+}
+.nq-bar:nth-child(1) { height: 5px; }
+.nq-bar:nth-child(2) { height: 9px; }
+.nq-bar:nth-child(3) { height: 13px; }
+.nq-bar.on.green { background: var(--green); }
+.nq-bar.on.amber { background: var(--amber); }
+.nq-bar.on.red { background: #dc2626; }
+.nq-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: min(260px, calc(100vw - 24px));
+  padding: 12px 14px;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--dock-shadow);
+}
+.nq-pop-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.nq-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.nq-row span:last-child {
+  font-family: var(--font-mono);
+  color: var(--text-1);
+}
+.nq-more {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.nq-more:hover { border-color: var(--text-3); }
 
 /* ---- 视频区 ---- */
 .stage {
@@ -3509,6 +3606,13 @@ function cleanup() {
   .leave-btn { padding: 11px 10px; font-size: 12px; }
   .room-name { max-width: 56px; }
   .conn-status { font-size: 11px; padding: 4px; }
+  .nq-pop {
+    position: fixed;
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
   .icon-btn { width: 36px; height: 36px; }
 }
 

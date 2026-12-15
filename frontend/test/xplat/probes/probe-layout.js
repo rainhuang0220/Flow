@@ -49,7 +49,7 @@ async function main() {
   try {
     await joinViaUI(page, roomId);
     out.joined = await page.evaluate(() => ({
-      onair: !!document.querySelector(".onair-dot"),
+      onair: !!document.querySelector("[data-testid=conn-chip]"),
       inviteEntry: !!document.querySelector(".invite-chip"),
       conn: window.__sfu.pc.connectionState,
     }));

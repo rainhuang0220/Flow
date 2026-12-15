@@ -106,9 +106,9 @@ async function createPrivateRoom(page) {
   await page.click("button.btn-ghost");
   await page.waitForSelector("input[placeholder='留空为公开会议']");
   await page.type("input[placeholder='留空为公开会议']", roomPassword);
-  await page.click("button[type=submit]");
+  await page.click("form.create-card button[type=submit]");
   await page.waitForFunction(() => /^\/meeting\/\d{9}$/.test(location.pathname), { timeout: 20000 });
-  await page.waitForSelector(".onair-dot", { timeout: 20000 });
+  await page.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
   const room = await page.evaluate(() => location.pathname.split("/").pop());
   log("host-joined", { room });
   return room;
@@ -207,7 +207,7 @@ async function main() {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }, roomPassword);
     await guest.click("form.gate-card button[type=submit]");
-    await guest.waitForSelector(".onair-dot", { timeout: 20000 });
+    await guest.waitForSelector("[data-testid=conn-chip]", { timeout: 20000 });
     log("guest-joined");
     await shot(guest, "04-guest-meeting");
 
@@ -216,6 +216,27 @@ async function main() {
       { timeout: 15000 }
     );
     log("count-two");
+
+    const joining = await host.$eval("[data-testid=conn-chip]", (el) => el.innerText);
+    const tierWhileCopy = await host.$eval("[data-testid=network-bars]", (el) => el.getAttribute("data-quality"));
+    if ((joining.includes("正在加入") || joining.includes("测量中") || joining.includes("正在重连")) && tierWhileCopy === "good") {
+      throw new Error("quality looked good during " + joining);
+    }
+    log("quality-not-false-good", { text: joining, tier: tierWhileCopy });
+
+    async function unmute(page) {
+      const live = await page.$eval("[aria-label='麦克风']", (el) => el.getAttribute("aria-pressed") === "true");
+      if (!live) {
+        await page.click("[aria-label='麦克风']");
+        await page.waitForSelector("[aria-label='麦克风']:not(.off)");
+      }
+      await page.waitForSelector(".level-ring");
+      const cap = await page.$eval(".level-ring circle", (el) => el.getAttribute("stroke-linecap"));
+      if (cap !== "butt") throw new Error("level ring cap is " + cap);
+    }
+    await unmute(host);
+    await unmute(guest);
+    log("both-unmuted");
 
     const beforeHost = await stats(host);
     const beforeGuest = await stats(guest);
@@ -233,6 +254,19 @@ async function main() {
       guest: [inboundAudio(beforeGuest), inboundAudio(afterGuest)],
     });
 
+    await host.click("[data-testid=conn-chip]");
+    await host.waitForSelector("[data-testid=network-quality-pop]");
+    const popText = await host.$eval("[data-testid=network-quality-pop]", (el) => el.innerText);
+    for (const label of ["往返时延", "丢包率", "抖动", "音频下行", "完整连接诊断"]) {
+      if (!popText.includes(label)) throw new Error("quality popover missing " + label);
+    }
+    const tier = await host.$eval("[data-testid=network-bars]", (el) => el.getAttribute("data-quality"));
+    if ((popText.startsWith("测量中") || popText.startsWith("正在重连") || popText.startsWith("正在加入")) && tier === "good") {
+      throw new Error("popover painted a good link while unsettled");
+    }
+    log("quality-popover", { tier, text: popText.replace(/\s+/g, " ").slice(0, 160) });
+    await host.keyboard.press("Escape");
+
     await host.click("[aria-label='麦克风']");
     await host.waitForSelector("[aria-label='麦克风'].off");
     const muted = await host.evaluate(() => {
@@ -241,12 +275,15 @@ async function main() {
       return sender ? sender.track.enabled === false : null;
     });
     if (muted !== true) throw new Error("mute did not disable the audio track");
+    const localRing = await host.evaluate(() => !!document.querySelector(".stage .tile")?.querySelector(".level-ring"));
+    if (localRing) throw new Error("muted local tile still shows the level ring");
     await host.click("[aria-label='麦克风']");
     await host.waitForSelector("[aria-label='麦克风']:not(.off)");
+    await host.waitForSelector(".level-ring");
     log("mute-unmute");
 
-    await host.click("[aria-label='屏幕共享']");
-    await host.waitForSelector("[aria-label='屏幕共享'].warn", { timeout: 15000 });
+    await host.click("[data-testid=share-btn]");
+    await host.waitForSelector("[data-testid=share-btn].warn", { timeout: 15000 });
     await guest.waitForFunction(
       async () => {
         const pcs = (window.__pcs || []).filter((pc) => pc.connectionState !== "closed");
@@ -352,8 +389,8 @@ async function main() {
     if (hostId !== guestName) throw new Error("host did not move to the guest, got " + hostId);
     log("host-migrated", { host: hostId });
 
-    await guest.click("button.leave-btn.solid");
-    await guest.waitForFunction(() => [...document.querySelectorAll("button")].some((button) => button.textContent.trim() === "结束会议"));
+    await guest.click("button.leave-btn.danger");
+    await guest.waitForSelector(".fb-btn");
     await guest.evaluate(() => {
       const button = [...document.querySelectorAll(".fb-btn")].find((item) => item.textContent.trim() === "结束会议");
       button.click();
@@ -420,6 +457,7 @@ async function main() {
     fs.writeFileSync(path.join(evidence, "result.json"), JSON.stringify(report, null, 2));
     await hostBrowser.close();
     await guestBrowser.close();
+    process.exit(report.ok ? 0 : 1);
   }
 }
 
