@@ -1,3 +1,5 @@
+import { wasmPath } from './runtime.js'
+
 // This check is a download hint only. The inference worker still verifies
 // each decompressed block before passing anything to the runtime.
 export async function hasCaptionFiles(storage = globalThis.caches, request = fetch) {
@@ -5,7 +7,7 @@ export async function hasCaptionFiles(storage = globalThis.caches, request = fet
   if (!storage || !await storage.has(name)) return false
   const files = await (await storage.open(name)).keys()
   const paths = new Set(files.map(f => new URL(f.url).pathname))
-  if (!paths.size) return false
+  if (!paths.has(wasmPath)) return false
   const res = await request('/captions-v1/manifest.json', { signal: AbortSignal.timeout(10000) })
   if (!res.ok) return false
   const manifest = await res.json()

@@ -1,5 +1,6 @@
 // Workers are per session. No microphone data, transcripts or credentials
 // enter the cache. All runtime and model requests stay on the Flow origin.
+import { loadRuntime, wasmBytes } from './runtime.js'
 import { recognize } from './sense.js'
 import { checkedTranslation, translationUnits } from './text.js'
 
@@ -45,7 +46,7 @@ async function init(target) {
   const directions = target === 'auto' ? ['en-zh', 'zh-en'] : target ? [target === 'zh' ? 'en-zh' : 'zh-en'] : []
   const models = directions.map(dir => 'Xenova/opus-mt-' + dir)
   const keys = Object.keys(manifest).filter(k => k.startsWith('voice.') || models.some(m => k.startsWith(m + '/')))
-  const total = keys.flatMap(k => manifest[k].parts).reduce((n, [, size]) => n + size, 0)
+  const total = wasmBytes + keys.flatMap(k => manifest[k].parts).reduce((n, [, size]) => n + size, 0)
   let loaded = 0
   const report = () => postMessage({ progress: { loaded, total } })
   report()
@@ -70,7 +71,12 @@ async function init(target) {
   ort.env.wasm.numThreads = 1
   ort.env.wasm.wasmPaths = root
   config = JSON.parse(new TextDecoder().decode(await file('voice.json')))
-  voice = await ort.InferenceSession.create(await file('voice.onnx'), { executionProviders: ['wasm'] })
+  const model = await file('voice.onnx')
+  ort.env.wasm.wasmBinary = await loadRuntime(cache, nativeFetch)
+  loaded += wasmBytes
+  report()
+  voice = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] })
+  ort.env.wasm.wasmBinary = undefined
   if (!target) return
 
   // Transformers.js asks for individual files. Only serve pinned model

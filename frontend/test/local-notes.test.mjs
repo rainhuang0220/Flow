@@ -314,7 +314,7 @@ test('lobby checks for both translations, never fetches weights on page load, an
   const present = []
   let queries = 0
   const storage = { has: async () => present.length > 0, open: async () => ({
-    keys: async () => present.map(key => ({ url: 'https://example.org/captions-v1/' + key + '.bin' })),
+    keys: async () => present.map(key => ({ url: 'https://example.org/captions-v1/' + (key.endsWith('.wasm') ? key : key + '.bin') })),
   }) }
   const request = async path => {
     assert.equal(path, '/captions-v1/manifest.json')
@@ -330,7 +330,19 @@ test('lobby checks for both translations, never fetches weights on page load, an
   present.push('a', 'b', 'voice')
   assert.equal(await hasCaptionFiles(storage, request), false)
   present.push('c')
+  assert.equal(await hasCaptionFiles(storage, request), false)
+  present.push('ort-wasm-simd-threaded.wasm')
   assert.equal(await hasCaptionFiles(storage, request), true)
   present.pop()
   assert.equal(await hasCaptionFiles(storage, request), false)
+})
+
+
+test('an invalid runtime is evicted and a failed replacement is never stored', async () => {
+  const { loadRuntime, wasmPath } = await import('../src/captions/runtime.js')
+  const removed = [], stored = []
+  const cache = { match: async () => new Response('not wasm'), delete: async p => removed.push(p), put: async p => stored.push(p) }
+  await assert.rejects(loadRuntime(cache, async () => new Response('truncated')), /不完整/)
+  assert.deepEqual(removed, [wasmPath])
+  assert.deepEqual(stored, [])
 })
