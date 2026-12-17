@@ -42,7 +42,7 @@ async function loadPart(cache, key) {
 
 async function init(target) {
   const manifest = await nativeFetch(root + 'manifest.json', { signal: AbortSignal.timeout(20000) }).then(r => r.json())
-  const cache = await self.caches?.open('caption-models-v1').catch(() => null)
+  const cache = import.meta.env.VITE_PACKAGED === '1' ? null : await self.caches?.open('caption-models-v1').catch(() => null)
   const directions = target === 'auto' ? ['en-zh', 'zh-en'] : target ? [target === 'zh' ? 'en-zh' : 'zh-en'] : []
   const models = directions.map(dir => 'Xenova/opus-mt-' + dir)
   const keys = Object.keys(manifest).filter(k => k.startsWith('voice.') || models.some(m => k.startsWith(m + '/')))

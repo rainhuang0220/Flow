@@ -51,7 +51,7 @@
         <p v-if="!authStore.isLoggedIn" class="panel-foot">
           需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
         </p>
-        <CaptionPreparation v-else class="panel-foot" />
+        <CaptionPreparation v-else-if="!bundled" class="panel-foot" />
         <p v-if="stats === null" class="sfu-down" data-testid="service-status">
           会议服务暂时不可用。请稍后再试，或联系部署这台 Flow 的人。
         </p>
@@ -65,7 +65,7 @@
           <button class="pwa-x" aria-label="关闭安装提示" @click="dismissInstall">✕</button>
         </div>
 
-        <InvitePushToggle v-if="authStore.isLoggedIn" :key="authStore.userId" />
+        <InvitePushToggle v-if="authStore.isLoggedIn && !bundled" :key="authStore.userId" />
         <MeetingInvites v-if="authStore.isLoggedIn" />
 
         <div v-if="recentRooms.length > 0" class="recent">
@@ -178,6 +178,7 @@ import FlowPocket from '@/components/FlowPocket.vue'
 import FriendsPanel from '@/components/friends/FriendsPanel.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
 
+const bundled = import.meta.env.VITE_PACKAGED === '1'
 const router = useRouter()
 const route = useRoute()
 const meetingStore = useMeetingStore()

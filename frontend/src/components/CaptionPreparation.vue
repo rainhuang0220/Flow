@@ -4,12 +4,12 @@
       <span>{{ percent === 100 ? '正在检查字幕引擎' : '正在加载双语字幕 · ' + percent + '%' }}</span>
       <button type="button" @click="pause">暂停</button>
       <progress :value="percent" max="100" aria-label="双语字幕加载进度"></progress>
-      <span>请保持本页打开。提前入会可在启动字幕时续传。</span>
+      <span>请保持本页打开。入会后开启字幕可续传。</span>
     </template>
-    <span v-else-if="cached">双语字幕已缓存 · 主持人可在会中开启</span>
+    <span v-else-if="cached">双语字幕已缓存 · 会中可单独开启</span>
     <template v-else>
       <button type="button" @click="prepare">{{ message ? '继续加载双语字幕' : '会前加载双语字幕' }}</button>
-      <span> · {{ message || '仅主持人需要，首次约 319 MB' }}</span>
+      <span> · {{ message || '可选，首次约 319 MB' }}</span>
     </template>
   </div>
 </template>

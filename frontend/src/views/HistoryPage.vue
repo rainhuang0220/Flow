@@ -13,6 +13,15 @@
       <h1>我的会议</h1>
       <p class="sub">只列出你主持或参加过的会议。别人的房间不会出现在这里。</p>
 
+      <section v-if="docs.length" class="archive">
+        <h2>本机逐字稿</h2>
+        <small>仅保存在此设备，清除应用或网站数据前请导出。</small>
+        <div v-for="doc in docs" :key="doc.key" class="entry">
+          <div><strong>{{ doc.name }}</strong><small>{{ formatRoomId(doc.room) }} · {{ new Date(doc.started).toLocaleString() }} · {{ inProgress(doc.key) ? '整理中' : doc.rows.filter(r=>r.kind==='segment').length + ' 句' }}</small></div>
+          <button class="chip on" @click="selected = doc.key">查看逐字稿</button>
+        </div>
+        <TranscriptViewer v-if="chosen" :key="chosen.key" :doc="chosen" :pending="inProgress(chosen.key)" @close="selected = ''" />
+      </section>
       <div class="filters">
         <button class="chip" :class="{ on: status === null }" @click="setStatus(null)">全部</button>
         <button class="chip" :class="{ on: status === 1 }" @click="setStatus(1)">进行中</button>
@@ -48,7 +57,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import TranscriptViewer from '@/components/TranscriptViewer.vue'
+import { getTranscripts, inProgress } from '@/captions/archive'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatRoomId } from '@/utils/roomId'
 import { useAuthStore } from '@/stores/auth'
@@ -68,7 +79,21 @@ const loading = ref(false)
 const error = ref('')
 const pages = computed(() => Math.max(1, Math.ceil(total.value / size)))
 
-onMounted(load)
+const docs = ref([])
+const selected = ref('')
+const chosen = computed(() => docs.value.find(doc => doc.key === selected.value))
+let epoch = 0
+async function refreshDocs() {
+  const n = ++epoch
+  const items = await getTranscripts(auth.userId)
+  if (n === epoch) docs.value = items
+}
+onMounted(() => {
+  window.addEventListener('flow-transcripts', refreshDocs)
+  void refreshDocs()
+  void load()
+})
+onUnmounted(() => window.removeEventListener('flow-transcripts', refreshDocs))
 
 async function load() {
   loading.value = true
@@ -121,6 +146,12 @@ async function logout() {
 </script>
 
 <style scoped>
+.archive { background:var(--ink-2); border-radius:16px; padding:18px; margin:0 0 24px; border:1px solid var(--line) }
+.archive h2 { font-size:18px }
+.archive small { display:block; color:var(--text-2); font-size:13px; margin-top:6px }
+.entry { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:10px; overflow-wrap:anywhere }
+.entry button { flex:none; min-height:44px }
+
 .hist {
   min-height: 100vh;
   background:

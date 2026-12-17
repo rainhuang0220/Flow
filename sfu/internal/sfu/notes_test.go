@@ -201,3 +201,50 @@ func TestSharedCaptionScopeAndRedelivery(t *testing.T) {
 		t.Fatal("delivery after cancellation")
 	}
 }
+
+func TestMeetingTranscriptIndependentAdmission(t *testing.T) {
+	s := testServer(t)
+	const room = "notes"
+	a := admitChat(t, s, room, 1, 1, "a", "A")
+	b := admitChat(t, s, room, 2, 1, "b", "B")
+	s.noteOwner = func(_ string, pid, gen int64) bool { return pid == 1 }
+	send := func(p *peer.Peer, op, id string) { s.handleNotes(p, mustChat(t, map[string]any{"op": op, "id": id})) }
+	send(b, "record", uuid.NewString())
+	if s.notes[room] != nil {
+		t.Fatal("guest started recording")
+	}
+	send(a, "record", uuid.NewString())
+	n := s.notes[room]
+	if n == nil || !n.active() || n.members[b] || !strings.Contains(drainRaw(b), "transcript-state") {
+		t.Fatal("host should start immediately and guest should receive notice")
+	}
+	send(b, "cancel", n.id)
+	send(b, "accept-room", n.id)
+	send(b, "join-recording", uuid.NewString())
+	if s.notes[room] != n || n.members[b] {
+		t.Fatal("guest cancelled or stale acceptance")
+	}
+	send(b, "join-recording", n.id)
+	if !n.members[b] || !strings.Contains(drainRaw(a), `"b":2`) {
+		t.Fatal("missing scoped approval")
+	}
+	c := admitChat(t, s, room, 3, 1, "c", "C")
+	if !strings.Contains(drainRaw(c), "transcript-state") || n.members[c] {
+		t.Fatal("late join")
+	}
+	s.revokeParticipant(room, 3, 1)
+	d := admitChat(t, s, room, 2, 2, "d", "B")
+	send(b, "join-recording", n.id)
+	if s.notes[room] != n || n.members[b] || n.members[d] || len(n.members) != 2 {
+		t.Fatal("consent crossed sockets")
+	}
+	send(d, "finish", n.id)
+	s.detach("d", room, 2, 2)
+	if s.notes[room] != n || len(n.members) != 1 {
+		t.Fatal("guest affected host")
+	}
+	send(a, "finish", n.id)
+	if s.notes[room] != nil {
+		t.Fatal("cannot stop")
+	}
+}

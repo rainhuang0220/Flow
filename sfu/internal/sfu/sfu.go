@@ -333,9 +333,12 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 		return nil, nil, errAdmitRejected
 	}
 	key := pidKey(roomID, pid)
-	s.endNotesLocked(roomID, "cancelled")
+	if n := s.notes[roomID]; n != nil && !n.recording {
+		s.endNotesLocked(roomID, "cancelled")
+	}
 	var replaced []*websocket.Conn
 	if old, ok := s.byPID[key]; ok {
+		s.removeNotesPeerLocked(roomID, old.peer)
 		delete(s.byPID, key)
 		delete(s.peers, old.id)
 		delete(s.conns, old.id)
@@ -376,6 +379,7 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 			"participantId": p.ParticipantID,
 		})
 	}
+	s.addNotesPeerLocked(roomID, p)
 	return rm, replaced, nil
 }
 
@@ -419,6 +423,11 @@ func (s *Server) raiseSeen(roomID string, pid, gen int64) {
 const tombstoneGrace = 15 * time.Minute
 
 func (s *Server) sweepLocked(now time.Time) {
+	for room, n := range s.notes {
+		if n.recording && !n.valid(now) {
+			s.endNotesLocked(room, "cancelled")
+		}
+	}
 	for room, at := range s.endedAt {
 		if now.Sub(at) > tombstoneGrace {
 			delete(s.endedAt, room)
@@ -450,7 +459,7 @@ func (s *Server) detach(id, roomID string, pid, gen int64) {
 	delete(s.conns, id)
 	key := pidKey(roomID, pid)
 	if cur, ok := s.byPID[key]; ok && cur.id == id && cur.gen == gen {
-		s.endNotesLocked(roomID, "cancelled")
+		s.removeNotesPeerLocked(roomID, cur.peer)
 		delete(s.byPID, key)
 	}
 }
@@ -840,7 +849,7 @@ func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string
 	}
 	accepted, stale, changed := router.Accept(s.grants[roomID], next)
 	if !stale && changed {
-		if accepted.Hosted != s.grants[roomID].Hosted {
+		if n := s.notes[roomID]; n != nil && !n.recording && accepted.Hosted != s.grants[roomID].Hosted {
 			s.endNotesLocked(roomID, "cancelled")
 		}
 		s.grants[roomID] = accepted
@@ -944,7 +953,7 @@ func (s *Server) revokeParticipant(roomID string, pid, gen int64) ([]*websocket.
 	if !ok || live.gen > gen {
 		return nil, nil, nil
 	}
-	s.endNotesLocked(roomID, "cancelled")
+	s.removeNotesPeerLocked(roomID, live.peer)
 	delete(s.byPID, key)
 	delete(s.peers, live.id)
 	delete(s.conns, live.id)

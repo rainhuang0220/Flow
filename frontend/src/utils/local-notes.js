@@ -36,29 +36,30 @@ function sourceToken(description, mid, peerId) {
 
 // A grant never supplies an identity on its own. Use the single live source
 // that matches both the authenticated room roster and the SFU peer binding.
-export function resolveTurn({ floor, localId, localPeer, sender, peers, members, streams, pc }) {
+export function resolveTurn(state) {
+  const { floor } = state
   const id = floor?.floorParticipantId
   if (floor?.mode !== 'hosted' || floor.mediaApplied !== true || !Number.isSafeInteger(id) ||
       id <= 0 || !Number.isSafeInteger(floor.floorGen) || floor.floorGen < 0) return null
-  return bindTrack(id, { floor, localId, localPeer, sender, peers, members, streams, pc })
+  return bindTrack(id, state)
 }
 
 // In open rooms each microphone retains its own source, buffer and clock.
 // A room-wide mix cannot reliably label simultaneous utterances.
 export function openTurns(state) {
   const { floor, localId, peers } = state
-  if (floor?.mode !== 'open' || floor.you?.participantId !== localId || floor.you.host !== true ||
+  if (floor?.mode !== 'open' || floor.you?.participantId !== localId || (!state.personal && floor.you.host !== true) ||
       !Number.isSafeInteger(floor.floorGen) || floor.floorGen < 0) return []
   const ids = [localId, ...peers.filter(p => !p.muted).map(p => p.participantId)]
   return ids.filter(id => Number.isSafeInteger(id) && id > 0).map(id => bindTrack(id, state)).filter(Boolean)
 }
 
-function bindTrack(id, { floor, localId, localPeer, sender, peers, members, streams, pc }) {
+function bindTrack(id, { floor, localId, localPeer, sender, peers, members, streams, pc, personal = false }) {
   const matches = members.filter(p => p.id === id && p.state === 'CONNECTED' && !p.leaveTime)
   if (matches.length !== 1 || !matches[0].displayName?.trim()) return null
   const local = id === localId
   if (!Number.isSafeInteger(localId) || !localPeer || floor.you?.participantId !== localId ||
-      floor.you?.host !== true || (floor.mode === 'hosted' && floor.you.holdsFloor !== local)) return null
+      (!personal && floor.you?.host !== true) || (floor.mode === 'hosted' && floor.you.holdsFloor !== local)) return null
   const candidates = peers.filter(p => p.participantId === id)
   if (candidates.length !== (local ? 0 : 1)) return null
   const peerId = local ? localPeer : candidates[0].userId
@@ -78,6 +79,13 @@ function bindTrack(id, { floor, localId, localPeer, sender, peers, members, stre
       origin: local ? 'local' : 'remote', streamId: stream?.id
     }
   }
+}
+
+// Never use a name or persistent account ID as recording consent.
+export function approvedTurns(turns, state, now = performance.now()) {
+  if (!state?.owner || state.state !== 'active' || !Number.isFinite(state.received) ||
+      now - state.received >= 9000) return []
+  return turns.filter(({ meta }) => state.allowed?.[meta.peerId] === meta.participantId)
 }
 
 export function pairing(code) {
@@ -162,14 +170,15 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
   }
   const rows = []
   const buffers = new Set()
-  let last = 0, pending = 0, count = 0, chain = Promise.resolve()
+  let sequence = 0, last = 0, pending = 0, count = 0, chain = Promise.resolve()
   let activeRequest, deadline, expired = false
   function add(item, firstFrame, endFrame) {
     if (endFrame <= firstFrame || signal.aborted) return
-    rows.push({ ...item, id: 's' + (rows.length + 1), firstFrame, endFrame,
-      startMs: Math.round(firstFrame / 16), endMs: Math.round(endFrame / 16) })
+    const row = { ...item, id: 's' + (++sequence), firstFrame, endFrame,
+      startMs: Math.round(firstFrame / 16), endMs: Math.round(endFrame / 16) }
+    if (!live?.ephemeral) rows.push(row)
     last = Math.max(last, endFrame)
-    live?.update(rows.at(-1), false)
+    live?.update(row, false)
   }
   function gap(to, text) {
     add({ kind: 'gap', speaker: '', text }, last, to)
@@ -250,12 +259,12 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
   }, { once: true })
   return {
     append(part) {
-      if (signal.aborted || (part.partial && (!live || count))) { part.pcm.fill(0); return }
+      if (signal.aborted || (part.partial && (!live || live.finalOnly || count))) { part.pcm.fill(0); return }
       if (send.recognize && (part.pcm.length < 4000 || !part.pcm.some(x => Math.abs(x) > 64))) {
         part.pcm.fill(0)
         return
       }
-      if (pending + part.pcm.length > 90 * rate || count >= 128) {
+      if (pending + part.pcm.length > (live?.bufferSeconds || 90) * rate || count >= (live?.bufferLimit || 128)) {
         const end = part.first + part.pcm.length
         lost += part.pcm.length
         notify()
@@ -272,7 +281,7 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
     async finish(end) {
       // A stalled local server must not keep a finished meeting waiting
       // for the full timeout of every queued window. Journal the gaps.
-      if (live) deadline = drainDeadline(timeoutMs, 90000, () => {
+      if (live) deadline = drainDeadline(timeoutMs, live.bufferSeconds ? Math.max(90000, pending / rate * 1000) : 90000, () => {
         expired = true
         activeRequest?.abort()
       })

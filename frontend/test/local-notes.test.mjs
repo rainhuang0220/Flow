@@ -346,3 +346,30 @@ test('an invalid runtime is evicted and a failed replacement is never stored', a
   assert.deepEqual(removed, [wasmPath])
   assert.deepEqual(stored, [])
 })
+
+import { approvedTurns } from '../src/utils/local-notes.js'
+
+test('a meeting transcript accepts only current participant and peer pairs, even with identical names', () => {
+  const r = room()
+  r.floor.mode = 'open'
+  const both = openTurns(r)
+  const state = { owner: true, state: 'active', received: 100, allowed: { a: 1 } }
+  assert.equal(both.length, 2)
+  assert.deepEqual(approvedTurns(both, state, 110), [both[0]])
+  state.allowed.b = 2
+  assert.deepEqual(approvedTurns(both, state, 110), both)
+  assert.deepEqual(approvedTurns(both, state, 9100), [])
+  state.allowed.b = 3
+  assert.deepEqual(approvedTurns(both, state, 110), [both[0]])
+  assert.deepEqual(approvedTurns(both, { ...state, owner: false }, 110), [])
+})
+
+test('personal caption tracks do not require host privileges, in both room modes', () => {
+  const r = room()
+  r.floor.you.host = false
+  assert.equal(resolveTurn(r), null)
+  assert.equal(resolveTurn({ ...r, personal: true }).meta.peerId, 'b')
+  r.floor.mode = 'open'
+  assert.deepEqual(openTurns(r), [])
+  assert.deepEqual(openTurns({ ...r, personal: true }).map(t => t.meta.peerId), ['a', 'b'])
+})

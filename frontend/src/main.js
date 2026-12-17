@@ -39,6 +39,6 @@ app.use(pinia)
 app.use(router)
 useAuthStore().initAuth()
 
-initPwa()
+if (import.meta.env.VITE_PACKAGED !== '1') initPwa()
 
 app.mount('#app')

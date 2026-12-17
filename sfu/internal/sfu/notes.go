@@ -11,6 +11,7 @@ import (
 // Protected by admitMu. Each consent belongs to one admitted socket and one
 // server-generated request, never to a display name, a user or a floor holder.
 type noteRequest struct {
+	recording    bool
 	started      bool
 	id, nonce    string
 	owner        *peer.Peer
@@ -23,6 +24,9 @@ type noteRequest struct {
 }
 
 func (n *noteRequest) active() bool {
+	if n.recording {
+		return n.members[n.owner]
+	}
 	for _, yes := range n.members {
 		if !yes {
 			return false
@@ -31,6 +35,9 @@ func (n *noteRequest) active() bool {
 	return true
 }
 func (n *noteRequest) valid(now time.Time) bool {
+	if n.recording {
+		return now.Sub(n.seen[n.owner]) <= 12*time.Second
+	}
 	for _, last := range n.seen {
 		if now.Sub(last) > 12*time.Second {
 			return false
@@ -39,6 +46,21 @@ func (n *noteRequest) valid(now time.Time) bool {
 	return true
 }
 func (n *noteRequest) send(p *peer.Peer, state string) bool {
+	if n.recording {
+		data := map[string]any{"type": "transcript-state", "source": "sfu", "state": state, "id": n.id, "owner": p == n.owner, "accepted": n.members[p]}
+		if p == n.owner {
+			allowed := map[string]int64{}
+			for member, ok := range n.members {
+				if ok {
+					allowed[member.ID] = member.ParticipantID
+				}
+			}
+			data["allowed"] = allowed
+			data["nonce"] = n.nonce
+		}
+		b, err := json.Marshal(map[string]any{"type": "broadcast", "data": data})
+		return err == nil && p.TrySendRaw(b) == nil
+	}
 	confirmed := 0
 	for _, ok := range n.members {
 		if ok {
@@ -116,15 +138,15 @@ func (s *Server) handleNotes(p *peer.Peer, raw json.RawMessage) {
 	// Shared captions require their own explicit opt-in. Older clients
 	// presenting host-only consent cannot authorize this scope.
 	shared := op == "request-room" || op == "request-room-bilingual"
-	opening := shared || op == "request" || op == "request-bilingual"
-	if (opening || op == "finish") && !s.verifyNoteOwner(p, op == "finish", shared, id) {
+	opening := op == "record" || shared || op == "request" || op == "request-bilingual"
+	if (opening || op == "finish") && !s.verifyNoteOwner(p, op == "finish", shared || op == "record", id) {
 		return
 	}
 	s.admitMu.Lock()
 	defer s.admitMu.Unlock()
 	room := p.RoomID
 	live := s.byPID[pidKey(room, p.ParticipantID)]
-	if live == nil || live.peer != p || (opening && !shared && !s.grants[room].Hosted) {
+	if live == nil || live.peer != p || (opening && op != "record" && !shared && !s.grants[room].Hosted) {
 		return
 	}
 	n := s.notes[room]
@@ -138,7 +160,7 @@ func (s *Server) handleNotes(p *peer.Peer, raw json.RawMessage) {
 			return
 		}
 		n = &noteRequest{
-			id: uuid.NewString(), nonce: id, owner: p, bilingual: op == "request-bilingual" || op == "request-room-bilingual", shared: shared, lastReminder: now,
+			recording: op == "record", id: uuid.NewString(), nonce: id, owner: p, bilingual: op == "request-bilingual" || op == "request-room-bilingual", shared: shared, lastReminder: now,
 			members: map[*peer.Peer]bool{}, seen: map[*peer.Peer]time.Time{},
 		}
 		for _, member := range s.byPID {
@@ -160,7 +182,18 @@ func (s *Server) handleNotes(p *peer.Peer, raw json.RawMessage) {
 			return
 		}
 		switch op {
+		case "join-recording":
+			if !n.recording || n.members[p] {
+				return
+			}
+			n.members[p] = true
+			n.send(p, "active")
+			n.send(n.owner, "active")
+			return
 		case "cancel":
+			if n.recording && n.owner != p {
+				return
+			}
 			s.endNotesLocked(room, "cancelled")
 			return
 		case "finish":
@@ -169,7 +202,7 @@ func (s *Server) handleNotes(p *peer.Peer, raw json.RawMessage) {
 			}
 			return
 		case "accept", "accept-bilingual", "accept-room", "accept-room-bilingual":
-			if n.members[p] || n.shared != (op == "accept-room" || op == "accept-room-bilingual") ||
+			if n.recording || n.members[p] || n.shared != (op == "accept-room" || op == "accept-room-bilingual") ||
 				n.bilingual != (op == "accept-bilingual" || op == "accept-room-bilingual") {
 				return
 			}
@@ -192,13 +225,13 @@ func (s *Server) handleNotes(p *peer.Peer, raw json.RawMessage) {
 	}
 	// A participant may have received the very first event before
 	// their connection became ready. Reoffer only the outstanding prompt.
-	remind := op == "check" && p == n.owner && state == "pending" && now.Sub(n.lastReminder) >= 2*time.Second
+	remind := op == "check" && p == n.owner && (n.recording || state == "pending") && now.Sub(n.lastReminder) >= 2*time.Second
 	if remind {
 		n.lastReminder = now
 	}
 	// A failed notification cannot authorize the organizer. Notify them last.
 	for member := range n.members {
-		if member != n.owner && (op != "check" || member == p || (remind && !n.members[member])) && !n.send(member, state) {
+		if member != n.owner && (op != "check" || member == p || (remind && !n.members[member])) && !n.send(member, state) && !n.recording {
 			s.endNotesLocked(room, "cancelled")
 			return
 		}
@@ -261,4 +294,33 @@ func (s *Server) handleCaption(p *peer.Peer, raw json.RawMessage) {
 			_ = member.TrySendRaw(msg)
 		}
 	}
+}
+
+// A transcript belongs to the initiating socket. Changes to other seats
+// only invalidate those sockets, even when the participant ID is reused.
+func (s *Server) removeNotesPeerLocked(room string, p *peer.Peer) {
+	n := s.notes[room]
+	if n == nil {
+		return
+	}
+	if !n.recording || n.owner == p {
+		s.endNotesLocked(room, "cancelled")
+		return
+	}
+	delete(n.members, p)
+	delete(n.seen, p)
+	n.send(n.owner, "active")
+}
+
+func (s *Server) addNotesPeerLocked(room string, p *peer.Peer) {
+	n := s.notes[room]
+	if n == nil || !n.recording {
+		return
+	}
+	if !n.valid(time.Now()) {
+		s.endNotesLocked(room, "cancelled")
+		return
+	}
+	n.members[p] = false
+	n.send(p, "active")
 }

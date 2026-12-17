@@ -121,7 +121,7 @@ export function drainDeadline(idle, total, expire) {
 
 // Translation cannot block transcription. Keep a single pending preview,
 // prioritize finals and bind each reply to the exact source and revision.
-export function liveCaptions(send, signal, target, fingerprint, display, timeout = 8000) {
+export function liveCaptions(send, signal, target, fingerprint, display, timeout = 8000, ephemeral = false) {
   let draft, running, active, deadline, revision = 0, finishing = false
   const retried = new WeakSet()
   const finals = []
@@ -174,7 +174,7 @@ export function liveCaptions(send, signal, target, fingerprint, display, timeout
         continue
       }
       if (!row.partial) {
-        translations.set(row.id, row.translation)
+        if (!ephemeral) translations.set(row.id, row.translation)
         if (row.translation?.text) deadline?.progress()
       }
       publish()
@@ -193,6 +193,7 @@ export function liveCaptions(send, signal, target, fingerprint, display, timeout
     display([])
   }, { once: true })
   return {
+    ephemeral,
     update(row, partial) {
       if (signal.aborted) return
       if (partial) {
@@ -217,7 +218,7 @@ export function liveCaptions(send, signal, target, fingerprint, display, timeout
             if (finals.length < 24) finals.push(item)
             else {
               item.translation = { failed: true }
-              translations.set(item.id, item.translation)
+              if (!ephemeral) translations.set(item.id, item.translation)
             }
           }
         }

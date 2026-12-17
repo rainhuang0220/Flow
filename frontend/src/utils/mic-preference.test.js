@@ -422,7 +422,18 @@ test('capture, publish, and playback share one policy', () => {
     assert.equal(pageSrc.includes(`routeMuted('${route}')`), true, route)
   }
   assert.equal(pageSrc.includes('processor.connect(audioContext.destination)'), false)
-  assert.equal(pageSrc.includes('onTranscriptionAudioProcess'), true)
+  assert.equal(pageSrc.includes('createScriptProcessor'), false)
+  assert.equal(pageSrc.includes('meetingRecorder('), true)
+  const code = readFileSync(new URL('../../public/audio/notes-worklet.js', import.meta.url), 'utf8')
+  let Processor
+  Function('AudioWorkletProcessor','registerProcessor','currentFrame',code)(class {}, (_, p) => { Processor = p }, 0)
+  const worklet = new Processor()
+  let pcm
+  worklet.port = { postMessage(data) { pcm = data.pcm } }
+  const output = new Float32Array(128)
+  worklet.process([[new Float32Array(128).fill(0.5)]], [[output]])
+  assert.ok(pcm[0] > 0)
+  assert.ok(output.every(sample => sample === 0))
   assert.equal(panelSrc.includes('devices[0]'), false)
   assert.equal(panelSrc.includes('FOLLOW_DEFAULT_ID'), true)
 })
