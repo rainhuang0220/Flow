@@ -71,3 +71,33 @@ func TestHTTPVerifierRejectsDenyShapes(t *testing.T) {
 		t.Fatal("403 was accepted")
 	}
 }
+
+func TestNoteOwnerRequiresCurrentConnectionAndExplicitAuthorization(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || r.Method != "POST" || r.URL.Path != "/internal/sfu/notes/owner" ||
+			r.Header.Get("X-Flow-Internal") != "internal-test" ||
+			r.Header.Get("Content-Type") != "application/json" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		switch string(body) {
+		case `{"gen":3,"pid":12,"room":"42"}`:
+			w.WriteHeader(http.StatusNoContent)
+		case `{"gen":4,"pid":12,"room":"42"}`:
+			w.WriteHeader(http.StatusOK)
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	defer server.Close()
+	control := &HTTPVerifier{BaseURL: server.URL, InternalToken: "internal-test"}
+	if !control.CanHostNotes("42", 12, 3) || control.CanHostNotes("42", 12, 4) ||
+		control.CanHostNotes("other", 12, 3) || control.CanHostNotes("42", 12, 0) {
+		t.Fatal("owner or generation was not verified")
+	}
+	control.InternalToken = ""
+	if control.CanHostNotes("42", 12, 3) {
+		t.Fatal("missing token")
+	}
+}

@@ -1,0 +1,56 @@
+{
+  "version": "synthetic-zh-meeting-v1",
+  "source": "synthetic-zh-meeting-v1",
+  "actor": "主持人-林",
+  "note": "合成中文例会。不是真实会议，不经过模型，也不能当作模型效果。",
+  "lines": [
+    {
+      "kind": "segment",
+      "id": "seg-01",
+      "startMs": 0,
+      "endMs": 3800,
+      "speaker": "林澈",
+      "text": "今晚只对三件事。预算不是 12 万。"
+    },
+    {
+      "kind": "segment",
+      "id": "seg-02",
+      "startMs": 3600,
+      "endMs": 7400,
+      "speaker": "林澈",
+      "text": "更正，预算是 12.5 万，不是 12 万。"
+    },
+    {
+      "kind": "segment",
+      "id": "seg-03",
+      "startMs": 7400,
+      "endMs": 10800,
+      "speaker": "周宁",
+      "text": "我反对今晚把这件事定下来。"
+    },
+    {
+      "kind": "gap",
+      "id": "gap-01",
+      "startMs": 10800,
+      "endMs": 14600,
+      "speaker": "",
+      "text": "[缺段]"
+    },
+    {
+      "kind": "segment",
+      "id": "seg-04",
+      "startMs": 14600,
+      "endMs": 18800,
+      "speaker": "周宁",
+      "text": "负责人仍是周宁。时间是周五 18:00 前交修订。未决：报价是否含税。"
+    },
+    {
+      "kind": "segment",
+      "id": "seg-05",
+      "startMs": 17600,
+      "endMs": 21400,
+      "speaker": "林澈",
+      "text": "记下周五 18:00，未决项不要写成已经决定。"
+    }
+  ]
+}

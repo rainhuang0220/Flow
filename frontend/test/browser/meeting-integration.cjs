@@ -131,7 +131,9 @@ async function main() {
     await a.page.click(selector('invite-btn'))
     assert.ok(await a.page.$('button.ir-copy'), 'the copy-link entry is still available')
     await a.page.waitForSelector(selector('invite-composer'), { visible: true, timeout: 5000 })
-    await a.page.focus('[aria-label="搜索好友"]')
+    // The composer mounts before the async friend list and search input.
+    const search = await a.page.waitForSelector('[aria-label="搜索好友"]', { visible: true })
+    await search.focus()
     const micCapture = await a.page.evaluate(() => {
       const devices = navigator.mediaDevices
       const getUserMedia = devices.getUserMedia.bind(devices)

@@ -75,3 +75,30 @@ func pidOrZero(pid *int64) int64 {
 	}
 	return *pid
 }
+
+// CanHostNotes authorizes the existing socket only. It cannot issue or
+// consume an admission ticket, and does not send audio, text or a user ID.
+func (h *HTTPVerifier) CanHostNotes(room string, pid, gen int64) bool {
+	if h.BaseURL == "" || h.InternalToken == "" || gen <= 0 || pid <= 0 || room == "" {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	body, _ := json.Marshal(map[string]any{"pid": pid, "room": room, "gen": gen})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.BaseURL+"/internal/sfu/notes/owner", bytes.NewReader(body))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Flow-Internal", h.InternalToken)
+	client := h.Client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	return res.StatusCode == http.StatusNoContent
+}

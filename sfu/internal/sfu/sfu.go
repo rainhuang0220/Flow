@@ -62,6 +62,8 @@ type Server struct {
 	seen      map[string]map[int64]int64
 	grants    map[string]router.MediaPolicy
 	byPID     map[string]*livePeer
+	notes     map[string]*noteRequest
+	noteOwner func(room string, pid, gen int64) bool
 	stopSweep chan struct{}
 	stopOnce  sync.Once
 
@@ -78,12 +80,13 @@ type Server struct {
 }
 
 type livePeer struct {
-	id   string
-	conn *websocket.Conn
-	peer *peer.Peer
-	room string
-	pid  int64
-	gen  int64
+	lastNoteCheck time.Time
+	id            string
+	conn          *websocket.Conn
+	peer          *peer.Peer
+	room          string
+	pid           int64
+	gen           int64
 }
 
 var errAdmitRejected = errors.New("admission rejected")
@@ -105,6 +108,7 @@ func NewServer(cfg *config.Config) *Server {
 		seen:          map[string]map[int64]int64{},
 		grants:        map[string]router.MediaPolicy{},
 		byPID:         map[string]*livePeer{},
+		notes:         map[string]*noteRequest{},
 		stopSweep:     make(chan struct{}),
 		chatHits:      map[string][]time.Time{},
 		chatKept:      map[string]chatRecord{},
@@ -119,10 +123,12 @@ func NewServer(cfg *config.Config) *Server {
 		s.udpCloser = closer
 	}
 	if cfg.Admission.ControlURL != "" {
-		s.verifier = &admission.HTTPVerifier{
+		control := &admission.HTTPVerifier{
 			BaseURL:       strings.TrimRight(cfg.Admission.ControlURL, "/"),
 			InternalToken: cfg.Admission.InternalToken,
 		}
+		s.verifier = control
+		s.noteOwner = control.CanHostNotes
 	} else if cfg.Admission.UseMemory {
 		s.verifier = admission.NewMemory()
 	}
@@ -327,6 +333,7 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 		return nil, nil, errAdmitRejected
 	}
 	key := pidKey(roomID, pid)
+	s.endNotesLocked(roomID, "cancelled")
 	var replaced []*websocket.Conn
 	if old, ok := s.byPID[key]; ok {
 		delete(s.byPID, key)
@@ -443,6 +450,7 @@ func (s *Server) detach(id, roomID string, pid, gen int64) {
 	delete(s.conns, id)
 	key := pidKey(roomID, pid)
 	if cur, ok := s.byPID[key]; ok && cur.id == id && cur.gen == gen {
+		s.endNotesLocked(roomID, "cancelled")
 		delete(s.byPID, key)
 	}
 }
@@ -484,6 +492,8 @@ func (s *Server) readPump(conn *websocket.Conn, p *peer.Peer, rm *room.Room) {
 			s.handleICECandidate(p, msg.Data)
 		case "broadcast":
 			s.handleBroadcast(p, rm, msg.Data)
+		case "note-consent":
+			s.handleNotes(p, msg.Data)
 		case "chat":
 			s.handleChat(p, msg.Data)
 		case "chat-ack":
@@ -760,6 +770,7 @@ func (s *Server) traceHTTP(w http.ResponseWriter, r *http.Request, roomID string
 
 func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {
 	s.admitMu.Lock()
+	s.endNotesLocked(roomID, "cancelled")
 	s.endedAt[roomID] = time.Now()
 	delete(s.grants, roomID)
 	s.sweepLocked(time.Now())
@@ -828,6 +839,9 @@ func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string
 	accepted, stale, changed := router.Accept(s.grants[roomID], next)
 	if !stale && changed {
 		s.grants[roomID] = accepted
+		if !accepted.Hosted {
+			s.endNotesLocked(roomID, "cancelled")
+		}
 	}
 	policy := s.grants[roomID]
 	s.admitMu.Unlock()
@@ -928,6 +942,7 @@ func (s *Server) revokeParticipant(roomID string, pid, gen int64) ([]*websocket.
 	if !ok || live.gen > gen {
 		return nil, nil, nil
 	}
+	s.endNotesLocked(roomID, "cancelled")
 	delete(s.byPID, key)
 	delete(s.peers, live.id)
 	delete(s.conns, live.id)

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { companionDownload } from './scripts/companion.mjs'
 import vue from '@vitejs/plugin-vue'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
@@ -30,6 +31,7 @@ const proxy = {
 export default defineConfig({
   plugins: [
     vue(),
+    companionDownload(),
     AutoImport({
       resolvers: [ElementPlusResolver()],
       imports: ['vue', 'vue-router', 'pinia'],

@@ -1,0 +1,340 @@
+import { drainDeadline, liveBuffer } from './live-captions.js'
+
+const rate = 16000
+
+// Chrome can assign a fresh receiver track.id even when the SFU supplied
+// a different track token in msid. Bind through the owning audio m-section.
+export function remoteTrackId(pc, peerId, track) {
+  const receivers = pc?.getTransceivers?.().filter(t => t.receiver?.track === track && !t.stopped)
+  if (receivers?.length !== 1 || receivers[0].mid == null) return null
+  const { mid, currentDirection } = receivers[0]
+  if (currentDirection !== 'recvonly' && currentDirection !== 'sendrecv') return null
+  // remoteDescription prefers an uncommitted offer. During renegotiation
+  // the old receiver may still deliver audio, even if its msid has changed.
+  const current = sourceToken(pc.currentRemoteDescription, mid, peerId)
+  const pending = pc.pendingRemoteDescription
+  if (pending && sourceToken(pending, mid, peerId) !== current) return null
+  return current
+}
+
+function sourceToken(description, mid, peerId) {
+  const sections = (description?.sdp || '').split(/^m=/m).filter(s =>
+    /^audio [1-9]\d* /.test(s) && s.split(/\r?\n/).includes('a=mid:' + mid))
+  if (sections.length !== 1) return null
+  const ids = new Set()
+  for (const line of sections[0].split(/\r?\n/)) {
+    if (line === 'a=inactive' || line === 'a=recvonly') return null
+    const match = /^a=(?:ssrc:\d+ )?msid:(\S+) (\S+)$/.exec(line)
+    if (!match) continue
+    if (match[1] !== peerId || !match[2].startsWith(peerId + '-')) return null
+    const ssrc = match[2].slice(peerId.length + 1)
+    if (!/^\d{1,10}$/.test(ssrc) || +ssrc > 0xffffffff) return null
+    ids.add(match[2])
+  }
+  return ids.size === 1 ? [...ids][0] : null
+}
+
+// A grant never supplies an identity on its own. Use the single live source
+// that matches both the authenticated room roster and the SFU peer binding.
+export function resolveTurn({ floor, localId, localPeer, sender, peers, members, streams, pc }) {
+  const id = floor?.floorParticipantId
+  if (floor?.mode !== 'hosted' || floor.mediaApplied !== true || !Number.isSafeInteger(id) ||
+      id <= 0 || !Number.isSafeInteger(floor.floorGen) || floor.floorGen < 0) return null
+  const matches = members.filter(p => p.id === id && p.state === 'CONNECTED' && !p.leaveTime)
+  if (matches.length !== 1 || !matches[0].displayName?.trim()) return null
+  const local = id === localId
+  if (!Number.isSafeInteger(localId) || !localPeer || floor.you?.participantId !== localId ||
+      floor.you?.host !== true || floor.you.holdsFloor !== local) return null
+  const candidates = peers.filter(p => p.participantId === id)
+  if (candidates.length !== (local ? 0 : 1)) return null
+  const peerId = local ? localPeer : candidates[0].userId
+  if (!peerId || (!local && (peerId === localPeer || peers.filter(p => p.userId === peerId).length !== 1))) return null
+  const stream = local ? null : streams[peerId]
+  const tracks = local ? [sender?.track] : stream?.getAudioTracks() || []
+  const track = tracks[0]
+  if (tracks.length !== 1 || !track?.enabled || track.readyState !== 'live' || track.muted) return null
+  if (!local && stream.id !== peerId) return null
+  const trackId = local ? track.id : remoteTrackId(pc, peerId, track)
+  if (!trackId) return null
+  return {
+    track,
+    meta: {
+      participantId: id, displayName: matches[0].displayName.trim(),
+      floorParticipantId: id, floorGen: floor.floorGen, peerId, trackId, receiverTrackId: local ? undefined : track.id,
+      origin: local ? 'local' : 'remote', streamId: stream?.id
+    }
+  }
+}
+
+export function pairing(code) {
+  const parts = /^([1-9]\d{3,4})\.([a-zA-Z0-9_-]{32})$/.exec(code.trim())
+  if (!parts || +parts[1] > 65535 || +parts[1] < 1024) throw Error('请粘贴本机程序显示的完整配对码')
+  return async (path, body, signal) => {
+    const url = 'http://127.0.0.1:' + parts[1] + path
+    // Cancelling fetch cannot interrupt a GPU kernel. The loopback server
+    // returns 409 before reading the body. Only retry idempotent inference
+    // with the same bytes and receipt, within the caller's original deadline.
+    const delays = ['/transcribe', '/translate'].includes(path) ? [150, 350, 750, 1500] : []
+    for (let attempt = 0; ; attempt++) {
+      signal.throwIfAborted()
+      const res = await fetch(url, {
+        method: 'POST', signal, body, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+        headers: { 'X-Flow-Key': parts[2], 'Content-Type': 'application/octet-stream' }
+      })
+      if (res.ok) return res.json()
+      if (res.status !== 409) throw Error('本机程序拒绝了请求，请检查配对码和音轨来源')
+      if (attempt >= delays.length) throw Error('本机模型仍在处理上一项请求')
+      await new Promise((resolve, reject) => {
+        const cancel = () => { clearTimeout(timer); reject(signal.reason) }
+        const timer = setTimeout(() => {
+          signal.removeEventListener('abort', cancel)
+          resolve()
+        }, delays[attempt])
+        if (signal.aborted) cancel()
+        else signal.addEventListener('abort', cancel, { once: true })
+      })
+    }
+  }
+}
+
+export async function fingerprint(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('')
+}
+
+export async function packRecording(pcm, turns, localPeerId, saveLocal = false) {
+  const pcmSha256 = await fingerprint(pcm)
+  const header = new TextEncoder().encode(JSON.stringify({
+    format: 'flow-hosted-1', consent: true, saveLocal, localPeerId, turns, frames: pcm.length, pcmSha256
+  }))
+  const size = new DataView(new ArrayBuffer(4))
+  size.setUint32(0, header.length, true)
+  const body = new Blob([size, header, pcm])
+  return { body, pcmSha256, captureSha256: await fingerprint(await body.arrayBuffer()) }
+}
+
+// One bounded slice per voice source. Prefer a pause near the target;
+// never splice the following speaker into the previous window.
+export function turnBuffer(emit) {
+  const buf = new Int16Array(rate * 28)
+  let size = 0, start, meta, quiet = 0, boundary = false
+  function flush(forced = false) {
+    if (size) emit({ first: start, pcm: buf.slice(0, size), meta, boundary: boundary || forced })
+    buf.fill(0, 0, size)
+    size = quiet = 0
+    boundary = forced
+  }
+  return {
+    flush,
+    discard() { buf.fill(0); size = quiet = 0 },
+    push(frame, samples, source) {
+      if (size && (start + size !== frame || meta !== source)) flush()
+      if (!size) { start = frame; meta = source }
+      buf.set(samples, size)
+      size += samples.length
+      quiet = samples.every(x => Math.abs(x) < 90) ? quiet + samples.length : 0
+      if (size >= rate * 20 && quiet >= rate / 4) flush()
+      else if (size >= rate * 27) flush(true)
+    }
+  }
+}
+
+// Serialize local inference. On overload show an explicit missing interval
+// instead of retaining unbounded audio or silently discarding earlier text.
+export function transcriptionQueue(send, localPeer, signal, progress = () => {}, timeoutMs = 90000, live = null) {
+  let lost = 0
+  function notify() {
+    if (!signal.aborted) progress({ seconds: Math.ceil(pending / rate), count, lostSeconds: Math.ceil(lost / rate) })
+  }
+  const rows = []
+  const buffers = new Set()
+  let last = 0, pending = 0, count = 0, chain = Promise.resolve()
+  let activeRequest, deadline, expired = false
+  function add(item, firstFrame, endFrame) {
+    if (endFrame <= firstFrame || signal.aborted) return
+    rows.push({ ...item, id: 's' + (rows.length + 1), firstFrame, endFrame,
+      startMs: Math.round(firstFrame / 16), endMs: Math.round(endFrame / 16) })
+    last = endFrame
+    live?.update(rows.at(-1), false)
+  }
+  function gap(to, text) {
+    add({ kind: 'gap', speaker: '', text }, last, to)
+  }
+  async function decode({ first, pcm, meta, boundary, partial }) {
+    const request = new AbortController()
+    const cancel = () => request.abort()
+    let timer
+    try {
+      if (signal.aborted) return
+      if (!partial) gap(first, '没有可确认的发言音轨')
+      if (expired) { cancel(); throw Error() }
+      activeRequest = request
+      const turn = { ...meta, first: 0, end: pcm.length }
+      if (live) { turn.receipt = crypto.randomUUID(); turn.partial = !!partial }
+      const { body, captureSha256 } = await packRecording(pcm, [turn], localPeer)
+      if (signal.aborted) return
+      if (request.signal.aborted) throw Error()
+      signal.addEventListener('abort', cancel, { once: true })
+      timer = setTimeout(cancel, timeoutMs)
+      const reply = await send('/transcribe', body, request.signal)
+      if (request.signal.aborted) throw Error()
+      if (signal.aborted) return
+      let cursor = 0
+      if (reply.captureSha256 !== captureSha256 || !Array.isArray(reply.rows)) throw Error()
+      for (const r of reply.rows) {
+        if (!Number.isSafeInteger(r.endFrame) || r.firstFrame !== cursor || r.endFrame <= cursor ||
+            r.endFrame > pcm.length || !['segment', 'gap'].includes(r.kind) || !r.text?.trim() ||
+            (r.kind === 'segment' && (r.participantId !== meta.participantId ||
+             r.floorGen !== meta.floorGen || r.trackId !== meta.trackId || r.peerId !== meta.peerId ||
+             r.speaker !== meta.displayName + '（#' + meta.participantId + '）'))) throw Error()
+        cursor = r.endFrame
+      }
+      if (cursor !== pcm.length || (live && reply.rows.length !== 1)) throw Error()
+      if (partial) {
+        live.update({ ...reply.rows[0], firstFrame: first, endFrame: first + pcm.length }, true)
+        return
+      }
+      deadline?.progress()
+      for (const r of reply.rows) add({ ...r, boundary }, first + r.firstFrame, first + r.endFrame)
+    } catch {
+      if (partial) return
+      lost += pcm.length
+      gap(first + pcm.length, request.signal.aborted ? '本机转写超时' : '本机转写失败或音轨校验未通过')
+    } finally {
+      clearTimeout(timer)
+      activeRequest = null
+      signal.removeEventListener('abort', cancel)
+      pcm.fill(0)
+      buffers.delete(pcm)
+      pending -= pcm.length
+      count--
+      notify()
+    }
+  }
+  signal.addEventListener('abort', () => {
+    rows.length = 0
+    for (const pcm of buffers) pcm.fill(0)
+    buffers.clear()
+    progress({ seconds: 0, count: 0, lostSeconds: 0 })
+  }, { once: true })
+  return {
+    append(part) {
+      if (signal.aborted || (part.partial && (!live || count))) { part.pcm.fill(0); return }
+      if (pending + part.pcm.length > 90 * rate || count >= 128) {
+        const end = part.first + part.pcm.length
+        lost += part.pcm.length
+        notify()
+        part.pcm.fill(0)
+        chain = chain.then(() => gap(end, '本机转写积压，未保留音频'))
+        return
+      }
+      buffers.add(part.pcm)
+      pending += part.pcm.length
+      count++
+      notify()
+      chain = chain.then(() => decode(part))
+    },
+    async finish(end) {
+      // A stalled local server must not keep a finished meeting waiting
+      // for the full timeout of every queued window. Journal the gaps.
+      if (live) deadline = drainDeadline(timeoutMs, 90000, () => {
+        expired = true
+        activeRequest?.abort()
+      })
+      try {
+        await chain
+        gap(end, '没有可确认的发言音轨')
+        return rows
+      } finally {
+        deadline?.close()
+      }
+    }
+  }
+}
+
+export function recorder(read, append, onInvalid, onSource = () => {}, live = false) {
+  const context = new AudioContext({ sampleRate: rate })
+  const buffer = live ? liveBuffer(append) : turnBuffer(append)
+  let active, timer, start, done = false, end = 0
+  function detach() {
+    if (!active) return
+    active.node.port.onmessage = null
+    active.node.port.close()
+    active.node.disconnect()
+    active.source.disconnect()
+    active = null
+    buffer.flush()
+  }
+  function close() {
+    if (done) return
+    done = true
+    clearInterval(timer)
+    buffer.discard()
+    detach()
+    void context.close().catch(() => {})
+  }
+  function sync() {
+    if (done) return
+    if (context.state !== 'running') return onInvalid()
+    const next = read()
+    onSource(Boolean(next))
+    if (next && active?.track === next.track && active.key === JSON.stringify(next.meta)) return
+    detach()
+    if (!next) return
+    const node = new AudioWorkletNode(context, 'flow-turn-pcm')
+    const source = context.createMediaStreamSource(new MediaStream([next.track]))
+    const key = JSON.stringify(next.meta)
+    active = { node, source, key, track: next.track }
+    node.port.onmessage = ({ data: { frame, pcm: samples } }) => {
+      if (done || node !== active?.node) return
+      let current
+      try { current = read() } catch { return onInvalid() }
+      if (current?.track !== next.track || JSON.stringify(current.meta) !== key) return detach()
+      const first = frame - start
+      if (first < end) return
+      buffer.push(first, samples, next.meta)
+      end = first + samples.length
+    }
+    source.connect(node).connect(context.destination)
+  }
+  return {
+    async begin() {
+      await context.resume()
+      if (done) return
+      await context.audioWorklet.addModule('/audio/notes-worklet.js')
+      if (done) return
+      start = Math.round(context.currentTime * rate)
+      sync()
+      if (!done) timer = setInterval(() => {
+        try { sync() } catch { onInvalid() }
+      }, 50)
+    },
+    finish() {
+      const until = Math.max(end, Math.round(context.currentTime * rate) - start)
+      buffer.flush()
+      close()
+      return until
+    },
+    close
+  }
+}
+
+// The watcher changes key when a different grant wins. Never allow a late
+// response to restart a cancelled timer, including during route teardown.
+export function retryNotesSync(refresh, clock = globalThis) {
+  const delays = [80, 200, 500, 1200, 2500]
+  let cancelled = false
+  let timer
+  function schedule() {
+    if (cancelled || !delays.length) return
+    timer = clock.setTimeout(async () => {
+      if (cancelled) return
+      try { await refresh() } finally { schedule() }
+    }, delays.shift())
+  }
+  schedule()
+  return () => {
+    cancelled = true
+    clock.clearTimeout(timer)
+  }
+}

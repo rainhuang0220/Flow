@@ -82,6 +82,50 @@ class FloorControlTest {
         jdbc.update("DELETE FROM `user`");
     }
 
+    private long connectNotesPeer(String room, Joined peer) throws Exception {
+        MvcResult verified = mvc.perform(post("/internal/sfu/admissions/verify")
+                        .header("X-Flow-Internal", "test-internal-token-do-not-use")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("ticket", peer.ticket))))
+                .andExpect(status().isOk()).andReturn();
+        long gen = json.readTree(verified.getResponse().getContentAsString()).path("gen").asLong();
+        mvc.perform(post("/internal/sfu/peers/connected")
+                        .header("X-Flow-Internal", "test-internal-token-do-not-use")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("room", room, "pid", peer.participantId, "gen", gen))))
+                .andExpect(status().isOk());
+        return gen;
+    }
+
+    private int noteOwnerStatus(String room, Joined peer, long gen) throws Exception {
+        return mvc.perform(post("/internal/sfu/notes/owner")
+                        .header("X-Flow-Internal", "test-internal-token-do-not-use")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("room", room, "pid", peer.participantId, "gen", gen))))
+                .andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void transcriptOwnershipFollowsHandoffWithoutRejoining() throws Exception {
+        Session host = session("ada");
+        Session member = session("bo");
+        String room = create(host, "hosted");
+        Joined first = join(host, room);
+        Joined next = join(member, room);
+        long oldGen = connectNotesPeer(room, first);
+        long nextGen = connectNotesPeer(room, next);
+        assertEquals(204, noteOwnerStatus(room, first, oldGen));
+        assertEquals(403, noteOwnerStatus(room, next, nextGen));
+        assertEquals(403, noteOwnerStatus(room, first, oldGen + 1));
+        mvc.perform(post("/api/meeting/leave").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("participantId", first.participantId))))
+                .andExpect(status().isOk());
+        assertEquals(403, noteOwnerStatus(room, first, oldGen));
+        assertEquals(204, noteOwnerStatus(room, next, nextGen));
+        assertEquals(403, noteOwnerStatus(room + "x", next, nextGen));
+    }
+
     @Test
     void openRoomKeepsTheOldMeetingAndRejectsFloorChanges() throws Exception {
         Session host = session("ada");

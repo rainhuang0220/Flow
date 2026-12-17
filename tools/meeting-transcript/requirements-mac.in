@@ -1,0 +1,8 @@
+# Apple Silicon, CPython 3.12. The meeting server does not need these packages.
+mlx==0.32.5
+mlx-lm==0.32.2
+mlx-audio==0.6.12
+sherpa-onnx==2.0.4
+numpy==1.26.4
+transformers==5.27.1
+sentencepiece==0.2.3

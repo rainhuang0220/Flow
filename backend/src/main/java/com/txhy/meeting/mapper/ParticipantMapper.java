@@ -8,6 +8,20 @@ import java.util.List;
 @Mapper
 public interface ParticipantMapper {
 
+    // A successor may already be on the call. Check the current owner and
+    // connection generation together instead of caching the initial role.
+    @Select("""
+            SELECT EXISTS (
+                SELECT 1 FROM meeting_participant p
+                JOIN meeting_room r ON r.id = p.room_id
+                WHERE r.room_id = #{room} AND r.status = 1 AND r.meeting_mode = 'hosted'
+                  AND p.id = #{pid} AND p.user_id = r.host_id AND p.conn_gen = #{gen}
+                  AND p.leave_time IS NULL AND p.state = 'CONNECTED'
+            )
+            """)
+    boolean isNotesHost(@Param("room") String room, @Param("pid") long pid, @Param("gen") long gen);
+
+
     @Select("SELECT * FROM meeting_participant WHERE id = #{id}")
     ParticipantEntity findById(@Param("id") Long id);
 

@@ -36,6 +36,16 @@ public class InternalController {
         return ResponseEntity.ok(payload);
     }
 
+    public record NoteOwner(String room, long pid, long gen) {}
+
+    @PostMapping("/sfu/notes/owner")
+    public ResponseEntity<Void> notesOwner(@RequestBody NoteOwner peer) {
+        if (!meetingService.canHostNotes(peer.room(), peer.pid(), peer.gen())) {
+            return ResponseEntity.status(403).build();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/sfu/peers/connected")
     public ResponseEntity<Map<String, Object>> connected(@RequestBody Map<String, Object> body) {
         applyPresence(body, true);

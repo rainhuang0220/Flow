@@ -305,6 +305,10 @@ public class MeetingService {
         });
     }
 
+    public boolean canHostNotes(String room, long pid, long gen) {
+        return room != null && pid > 0 && gen > 0 && participantMapper.isNotesHost(room, pid, gen);
+    }
+
     public Admission verifyTicket(String ticket) {
         AdmissionTokens.Claims claims = AdmissionTokens.parse(admissionSecret, ticket);
         return tx.execute(status -> {

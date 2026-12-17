@@ -17,3 +17,10 @@
 **/*.log
 deploy/backups
 deploy/*.crt
+!tools/meeting-transcript/*.py
+!tools/meeting-transcript/mac_files.json
+!tools/meeting-transcript/requirements-mac.lock
+!tools/meeting-transcript/Flow.command
+!tools/meeting-transcript/MAC.md
+!tools/meeting-transcript/journal/*.py
+!LICENSE
