@@ -51,7 +51,7 @@
         <p v-if="!authStore.isLoggedIn" class="panel-foot">
           需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
         </p>
-        <p v-else class="panel-foot">无需下载，浏览器即开</p>
+        <CaptionPreparation v-else class="panel-foot" />
         <p v-if="stats === null" class="sfu-down" data-testid="service-status">
           会议服务暂时不可用。请稍后再试，或联系部署这台 Flow 的人。
         </p>
@@ -170,6 +170,7 @@ import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { api, useAuthStore } from '@/stores/auth'
 import { invitationBody, newClientRequestId } from '@/utils/friends-api'
+import CaptionPreparation from '@/components/CaptionPreparation.vue'
 import MeetingInvites from '@/components/friends/MeetingInvites.vue'
 import InvitePushToggle from '@/components/friends/InvitePushToggle.vue'
 import FlowClock from '@/components/FlowClock.vue'

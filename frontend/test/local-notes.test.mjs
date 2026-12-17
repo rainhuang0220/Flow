@@ -308,3 +308,29 @@ test('preserve negative imperatives and flag suspicious translations', () => {
   assert.throws(()=>checkedTranslation('不签', 'no, no, no, no, no, no, no, no, ', 'en'))
   assert.deepEqual(checkedTranslation('do not pay 200', '不要支付20', 'zh').alerts,['数字','否定或条件'])
 })
+
+test('lobby checks for both translations, never fetches weights on page load, and detects evicted blocks', async () => {
+  const { hasCaptionFiles } = await import('../src/captions/cache.js')
+  const present = []
+  let queries = 0
+  const storage = { has: async () => present.length > 0, open: async () => ({
+    keys: async () => present.map(key => ({ url: 'https://example.org/captions-v1/' + key + '.bin' })),
+  }) }
+  const request = async path => {
+    assert.equal(path, '/captions-v1/manifest.json')
+    queries++
+    return { ok: true, json: async () => ({
+      'voice.onnx': { parts: [['voice']] },
+      'Xenova/opus-mt-zh-en/config.json': { parts: [['a']] },
+      'Xenova/opus-mt-en-zh/config.json': { parts: [['b'], ['c']] },
+    }) }
+  }
+  assert.equal(await hasCaptionFiles(storage, request), false)
+  assert.equal(queries, 0)
+  present.push('a', 'b', 'voice')
+  assert.equal(await hasCaptionFiles(storage, request), false)
+  present.push('c')
+  assert.equal(await hasCaptionFiles(storage, request), true)
+  present.pop()
+  assert.equal(await hasCaptionFiles(storage, request), false)
+})
