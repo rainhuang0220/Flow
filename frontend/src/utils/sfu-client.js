@@ -4,6 +4,7 @@
  * 发布与订阅复用它。远端流通过服务器设置的 streamID（= 发布者 peerID）关联参与者。
  */
 
+import { canRetryDirect, watchInitialIce } from './ice-retry.js'
 import { fetchIceServers } from '@/utils/ice-config'
 import {
   classifyInboundMedia,
@@ -534,8 +535,20 @@ export class SFUClient {
       return this.pc
     }
 
-    const pc = new RTCPeerConnection(this.config)
+    const eligible = this.refreshTicket && !this.skipIce && canRetryDirect(this.config)
+    const direct = eligible && this._directIceNext
+    this._directIceNext = false
+    const pc = new RTCPeerConnection(direct ? { ...this.config, iceServers: [] } : this.config)
     this.pc = pc
+    if (eligible && !this._directIceTried) {
+      this._stopIceTrial = watchInitialIce(pc, () => {
+        if (this.pc !== pc || this._intentionalClose || this._reconnecting ||
+            this._reconnectTimer || this._everMediaConnected) return
+        this._directIceTried = true
+        this._directIceNext = true
+        this.scheduleReconnect()
+      })
+    }
 
     pc.onicecandidate = (event) => {
       if (event.candidate) {
@@ -567,6 +580,7 @@ export class SFUClient {
       // ICE connected alone is not enough: DTLS can still fail after that.
       if (connection === 'connected') {
         this._everMediaConnected = true
+        if (direct) this._directIceNext = true
         clearTimeout(this._mediaGrace)
         this._mediaGrace = null
       }
@@ -925,6 +939,8 @@ export class SFUClient {
     this._mediaGrace = null
     this._iceReady = false
     this._everMediaConnected = false
+    this._stopIceTrial?.()
+    this._stopIceTrial = null
     this.disarmMediaWatch()
     const oldPc = this.pc
     const oldWs = this.ws
@@ -961,6 +977,8 @@ export class SFUClient {
   }
 
   suppressReconnect() {
+    this._stopIceTrial?.()
+    this._stopIceTrial = null
     this._intentionalClose = true
     this._reconnecting = false
     clearTimeout(this._reconnectTimer)
