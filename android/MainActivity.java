@@ -8,6 +8,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.*;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -49,12 +51,19 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
-        setContentView(view);
-        view.setOnApplyWindowInsetsListener((v, insets) -> {
+        // A WebView draws its own viewport and ignores View padding.
+        // Apply the system bar and keyboard insets to its container.
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(0xfff4f6fa);
+        frame.addView(view);
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
                 insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
         });
+        setContentView(frame);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         WebSettings settings = view.getSettings();
         settings.setAllowFileAccess(false);
