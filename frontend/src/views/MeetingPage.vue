@@ -3845,6 +3845,9 @@ function cleanup() {
   /* 控制坞：贴底全宽，触控目标 ≥44px；转录入口收进抽屉 Tab（参与者→转录），避免坞溢出 */
   .dock-wrap { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px; padding: 0; }
   .dock { width: 100%; max-width: 100%; justify-content: center; gap: 6px; padding: 8px 10px; }
+  /* Keep animated controls on separate layers. Android Chrome can otherwise
+     repeat the microphone tile over the leave button in the fixed toolbar. */
+  .dock button { will-change: transform; }
   .dock-btn { width: 44px; height: 44px; }
   .dock-btn.share-btn { width: auto; height: 44px; padding: 0 10px 0 8px; }
   .share-quality { display: none; }
@@ -3857,6 +3860,11 @@ function cleanup() {
   .guide { margin-top: 12px; padding: 0 8px; }
   .grid { gap: 10px; }
   .avatar { width: 60px; height: 60px; font-size: 24px; }
+}
+
+/* Reserve both rows when host controls wrap on narrow screens. */
+@media (max-width: 520px) {
+  .mp:has(.caption-dock, .dock-btn[aria-label="互动批注"]) .meeting-captions { --dock-height: 116px; }
 }
 
 /* 极窄屏（≤380，如 320px 设备）：再收紧坞间距与离开/结束按钮，保证不溢出 */
