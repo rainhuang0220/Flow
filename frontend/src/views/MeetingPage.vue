@@ -105,17 +105,26 @@
       </div>
     </header>
 
-    <div v-if="noteState && !noteState.owner && ['pending','active'].includes(noteState.state)" class="banner banner-amber note-permission" role="status">
-      <span v-if="!noteState.accepted">主持人申请在其设备上转写{{ noteState.bilingual ? '、中英翻译' : '' }}并生成纪要。只保留文字，可在结束前撤回并丢弃本次内容。</span>
-      <span v-else>{{ noteState.state === 'active' ? '主持人正在本机转写' + (noteState.bilingual ? '和翻译' : '') + '，结束后可保存文字。' : '已同意，等待其他人确认。' }}</span>
-      <button v-if="!noteState.accepted" class="banner-btn" @click="noteCommand(noteState.bilingual ? 'accept-bilingual' : 'accept')">{{ noteState.bilingual ? '同意转写和翻译' : '同意转写' }}</button>
-      <button class="banner-btn" @click="cancelNotes">{{ noteState.accepted ? '撤回同意' : '不同意' }}</button>
+    <dialog ref="approvalDialog" class="approval-dialog" aria-labelledby="approval-title" @cancel.prevent="cancelNotes">
+      <template v-if="needsApproval">
+        <h2 id="approval-title">允许{{ noteState.bilingual ? '实时转录与翻译' : '实时转录' }}吗？</h2>
+        <p>主持人申请在其设备上处理发言。全员同意后，{{ noteState.shared ? '字幕将通过会议服务显示给所有在会成员' : '仅主持人能看到字幕' }}。主持人可保存文字和纪要。</p>
+        <p>你可以随时撤回。撤回将停止并丢弃本次尚未保存的内容。</p>
+        <div>
+          <button type="button" @click="cancelNotes">不同意</button>
+          <button type="button" class="agree" @click="acceptNotes">{{ noteState.bilingual ? '同意转写和翻译' : '同意转写' }}</button>
+        </div>
+      </template>
+    </dialog>
+    <div v-if="noteState?.accepted && !noteState.owner && ['pending','active'].includes(noteState.state)" class="banner banner-amber note-permission" role="status">
+      <span>{{ noteState.state === 'pending' ? '已同意，等待其他成员确认' : !noteState.shared ? '主持人正在本机转写' : !noteState.started ? '全员已同意，主持人正在准备字幕' : noteState.bilingual ? '实时翻译与转录中' : '实时转录中' }}</span>
+      <button type="button" class="banner-btn" @click="cancelNotes">撤回同意</button>
     </div>
-    <div v-if="notesRecording" class="banner banner-amber notes-status" role="status">
-      {{ noteState?.bilingual ? '正在本机转写和翻译' : '正在本地转写' }}
+    <div v-if="notesRecording || ['starting','waiting'].includes(notesPhase)" class="banner banner-amber notes-status" role="status">
+      {{ notesRecording ? (noteState?.bilingual ? '实时转录与翻译中' : '实时转录中') : notesPhase === 'waiting' ? '正在征求全员同意' : '正在准备字幕' }}
       <button class="banner-btn" @click="openNotes()">查看或停止</button>
     </div>
-    <LiveCaptions v-if="notesRecording && captionRows.length && !drawerOpen && !fullscreenShare"
+    <LiveCaptions v-if="(notesRecording || guestCaptions) && captionRows.length && !drawerOpen && !fullscreenShare"
       class="meeting-captions" :rows="captionRows" />
     <!-- 状态横幅：重连中 -->
     <div v-if="connState === 'reconnecting'" class="banner banner-amber">
@@ -277,7 +286,7 @@
       ref="drawerRef"
       class="drawer"
       :class="{ open: drawerOpen, 'chat-open': drawerTab === 'chat', 'settings-open': drawerTab === 'settings',
-        'notes-open': drawerTab === 'settings' && settingsTab === 'general' && joined && isHost && isHosted }"
+        'notes-open': drawerTab === 'notes' }"
       :inert="!drawerOpen"
       :style="drawerStyle"
       role="dialog"
@@ -400,6 +409,12 @@
         />
       </div>
 
+      <div v-show="drawerTab === 'notes'" class="drawer-list settings-panel">
+        <LocalNotes v-if="joined && isHost" :hosted="isHosted"
+          :approval="noteState" :command="noteCommand" :peer="sfuPeerId" :read="currentNotesTurn" :connected="connState === 'connected'"
+          :membership="JSON.stringify([sfuPeerId, ...participants.map(p => [p.userId, p.participantId])])"
+          @recording="recordingChanged" @captions="receiveCaptions" @phase="notesPhase = $event" />
+      </div>
       <!-- 转录 -->
       <div v-show="drawerTab === 'transcription'" class="drawer-list" ref="transcriptionListRef">
         <div v-for="(item, index) in transcriptions" :key="index" class="t-item">
@@ -465,10 +480,7 @@
             @reading="onLinkReading"
           />
         </section>
-        <LocalNotes v-if="joined && isHost && isHosted" v-show="settingsTab === 'general'"
-          :approval="noteState" :command="noteCommand" :peer="sfuPeerId" :read="currentNotesTurn" :connected="connState === 'connected'"
-          :membership="JSON.stringify([sfuPeerId, ...participants.map(p => [p.userId, p.participantId])])"
-          @recording="notesRecording = $event" @captions="receiveCaptions" @phase="notesPhase = $event" />
+        <button v-if="settingsTab === 'general' && joined && isHost" type="button" class="set-row" @click="openNotes()">实时转录与翻译</button>
         <section class="set-sec settings-preferences" v-show="settingsTab === 'general'">
           <h3 class="set-title">消息提醒</h3>
           <label class="setting-toggle"><span>本机显示公屏消息<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
@@ -595,12 +607,13 @@
             @click="setShareProfile(p.key)"
           >{{ p.label }}</button>
         </div>
-        <button v-if="joined && isHost && isHosted" type="button" class="dock-btn transcription-dock"
-          :class="{ on: notesRecording }" title="实时转录与翻译" aria-label="实时转录与翻译"
+        <button v-if="joined && isHost" type="button" class="dock-btn caption-dock"
+          :class="{ on: notesPhase !== 'idle' || (drawerOpen && drawerTab === 'notes') }" title="实时转录与翻译" aria-label="实时转录与翻译"
           @click="openNotes()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="23" height="23" aria-hidden="true">
             <rect x="2" y="4" width="20" height="16" rx="4"/><path d="M11 10a3 3 0 1 0 0 4m7-4a3 3 0 1 0 0 4"/>
           </svg>
+          <span>转录与翻译</span>
         </button>
         <button
           v-if="transcriptionUi"
@@ -691,7 +704,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import LiveCaptions from '@/components/LiveCaptions.vue'
 import LocalNotes from '@/components/LocalNotes.vue'
-import { resolveTurn, retryNotesSync } from '@/utils/local-notes'
+import { openTurns, resolveTurn, retryNotesSync } from '@/utils/local-notes'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, confirmBox } from '@/utils/feedback'
 import { useMeetingStore } from '@/stores/meeting'
@@ -911,6 +924,7 @@ const connTitle = computed(() => {
   return '查看网络质量'
 })
 const drawerLabel = computed(() => {
+  if (drawerTab.value === 'notes') return '实时转录与翻译'
   if (drawerTab.value === 'settings') return '会议设置'
   if (drawerTab.value === 'floor') return '发言权'
   if (drawerTab.value === 'chat') return '聊天'
@@ -930,9 +944,8 @@ function openDrawer(tab) {
   nextTick(() => focusDrawer())
 }
 function openNotes() {
-  settingsTab.value = 'general'
-  openDrawer('settings')
-  nextTick(() => drawerRef.value?.querySelector('.settings-panel')?.scrollTo(0, 0))
+  openDrawer('notes')
+  nextTick(() => drawerRef.value?.querySelector('[data-testid=local-notes]')?.parentElement.scrollTo(0, 0))
 }
 function openConnection() {
   settingsTab.value = 'network'
@@ -1349,7 +1362,7 @@ async function refreshParticipants() {
 }
 async function refreshFloorAndNames() {
   await refreshFloor()
-  if (isHosted.value) await refreshParticipants()
+  await refreshParticipants()
 }
 // 动作方信任本次 HTTP 快照，再拉名单解析持有者姓名
 async function floorAct(subpath, body) {
@@ -1536,10 +1549,10 @@ watch(isHosted, (hosted, was) => {
 // （403 非主持人 / 409 自由讨论容量上限）时如实提示，模式不变，不新建房间、不让人重进。
 async function switchMode(target) {
   if (modeBusy.value || target === mode.value) return
-  if (target === 'open' && notesExitMessage()) {
+  if (['waiting', 'starting', 'recording', 'closing'].includes(notesPhase.value)) {
     try {
       await confirmBox({
-        title: '切换为自由讨论',
+        title: '切换会议模式',
         message: '切换后当前转写和未保存的逐字稿将丢失。建议先停止转写并下载文字。',
         confirmText: '丢弃并切换', cancelText: '取消', danger: true
       })
@@ -1577,14 +1590,50 @@ function notesExitMessage() {
   return ''
 }
 const captionRows = ref([])
-let captionTimer
+let captionTimer, sendTimer
+const noteState = ref(null)
+const approvalDialog = ref(null)
+const needsApproval = computed(() => noteState.value?.state === 'pending' && !noteState.value.owner && !noteState.value.accepted)
+const guestCaptions = computed(() => noteState.value?.shared && !noteState.value.owner && noteState.value.accepted && noteState.value.state === 'active')
+watch(needsApproval, pending => {
+  const dialog = approvalDialog.value
+  if (pending && dialog && !dialog.open) dialog.showModal()
+  if (!pending && dialog?.open) dialog.close()
+}, { flush: 'post' })
+function acceptNotes() {
+  if (!needsApproval.value) return
+  const n = noteState.value
+  noteCommand((n.shared ? 'accept-room' : 'accept') + (n.bilingual ? '-bilingual' : ''))
+}
+function recordingChanged(value) {
+  notesRecording.value = value
+  if (value && noteState.value?.owner) noteCommand('started')
+}
 function receiveCaptions(rows) {
+  showRows(rows)
+  const n = noteState.value
+  if (!n?.owner || !n.shared || n.state !== 'active' || !rows.length || sendTimer) return
+  sendTimer = setTimeout(() => {
+    sendTimer = null
+    if (noteState.value?.id !== n.id || noteState.value?.state !== 'active' || !notesRecording.value ||
+        !captionRows.value.length || sfuClient?.ws?.readyState !== WebSocket.OPEN) return
+    sfuClient.send({ type: 'note-caption', data: { id: n.id, rows: captionRows.value.map(row => ({
+      participantId: row.participantId, text: row.text, partial: !!row.partial,
+      translation: row.translation?.text || '', target: row.translation?.target || ''
+    })) } })
+  }, 140)
+}
+function receiveRoomCaption(data) {
+  if (!guestCaptions.value || data.id !== noteState.value.id || !Array.isArray(data.rows)) return
+  showRows(data.rows.map((row, i) => ({ ...row, id: 'shared-' + i,
+    speaker: holderName(row.participantId) + '（#' + row.participantId + '）' })))
+}
+function showRows(rows) {
   clearTimeout(captionTimer)
   captionRows.value = rows.slice(-2)
   if (rows.length) captionTimer = setTimeout(() => { captionRows.value = [] }, 10000)
 }
-onUnmounted(() => clearTimeout(captionTimer))
-const noteState = ref(null)
+onUnmounted(() => { clearTimeout(sendTimer); clearTimeout(captionTimer) })
 let noteTimer
 function noteCommand(op, id = noteState.value?.id) {
   if (id && sfuClient?.ws?.readyState === WebSocket.OPEN && sfuClient.localPeerId === sfuPeerId.value) {
@@ -1593,15 +1642,26 @@ function noteCommand(op, id = noteState.value?.id) {
 }
 function cancelNotes() {
   clearInterval(noteTimer)
+  noteTimer = null
   const n = noteState.value
   if (n && ['pending','active'].includes(n.state)) noteCommand('cancel', n.id)
   noteState.value = null
+  showRows([])
 }
 function receiveConsent(data) {
-  if (!data.id || connState.value !== 'connected' || !isHosted.value) return
-  clearInterval(noteTimer)
+  if (!data.id || connState.value !== 'connected' || (!data.shared && !isHosted.value)) return
+  if (data.state === 'finished' || data.state === 'cancelled') showRows([])
+  if (data.state === 'active' && !data.owner && noteState.value?.state !== 'active') void refreshParticipants()
+  const sameRequest = data.id === noteState.value?.id
   noteState.value = { ...data, received: performance.now() }
-  if (!['pending','active'].includes(data.state)) return
+  if (!['pending','active'].includes(data.state)) {
+    clearInterval(noteTimer)
+    noteTimer = null
+    return
+  }
+  // Repeated reminders must not postpone this peer's own heartbeat.
+  if (sameRequest && noteTimer) return
+  clearInterval(noteTimer)
   noteTimer = setInterval(() => {
     if (performance.now() - noteState.value.received >= 9000) cancelNotes()
     else noteCommand('check')
@@ -1624,7 +1684,13 @@ watch(() => {
   // A dropped GET must not leave the old holder capturing until another
   // grant arrives. Retry even if recording is off or the last seat was vacant.
   if (announcedFloorGen.value > (f?.floorGen ?? 0)) return 'grant/' + announcedFloorGen.value
-  if (!notesRecording.value || !f?.floorParticipantId) return null
+  if (!notesRecording.value) return null
+  if (f?.mode === 'open') {
+    const missing = [participantId.value, ...participants.value.map(p => p.participantId)].filter(id =>
+      !backendParticipants.value.some(p => p.id === id && p.state === 'CONNECTED' && !p.leaveTime))
+    return missing.length ? 'open/' + missing.join(',') : null
+  }
+  if (!f?.floorParticipantId) return null
   const present = backendParticipants.value.some(p =>
     p.id === f.floorParticipantId && p.state === 'CONNECTED' && !p.leaveTime)
   if (f.mediaApplied === true && present) return null
@@ -1637,9 +1703,9 @@ function currentNotesTurn() {
   if (disposed || !isHost.value || connState.value !== 'connected' ||
       !sfuClient || sfuClient.localPeerId !== sfuPeerId.value ||
       sfuClient.ws?.readyState !== WebSocket.OPEN || floor.value?.floorGen < announcedFloorGen.value) return null
-  return resolveTurn({
+  return (isHosted.value ? resolveTurn : openTurns)({
     floor: floor.value, localId: participantId.value, localPeer: sfuPeerId.value,
-    pc: sfuClient.pc, sender: hostedMicOn.value ? sfuClient.audioSender : null,
+    pc: sfuClient.pc, sender: micLive.value ? sfuClient.audioSender : null,
     peers: participants.value, members: backendParticipants.value, streams: remoteStreams.value
   })
 }
@@ -1865,6 +1931,7 @@ async function initSFUClient() {
       console.log('Peer joined:', data)
       if (!data?.id || data.id === sfuClient?.localPeerId) return
       participants.value = rosterUpsert(participants.value, data)
+      void refreshParticipants()
       toast.info(`${data.name} 加入了会议`)
       // 迟到者同步共享态：本地正在共享则补发一次 start（broadcast 无持久态）
       if (isScreenSharing.value) {
@@ -1926,6 +1993,8 @@ async function initSFUClient() {
       if (disposed) return
       if (!from && data.source === 'sfu' && data.type === 'note-state') {
         receiveConsent(data)
+      } else if (!from && data.source === 'sfu' && data.type === 'note-caption') {
+        receiveRoomCaption(data)
       } else if (data.type === 'chat') {
         chatPanel.value?.legacy({ message: data.message, text: data.text, fromPeerId: from })
       } else if (data.type === 'mute' || data.type === 'unmute') {
@@ -3053,6 +3122,13 @@ function cleanup() {
   .meeting-captions :deep(article:not(:last-child)) { display: none }
   .meeting-captions :deep(article:last-child) { margin: 0; padding: 0; border: 0 }
 }
+.approval-dialog { border:0; color:var(--text-1); background:var(--paper,#fff); border-radius:20px; padding:24px; width:min(410px,calc(100vw - 36px)); margin:auto; box-sizing:border-box; box-shadow:0 16px 64px #14254233 }
+.approval-dialog::backdrop { background:#14233d66 }
+.approval-dialog h2 { margin:0 0 14px; font-size:19px }
+.approval-dialog p { margin:0 0 10px; line-height:1.65; font-size:14px; color:var(--text-2) }
+.approval-dialog div { margin-top:20px; display:flex; gap:10px; flex-wrap:wrap }
+.approval-dialog button { font-weight:600; cursor:pointer; flex:1 0 auto; padding:10px 16px; border:0; border-radius:12px; min-height:44px; color:var(--text-1); background:var(--ink-4) }
+.approval-dialog .agree { color:#fff; background:var(--signal) }
 .note-permission { flex-wrap:wrap; height:auto; white-space:normal }
 .note-permission span { flex:1 1 240px; line-height:1.5 }
 /* ---- 状态横幅 ---- */
@@ -3097,7 +3173,7 @@ function cleanup() {
 .note-permission .banner-btn:hover, .notes-status .banner-btn:hover { background: white }
 @media (max-width: 768px) {
   .note-permission .banner-btn, .notes-status .banner-btn { min-height: 44px }
-  .note-permission span { flex-basis: 100% }
+  .note-permission span { flex:1 1 140px }
 }
 .banner-signal { align-items: flex-start; }
 .banner-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
@@ -3481,6 +3557,8 @@ function cleanup() {
 .dock-btn.on { background: var(--signal-soft); color: var(--signal); }
 .dock-btn.blocked { opacity: 0.45; }
 .dock-btn.blocked:hover { transform: none; }
+.dock-btn.caption-dock { width:auto; border-radius:999px; padding:0 13px; gap:6px; font-size:13px; font-weight:650; white-space:nowrap }
+@media(max-width:900px) { .dock-btn.caption-dock { width:44px; padding:0 } .caption-dock span { display:none } }
 .dock-btn.share-btn {
   width: auto;
   min-width: 46px;

@@ -14,7 +14,7 @@ public interface ParticipantMapper {
             SELECT EXISTS (
                 SELECT 1 FROM meeting_participant p
                 JOIN meeting_room r ON r.id = p.room_id
-                WHERE r.room_id = #{room} AND r.status = 1 AND r.meeting_mode = 'hosted'
+                WHERE r.room_id = #{room} AND r.status = 1 AND r.meeting_mode IN ('open', 'hosted')
                   AND p.id = #{pid} AND p.user_id = r.host_id AND p.conn_gen = #{gen}
                   AND p.leave_time IS NULL AND p.state = 'CONNECTED'
             )

@@ -263,3 +263,48 @@ test('GPU busy retry reuses the exact original, respects cancellation, never rep
   await assert.rejects(retry, { name: 'AbortError' })
   assert.equal(fetch.mock.callCount(), 4)
 })
+
+import { openTurns } from '../src/utils/local-notes.js'
+import { decode, features } from '../src/captions/sense.js'
+import { checkedTranslation, translationUnits } from '../src/captions/text.js'
+import { confirmedPrefix } from '../src/utils/live-captions.js'
+
+test('open discussions preserve two independent same-name microphone identities', () => {
+  const r = room()
+  r.floor.mode = 'open'
+  const entries = openTurns(r)
+  assert.deepEqual(entries.map(t => [t.meta.participantId, t.meta.trackId]), [[1,'self'], [2,'b-99']])
+  r.peers[0].muted = true
+  assert.equal(openTurns(r).length, 1)
+  r.floor.you.host = false
+  assert.deepEqual(openTurns(r), [])
+})
+
+test('a faster overlapping speaker can finish first without losing the other transcript', async () => {
+  const r = room()
+  r.floor.mode = 'open'
+  const [a,b] = openTurns(r)
+  const ctrl = new AbortController()
+  const send = { recognize: async pcm => String(pcm[0]) }
+  const queue = transcriptionQueue(send, 'a', ctrl.signal, undefined, 1000, {update(){}})
+  queue.append({ first: 4000, pcm: new Int16Array(6000).fill(201), meta:b.meta })
+  queue.append({ first: 0, pcm: new Int16Array(16000).fill(100), meta:a.meta })
+  const rows = await queue.finish(16000)
+  assert.deepEqual(rows.map(r=>[r.participantId,r.text]), [[1,'100'],[2,'201']])
+  assert.equal(confirmedPrefix(rows[0],{...rows[0], participantId:2}), '')
+  ctrl.abort()
+})
+
+test('signed PCM frames and repeated CTC labels with blanks', () => {
+  const frames = features(new Int16Array(16000), {mean: new Float32Array(560),scale: new Float32Array(560).fill(1)})
+  assert.equal(frames.length, 17 * 560)
+  assert.ok(frames.every(Number.isFinite))
+  const labels = [2,1,2,1,1,1,0,1,2]
+  assert.equal(decode(labels.flatMap(i=>[0,1,2].map(j=>Number(j===i))),['','好','▁yes']), '好好 yes')
+})
+
+test('preserve negative imperatives and flag suspicious translations', () => {
+  assert.deepEqual(translationUnits('预算尚未批准先别发。'),['预算尚未批准。','先别发。'])
+  assert.throws(()=>checkedTranslation('不签', 'no, no, no, no, no, no, no, no, ', 'en'))
+  assert.deepEqual(checkedTranslation('do not pay 200', '不要支付20', 'zh').alerts,['数字','否定或条件'])
+})

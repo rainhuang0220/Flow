@@ -64,7 +64,7 @@ export function liveBuffer(emit) {
 // Only translate complete tokens confirmed by two consecutive hypotheses.
 // Chinese has no word spaces, so compare by character there.
 export function confirmedPrefix(previous, current) {
-  if (!previous || previous.firstFrame !== current.firstFrame) return ''
+  if (!previous || previous.firstFrame !== current.firstFrame || previous.participantId !== current.participantId) return ''
   const tokens = text => text.match(/[a-z0-9]+(?:['’.-][a-z0-9]+)*|./giu) ?? []
   const before = tokens(previous.text)
   const after = tokens(current.text)
@@ -166,7 +166,7 @@ export function liveCaptions(send, signal, target, fingerprint, display, timeout
       }
       if (signal.aborted) return
       if (row.partial && row !== draft) {
-        if (row.translation.text && draft?.firstFrame === row.firstFrame &&
+        if (row.translation.text && draft?.firstFrame === row.firstFrame && draft.participantId === row.participantId &&
             draft.prefix.startsWith(row.prefix) && !draft.translation) {
           draft.translation = row.translation
           publish()
@@ -199,9 +199,9 @@ export function liveCaptions(send, signal, target, fingerprint, display, timeout
         if (row.kind !== 'segment') return
         const previous = draft
         const prefix = confirmedPrefix(previous, row)
-        if (previous?.text === row.text && previous.firstFrame === row.firstFrame && previous.prefix === prefix) return
+        if (previous?.text === row.text && previous.firstFrame === row.firstFrame && previous.participantId === row.participantId && previous.prefix === prefix) return
         draft = { ...row, id: 'p' + ++revision, partial: true, prefix, pending: !!(target && prefix) }
-        if (previous?.translation?.text && previous.firstFrame === row.firstFrame &&
+        if (previous?.translation?.text && previous.firstFrame === row.firstFrame && previous.participantId === row.participantId &&
             prefix.startsWith(previous.prefix)) {
           draft.translation = previous.translation
           if (prefix === previous.prefix) draft.pending = false

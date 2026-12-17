@@ -1,34 +1,41 @@
 <template>
   <section class="set-sec notes" data-testid="local-notes">
-    <h3 class="set-title">实时转录与翻译 <small>仅本机</small></h3>
     <template v-if="phase === 'idle'">
-      <p>全员同意后，字幕只显示在主持人设备。音频只在本机内存中处理，停止后可保存原文或生成纪要。离会前请保存。</p>
-      <details>
-        <summary>首次使用 · 下载并连接本机助手</summary>
-        <p>主持人需使用 Apple 芯片的 Mac 和 macOS 14 或更新版本。参会者无需安装。</p>
-        <a href="/Flow-Live-Mac.zip" download>下载 Flow 双语助手 · Mac</a>
-        <p>解压后在终端运行文件夹里的 Flow.command。首次需联网下载约 4.8 GB 模型，建议会前完成。</p>
-        <p v-if="origin !== 'https://flow.plainlist.space'">自建站点启动时追加 <code>--origin {{ origin }}</code></p>
-        <p>保持终端打开，粘贴本次配对码。浏览器若询问能否访问本机应用或本地网络，请核对站点为 {{ origin }} 后允许。不要分享配对码。</p>
-      </details>
-      <label class="mode">字幕
-        <select v-model="target" aria-label="字幕模式" @change="consent = false">
-          <option value="">只转录原文</option>
-          <option value="auto">原文 + 中英互译</option>
-          <option value="zh">原文 + 中文</option>
-          <option value="en">原文 + English</option>
+      <p>全员同意后开始。会议中的每个人都能看到实时字幕，只有主持人能在结束前保存逐字稿和纪要。</p>
+      <label class="mode">翻译方向
+        <select v-model="direction" aria-label="翻译方向">
+          <option value="auto">中英互译</option>
+          <option value="zh">译成中文</option>
+          <option value="en">译成英文</option>
         </select>
       </label>
-      <p v-if="target">机器翻译会随发言更新。金额、日期和决定请核对原文。</p>
-      <input v-model="code" aria-label="本机配对码" type="password" autocomplete="off" placeholder="本机配对码" />
-      <label><input v-model="consent" type="checkbox" />我同意本机转写{{ target ? '、翻译' : '' }}和生成文字纪要，并向其他成员征求同意</label>
-      <label><input v-model="saveLocal" type="checkbox" />生成纪要时在本机助手的目录中保存副本</label>
-      <p v-if="!connected">正在等待会议连接恢复。</p>
-      <button type="button" class="primary" :disabled="!connected || !consent || !code.trim()" @click="begin">请求全员同意</button>
+      <div class="starts">
+        <button class="primary" type="button" :disabled="!connected" @click="begin(direction)">开始实时翻译</button>
+        <button type="button" :disabled="!connected" @click="begin('')">只转录原文</button>
+      </div>
+      <p v-if="!connected">正在等候会议重新连接。</p>
+      <small>翻译同时保留原文。点选即同意并向其他成员发起请求。可随时撤回。</small>
+      <small>语音在主持人浏览器内处理。首次自动加载并缓存模型，转录约 165 MB，中英互译约 319 MB。<a href="/captions-v1/credits.txt" target="_blank" rel="noopener">模型说明</a></small>
+      <details v-if="hosted">
+        <summary>可选 · 使用已安装的 Mac 助手</summary>
+        <p>仅用于已有 Qwen 助手的主持会议。选择上面的按钮可直接使用网页内置模型。</p>
+        <input v-model="code" aria-label="本机配对码" type="password" autocomplete="off" placeholder="本机配对码" />
+        <label><input v-model="saveLocal" type="checkbox" />生成纪要时在本机助手的目录中保存副本</label>
+        <div class="starts">
+          <button type="button" :disabled="!connected || !code.trim()" @click="begin(direction, true)">助手翻译</button>
+          <button type="button" :disabled="!connected || !code.trim()" @click="begin('', true)">助手转录</button>
+        </div>
+      </details>
     </template>
-    <p v-if="phase === 'pairing'" role="status">正在连接本机模型…</p>
-    <p v-if="phase === 'waiting'" role="status">等待全体成员同意，尚未开始转写。</p>
-    <p v-if="phase === 'starting'" role="status">正在启动本地转写…</p>
+    <p v-if="phase === 'waiting'" role="status">
+      {{ approval?.nonce === session?.nonce ? '等待全员同意 · ' + approval.confirmed + ' / ' + approval.total + ' 人已确认' : '正在向会中成员发送请求…' }}
+    </p>
+    <p v-if="phase === 'starting'" role="status">全员已同意，准备好后自动开始。请等待开始提示。</p>
+    <div v-if="['waiting','starting'].includes(phase) && !ready">
+      <small v-if="loading.total">加载字幕模型 · {{ Math.floor(loading.loaded / 1048576) }} / {{ Math.ceil(loading.total / 1048576) }} MB</small>
+      <small v-else>正在准备字幕引擎…</small>
+      <progress v-if="loading.total" :value="loading.loaded" :max="loading.total" aria-label="模型加载进度"></progress>
+    </div>
     <p v-if="phase === 'closing'" role="status">正在核对最终授权…</p>
     <template v-if="phase === 'recording'">
       <LiveCaptions v-if="captions.length" :rows="captions" class="inline-captions" />
@@ -80,7 +87,7 @@
           {{ time(r.startMs) }} · {{ r.speaker }} · 查看原文 ↘
         </button>
       </template>
-      <h4 v-else>AI 摘录 · 点击核对原文</h4>
+      <h4 v-else>会议摘录 · 点击核对原文</h4>
       <p v-if="!result.highlights.length && !revisions.length">未生成可引用的要点，逐字稿仍可查看。</p>
       <button v-for="r in selected" :key="r.id" type="button" class="quote" @click="jump(r.id)">
         <small>{{ time(r.startMs) }} · {{ r.speaker }} ↘</small>{{ r.reading || r.text }}
@@ -120,12 +127,15 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { pairing, recorder, transcriptionQueue, fingerprint } from '@/utils/local-notes'
 
+import { browserEngine } from '@/captions/browser'
 import LiveCaptions from './LiveCaptions.vue'
 import { translateCaption, retryMissingTranslations, liveCaptions, captionTime as time, transcriptText } from '@/utils/live-captions'
 
-const props = defineProps({ approval: Object, command: Function, read: Function, membership: String, connected: Boolean, peer: String })
+const props = defineProps({ approval: Object, command: Function, read: Function, membership: String, connected: Boolean, peer: String, hosted: Boolean })
 const emit = defineEmits(['recording','captions','phase'])
-const origin = location.origin
+const direction = ref('auto')
+const loading = ref({})
+const ready = ref(false)
 const phase = ref('idle')
 watch(phase, value => emit('phase', value), { flush: 'sync' })
 const target = ref('')
@@ -142,8 +152,7 @@ const saveLocal = ref(false)
 const activeSource = ref(false)
 const engine = ref('')
 const backlog = ref({ seconds: 0, count: 0, lostSeconds: 0 })
-const status = computed(() => activeSource.value ? '正在本机转写' : '等待可核对的音轨')
-const consent = ref(false)
+const status = computed(() => activeSource.value ? '正在转录' : '等待发言，请打开麦克风')
 const code = ref('')
 const message = ref('')
 const result = ref(null)
@@ -167,6 +176,9 @@ function clear(reason = '') {
   session = null
   clearTimeout(old?.timeout)
   if (old?.id && !old.finished) props.command('cancel', old.id)
+  else if (old?.nonce && !old.finished) props.command('abort-request', old.nonce)
+  ready.value = false
+  loading.value = {}
   if (!(old?.archive && old?.sent)) old?.controller.abort()
   old?.capture?.close()
   phase.value = 'idle'
@@ -174,7 +186,6 @@ function clear(reason = '') {
   saveLocal.value = false
   activeSource.value = false
   emit('recording', false)
-  consent.value = false
   code.value = ''
   showCaptions([])
   result.value = null
@@ -187,9 +198,8 @@ function clear(reason = '') {
 
 function invalidate() {
   if (session && !session.finished) clear('授权、连接或成员发生变化，已丢弃本次转写。请重新征得同意。')
-  consent.value = false
 }
-watch(() => [props.membership, props.connected, props.peer], invalidate, { flush: 'sync' })
+watch(() => [props.membership, props.connected, props.peer, props.hosted], invalidate, { flush: 'sync' })
 // Downloading a file is optional and cannot be verified by the page.
 // Warn while this tab still owns a recording or the only copy of its text.
 function confirmExit(event) {
@@ -213,36 +223,42 @@ onBeforeUnmount(() => {
 function timeout(current) {
   clearTimeout(current.timeout)
   current.timeout = setTimeout(() => {
-    if (session === current) clear('未收到授权确认，已取消本次转写。')
+    if (session === current) clear('未收到会议服务确认。请让所有参会者刷新到最新版并保持会议页打开，然后重试。')
   }, 12000)
 }
 
-async function begin() {
-  if (session || !consent.value || !props.connected) return
-  message.value = ''
-  const current = session = { controller: new AbortController(), localPeer: props.peer, archive: saveLocal.value }
-  phase.value = 'pairing'
-  try {
-    current.send = pairing(code.value)
-    current.timeout = setTimeout(() => {
-      if (current === session) clear('本机连接超时，请重新配对。')
-    }, 10000)
-    code.value = ''
-    const ready = await current.send('/ready', null, current.controller.signal)
-    if (session !== current) return
-    current.live = ready.format === 'flow-live-1' && ready.live === true
-    if (!current.live && ready.format !== 'flow-text-2') throw Error('请更新本机转写程序')
-    current.target = target.value
-    if (current.target && !current.live) throw Error('本机程序未启用翻译，请使用 --live 启动或选择只转录原文。')
-    if (current.archive && !ready.archive) throw Error('请指定本机保存目录，或取消保留副本。')
-    engine.value = ready.engine || '本机识别器'
-    current.nonce = crypto.randomUUID()
-    phase.value = 'waiting'
-    timeout(current)
-    props.command(current.target ? 'request-bilingual' : 'request', current.nonce)
-  } catch (err) {
-    if (current === session) clear(err instanceof TypeError ? '未连上本机助手。请确认助手仍在运行，配对码与站点正确，并在浏览器的站点设置中允许访问本机应用或本地网络。' : err.message)
+async function startEngine(current, native) {
+  if (!native) {
+    engine.value = 'SenseVoiceSmall · 浏览器'
+    return browserEngine(current.target, current.controller.signal, value => {
+      if (session === current) loading.value = value
+    })
   }
+  const send = pairing(code.value)
+  code.value = ''
+  const reply = await send('/ready', null, AbortSignal.any([current.controller.signal, AbortSignal.timeout(10000)]))
+  if (!reply.live || reply.format !== 'flow-live-1' || (current.archive && !reply.archive)) throw Error('请更新 Mac 助手，或使用网页内置模型。')
+  if (session === current) engine.value = reply.engine
+  return send
+}
+
+function begin(mode, native = false) {
+  if (session || !props.connected || (native && !props.hosted)) return
+  target.value = mode
+  message.value = ''
+  if (!native) saveLocal.value = false
+  const current = session = { controller: new AbortController(), localPeer: props.peer,
+    archive: native && saveLocal.value, target: mode, live: true, nonce: crypto.randomUUID() }
+  phase.value = 'waiting'
+  timeout(current)
+  // Deliver the prompt immediately, independently of model loading. No PCM
+  // worklet or audio track is attached until the SFU confirms unanimity.
+  props.command(mode ? 'request-room-bilingual' : 'request-room', current.nonce)
+  current.prepared = startEngine(current, native).then(send => {
+    if (session === current) { current.send = send; ready.value = true }
+  }).catch(err => {
+    if (session === current) clear(native ? '无法连接 Mac 助手，请改用内置模型或检查配对码。' : err.message)
+  })
 }
 
 watch(() => props.approval, async n => {
@@ -250,8 +266,11 @@ watch(() => props.approval, async n => {
   if (!current || !current.nonce || current.finished) return
   if (!n || n.nonce !== current.nonce || !n.owner || (current.id && n.id !== current.id)) return invalidate()
   current.id = n.id
-  if (Boolean(n.bilingual) !== Boolean(current.target)) return invalidate()
-  if (n.state === 'cancelled') return invalidate()
+  if (n.state !== 'cancelled' && (!n.shared || Boolean(n.bilingual) !== Boolean(current.target))) return invalidate()
+  if (n.state === 'cancelled') {
+    clear(phase.value === 'waiting' ? '未获全员同意或连接已变化，未开始转录，已丢弃本次请求。' : '同意已撤回或连接已变化，已丢弃本次转写。')
+    return
+  }
   if (phase.value === 'closing') {
     if (n.state === 'finished') {
       current.finished = true
@@ -266,6 +285,9 @@ watch(() => props.approval, async n => {
     clearTimeout(current.timeout)
     phase.value = 'starting'
     try {
+      await current.prepared
+      if (session !== current || props.approval?.state !== 'active') return
+      if (performance.now() - props.approval.received >= 9000) return invalidate()
       if (current.live) {
         current.captions = liveCaptions(current.send, current.controller.signal, current.target, fingerprint, rows => {
           if (current === session && ['starting','recording'].includes(phase.value)) showCaptions(rows)
@@ -373,7 +395,7 @@ async function retranslate(row) {
     if (source === (row.reading || row.text)) row.translation = translation
     else revised.value[row.id] = { source, translation }
   } catch {
-    if (session === current) message.value = '未能重译，请检查本机程序和文字长度。原文和校对稿仍可保存。'
+    if (session === current) message.value = '未能重译，请检查文字长度或稍后重试。原文和校对稿仍可保存。'
   } finally {
     if (session === current) translating.value = ''
   }
@@ -421,8 +443,8 @@ async function generate() {
     message.value = '纪要未完成，已保留逐字稿。请在离会前保存。'
   }
   phase.value = 'done'
+  current.controller.abort()
   session = null
-  consent.value = false
 }
 function jump(id) {
   const row = Array.from(list.value.children).find(el => el.dataset.row === id)
@@ -435,7 +457,7 @@ function save() {
   const draft = result.value.draft ? ['AI 概述（草稿，请核对）', result.value.draft, ''] : []
   const highlights = revisions.value.length
     ? ['有更正或疑点，请核对上下文', ...revisions.value.map(r => time(r.startMs) + ' [' + r.id + ']')]
-    : ['Flow · 本地 AI 摘录（请核对）', ...selected.value.map(line)]
+    : ['Flow · 会议摘录（请核对）', ...selected.value.map(line)]
   const passages = groups.value.flatMap(g => ['', g.title, ...g.rows.map(line)])
   const text = [...draft, ...highlights, ...passages, '', '逐字稿', transcriptText(result.value.rows, !!target.value)].join('\n')
   download(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'Flow-会议纪要与逐字稿.txt')
@@ -451,6 +473,10 @@ function download(blob, name) {
 </script>
 
 <style scoped>
+.starts { display:flex; gap:8px; flex-wrap:wrap }
+.starts button { flex:1 1 auto; min-height:44px }
+.notes progress,.notes input[type=password] { width:100%; box-sizing:border-box }
+.notes details[open] { display:grid; gap:8px }
 .notes { display:grid; gap:12px; font-size:13px; line-height:1.6; overflow-wrap:anywhere }
 .notes a { display:inline-block; color:var(--signal); font-weight:600; padding-block:6px }
 .notes p,.notes h4,.notes ol { margin:0; padding:0 }

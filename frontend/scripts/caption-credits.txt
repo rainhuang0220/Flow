@@ -1,0 +1,17 @@
+Flow · 浏览器实时字幕与中英翻译
+
+语音识别使用 Alibaba Group / iic 的 SenseVoiceSmall。仅作为可校对的会议参考。
+https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+模型经 k2-fsa / sherpa-onnx 转换和 INT8 量化。Flow 提取归一化参数与分词表，分块压缩。
+https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+
+OPUS-MT by Helsinki-NLP, Language Technology Research Group, University of Helsinki.
+English to Chinese (Apache-2.0) https://huggingface.co/Helsinki-NLP/opus-mt-en-zh
+Chinese to English (CC BY 4.0) https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
+https://creativecommons.org/licenses/by/4.0/
+ONNX conversion and quantization by Xenova. Flow splits and compresses the files.
+https://huggingface.co/Xenova/opus-mt-en-zh
+https://huggingface.co/Xenova/opus-mt-zh-en
+
+Transformers.js 3.8.1, Hugging Face (Apache-2.0), imports adapted for the local WASM runtime.
+ONNX Runtime Web 1.22.0, Microsoft (MIT), module extension adjusted for static servers.

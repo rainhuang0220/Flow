@@ -150,3 +150,54 @@ func TestNotesHandoffAndConcurrentRevocation(t *testing.T) {
 		t.Fatal("late authorization overrode withdrawal")
 	}
 }
+
+func TestSharedCaptionScopeAndRedelivery(t *testing.T) {
+	s := testServer(t)
+	const room = "open"
+	a := admitChat(t, s, room, 1, 1, "a", "林")
+	b := admitChat(t, s, room, 2, 1, "b", "林")
+	s.noteOwner = func(_ string, pid, gen int64) bool { return pid == 1 && gen == 1 }
+	send := func(p *peer.Peer, op, id string) { s.handleNotes(p, mustChat(t, map[string]any{"op": op, "id": id})) }
+	send(b, "request-room-bilingual", uuid.NewString())
+	if s.notes[room] != nil {
+		t.Fatal("non-host")
+	}
+	send(a, "request-room-bilingual", uuid.NewString())
+	n := s.notes[room]
+	if n == nil || !n.shared || !n.bilingual || !strings.Contains(drainRaw(b), `"shared":true`) {
+		t.Fatal("missing prompt")
+	}
+	n.lastReminder = time.Now().Add(-3 * time.Second)
+	send(a, "check", n.id)
+	if !strings.Contains(drainRaw(b), "pending") {
+		t.Fatal("missed prompt not retried")
+	}
+	caption := func(p *peer.Peer) {
+		s.handleCaption(p, mustChat(t, map[string]any{"id": n.id, "rows": []any{map[string]any{"participantId": 1, "text": "hello", "translation": "你好", "target": "zh"}}}))
+	}
+	send(b, "accept-bilingual", n.id)
+	send(b, "accept-room", n.id)
+	caption(a)
+	if n.active() || strings.Contains(drainRaw(b), "hello") {
+		t.Fatal("wrong scope or early delivery")
+	}
+	send(b, "accept-room-bilingual", n.id)
+	if !n.active() || !strings.Contains(drainRaw(a), `"confirmed":2`) {
+		t.Fatal("no unanimous consent")
+	}
+	send(a, "started", n.id)
+	caption(b)
+	if strings.Contains(drainRaw(a), "hello") {
+		t.Fatal("guest sent captions")
+	}
+	caption(a)
+	if !strings.Contains(drainRaw(b), "你好") {
+		t.Fatal("guest did not receive captions")
+	}
+	send(b, "cancel", n.id)
+	n.lastCaption = time.Time{}
+	caption(a)
+	if s.notes[room] != nil || strings.Contains(drainRaw(b), "hello") {
+		t.Fatal("delivery after cancellation")
+	}
+}

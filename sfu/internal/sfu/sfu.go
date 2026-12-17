@@ -492,6 +492,8 @@ func (s *Server) readPump(conn *websocket.Conn, p *peer.Peer, rm *room.Room) {
 			s.handleICECandidate(p, msg.Data)
 		case "broadcast":
 			s.handleBroadcast(p, rm, msg.Data)
+		case "note-caption":
+			s.handleCaption(p, msg.Data)
 		case "note-consent":
 			s.handleNotes(p, msg.Data)
 		case "chat":
@@ -838,10 +840,10 @@ func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string
 	}
 	accepted, stale, changed := router.Accept(s.grants[roomID], next)
 	if !stale && changed {
-		s.grants[roomID] = accepted
-		if !accepted.Hosted {
+		if accepted.Hosted != s.grants[roomID].Hosted {
 			s.endNotesLocked(roomID, "cancelled")
 		}
+		s.grants[roomID] = accepted
 	}
 	policy := s.grants[roomID]
 	s.admitMu.Unlock()

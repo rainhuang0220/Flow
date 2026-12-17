@@ -9,6 +9,13 @@ COPY LICENSE /src/LICENSE
 COPY tools/meeting-transcript/ /src/tools/meeting-transcript/
 RUN npm run build
 
+# Keep the verified model cache independent of changes to the Vue bundle.
+FROM --platform=$BUILDPLATFORM python:3.12-alpine AS caption-models
+RUN apk add --no-cache curl
+WORKDIR /src/frontend
+COPY frontend/scripts/ scripts/
+RUN python3 scripts/build-captions.py
+
 FROM caddy:2-alpine
 # openssl is for the container health check: a real TLS handshake with the
 # site's server name, so the service only reports healthy once a certificate
@@ -16,4 +23,5 @@ FROM caddy:2-alpine
 RUN apk add --no-cache openssl
 COPY deploy/Caddyfile.lan deploy/Caddyfile.public /etc/flow/
 COPY --from=build /src/frontend/dist /var/lib/flow/frontend
+COPY --from=caption-models /src/frontend/dist/captions-v1 /var/lib/flow/frontend/captions-v1
 EXPOSE 80 443

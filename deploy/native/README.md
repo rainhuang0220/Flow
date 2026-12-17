@@ -65,8 +65,14 @@ From a checkout of the commit to deploy:
 cd backend && mvn -q -B -DskipTests package     # target/meeting-server-1.0.0.jar
 cd sfu && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags "-s -w" -o sfu ./cmd/server
-cd frontend && npm ci && npm run build           # dist/
+cd frontend && npm ci && npm run build:release   # dist/ including browser models
 ```
+
+The web release build needs Python 3.10+ and curl. It fetches pinned model
+files once (about 486 MiB), verifies their SHA-256 digests, and emits a
+same-origin `captions-v1/` tree. Retain this directory alongside the app.
+Reuse the builder cache via `FLOW_MODEL_CACHE` for an offline rebuild. The
+lighter `npm run build` omits those assets for frontend-only checks.
 
 Run the tests first, with JDK 17 (`mvn -B -ntp test`; on a newer JDK the
 Lombok of this project does not run, and the build fails to find constructors).

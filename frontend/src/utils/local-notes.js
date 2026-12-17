@@ -40,11 +40,25 @@ export function resolveTurn({ floor, localId, localPeer, sender, peers, members,
   const id = floor?.floorParticipantId
   if (floor?.mode !== 'hosted' || floor.mediaApplied !== true || !Number.isSafeInteger(id) ||
       id <= 0 || !Number.isSafeInteger(floor.floorGen) || floor.floorGen < 0) return null
+  return bindTrack(id, { floor, localId, localPeer, sender, peers, members, streams, pc })
+}
+
+// In open rooms each microphone retains its own source, buffer and clock.
+// A room-wide mix cannot reliably label simultaneous utterances.
+export function openTurns(state) {
+  const { floor, localId, peers } = state
+  if (floor?.mode !== 'open' || floor.you?.participantId !== localId || floor.you.host !== true ||
+      !Number.isSafeInteger(floor.floorGen) || floor.floorGen < 0) return []
+  const ids = [localId, ...peers.filter(p => !p.muted).map(p => p.participantId)]
+  return ids.filter(id => Number.isSafeInteger(id) && id > 0).map(id => bindTrack(id, state)).filter(Boolean)
+}
+
+function bindTrack(id, { floor, localId, localPeer, sender, peers, members, streams, pc }) {
   const matches = members.filter(p => p.id === id && p.state === 'CONNECTED' && !p.leaveTime)
   if (matches.length !== 1 || !matches[0].displayName?.trim()) return null
   const local = id === localId
   if (!Number.isSafeInteger(localId) || !localPeer || floor.you?.participantId !== localId ||
-      floor.you?.host !== true || floor.you.holdsFloor !== local) return null
+      floor.you?.host !== true || (floor.mode === 'hosted' && floor.you.holdsFloor !== local)) return null
   const candidates = peers.filter(p => p.participantId === id)
   if (candidates.length !== (local ? 0 : 1)) return null
   const peerId = local ? localPeer : candidates[0].userId
@@ -60,7 +74,7 @@ export function resolveTurn({ floor, localId, localPeer, sender, peers, members,
     track,
     meta: {
       participantId: id, displayName: matches[0].displayName.trim(),
-      floorParticipantId: id, floorGen: floor.floorGen, peerId, trackId, receiverTrackId: local ? undefined : track.id,
+      floorParticipantId: floor.mode === 'hosted' ? id : null, floorGen: floor.floorGen, peerId, trackId, receiverTrackId: local ? undefined : track.id,
       origin: local ? 'local' : 'remote', streamId: stream?.id
     }
   }
@@ -154,7 +168,7 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
     if (endFrame <= firstFrame || signal.aborted) return
     rows.push({ ...item, id: 's' + (rows.length + 1), firstFrame, endFrame,
       startMs: Math.round(firstFrame / 16), endMs: Math.round(endFrame / 16) })
-    last = endFrame
+    last = Math.max(last, endFrame)
     live?.update(rows.at(-1), false)
   }
   function gap(to, text) {
@@ -166,9 +180,26 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
     let timer
     try {
       if (signal.aborted) return
-      if (!partial) gap(first, '没有可确认的发言音轨')
+      if (!partial && !send.recognize) gap(first, '没有可确认的发言音轨')
       if (expired) { cancel(); throw Error() }
       activeRequest = request
+      if (send.recognize) {
+        signal.addEventListener('abort', cancel, { once: true })
+        timer = setTimeout(cancel, timeoutMs)
+        const text = await send.recognize(pcm, request.signal)
+        request.signal.throwIfAborted()
+        if (signal.aborted) return
+        const row = { ...meta, kind: 'segment', text, boundary, window: true,
+          speaker: meta.displayName + '（#' + meta.participantId + '）' }
+        if (partial) {
+          if (text) live.update({ ...row, firstFrame: first, endFrame: first + pcm.length }, true)
+        } else {
+          deadline?.progress()
+          if (text) add(row, first, first + pcm.length)
+          else live.update({ kind: 'gap' }, false)
+        }
+        return
+      }
       const turn = { ...meta, first: 0, end: pcm.length }
       if (live) { turn.receipt = crypto.randomUUID(); turn.partial = !!partial }
       const { body, captureSha256 } = await packRecording(pcm, [turn], localPeer)
@@ -199,7 +230,7 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
     } catch {
       if (partial) return
       lost += pcm.length
-      gap(first + pcm.length, request.signal.aborted ? '本机转写超时' : '本机转写失败或音轨校验未通过')
+      add({ kind: 'gap', speaker: '', text: request.signal.aborted ? '本机转写超时' : '本机转写失败或音轨校验未通过' }, first, first + pcm.length)
     } finally {
       clearTimeout(timer)
       activeRequest = null
@@ -220,12 +251,16 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
   return {
     append(part) {
       if (signal.aborted || (part.partial && (!live || count))) { part.pcm.fill(0); return }
+      if (send.recognize && (part.pcm.length < 4000 || !part.pcm.some(x => Math.abs(x) > 64))) {
+        part.pcm.fill(0)
+        return
+      }
       if (pending + part.pcm.length > 90 * rate || count >= 128) {
         const end = part.first + part.pcm.length
         lost += part.pcm.length
         notify()
         part.pcm.fill(0)
-        chain = chain.then(() => gap(end, '本机转写积压，未保留音频'))
+        chain = chain.then(() => add({ kind: 'gap', speaker: '', text: '本机转写积压，未保留音频' }, part.first, end))
         return
       }
       buffers.add(part.pcm)
@@ -243,6 +278,17 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
       })
       try {
         await chain
+        if (send.recognize) {
+          // A shorter overlapping utterance can finish first. Derive uncovered
+          // intervals from the union afterwards, without moving the row IDs.
+          let cursor = 0
+          for (const row of [...rows].sort((a, b) => a.firstFrame - b.firstFrame)) {
+            if (row.firstFrame > cursor) add({ kind: 'gap', speaker: '', text: '静音或未能转写' }, cursor, row.firstFrame)
+            cursor = Math.max(cursor, row.endFrame)
+          }
+          if (end > cursor) add({ kind: 'gap', speaker: '', text: '静音或未能转写' }, cursor, end)
+          return rows.sort((a, b) => a.firstFrame - b.firstFrame)
+        }
         gap(end, '没有可确认的发言音轨')
         return rows
       } finally {
@@ -254,48 +300,60 @@ export function transcriptionQueue(send, localPeer, signal, progress = () => {},
 
 export function recorder(read, append, onInvalid, onSource = () => {}, live = false) {
   const context = new AudioContext({ sampleRate: rate })
-  const buffer = live ? liveBuffer(append) : turnBuffer(append)
-  let active, timer, start, done = false, end = 0
-  function detach() {
-    if (!active) return
-    active.node.port.onmessage = null
-    active.node.port.close()
-    active.node.disconnect()
-    active.source.disconnect()
-    active = null
-    buffer.flush()
+  const active = new Map()
+  let timer, start, done = false, end = 0
+  function detach(track, discard = false) {
+    const current = active.get(track)
+    if (!current) return
+    active.delete(track)
+    current.node.port.onmessage = null
+    current.node.port.close()
+    current.node.disconnect()
+    current.source.disconnect()
+    if (discard) current.buffer.discard()
+    else current.buffer.flush()
   }
   function close() {
     if (done) return
     done = true
     clearInterval(timer)
-    buffer.discard()
-    detach()
+    for (const track of active.keys()) detach(track, true)
     void context.close().catch(() => {})
+  }
+  function sources() {
+    const value = read()
+    return Array.isArray(value) ? value : value ? [value] : []
+  }
+  function attach({ track, meta }) {
+    const node = new AudioWorkletNode(context, 'flow-turn-pcm')
+    const source = context.createMediaStreamSource(new MediaStream([track]))
+    const buffer = live ? liveBuffer(append) : turnBuffer(append)
+    const key = JSON.stringify(meta)
+    let last = 0
+    active.set(track, { node, source, key, buffer })
+    node.port.onmessage = ({ data: { frame, pcm: samples } }) => {
+      if (done || node !== active.get(track)?.node) return
+      let current
+      try { current = sources().find(t => t.track === track) } catch { return onInvalid() }
+      if (!current || JSON.stringify(current.meta) !== key) return detach(track)
+      const first = frame - start
+      if (first < last) return
+      buffer.push(first, samples, meta)
+      last = first + samples.length
+      end = Math.max(last, end)
+    }
+    source.connect(node).connect(context.destination)
   }
   function sync() {
     if (done) return
     if (context.state !== 'running') return onInvalid()
-    const next = read()
-    onSource(Boolean(next))
-    if (next && active?.track === next.track && active.key === JSON.stringify(next.meta)) return
-    detach()
-    if (!next) return
-    const node = new AudioWorkletNode(context, 'flow-turn-pcm')
-    const source = context.createMediaStreamSource(new MediaStream([next.track]))
-    const key = JSON.stringify(next.meta)
-    active = { node, source, key, track: next.track }
-    node.port.onmessage = ({ data: { frame, pcm: samples } }) => {
-      if (done || node !== active?.node) return
-      let current
-      try { current = read() } catch { return onInvalid() }
-      if (current?.track !== next.track || JSON.stringify(current.meta) !== key) return detach()
-      const first = frame - start
-      if (first < end) return
-      buffer.push(first, samples, next.meta)
-      end = first + samples.length
+    const entries = sources()
+    onSource(entries.length > 0)
+    for (const [track, { key }] of active) {
+      const next = entries.find(t => t.track === track)
+      if (!next || JSON.stringify(next.meta) !== key) detach(track)
     }
-    source.connect(node).connect(context.destination)
+    for (const next of entries) if (!active.has(next.track)) attach(next)
   }
   return {
     async begin() {
@@ -311,7 +369,7 @@ export function recorder(read, append, onInvalid, onSource = () => {}, live = fa
     },
     finish() {
       const until = Math.max(end, Math.round(context.currentTime * rate) - start)
-      buffer.flush()
+      for (const track of active.keys()) detach(track)
       close()
       return until
     },

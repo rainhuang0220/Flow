@@ -127,6 +127,20 @@ class FloorControlTest {
     }
 
     @Test
+    void openRoomOnlyAuthorizesTheConnectedHostForNotes() throws Exception {
+        Session host = session("ada");
+        Session member = session("bo");
+        String room = create(host, null);
+        Joined first = join(host, room);
+        Joined next = join(member, room);
+        long owner = connectNotesPeer(room, first);
+        long guest = connectNotesPeer(room, next);
+        assertEquals(204, noteOwnerStatus(room, first, owner));
+        assertEquals(403, noteOwnerStatus(room, first, owner + 1));
+        assertEquals(403, noteOwnerStatus(room, next, guest));
+    }
+
+    @Test
     void openRoomKeepsTheOldMeetingAndRejectsFloorChanges() throws Exception {
         Session host = session("ada");
         String room = create(host, null);

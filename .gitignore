@@ -84,3 +84,6 @@ frontend/test/e2e/.sfu-bin
 # Self-hosting: dumps and exported certificates made by deploy/flow
 deploy/backups/
 deploy/*.crt
+
+# Self-hosted browser speech and translation weights
+/frontend/public/captions-v1/
