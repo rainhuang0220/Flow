@@ -15,7 +15,7 @@ import java.util.List;
 public interface InvitationMapper {
     String OPEN_INVITES = """
             FROM meeting_invitation i
-            JOIN meeting_room r ON r.id = i.room_db_id AND r.status = 1
+            JOIN meeting_room r ON r.id = i.room_db_id AND r.status IN (1, 2)
             JOIN friendship f ON f.status = 'ACCEPTED'
               AND f.user_low = IF(i.inviter_id < i.invitee_id, i.inviter_id, i.invitee_id)
               AND f.user_high = IF(i.inviter_id < i.invitee_id, i.invitee_id, i.inviter_id)

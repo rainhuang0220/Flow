@@ -14,6 +14,7 @@ import (
 )
 
 type Room struct {
+	Board        Board
 	ID           string
 	Name         string
 	Router       *router.Router

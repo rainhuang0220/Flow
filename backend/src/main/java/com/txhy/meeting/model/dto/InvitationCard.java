@@ -13,6 +13,7 @@ public record InvitationCard(
         String inviterUsername,
         String inviteeUsername,
         String clientRequestId,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        Long scheduledAt
 ) {
 }

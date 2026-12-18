@@ -5,8 +5,14 @@ Flow is a voice-first meeting for a person or a small team who host it themselve
 ## Language
 
 **Meeting**:
-A live conversation in one room. It starts when the room is created and ends when the host ends it, the last participant leaves, or reconciliation confirms the room is idle.
+A live conversation in one room. An immediate meeting starts at creation. A scheduled meeting starts on the first successful join at or after its scheduled time. Either ends when the host ends it, the last participant leaves, or reconciliation confirms the room is idle.
 _Avoid_: Call, session, conference
+
+**Scheduled meeting**:
+A room reserved for a future time. The host can invite friends or cancel it before it starts. Accepting adds it to My Meetings without occupying a seat.
+
+**Whiteboard**:
+A shared drawing surface in a live meeting. The media room keeps strokes and text for late joiners and reconnects. Closing the panel keeps the content, ending the meeting discards it.
 
 **Room**:
 The durable record of a meeting, addressed by a 9-digit room id.

@@ -1,5 +1,27 @@
 <template>
-  <div class="mp" :class="{ 'drawer-visible': drawerOpen }">
+  <div class="mp" :class="{ 'drawer-visible': drawerOpen, 'board-visible': boardOpen }">
+    <section v-if="waiting" class="gate" data-testid="schedule-details">
+      <div class="gate-card booking">
+        <div class="booking-day">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
+          预定会议
+        </div>
+        <h1 class="gate-title">{{ room.roomName }}</h1>
+        <p class="gate-sub">{{ room.mode === 'hosted' ? '主持会议' : '自由讨论' }} · {{ room.hasPassword ? '私密会议' : '公开会议' }}</p>
+        <dl>
+          <div><dt>开始时间</dt><dd>{{ formatSchedule(room.scheduledAt) }}</dd></div>
+          <div><dt>会议号</dt><dd>{{ formatRoomId(roomId) }} <button type="button" @click="copyRoomId">{{ roomIdCopied ? '已复制' : '复制' }}</button></dd></div>
+        </dl>
+        <p class="gate-sub" role="status">{{ due ? '已到预定时间，可以加入会议。' : '到预定时间后即可入会，时间以本地时区显示。' }}</p>
+        <button v-if="due" data-testid="join-scheduled" class="btn btn-primary" :disabled="checkingSchedule" @click="initMeeting">加入会议</button>
+        <button v-if="isHost" ref="inviteButton" class="btn" :class="{ 'btn-primary': !due }" data-testid="invite-btn" @click="openInvite">邀请好友</button>
+        <div class="booking-links">
+          <button class="gate-back" @click="router.push('/')">返回首页</button>
+          <button v-if="isHost" class="gate-back" :disabled="checkingSchedule" @click="cancelSchedule">取消预定</button>
+        </div>
+      </div>
+    </section>
+    <template v-else>
     <!-- 私密会议密码门：未过门前不 join、不连 SFU -->
     <div v-if="pwGate" class="gate">
       <form class="gate-card" @submit.prevent="submitPw">
@@ -175,7 +197,9 @@
 
     <!-- 视频区 -->
     <main class="stage" :class="{ dimmed: connState === 'reconnecting' }">
-      <div class="grid" :class="gridClass">
+      <MeetingWhiteboard v-if="boardOpen" ref="whiteboard" :owner="participantId"
+        :connected="joined && connState === 'connected'" :send="sendBoard" @close="boardOpen = false" />
+      <div v-show="!boardOpen" class="grid" :class="gridClass">
         <!-- 本地（无摄像头——部署无 HTTPS，设计文档 §1 决策；始终音频态头像） -->
         <div class="tile" :class="{ speaking: micLive && micLevel > 0.12 }" role="figure" :aria-label="`${displayName}（我）`">
           <div class="fallback">
@@ -263,7 +287,7 @@
       </div>
 
       <!-- 空房等待态：克制，不常驻营销卡；邀请操作统一收进顶栏「邀请」入口 -->
-      <div v-if="isAlone && connState === 'connected'" class="guide">
+      <div v-if="!boardOpen && isAlone && connState === 'connected'" class="guide">
         <p class="guide-title">等待伙伴加入</p>
         <p class="guide-sub">点右上角的邀请，把会议分享出去</p>
         <div class="mic-test" v-if="!micDenied && (!isHosted || holdsFloor)">
@@ -559,6 +583,14 @@
           <el-icon :size="20"><Monitor /></el-icon>
           <span class="share-label">{{ shareLabel.visible }}</span>
         </button>
+        <button v-if="joined && boardSupported" class="dock-btn board-dock" type="button"
+          data-testid="board-btn" title="白板" aria-label="白板" :aria-pressed="boardOpen"
+          :class="{ on: boardOpen, unread: boardUnread }" @click="toggleBoard">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21l2-4m6 4-2-4M6 12l4-4 3 3 5-5"/>
+          </svg>
+          <span>白板</span>
+        </button>
         <button
           v-if="joined"
           type="button"
@@ -575,7 +607,7 @@
           <span v-if="chatUnread" class="dtab-badge chat-dock-badge" data-testid="chat-unread" aria-hidden="true">{{ chatUnread }}</span>
         </button>
         <button
-          v-if="currentScreenShare || sharingPeerId"
+          v-if="!boardOpen && (currentScreenShare || sharingPeerId)"
           class="dock-btn"
           :class="{ on: annoEnabled }"
           title="互动批注"
@@ -639,6 +671,8 @@
       </div>
     </div>
 
+    </template>
+
     <!-- 邀请弹层：点顶栏「邀请」后才展示会议号 / 链接 / 复制（唯一邀请操作面，不常驻） -->
     <div v-if="inviteOpen" class="invite-overlay" @click.self="closeInvite">
       <div class="invite-dialog" role="dialog" aria-modal="true" aria-label="邀请伙伴加入">
@@ -667,6 +701,7 @@
             ref="inviteComposer"
             :room-id="roomId"
             :friends="inviteFriends"
+            :max="Math.max(1, (room?.maxParticipants || 20) - 1)"
             :disabled="inviteFriendsLoading"
             :sending="inviteSending"
             @send="sendFriendInvite"
@@ -683,6 +718,7 @@
 </template>
 
 <script setup>
+import { formatSchedule } from '@/utils/schedule'
 import { usePageFailure } from '@/utils/failure'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import LiveCaptions from '@/components/LiveCaptions.vue'
@@ -698,6 +734,7 @@ import { classifyApiError, countExpectedAudioSenders, problem } from '@/utils/co
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import { copyText } from '@/utils/copy-text'
 import { createRosterSession, rosterFromSnapshot, rosterRemove, rosterUpsert } from '@/utils/roster'
+import MeetingWhiteboard from '@/components/MeetingWhiteboard.vue'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelRing from '@/components/LevelRing.vue'
 import { formatKbps, formatLoss, formatMillis, networkQualityView } from '@/utils/network-quality'
@@ -982,6 +1019,21 @@ function onSheetUp(e) {
 const sharingPeerId = ref(null)
 
 // ---- 互动批注（设计文档 §5.5）----
+const boardSupported = ref(false)
+const boardOpen = ref(false)
+const boardUnread = ref(false)
+const whiteboard = ref(null)
+function toggleBoard() {
+  boardOpen.value = !boardOpen.value
+  if (boardOpen.value) {
+    annoEnabled.value = false
+    drawerOpen.value = false
+    boardUnread.value = false
+  }
+}
+function sendBoard(data) {
+  sfuClient?.send({ type: 'board', data })
+}
 const annoEnabled = ref(false)
 const annoLocalRef = ref(null)
 const annoRemoteRef = ref(null)
@@ -1760,12 +1812,82 @@ function onPageShow(event) {
   if (event?.persisted) resumeLevelCtx()
 }
 
+const waiting = ref(false)
+const due = ref(false)
+const checkingSchedule = ref(false)
+// A waiting page has no media connection to receive meeting-ended.
+// Recheck on returning to the tab and while it stays visible, without joining.
+watch(waiting, (active, _, onCleanup) => {
+  if (!active) return
+  let fetching = false
+  async function refresh() {
+    if (document.hidden || checkingSchedule.value || fetching) return
+    fetching = true
+    try {
+      const latest = await meetingStore.getRoom(roomId.value)
+      if (disposed || !waiting.value || checkingSchedule.value) return
+      if (latest.status === 0) {
+        toast.info(latest.startTime ? '会议已结束' : '预定已取消')
+        router.replace('/')
+      } else if (latest.status === 1) {
+        due.value = true
+      }
+    } catch {
+      // A transient failure leaves the meeting details available for retry.
+    } finally {
+      fetching = false
+    }
+  }
+  const poll = setInterval(refresh, 30000)
+  const clock = setInterval(() => {
+    if (Date.now() >= room.value.scheduledAt) {
+      due.value = true
+      clearInterval(clock)
+    }
+  }, 1000)
+  document.addEventListener('visibilitychange', refresh)
+  window.addEventListener('focus', refresh)
+  onCleanup(() => {
+    clearInterval(poll)
+    clearInterval(clock)
+    document.removeEventListener('visibilitychange', refresh)
+    window.removeEventListener('focus', refresh)
+  })
+})
+
+async function cancelSchedule() {
+  if (checkingSchedule.value || !isHost.value) return
+  try {
+    await confirmBox({ title: '取消预定会议？', message: '会议号和已发出的邀请将失效。', confirmText: '取消预定', cancelText: '保留会议', danger: true })
+  } catch { return }
+  checkingSchedule.value = true
+  try {
+    await meetingStore.cancelSchedule(roomId.value)
+    toast.success('已取消预定')
+    router.replace('/')
+  } catch (e) {
+    toast.error(e.message || '暂时无法取消预定')
+  } finally {
+    checkingSchedule.value = false
+  }
+}
+
 async function initMeeting() {
+  if (checkingSchedule.value) return
+  checkingSchedule.value = true
   try {
     // 获取会议室信息（已结束的房间直接拒入——主持人主动结束的会议号即失效）
     room.value = await meetingStore.getRoom(roomId.value)
-    if (room.value?.status !== 1) {
-      toast.error('会议已结束')
+    if (disposed) return
+    if (room.value?.status === 2 && room.value.scheduledAt > Date.now()) {
+      isHost.value = Number(authStore.userId) === Number(room.value.hostId)
+      waiting.value = true
+      due.value = false
+      return
+    }
+    waiting.value = false
+    if (room.value?.status !== 1 && room.value?.status !== 2) {
+      toast.error(room.value?.scheduledAt && !room.value.startTime ? '预定已取消' : '会议已结束')
       router.push('/')
       return
     }
@@ -1784,6 +1906,8 @@ async function initMeeting() {
     if (showFailure(e)) return
     toast.error(joinErrorText(e))
     router.push('/')
+  } finally {
+    checkingSchedule.value = false
   }
 }
 
@@ -1854,6 +1978,9 @@ async function initSFUClient() {
       const selfId = data.peer_id || sfuClient.localPeerId
       sfuPeerId.value = selfId || 'me'
       chatSupported.value = data.chat === 1
+      boardSupported.value = data.board === 1
+      if (!boardSupported.value) boardOpen.value = false
+      boardUnread.value = !boardOpen.value && data.boardCount > 0
       // 快照在第一个 await 之前归一化。之后到达的加入/离开改这份名单，
       // 旧连接恢复后若 epoch 已变，不得再写回。
       participants.value = rosterFromSnapshot(data.participants, selfId, participants.value)
@@ -1974,6 +2101,13 @@ async function initSFUClient() {
       chatPanel.value?.result(data)
     },
     onChatReceipt: (data) => chatPanel.value?.receipt(data),
+    onBoard: (data) => {
+      if (disposed) return
+      if (boardOpen.value) whiteboard.value?.receive(data)
+      else if (data.op === 'add' || data.op === 'edit') boardUnread.value = true
+      else if (data.op === 'clear') boardUnread.value = false
+    },
+
     onMessage: (from, data) => {
       if (disposed) return
       if (!from && data.source === 'sfu' && data.type === 'transcript-state') {
@@ -2065,6 +2199,7 @@ async function initSFUClient() {
       failureTitle.value = '信令重连没有成功'
       failureDetail.value = '多次重连未成功。请检查 WebSocket 地址、证书和网络后再试。'
       connState.value = 'failed'
+      boardOpen.value = false
     }
   })
 
@@ -2421,12 +2556,17 @@ function armMicEndedWatch() {
 
 // Editable controls and the invitation dialog own their keystrokes.
 function onKeydown(e) {
+  if (waiting.value) {
+    if (e.key === 'Escape' && inviteOpen.value) closeInvite()
+    return
+  }
   if (needsApproval.value || e.repeat || e.isComposing) return
   const key = e.key.toLowerCase()
   if (key === 'escape') {
     if (qualityOpen.value) { qualityOpen.value = false; return }
     if (inviteOpen.value) closeInvite()
     else if (fullscreenShare.value) closeFullscreen()
+    else if (boardOpen.value && !drawerOpen.value) boardOpen.value = false
     else if (annoEnabled.value) annoEnabled.value = false
     else drawerOpen.value = false
     return
@@ -3504,6 +3644,16 @@ function cleanup() {
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
   animation: rise-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.booking { width: 408px; max-height: 100%; overflow: auto; overflow-wrap: anywhere; }
+.booking-day { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; color: var(--signal); font-size: 14px; font-weight: 600; }
+.booking dl { display: grid; gap: 15px; padding: 18px 0; border-block: 1px solid var(--line); margin-bottom: 16px; }
+.booking dl div, .booking-links { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.booking dt { font-size: 13px; color: var(--text-2); flex-shrink: 0; }
+.booking dd { text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.booking dd button { border: 0; color: var(--signal); background: none; cursor: pointer; padding: 4px; }
+.booking .btn + .btn { margin-top: 8px; }
+.booking-links .gate-back { margin: 14px 0 0; min-height: 32px; }
+.booking-links .gate-back:last-child:not(:only-child) { color: #ae2419; }
 .gate .onair-text {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -3799,5 +3949,17 @@ function cleanup() {
   .fs-btn { width: 44px; height: 44px; }
   .fs-act { min-height: 44px; padding: 10px 18px; }
   .sq-btn { padding: 10px 12px; }
+}
+.dock-btn.board-dock { position: relative; width: auto; gap: 6px; padding: 0 12px; font-weight: 650; font-size: 13px; border-radius: 999px; white-space: nowrap; }
+.board-dock.unread::after { content: ''; position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; background: var(--signal); border-radius: 50%; border: 2px solid white; }
+.board-visible .stage { padding: 12px 16px; min-height: 0; }
+.board-visible .dock-wrap { position: relative; flex-shrink: 0; inset: auto; padding: 0 8px calc(12px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1200px) {
+  .drawer-visible.board-visible .stage, .drawer-visible.board-visible .dock-wrap { margin-right: 360px; }
+}
+@media (max-width: 1024px) {
+  .dock-btn.board-dock { width: 44px; padding: 0; }
+  .board-dock span { display: none; }
+  .board-visible .stage { padding-inline: 10px; }
 }
 </style>

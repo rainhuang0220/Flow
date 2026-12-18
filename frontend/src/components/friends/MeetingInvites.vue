@@ -13,14 +13,15 @@
           <div v-if="ready" class="row">
             <div class="who">
               <strong>{{ ready.roomName || '会议' }}</strong>
-              <p>{{ ready.hasPassword ? '已接受，入会需要密码' : '已接受邀请' }}</p>
+              <p>{{ ready.scheduledAt ? formatSchedule(ready.scheduledAt) + ' · 已接受' : ready.hasPassword ? '已接受，入会需要密码' : '已接受邀请' }}</p>
             </div>
-            <button type="button" class="primary" data-testid="invite-enter" @click="open">进入会议</button>
+            <button type="button" class="primary" data-testid="invite-enter" @click="open">{{ ready.scheduledAt > Date.now() ? '查看预定' : '进入会议' }}</button>
           </div>
           <div v-for="item in visible" :key="item.id" class="row">
             <div class="who">
               <strong>{{ item.displayName || item.username }} 邀请你加入</strong>
               <p>{{ item.roomName || '会议' }}</p>
+              <p v-if="item.scheduledAt">{{ formatSchedule(item.scheduledAt) }}</p>
             </div>
             <div v-if="!inMeeting" class="actions">
               <button type="button" :disabled="busy" @click="respond(item, 'reject')">拒绝</button>
@@ -38,6 +39,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, useAuthStore } from '@/stores/auth'
+import { formatSchedule } from '@/utils/schedule'
 import { listenForInvites } from '@/utils/invite-events'
 import { PAGE_LIMIT, joinPathOf } from '@/utils/friends-api'
 
@@ -129,8 +131,10 @@ async function respond(item, action) {
     items.value = items.value.filter(row => row.id !== item.id)
     if (action === 'accept' && !inMeeting.value) {
       const card = response.data.data
-      if (joinPathOf(card)) ready.value = card
-      else note.value = '这场会议已经不能进入'
+      if (joinPathOf(card)) {
+        ready.value = card
+        if (card.scheduledAt) window.dispatchEvent(new Event('flow-schedule-accepted'))
+      } else note.value = '这场会议已经不能进入'
     }
   } catch (err) {
     note.value = err?.message || '暂时无法处理邀请，请重试'

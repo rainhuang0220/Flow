@@ -11,7 +11,7 @@
     <main class="sheet">
       <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">HISTORY</span></div>
       <h1>我的会议</h1>
-      <p class="sub">只列出你主持或参加过的会议。别人的房间不会出现在这里。</p>
+      <p class="sub">这里列出你主持、参加过的会议和已接受的预定会议。</p>
 
       <section v-if="docs.length" class="archive">
         <h2>本机逐字稿</h2>
@@ -24,6 +24,7 @@
       </section>
       <div class="filters">
         <button class="chip" :class="{ on: status === null }" @click="setStatus(null)">全部</button>
+        <button class="chip" :class="{ on: status === 2 }" @click="setStatus(2)">已预定</button>
         <button class="chip" :class="{ on: status === 1 }" @click="setStatus(1)">进行中</button>
         <button class="chip" :class="{ on: status === 0 }" @click="setStatus(0)">已结束</button>
         <button class="chip" @click="toggleSort">{{ sort === 'desc' ? '最新在前' : '最早在前' }}</button>
@@ -36,15 +37,15 @@
         v-for="item in items"
         :key="item.roomId"
         class="row"
-        :class="{ dead: item.status !== 1 }"
-        :disabled="item.status !== 1"
+        :class="{ dead: item.status === 0 }"
+        :disabled="item.status === 0"
         @click="open(item)"
       >
         <span class="rid">{{ formatRoomId(item.roomId) }}</span>
-        <span class="name">{{ item.roomName }}</span>
-        <span class="meta">{{ item.host ? '主持' : '参加' }} · {{ item.participantCount }} 人</span>
-        <span class="meta">{{ formatDuration(item.myDurationSeconds) }}</span>
-        <span class="st" :class="item.status === 1 ? 'live' : 'off'">{{ item.status === 1 ? '进行中' : '已结束' }}</span>
+        <span class="name">{{ item.roomName }}<small v-if="item.scheduledAt">{{ formatSchedule(item.scheduledAt) }}</small></span>
+        <span class="meta">{{ item.host ? '主持' : '参加' }}<template v-if="item.startTime"> · {{ item.participantCount }} 人</template></span>
+        <span class="meta">{{ item.status === 2 ? '' : formatDuration(item.myDurationSeconds) }}</span>
+        <span class="st" :class="item.status === 2 ? 'scheduled' : item.status === 1 ? 'live' : 'off'">{{ meetingStatus(item, now) }}</span>
       </button>
 
       <div v-if="total > size" class="pager">
@@ -62,6 +63,7 @@ import TranscriptViewer from '@/components/TranscriptViewer.vue'
 import { getTranscripts, inProgress } from '@/captions/archive'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { formatSchedule, meetingStatus } from '@/utils/schedule'
 import { formatRoomId } from '@/utils/roomId'
 import { useAuthStore } from '@/stores/auth'
 import { useMeetingStore } from '@/stores/meeting'
@@ -71,6 +73,16 @@ const router = useRouter()
 const auth = useAuthStore()
 const meetings = useMeetingStore()
 
+const now = ref(Date.now())
+let clock
+onMounted(() => {
+  clock = setInterval(() => { now.value = Date.now() }, 10000)
+  window.addEventListener('flow-schedule-accepted', load)
+})
+onUnmounted(() => {
+  clearInterval(clock)
+  window.removeEventListener('flow-schedule-accepted', load)
+})
 const items = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -129,7 +141,7 @@ function turn(delta) {
 }
 
 function open(item) {
-  if (item.status === 1) router.push(`/meeting/${item.roomId}`)
+  if (item.status === 1 || item.status === 2) router.push(`/meeting/${item.roomId}`)
 }
 
 function formatDuration(seconds) {
@@ -214,7 +226,9 @@ h1 { font-family: var(--font-display); font-size: 40px; font-weight: 650; letter
 }
 .row.dead { opacity: 0.55; cursor: default; }
 .rid { font-family: var(--font-mono); color: var(--text-2); font-size: 13px; }
-.name { font-size: 14px; }
+.name { font-size: 14px; overflow-wrap: anywhere; }
+.name small { display: block; margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.st.scheduled { color: var(--signal); }
 .meta { font-size: 12px; color: var(--text-3); }
 .st { font-size: 12px; }
 .st.live { color: var(--green); }

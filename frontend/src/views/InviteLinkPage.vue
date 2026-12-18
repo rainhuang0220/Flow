@@ -2,7 +2,7 @@
   <main class="invitation">
     <h1>会议邀请</h1>
     <p role="status">{{ message }}</p>
-    <button v-if="canJoin" type="button" :disabled="busy" @click="join">接受并入会</button>
+    <button v-if="canJoin" type="button" :disabled="busy" @click="join">{{ scheduled ? '接受并查看预定' : '接受并入会' }}</button>
     <router-link to="/">返回 Flow</router-link>
   </main>
 </template>
@@ -13,6 +13,7 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, useAuthStore } from '@/stores/auth'
 import { consumeInviteClick } from '@/utils/invite-push'
+import { formatSchedule } from '@/utils/schedule'
 import { joinPathOf } from '@/utils/friends-api'
 
 const showFailure = usePageFailure()
@@ -22,6 +23,7 @@ const auth = useAuthStore()
 const message = ref('正在核对邀请…')
 const canJoin = ref(false)
 const busy = ref(false)
+const scheduled = ref(false)
 
 async function join() {
   if (busy.value) return
@@ -65,6 +67,8 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
     }
     canJoin.value = true
     message.value = (card.inviterUsername || '好友') + ' 邀请你加入 ' + (card.roomName || '会议') + '。'
+    scheduled.value = card.scheduledAt > Date.now()
+    if (scheduled.value) message.value += '开始时间为 ' + formatSchedule(card.scheduledAt) + '。'
     if (await consumeInviteClick(id, auth.userId) && active) await join()
   } catch (error) {
     if (active && !showFailure(error)) message.value = error?.response?.data?.message || '暂时无法读取邀请，请稍后再试。'

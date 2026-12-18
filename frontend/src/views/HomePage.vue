@@ -77,13 +77,15 @@
               v-for="r in recentRooms"
               :key="r.roomId"
               class="recent-row"
-              :class="{ dead: r.status !== 1 }"
-              @click="r.status === 1 && joinById(r.roomId)"
+              :class="{ dead: r.status === 0 }"
+              :role="r.status ? 'button' : undefined" :tabindex="r.status ? 0 : undefined"
+              @keydown.enter="r.status && joinById(r.roomId)"
+              @click="r.status && joinById(r.roomId)"
             >
               <span class="recent-id">{{ formatRoomId(r.roomId) }}</span>
-              <span class="recent-name">{{ r.roomName }}</span>
-              <span class="recent-status" :class="r.status === 1 ? 'live' : 'off'">
-                {{ r.status === 1 ? '进行中' : '已结束' }}
+              <span class="recent-name">{{ r.roomName }}<small v-if="r.status === 2">{{ formatSchedule(r.scheduledAt) }}</small></span>
+              <span class="recent-status" :class="r.status === 2 ? 'scheduled' : r.status === 1 ? 'live' : 'off'">
+                {{ meetingStatus(r, now) }}
               </span>
             </div>
           </div>
@@ -98,61 +100,84 @@
     <div v-if="showCreateDialog" class="overlay" @click.self="cancelCreate">
       <form class="create-card" role="dialog" aria-modal="true" aria-label="创建会议" @submit.prevent="createMeetingBackend">
         <h2 class="create-title">创建会议</h2>
-        <p class="create-sub">会议号随机生成。自由讨论最多 20 人，主持会议最多 50 人。</p>
-        <p v-if="inviteOnCreate.length" class="create-hint">将邀请 {{ inviteOnCreate.length }} 位好友：{{ inviteOnCreate.map(p => p.displayName || p.username).join('、') }}</p>
-        <div class="field">
-          <span class="field-label">会议模式</span>
-          <div class="mode-pick" role="radiogroup" aria-label="会议模式">
-            <button
-              ref="openModeRef"
-              type="button"
-              class="mode-card"
-              :class="{ on: createForm.mode === 'open' }"
-              role="radio"
-              :aria-checked="createForm.mode === 'open'"
-              @click="createForm.mode = 'open'"
-            >
-              <span class="mc-name">自由讨论</span>
-              <span class="mc-desc">多人自由发言</span>
-            </button>
-            <button
-              type="button"
-              class="mode-card"
-              :class="{ on: createForm.mode === 'hosted' }"
-              role="radio"
-              :aria-checked="createForm.mode === 'hosted'"
-              @click="createForm.mode = 'hosted'"
-            >
-              <span class="mc-name">主持会议</span>
-              <span class="mc-desc">按发言权组织</span>
+        <p class="create-sub">会议号自动生成，可邀请好友或分享链接。</p>
+        <div :inert="creating" class="create-options">
+          <div class="when" role="group" aria-label="开始方式">
+            <button type="button" :aria-pressed="!scheduled" @click="scheduled = false">立即开会</button>
+            <button type="button" :aria-pressed="scheduled" data-testid="schedule-meeting" @click="scheduled = true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
+              预定会议
             </button>
           </div>
+          <label v-if="scheduled" class="field">
+            <span class="field-label">开始时间（本地时间）</span>
+            <input type="datetime-local" v-model="startInput" class="fi" :min="localMinute(now + 60000)" required data-testid="scheduled-at" />
+          </label>
+          <div class="field">
+            <span class="field-label">会议模式</span>
+            <div class="mode-pick" role="radiogroup" aria-label="会议模式">
+              <button
+                ref="openModeRef"
+                type="button"
+                class="mode-card"
+                :class="{ on: createForm.mode === 'open' }"
+                role="radio"
+                :aria-checked="createForm.mode === 'open'"
+                @click="createForm.mode = 'open'"
+              >
+                <span class="mc-name">自由讨论</span>
+                <span class="mc-desc">自由发言 · 20 人</span>
+              </button>
+              <button
+                type="button"
+                class="mode-card"
+                :class="{ on: createForm.mode === 'hosted' }"
+                role="radio"
+                :aria-checked="createForm.mode === 'hosted'"
+                @click="createForm.mode = 'hosted'"
+              >
+                <span class="mc-name">主持会议</span>
+                <span class="mc-desc">按序发言 · 50 人</span>
+              </button>
+            </div>
+          </div>
+          <label class="field">
+            <span class="field-label">会议密码（可选）</span>
+            <span class="pw-wrap">
+              <input
+                v-model="createForm.password"
+                :type="showCreatePw ? 'text' : 'password'"
+                class="fi has-eye"
+                placeholder="留空为公开会议"
+                autocomplete="off"
+              />
+              <button
+                type="button"
+                class="eye"
+                :aria-label="showCreatePw ? '隐藏密码' : '显示密码'"
+                @click="showCreatePw = !showCreatePw"
+              >
+                <el-icon><View v-if="!showCreatePw" /><Hide v-else /></el-icon>
+              </button>
+            </span>
+          </label>
+          <p class="create-hint">设置密码后为私密会议，凭密码才能加入</p>
+          <button type="button" class="pick-friends" :aria-expanded="picking" @click="togglePicker">
+            <span>{{ inviteOnCreate.length ? '将邀请 ' + inviteOnCreate.length + ' 位好友' : '邀请好友' }}</span>
+            <span aria-hidden="true">{{ picking ? '收起' : '＋' }}</span>
+          </button>
+          <div v-if="picking" ref="picker" class="picker">
+            <InviteComposer pick-only v-model="inviteOnCreate" :friends="friends" :disabled="friendsLoading"
+              :max="createForm.mode === 'hosted' ? 49 : 19" />
+            <button v-if="friendsCursor || friendsError" type="button" class="load-friends" :disabled="friendsLoading"
+              @click="loadFriends">{{ friendsError ? '加载失败，重试' : '更多好友' }}</button>
+          </div>
+          <p v-else-if="inviteOnCreate.length" class="picked">{{ selectedNames }}</p>
         </div>
-        <label class="field">
-          <span class="field-label">会议密码（可选）</span>
-          <span class="pw-wrap">
-            <input
-              v-model="createForm.password"
-              :type="showCreatePw ? 'text' : 'password'"
-              class="fi has-eye"
-              placeholder="留空为公开会议"
-              autocomplete="off"
-            />
-            <button
-              type="button"
-              class="eye"
-              :aria-label="showCreatePw ? '隐藏密码' : '显示密码'"
-              @click="showCreatePw = !showCreatePw"
-            >
-              <el-icon><View v-if="!showCreatePw" /><Hide v-else /></el-icon>
-            </button>
-          </span>
-        </label>
-        <p class="create-hint">设置密码后为私密会议，凭密码才能加入</p>
         <div class="create-actions">
-          <button type="button" class="btn btn-ghost" @click="cancelCreate">取消</button>
-          <button type="submit" class="btn btn-primary" :disabled="creating">
-            <span v-if="creating" class="spinner"></span>{{ creating ? '创建中…' : '创建' }}
+          <button type="button" class="btn btn-ghost" :disabled="creating && (scheduled || inviteOnCreate.length > 0)" @click="cancelCreate">取消</button>
+          <button type="submit" class="btn btn-primary" :disabled="creating || friendsLoading">
+            <span v-if="creating" class="spinner"></span>{{ creating ? '创建中…' : scheduled ? '确认预定' : '创建' }}
           </button>
         </div>
       </form>
@@ -169,7 +194,9 @@ import { formatRoomId, inspectRoomId } from '@/utils/roomId'
 import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { api, useAuthStore } from '@/stores/auth'
-import { sendInvitations, newClientRequestId } from '@/utils/friends-api'
+import { localMinute, scheduleTime, formatSchedule, meetingStatus } from '@/utils/schedule'
+import InviteComposer from '@/components/friends/InviteComposer.vue'
+import { sendInvitations, newClientRequestId, PAGE_LIMIT } from '@/utils/friends-api'
 import CaptionPreparation from '@/components/CaptionPreparation.vue'
 import InvitePushToggle from '@/components/friends/InvitePushToggle.vue'
 import FlowClock from '@/components/FlowClock.vue'
@@ -194,7 +221,7 @@ async function fetchFriendUnread() {
     friendUnread.value = Object.fromEntries((Array.isArray(data.data) ? data.data : []).filter(row => row.count > 0).map(row => [row.friendshipId, row.count]))
   } catch {}
 }
-onMounted(() => { fetchFriendUnread(); unreadTimer = setInterval(() => { if (!document.hidden) fetchFriendUnread() }, 10000) })
+onMounted(() => { fetchFriendUnread(); unreadTimer = setInterval(() => { now.value = Date.now(); if (!document.hidden) fetchFriendUnread() }, 10000) })
 onUnmounted(() => clearInterval(unreadTimer))
 const friendsOpen = computed(() => route.query.friends === '1' && authStore.isLoggedIn)
 
@@ -230,7 +257,47 @@ const inviteOnCreate = ref([])
 function createWithFriends(people) {
   closeFriends()
   quickCreate()
-  inviteOnCreate.value = people
+  friends.value = people
+  inviteOnCreate.value = people.map(p => p.username)
+}
+
+const now = ref(Date.now())
+const scheduled = ref(false)
+const startInput = ref('')
+const picking = ref(false)
+const picker = ref(null)
+const friends = ref([])
+const friendsCursor = ref(null)
+const friendsLoading = ref(false)
+const friendsError = ref(false)
+let friendsLoaded = false
+const selectedNames = computed(() => friends.value.filter(p => inviteOnCreate.value.includes(p.username))
+  .map(p => p.displayName || p.username).join('、'))
+
+function togglePicker() {
+  picking.value = !picking.value
+  if (picking.value && !friendsLoaded) loadFriends()
+  if (picking.value) nextTick(() => picker.value?.scrollIntoView({ block: 'nearest' }))
+}
+
+async function loadFriends() {
+  if (friendsLoading.value) return
+  const epoch = createEpoch
+  friendsLoading.value = true
+  friendsError.value = false
+  try {
+    const { data } = await api.get('/friends', { params: { limit: PAGE_LIMIT, cursor: friendsCursor.value } })
+    if (epoch !== createEpoch) return
+    const byName = new Map([...friends.value, ...data.data.items].map(person => [person.username, person]))
+    friends.value = [...byName.values()]
+    friendsCursor.value = data.data.nextCursor
+    friendsLoaded = true
+    nextTick(() => picker.value?.scrollIntoView({ block: 'nearest' }))
+  } catch {
+    if (epoch === createEpoch) friendsError.value = true
+  } finally {
+    if (epoch === createEpoch) friendsLoading.value = false
+  }
 }
 const showCreatePw = ref(false)
 const openModeRef = ref(null)
@@ -246,7 +313,6 @@ let createEpoch = 0
 
 const joinForm = ref({ roomId: '' })
 
-// 创建只问两件事：会议模式（自由讨论/主持会议）与要不要密码。房名自动生成。
 // 自由讨论的人数是已验证的 20。主持会议用配置上限 50，不是本机 200 人测量。
 const createForm = ref({ password: '', mode: 'open' })
 
@@ -255,20 +321,26 @@ onMounted(async () => {
   startWave()
   fetchStats()
   window.addEventListener('keydown', onGlobalKeydown)
-  if (authStore.isLoggedIn) {
-    try {
-      const page = await meetingStore.getMyMeetings(1, 8)
-      recentRooms.value = page.items || []
-    } catch (e) {
-      console.error('Failed to load recent rooms:', e)
-    }
-  }
+  window.addEventListener('flow-schedule-accepted', loadRecent)
+  await loadRecent()
 })
+
+async function loadRecent() {
+  if (!authStore.isLoggedIn) return
+  const account = authStore.userId
+  try {
+    const page = await meetingStore.getMyMeetings(1, 8)
+    if (account === authStore.userId) recentRooms.value = page.items || []
+  } catch (e) {
+    console.error('Failed to load recent rooms:', e)
+  }
+}
 
 onUnmounted(() => {
   if (waveRaf) cancelAnimationFrame(waveRaf)
   if (waveResize) window.removeEventListener('resize', waveResize)
   window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('flow-schedule-accepted', loadRecent)
 })
 
 function onGlobalKeydown(e) {
@@ -367,7 +439,7 @@ async function quickJoin() {
   joining.value = true
   try {
     const room = await meetingStore.getRoom(found.id)
-    if (room.status !== 1) {
+    if (room.status !== 1 && room.status !== 2) {
       roomError.value = '会议已结束'
       return
     }
@@ -387,6 +459,16 @@ function quickCreate() {
     return
   }
   inviteOnCreate.value = []
+  now.value = Date.now()
+  scheduled.value = false
+  startInput.value = localMinute(Math.ceil((now.value + 15 * 60000) / 1800000) * 1800000)
+  picking.value = false
+  friendsLoaded = false
+  friendsLoading.value = false
+  friendsError.value = false
+  friends.value = []
+  friendsCursor.value = null
+  showCreatePw.value = false
   createForm.value.password = ''
   createForm.value.mode = 'open'
   showCreateDialog.value = true
@@ -394,7 +476,7 @@ function quickCreate() {
 }
 
 function cancelCreate() {
-  if (creating.value && inviteOnCreate.value.length) return
+  if (creating.value && (scheduled.value || inviteOnCreate.value.length)) return
   createEpoch += 1
   creating.value = false
   showCreateDialog.value = false
@@ -408,7 +490,16 @@ async function logout() {
 }
 
 async function createMeetingBackend() {
-  if (creating.value) return
+  if (creating.value || friendsLoading.value) return
+  const scheduledAt = scheduled.value ? scheduleTime(startInput.value) : null
+  if (scheduled.value && (!scheduledAt || scheduledAt <= Date.now())) {
+    toast.error('请选择晚于当前时间的开始时间')
+    return
+  }
+  if (createForm.value.mode === 'open' && inviteOnCreate.value.length > 19) {
+    toast.error('自由讨论最多邀请 19 位好友，请减少人数或改为主持会议')
+    return
+  }
   const epoch = ++createEpoch
   creating.value = true
   try {
@@ -417,22 +508,27 @@ async function createMeetingBackend() {
       `${authStore.displayName || authStore.username} 的会议`,
       createForm.value.password.trim() || null, // 留空 = 公开会议
       mode === 'hosted' ? 50 : 20,
-      mode
+      mode,
+      scheduledAt
     )
-    if (epoch !== createEpoch) return
-    toast.success(`会议已创建：${formatRoomId(room.roomId)}`)
-    const { sent, failures: failed } = await sendInvitations(api, inviteOnCreate.value.map(person => ({
-      roomId: room.roomId, username: person.username, clientRequestId: newClientRequestId()
+    if (epoch !== createEpoch) {
+      // An immediate meeting was cancelled while the create request was in flight.
+      await meetingStore.endMeeting(room.roomId)
+      return
+    }
+    toast.success(`会议已${scheduledAt ? "预定" : "创建"}：${formatRoomId(room.roomId)}`)
+    const { sent, failures: failed } = await sendInvitations(api, inviteOnCreate.value.map(username => ({
+      roomId: room.roomId, username, clientRequestId: newClientRequestId()
     })))
     if (sent) toast.success(`已邀请 ${sent} 位好友`)
-    if (failed.length) toast.error(`未能邀请：${failed.join('、')}，可在会中重试`)
+    if (failed.length) toast.error(`未能邀请：${failed.join('、')}，可点「邀请好友」重试`)
     inviteOnCreate.value = []
     showCreateDialog.value = false
     router.push(`/meeting/${room.roomId}`)
   } catch (e) {
     if (epoch !== createEpoch) return
     if (e.response?.status >= 500 && showFailure(e)) return
-    toast.error(joinErrorInfo(e).title)
+    toast.error(e.response?.data?.message || joinErrorInfo(e).title)
   } finally {
     if (epoch === createEpoch) creating.value = false
   }
@@ -793,19 +889,56 @@ button.login-link[aria-pressed="true"] { color: var(--signal); }
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
+  z-index: 130;
   padding: 20px;
 }
 
 .create-card {
-  width: 360px;
+  width: 408px;
+  display: flex;
+  flex-direction: column;
   max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--ink-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   padding: 26px 26px 22px;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
   animation: rise-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.create-options {
+  min-width: 0; min-height: 0; border: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px; margin: -4px;
+}
+.create-options .field-label, .create-options .mc-desc { color: var(--text-2); }
+.when { display: flex; padding: 4px; gap: 4px; background: var(--ink-3); border-radius: 12px; margin-bottom: 18px; }
+.when button, .pick-friends, .load-friends {
+  display: flex; justify-content: center; align-items: center; gap: 6px; flex: 1;
+  border: none; background: transparent; color: var(--text-2); border-radius: 9px;
+  font: inherit; font-size: 14px; min-height: 38px; cursor: pointer;
+}
+.when button[aria-pressed="true"] { color: var(--signal); background: var(--ink-2); font-weight: 650; box-shadow: 0 1px 5px #1d356522; }
+.pick-friends { justify-content: space-between; width: 100%; color: var(--signal); font-weight: 600; margin-top: -8px; }
+.picker { padding: 4px 0; }
+.load-friends, .picked { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+
+.recent-name small { display: block; color: var(--text-2); margin-top: 4px; font-size: 12px; }
+.recent-status.scheduled { color: var(--signal); }
+@media (max-width: 410px) {
+  .create-card { padding: 20px 16px; }
+  .mode-card { padding: 10px 8px; }
+  .mc-desc { font-size: 11px; text-wrap: balance; }
+  .create-card .create-sub { display: none; }
+  .create-card .create-title { font-size: 20px; margin-bottom: 14px; }
+  .create-card .field { margin-bottom: 12px; }
+  .create-card .fi { padding-block: 10px; }
+  .create-card .create-hint { display: none; }
+  .create-card .pick-friends { margin-top: 0; }
+  .recent-row:has(.scheduled) { display: grid; grid-template-columns: 1fr auto; gap: 5px; }
+  .recent-row:has(.scheduled) .recent-name { grid-row: 2; grid-column: 1 / -1; }
 }
 
 .create-title {
@@ -825,10 +958,12 @@ button.login-link[aria-pressed="true"] { color: var(--signal); }
 .create-hint {
   margin: -6px 0 18px;
   font-size: 12px;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .create-actions {
+  padding-top: 14px;
+  flex-shrink: 0;
   display: flex;
   gap: 10px;
 }

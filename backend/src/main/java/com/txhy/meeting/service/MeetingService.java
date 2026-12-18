@@ -107,7 +107,12 @@ public class MeetingService {
         room.setMaxParticipants(max);
         room.setMeetingMode(mode);
         room.setIsRecording(0);
-        room.setStatus(1);
+        Long scheduledAt = request.getScheduledAt();
+        if (scheduledAt != null && scheduledAt <= System.currentTimeMillis()) {
+            throw new ApiException(400, "预定时间必须晚于当前时间");
+        }
+        room.setScheduledAt(scheduledAt);
+        room.setStatus(scheduledAt == null ? 1 : 2);
         for (int attempt = 0; attempt < 8; attempt++) {
             room.setRoomId(String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000)));
             try {
@@ -153,6 +158,18 @@ public class MeetingService {
         });
     }
 
+    public void cancelScheduled(String roomCode, long userId) {
+        tx.executeWithoutResult(status -> {
+            MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
+            if (room == null) throw new ApiException(404, "会议室不存在");
+            if (!room.getHostId().equals(userId)) throw new ApiException(403, "只有主持人可以取消预定");
+            if (meetingRoomMapper.cancelScheduled(room.getId()) != 1) {
+                throw new ApiException(409, "会议已开始或已取消");
+            }
+            auditService.record(userId, "ROOM_CANCEL", roomCode, "scheduled");
+        });
+    }
+
     public EndView end(String roomCode, long userId) {
         String code = tx.execute(status -> {
             MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
@@ -161,6 +178,9 @@ public class MeetingService {
             }
             if (!room.getHostId().equals(userId)) {
                 throw new ApiException(403, "只有主持人可以结束会议");
+            }
+            if (Integer.valueOf(2).equals(room.getStatus())) {
+                throw new ApiException(409, "会议尚未开始，请使用取消预定");
             }
             finishRoom(room, userId, "ROOM_END", "host");
             enqueueRoom(room.getRoomId());
@@ -370,6 +390,17 @@ public class MeetingService {
         MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
         if (room == null) {
             throw new ApiException(404, "会议室不存在");
+        }
+        // The first successful join starts the meeting under the same lock as
+        // cancellation. A failed password or capacity check rolls this back.
+        if (Integer.valueOf(2).equals(room.getStatus())) {
+            if (room.getScheduledAt() == null || room.getScheduledAt() > System.currentTimeMillis()) {
+                throw new ApiException(409, "还未到预定时间");
+            }
+            if (meetingRoomMapper.startScheduled(room.getId()) != 1) {
+                throw new ApiException(409, "会议状态已变更，请重试");
+            }
+            room.setStatus(1);
         }
         if (room.getStatus() == null || room.getStatus() != 1) {
             throw new ApiException(403, "会议已结束");

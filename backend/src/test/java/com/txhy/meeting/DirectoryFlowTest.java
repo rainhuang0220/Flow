@@ -355,6 +355,65 @@ class DirectoryFlowTest {
     }
 
     @Test
+    void scheduledInvitationsSurviveUntilFirstSuccessfulJoin() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        befriend(ada, bob);
+        long future = System.currentTimeMillis() + 3600000;
+        String body = """
+                {"roomName":"周会","mode":"hosted","scheduledAt":%d,"password":"secret"}
+                """;
+        mvc.perform(post("/api/meeting/create").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted(1)))
+                .andExpect(status().isBadRequest());
+        String room = data(mvc.perform(post("/api/meeting/create").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted(future)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value(2))
+                .andExpect(jsonPath("$.data.mode").value("hosted"))
+                .andExpect(jsonPath("$.data.startTime").doesNotExist()).andReturn()).path("roomId").asText();
+        JsonNode card = invite(ada, room, "bob", "early");
+        assertEquals(future, card.path("scheduledAt").asLong());
+        mvc.perform(get("/api/inbox").header("Authorization", bearer(bob)))
+                .andExpect(jsonPath("$.data.items[0].scheduledAt").value(future));
+        mvc.perform(get("/api/meeting/mine?status=2").header("Authorization", bearer(bob)))
+                .andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(post("/api/invitations/" + card.path("id") + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.joinPath").value("/meeting/" + room));
+        for (Session user : new Session[]{ada, bob}) {
+            mvc.perform(get("/api/meeting/mine?status=2").header("Authorization", bearer(user)))
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.items[0].scheduledAt").value(future));
+            mvc.perform(post("/api/meeting/join").header("Authorization", bearer(user))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"roomId\":\"" + room + "\"}"))
+                    .andExpect(status().isConflict());
+            assertEquals(0, activeParticipants(room, user.userId));
+        }
+        mvc.perform(post("/api/meeting/" + room + "/cancel-schedule").header("Authorization", bearer(bob)))
+                .andExpect(status().isForbidden());
+        jdbc.update("UPDATE meeting_room SET scheduled_at = ? WHERE room_id = ?", System.currentTimeMillis() - 1, room);
+        mvc.perform(post("/api/meeting/join").header("Authorization", bearer(bob))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roomId\":\"" + room + "\"}"))
+                .andExpect(status().isForbidden());
+        assertEquals(2, jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id=?", Integer.class, room));
+        join(ada, room, null);
+        mvc.perform(get("/api/meeting/mine?status=1").header("Authorization", bearer(bob)))
+                .andExpect(jsonPath("$.data.items[0].roomId").value(room))
+                .andExpect(jsonPath("$.data.items[0].startTime").isNotEmpty());
+        mvc.perform(post("/api/meeting/" + room + "/cancel-schedule").header("Authorization", bearer(ada)))
+                .andExpect(status().isConflict());
+        join(bob, room, "secret");
+
+        String cancelled = data(mvc.perform(post("/api/meeting/create").header("Authorization", bearer(ada))
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted(future)))
+                .andExpect(status().isOk()).andReturn()).path("roomId").asText();
+        long id = invite(ada, cancelled, "bob", "cancel").path("id").asLong();
+        mvc.perform(post("/api/meeting/" + cancelled + "/cancel-schedule").header("Authorization", bearer(ada)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/invitations/" + id + "/accept").header("Authorization", bearer(bob)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void acceptFollowsPasswordCapacityAndEndedRoom() throws Exception {
         Session ada = session("ada", "Ada");
         Session bob = session("bob", "Bob");

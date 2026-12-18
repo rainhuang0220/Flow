@@ -10,14 +10,21 @@ import java.util.List;
 
 @Mapper
 public interface MeetingQueryMapper {
+    // Accepting an invitation adds the appointment without reserving a seat.
+    String MINE = """
+            WHERE (r.host_id = #{userId} OR EXISTS (
+                SELECT 1 FROM meeting_participant p WHERE p.room_id = r.id AND p.user_id = #{userId}
+            ) OR (r.scheduled_at IS NOT NULL AND r.status IN (1, 2) AND EXISTS (
+                SELECT 1 FROM meeting_invitation i WHERE i.room_db_id = r.id
+                    AND i.invitee_id = #{userId} AND i.status = 'ACCEPTED'
+            )))
+            <if test="status != null"> AND r.status = #{status} </if>
+            """;
 
     @Select("""
             <script>
             SELECT COUNT(*) FROM meeting_room r
-            WHERE (r.host_id = #{userId} OR EXISTS (
-                SELECT 1 FROM meeting_participant p WHERE p.room_id = r.id AND p.user_id = #{userId}
-            ))
-            <if test="status != null"> AND r.status = #{status} </if>
+            """ + MINE + """
             </script>
             """)
     long countMine(@Param("userId") Long userId, @Param("status") Integer status);
@@ -29,13 +36,11 @@ public interface MeetingQueryMapper {
                    (SELECT COUNT(DISTINCT p2.user_id) FROM meeting_participant p2 WHERE p2.room_id = r.id) AS participantCount,
                    (SELECT SUM(TIMESTAMPDIFF(SECOND, p3.join_time, COALESCE(p3.leave_time, NOW())))
                       FROM meeting_participant p3 WHERE p3.room_id = r.id AND p3.user_id = #{userId}) AS myDurationSeconds,
-                   r.start_time AS startTime, r.end_time AS endTime
+                   r.scheduled_at AS scheduledAt, r.start_time AS startTime, r.end_time AS endTime
             FROM meeting_room r
-            WHERE (r.host_id = #{userId} OR EXISTS (
-                SELECT 1 FROM meeting_participant p WHERE p.room_id = r.id AND p.user_id = #{userId}
-            ))
-            <if test="status != null"> AND r.status = #{status} </if>
-            ORDER BY r.start_time ${order}
+            """ + MINE + """
+            ORDER BY (r.status = 2) DESC, CASE WHEN r.status = 2 THEN r.scheduled_at END ${order},
+                     COALESCE(r.start_time, r.create_time) ${order}, r.id ${order}
             LIMIT #{limit} OFFSET #{offset}
             </script>
             """)

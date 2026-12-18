@@ -5,7 +5,7 @@
         <div>
           <strong>{{ item.displayName }}</strong>
           <em>@{{ item.username }}</em>
-          <p v-if="item.kind === 'meeting_invite'">邀请你加入 {{ item.roomName }} · {{ item.roomId }}</p>
+          <p v-if="item.kind === 'meeting_invite'">邀请你加入 {{ item.roomName }} · {{ item.roomId }} {{ formatSchedule(item.scheduledAt) }}</p>
           <p v-else>请求加你为好友</p>
         </div>
         <span class="actions">
@@ -39,6 +39,7 @@
 </template>
 
 <script setup>
+import { formatSchedule } from '@/utils/schedule'
 defineProps({
   items: { type: Array, default: () => [] },
   nextCursor: { type: String, default: '' },

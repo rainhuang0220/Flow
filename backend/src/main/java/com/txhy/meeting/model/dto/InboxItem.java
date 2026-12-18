@@ -13,6 +13,7 @@ public record InboxItem(
         Boolean hasPassword,
         String joinPath,
         boolean enterable,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        Long scheduledAt
 ) {
 }

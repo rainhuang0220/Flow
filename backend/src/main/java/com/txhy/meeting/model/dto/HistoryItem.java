@@ -9,6 +9,7 @@ public class HistoryItem {
     private String roomId;
     private String roomName;
     private Integer status;
+    private Long scheduledAt;
     private Long hostId;
     private boolean host;
     private int participantCount;

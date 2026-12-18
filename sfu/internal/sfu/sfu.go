@@ -80,6 +80,9 @@ type Server struct {
 }
 
 type livePeer struct {
+	boardWindow   time.Time
+	boardWrites   int
+	boardSync     time.Time
 	lastNoteCheck time.Time
 	id            string
 	conn          *websocket.Conn
@@ -372,6 +375,8 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 			"room_id":      roomID,
 			"participants": participantList(rm),
 			"chat":         chatVersion,
+			"board":        1,
+			"boardCount":   len(rm.Board.Items),
 		})
 		rm.Router.BroadcastExcept(p.ID, "peer-joined", map[string]any{
 			"id":            p.ID,
@@ -505,6 +510,8 @@ func (s *Server) readPump(conn *websocket.Conn, p *peer.Peer, rm *room.Room) {
 			s.handleCaption(p, msg.Data)
 		case "note-consent":
 			s.handleNotes(p, msg.Data)
+		case "board":
+			s.handleBoard(p, rm, msg.Data)
 		case "chat":
 			s.handleChat(p, msg.Data)
 		case "chat-ack":

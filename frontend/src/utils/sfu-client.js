@@ -84,6 +84,7 @@ export class SFUClient {
     this.onRemoteStream = options.onRemoteStream || (() => {})
     this.onError = options.onError || (() => {})
     this.onMessage = options.onMessage || (() => {})
+    this.onBoard = options.onBoard || (() => {})
     this.onChatMessage = options.onChatMessage || (() => {})
     this.onChatResult = options.onChatResult || (() => {})
     this.onChatReceipt = options.onChatReceipt || (() => {})
@@ -222,6 +223,10 @@ export class SFUClient {
 
       case 'broadcast':
         this.onMessage(msg.from, msg.data)
+        break
+
+      case 'board':
+        this.onBoard(msg.data)
         break
 
       case 'chat-message':

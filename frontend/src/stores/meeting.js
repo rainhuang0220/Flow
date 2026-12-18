@@ -13,12 +13,13 @@ export const useMeetingStore = defineStore('meeting', () => {
   const transcriptions = ref([])
   const isRecording = ref(false)
 
-  async function createRoom(roomName, password, maxParticipants = 20, mode = 'open') {
+  async function createRoom(roomName, password, maxParticipants = 20, mode = 'open', scheduledAt = null) {
     const response = await api.post('/meeting/create', {
       roomName,
       password,
       maxParticipants,
-      mode
+      mode,
+      ...(scheduledAt != null ? { scheduledAt } : {})
     })
     if (response.data.code === 200) {
       return response.data.data
@@ -111,6 +112,10 @@ export const useMeetingStore = defineStore('meeting', () => {
     }
   }
 
+  async function cancelSchedule(roomId) {
+    await api.post(`/meeting/${roomId}/cancel-schedule`)
+  }
+
   async function endMeeting(roomId) {
     await api.post(`/meeting/end/${roomId}`)
   }
@@ -195,6 +200,7 @@ export const useMeetingStore = defineStore('meeting', () => {
     reissueTicket,
     joinRoom,
     leaveMeeting,
+    cancelSchedule,
     endMeeting,
     getTranscriptions,
     setLocalStream,

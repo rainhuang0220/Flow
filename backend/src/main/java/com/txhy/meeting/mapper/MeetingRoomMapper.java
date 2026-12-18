@@ -29,10 +29,20 @@ public interface MeetingRoomMapper {
     @Select("SELECT * FROM meeting_room ORDER BY create_time DESC LIMIT 10")
     List<MeetingRoomEntity> findRecent();
 
-    @Insert("INSERT INTO meeting_room(room_id, room_name, host_id, password, max_participants, status, meeting_mode, start_time) " +
-            "VALUES(#{roomId}, #{roomName}, #{hostId}, #{password}, #{maxParticipants}, 1, #{meetingMode}, NOW())")
+    @Insert("""
+            INSERT INTO meeting_room(room_id, room_name, host_id, password, max_participants,
+                                     status, meeting_mode, scheduled_at, start_time)
+            VALUES(#{roomId}, #{roomName}, #{hostId}, #{password}, #{maxParticipants},
+                   #{status}, #{meetingMode}, #{scheduledAt,jdbcType=BIGINT}, IF(#{status} = 1, NOW(), NULL))
+            """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(MeetingRoomEntity room);
+
+    @Update("UPDATE meeting_room SET status = 1, start_time = NOW() WHERE id = #{id} AND status = 2")
+    int startScheduled(@Param("id") long id);
+
+    @Update("UPDATE meeting_room SET status = 0, end_time = NOW() WHERE id = #{id} AND status = 2")
+    int cancelScheduled(@Param("id") long id);
 
     @Update("UPDATE meeting_room SET status = 0, end_time = NOW() WHERE id = #{id} AND status = 1")
     int endIfActive(@Param("id") Long id);

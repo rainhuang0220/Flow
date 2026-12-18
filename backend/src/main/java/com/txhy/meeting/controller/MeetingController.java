@@ -64,6 +64,12 @@ public class MeetingController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
+    @PostMapping("/{roomId}/cancel-schedule")
+    public ResponseEntity<ApiResponse<Void>> cancelScheduled(@PathVariable String roomId) {
+        meetingService.cancelScheduled(roomId, CurrentUser.require().userId());
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
     @PostMapping("/end/{roomId}")
     public ResponseEntity<ApiResponse<EndView>> end(@PathVariable String roomId) {
         return ResponseEntity.ok(ApiResponse.success("会议已结束", meetingService.end(roomId, CurrentUser.require().userId())));

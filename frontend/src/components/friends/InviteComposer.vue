@@ -1,11 +1,11 @@
 <template>
-  <form class="composer" data-testid="invite-composer" @submit.prevent="submit">
+  <component :is="pickOnly ? 'div' : 'form'" class="composer" data-testid="invite-composer" @submit.prevent="submit">
     <div class="invite-section-title">
-      <strong>邀请好友</strong>
+      <strong>{{ pickOnly ? '好友列表' : '邀请好友' }}</strong>
       <InviteSelection v-if="friends.length" v-model="selected" :people="filtered" :max="max" :disabled="sending || disabled" />
     </div>
     <template v-if="friends.length">
-      <input v-model="query" type="search" class="search" placeholder="搜索好友" aria-label="搜索好友" />
+      <input v-model="query" @keydown.enter.prevent type="search" class="search" placeholder="搜索好友" aria-label="搜索好友" />
       <div class="people" role="group" aria-label="选择好友">
         <label v-for="person in filtered" :key="person.friendshipId" class="person">
           <span class="avatar">{{ (person.displayName || person.username).slice(0, 1).toUpperCase() }}</span>
@@ -14,18 +14,18 @@
         </label>
         <p v-if="!filtered.length" class="empty">没有匹配的好友</p>
       </div>
-      <button class="btn" type="submit" data-testid="invite-send" :disabled="disabled || sending || !roomId || !selected.length">{{ sending ? '发送中…' : selected.length ? '邀请 ' + selected.length + ' 位好友' : '选择好友后发送' }}</button>
+      <button v-if="!pickOnly" class="btn" type="submit" data-testid="invite-send" :disabled="disabled || sending || !roomId || !selected.length">{{ sending ? '发送中…' : selected.length ? '邀请 ' + selected.length + ' 位好友' : '选择好友后发送' }}</button>
     </template>
-    <p v-else class="empty">{{ disabled ? '正在加载…' : '暂无好友，可复制上方会议号或链接邀请。' }}</p>
-  </form>
+    <p v-else class="empty">{{ disabled ? '正在加载…' : pickOnly ? '暂无好友，创建后可以复制链接邀请。' : '暂无好友，可复制上方会议号或链接邀请。' }}</p>
+  </component>
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
 import InviteSelection from './InviteSelection.vue'
 import { newClientRequestId } from '@/utils/friends-api'
-const props = defineProps({ roomId: { type: String, default: '' }, friends: { type: Array, default: () => [] }, disabled: Boolean, sending: Boolean, max: { type: Number, default: 19 } })
+const props = defineProps({ pickOnly: Boolean, roomId: { type: String, default: '' }, friends: { type: Array, default: () => [] }, disabled: Boolean, sending: Boolean, max: { type: Number, default: 19 } })
 const emit = defineEmits(['send'])
-const selected = ref([])
+const selected = defineModel({ type: Array, default: () => [] })
 const query = ref('')
 const ids = new Map()
 const filtered = computed(() => props.friends.filter(p => [p.displayName, p.username].some(v => String(v || '').toLowerCase().includes(query.value.trim().toLowerCase()))))

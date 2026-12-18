@@ -410,7 +410,7 @@ public class DirectoryService {
         if (room == null) {
             throw new ApiException(404, "会议室不存在");
         }
-        if (room.getStatus() == null || room.getStatus() != 1) {
+        if (!acceptsInvites(room)) {
             throw new ApiException(403, "会议已结束");
         }
         if (!canInvite(room, me)) {
@@ -454,7 +454,7 @@ public class DirectoryService {
     private HistoryMeetingView openLocked(long me, String sourceRoomId, String roomName, String password,
                                          Integer maxParticipants, List<String> usernames, String clientRequestId) {
         MeetingRoomEntity source = requireHistoryRoom(me, sourceRoomId);
-        if (source.getStatus() != null && source.getStatus() == 1) {
+        if (acceptsInvites(source)) {
             throw new ApiException(409, "会议尚未结束");
         }
         List<UserEntity> targets = new ArrayList<>();
@@ -625,7 +625,7 @@ public class DirectoryService {
         if (invitationMapper.expire(row.getId()) == 1) {
             row.setStatus("EXPIRED");
         }
-        if (room == null || room.getStatus() == null || room.getStatus() != 1) {
+        if (!acceptsInvites(room)) {
             return new ApiException(403, "会议已结束");
         }
         long low = Math.min(row.getInviterId(), row.getInviteeId());
@@ -644,13 +644,17 @@ public class DirectoryService {
         if (!"PENDING".equals(row.getStatus()) && !"ACCEPTED".equals(row.getStatus())) {
             return false;
         }
-        if (room.getStatus() == null || room.getStatus() != 1 || !room.getId().equals(row.getRoomDbId())) {
+        if (!acceptsInvites(room) || !room.getId().equals(row.getRoomDbId())) {
             return false;
         }
         long low = Math.min(row.getInviterId(), row.getInviteeId());
         long high = Math.max(row.getInviterId(), row.getInviteeId());
         FriendshipEntity friend = friendshipMapper.findPair(low, high);
         return friend != null && "ACCEPTED".equals(friend.getStatus()) && canInvite(room, row.getInviterId());
+    }
+
+    private static boolean acceptsInvites(MeetingRoomEntity room) {
+        return room != null && room.getStatus() != null && (room.getStatus() == 1 || room.getStatus() == 2);
     }
 
     private boolean canInvite(MeetingRoomEntity room, long userId) {
@@ -683,7 +687,8 @@ public class DirectoryService {
                 inviter == null ? null : inviter.getUsername(),
                 invitee == null ? null : invitee.getUsername(),
                 row.getClientRequestId(),
-                seconds(row.getCreatedAt()));
+                seconds(row.getCreatedAt()),
+                room == null ? null : room.getScheduledAt());
     }
 
     private List<InboxItem> friendInbox(long me, InboxCursor cursor, int fetch) {
@@ -715,7 +720,7 @@ public class DirectoryService {
                     null,
                     null,
                     false,
-                    seconds(row.getCreatedAt())));
+                    seconds(row.getCreatedAt()), null));
         }
         return items;
     }
@@ -751,7 +756,7 @@ public class DirectoryService {
                     hasPassword,
                     "/meeting/" + row.getRoomCode(),
                     true,
-                    seconds(row.getCreatedAt())));
+                    seconds(row.getCreatedAt()), room.getScheduledAt()));
         }
         return items;
     }

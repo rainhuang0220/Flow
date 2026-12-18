@@ -262,4 +262,5 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1 })
+module.exports = { account, api, base, befriend, browserPage, selector, waitJoined }
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1 })

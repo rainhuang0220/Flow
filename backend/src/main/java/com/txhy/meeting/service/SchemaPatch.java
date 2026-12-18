@@ -40,6 +40,8 @@ public class SchemaPatch implements ApplicationRunner {
         if (!catalogs.contains(catalog)) {
             throw new IllegalStateException("refusing to patch schema in " + catalog);
         }
+        addColumn("meeting_room", "scheduled_at",
+                "ALTER TABLE meeting_room ADD COLUMN scheduled_at BIGINT DEFAULT NULL");
         addColumn("meeting_room", "admit_seq",
                 "ALTER TABLE meeting_room ADD COLUMN admit_seq BIGINT NOT NULL DEFAULT 0");
         addColumn("meeting_room", "meeting_mode",

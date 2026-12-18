@@ -24,4 +24,8 @@ public class CreateRoomRequest {
     /** Omitted means open, the meeting that exists today. hosted is the lectern. */
     @Pattern(regexp = "open|hosted")
     private String mode;
+
+    /** UTC epoch milliseconds. Omitted for an immediate meeting. */
+    @Max(253402300799999L)
+    private Long scheduledAt;
 }

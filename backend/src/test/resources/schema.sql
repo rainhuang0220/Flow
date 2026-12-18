@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS `meeting_room` (
     `floor_gen` BIGINT NOT NULL DEFAULT 0,
     `screen_pid` BIGINT DEFAULT NULL,
     `screen_gen` BIGINT NOT NULL DEFAULT 0,
+    `scheduled_at` BIGINT DEFAULT NULL COMMENT 'UTC epoch milliseconds',
     `start_time` DATETIME DEFAULT NULL,
     `end_time` DATETIME DEFAULT NULL,
     `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
