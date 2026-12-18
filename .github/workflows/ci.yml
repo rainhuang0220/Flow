@@ -144,8 +144,9 @@ jobs:
           if curl -fsS --resolve 192.0.2.10:443:127.0.0.1 https://192.0.2.10/api/health >/dev/null 2>&1; then
             echo "the edge answered without the root being trusted"; exit 1
           fi
-          # /internal and /sfu/internal are not routed: the SPA or 404, never JSON from the SFU.
-          test "$(resolve -o /dev/null -w '%{http_code}' -H 'X-Flow-Internal: x' https://192.0.2.10/internal/rooms/000000000)" = 200
+          # Meeting links serve the SPA. Both internal prefixes must return 404.
+          resolve -f https://192.0.2.10/meeting/000000000 | grep -q '<div id="app">'
+          test "$(resolve -o /dev/null -w '%{http_code}' -H 'X-Flow-Internal: x' https://192.0.2.10/internal/rooms/000000000)" = 404
           test "$(resolve -o /dev/null -w '%{http_code}' -H 'X-Flow-Internal: x' https://192.0.2.10/sfu/internal/rooms/000000000)" = 404
           if resolve -H 'X-Flow-Internal: x' https://192.0.2.10/internal/rooms/000000000 | jq -e . >/dev/null 2>&1; then
             echo "/internal answered with JSON through the edge"; exit 1
