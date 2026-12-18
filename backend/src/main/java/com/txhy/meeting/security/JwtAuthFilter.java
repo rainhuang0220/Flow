@@ -23,6 +23,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         this.jwtConfig = jwtConfig;
     }
 
+    // Stateless requests need the same bearer check on async dispatch.
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
@@ -43,7 +49,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     role = "USER";
                 }
                 if ("ADMIN".equals(role) || "USER".equals(role)) {
-                    AuthPrincipal principal = new AuthPrincipal(userId, claims.getSubject(), role);
+                    AuthPrincipal principal = new AuthPrincipal(userId, claims.getSubject(), role,
+                            claims.getExpiration().getTime());
                     var auth = new UsernamePasswordAuthenticationToken(
                             principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
                     SecurityContextHolder.getContext().setAuthentication(auth);

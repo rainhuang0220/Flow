@@ -127,7 +127,7 @@ async function main() {
     const afterLogin = await pageState(page);
 
     // --- logged in as USER: the page opens and refuses ---
-    await page.goto(origin + "/admin", { waitUntil: "networkidle0" });
+    await page.goto(origin + "/admin", { waitUntil: "domcontentloaded" });
     await page.waitForFunction((sentence) => document.body.innerText.includes(sentence), { timeout: 15000 }, refusal);
     const user = await pageState(page);
     check("a-user-account-is-refused-in-the-page-s-own-words", user.refusal && user.role === "USER" && user.path === "/admin", { ...user, afterLogin: afterLogin.path });

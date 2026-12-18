@@ -26,6 +26,25 @@ export function invitationBody({ roomId, username, clientRequestId }) {
   return { roomId: room, username: name, clientRequestId: id }
 }
 
+// Keep a slow recipient from blocking the rest without starting 19 requests at once.
+export async function sendInvitations(api, payloads) {
+  const delivered = new Set()
+  const pending = payloads.values()
+  async function worker() {
+    for (const payload of pending) {
+      try {
+        const { data } = await api.post('/invitations', invitationBody(payload))
+        if (data.data.status === 'PENDING' && data.data.enterable) delivered.add(payload)
+      } catch {
+        // Leave this recipient selected for a retry with the same request ID.
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, payloads.length) }, worker))
+  const failures = payloads.filter(item => !delivered.has(item)).map(item => item.username)
+  return { sent: delivered.size, failures }
+}
+
 export function historyMeetingBody({ sourceRoomId, roomName, usernames, clientRequestId, password, maxParticipants }) {
   const source = String(sourceRoomId ?? '').trim()
   const name = String(roomName ?? '').trim()

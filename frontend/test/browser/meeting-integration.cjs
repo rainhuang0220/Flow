@@ -128,6 +128,14 @@ async function main() {
     await a.page.goto(new URL(path + '?audioDiag=1', base).href)
     await waitJoined(a.page)
 
+    for (const [recipient, location] of [[b, '/'], [c, '/history']]) {
+      const listening = recipient.page.waitForResponse(res => new URL(res.url()).pathname === '/api/inbox/events' && res.status() === 200)
+      await recipient.page.goto(new URL(location, base).href)
+      await listening
+      assert.equal(await recipient.page.$(selector('meeting-invites')), null)
+      await recipient.page.evaluate(() => { window.testInboxLoaded = true })
+    }
+    await a.page.bringToFront()
     await a.page.click(selector('invite-btn'))
     assert.ok(await a.page.$('button.ir-copy'), 'the copy-link entry is still available')
     await a.page.waitForSelector(selector('invite-composer'), { visible: true, timeout: 5000 })
@@ -146,8 +154,10 @@ async function main() {
       return window.testMicCalls
     })
     assert.equal(micCapture, 0, 'the invite selector must not activate the mic shortcut')
-    for (const recipient of [guest, observer]) {
+    for (const [recipient, client] of [[guest, b], [observer, c]]) {
+      if (recipient === observer) await a.page.click(selector('invite-btn'))
       await a.page.waitForSelector(selector('invite-person-' + recipient.username))
+      assert.equal(await a.page.$$eval('.invite-dialog input:checked', rows => rows.length), 0)
       await a.page.click(selector('invite-person-' + recipient.username))
       const sent = a.page.waitForResponse(res => new URL(res.url()).pathname === '/api/invitations' &&
         res.request().method() === 'POST')
@@ -155,13 +165,15 @@ async function main() {
       const response = await (await sent).json()
       assert.equal(response.code, 200)
       assert.equal(response.data.inviteeUsername, recipient.username)
-      await a.page.waitForFunction(() => !document.querySelector('[data-testid="invite-send"]')?.textContent.includes('发送中'))
-      await a.page.click(selector('invite-person-' + recipient.username))
+      await a.page.waitForSelector('.invite-dialog', { hidden: true, timeout: 3000 })
+      await a.page.waitForFunction(() => document.querySelector('.fb-toast.success')?.textContent.includes('已邀请 1 位好友'))
+      await client.page.waitForSelector(selector('inbox-accept'), { visible: true, timeout: 2500 })
+      assert.equal(await client.page.evaluate(() => window.testInboxLoaded), true)
+      assert.match(await client.page.$eval(selector('meeting-invites'), el => el.innerText), /Host.*邀请你加入/)
     }
-    await a.page.keyboard.press('Escape')
 
     for (const recipient of [b, c]) {
-      await recipient.page.goto(base.href)
+      await recipient.page.bringToFront()
       await recipient.page.waitForSelector(selector('inbox-accept'), { visible: true })
       await recipient.page.click(selector('inbox-accept'))
       await recipient.page.waitForSelector(selector('invite-enter'), { visible: true })

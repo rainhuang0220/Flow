@@ -131,7 +131,8 @@ async function registerAndLogin(page, username) {
 }
 
 async function createHosted(page) {
-  await page.goto(site + "/", { waitUntil: "networkidle0" });
+  await page.goto(site + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=room-id-input]", { visible: true });
   await page.click("button.btn-ghost");
   await page.waitForSelector("input[placeholder='留空为公开会议']");
   await page.evaluate(() => {
@@ -146,7 +147,8 @@ async function createHosted(page) {
 }
 
 async function joinRoom(page, room) {
-  await page.goto(site + "/", { waitUntil: "networkidle0" });
+  await page.goto(site + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=room-id-input]", { visible: true });
   await page.click("[data-testid=room-id-input]");
   await page.type("[data-testid=room-id-input]", room);
   await page.evaluate(() => {

@@ -204,7 +204,8 @@ async function createPrivateRoom(page) {
 }
 
 async function joinFromHome(page, room) {
-  await page.goto(origin + "/", { waitUntil: "networkidle0" });
+  await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=room-id-input]", { visible: true });
   await page.click("[data-testid=room-id-input]");
   await page.type("[data-testid=room-id-input]", room);
   await page.evaluate(() => {
@@ -476,13 +477,13 @@ async function main() {
     report.sfuProbe = { body: probeBody.slice(0, 180) };
     log("meeting-ended", { sockets, status, sfu: probeBody.slice(0, 120) });
 
-    await guest.goto(origin + "/meeting/" + room, { waitUntil: "networkidle0" });
+    await guest.goto(origin + "/meeting/" + room, { waitUntil: "domcontentloaded" });
     await guest.waitForFunction(() => location.pathname === "/" || document.body.innerText.includes("会议已结束"), {
       timeout: 10000,
     });
     log("room-number-rejected");
 
-    await guest.goto(origin + "/history", { waitUntil: "networkidle0" });
+    await guest.goto(origin + "/history", { waitUntil: "domcontentloaded" });
     await guest.waitForFunction((id) => document.body.innerText.replace(/\s/g, "").includes(id), { timeout: 10000 }, room);
     await guest.waitForSelector(".st.off");
     log("history-shows-ended");
@@ -495,7 +496,7 @@ async function main() {
     await again[1].type(userPassword);
     await guest.click("button[type=submit]");
     await guest.waitForFunction(() => location.pathname === "/");
-    await guest.goto(origin + "/admin", { waitUntil: "networkidle0" });
+    await guest.goto(origin + "/admin", { waitUntil: "domcontentloaded" });
     await guest.waitForFunction((name) => document.body.innerText.includes(name), { timeout: 10000 }, dbName);
     await guest.waitForFunction(() => document.body.innerText.includes("Spring"));
     await guest.waitForFunction(() => document.body.innerText.includes("ok"));

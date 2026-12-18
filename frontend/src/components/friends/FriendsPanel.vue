@@ -86,11 +86,11 @@
       <FriendConversation v-else-if="view === 'chat' && activePerson" :key="activePerson.friendshipId" :person="activePerson" @read="$emit('read')" />
       <template v-else-if="view === 'select'">
         <label class="search"><span class="sr">搜索待邀请好友</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4"/></svg><input v-model="selectQuery" type="search" placeholder="搜索好友" data-testid="friends-select-search" /></label>
+        <InviteSelection class="select-hint" v-model="selected" :people="selectVisible" :max="inviteLimit" :disabled="busy || loading" />
         <div class="body">
-          <p class="select-hint">最多 19 位 <span>已选 {{ selected.length }} 人</span></p>
           <p v-if="!selectVisible.length" class="quiet">没有匹配的好友</p>
           <ul class="list"><li v-for="person in selectVisible" :key="person.friendshipId">
-            <label class="pick-row"><span class="avatar">{{ mark(person) }}</span><span class="who"><span class="name">{{ person.displayName || person.username }}</span></span><input type="checkbox" v-model="selected" :value="person.username" :disabled="selected.length >= 19 && !selected.includes(person.username)" /></label>
+            <label class="pick-row"><span class="avatar">{{ mark(person) }}</span><span class="who"><span class="name">{{ person.displayName || person.username }}</span></span><input type="checkbox" v-model="selected" :value="person.username" :disabled="selected.length >= inviteLimit && !selected.includes(person.username)" /></label>
           </li></ul>
           <button v-if="friendCursor" type="button" class="more-rows" @click="moreFriends">更多好友</button>
         </div>
@@ -160,6 +160,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '@/stores/auth'
 import FriendConversation from './FriendConversation.vue'
+import InviteSelection from './InviteSelection.vue'
 import { INBOX_POLL_MS, PAGE_LIMIT, friendRequestBody } from '@/utils/friends-api'
 
 defineProps({ unread: { type: Object, default: () => ({}) } })
@@ -175,6 +176,7 @@ const note = ref('')
 const noteBad = ref(false)
 const view = ref('list')
 const activePerson = ref(null)
+const inviteLimit = 19
 const selected = ref([])
 const selectQuery = ref('')
 const selectVisible = computed(() => {
@@ -553,8 +555,7 @@ li:has(.row-action:focus-visible) .message-dot { box-shadow: 0 0 0 2px var(--ink
 .friend-footer button { width: 100%; min-height: 38px; border-radius: 8px; color: var(--signal); background: var(--signal-soft); font-size: 13px; font-weight: 600; }
 .pick-row { display: flex; width: 100%; align-items: center; gap: 10px; cursor: pointer; }
 .pick-row input { accent-color: var(--signal); width: 18px; height: 18px; }
-.select-hint { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); padding: 0 8px; }
-.select-hint span { color: var(--signal); }
+.select-hint { margin: 0 16px 4px; }
 .menu { position: fixed; z-index: 3; min-width: 108px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-2); box-shadow: 0 8px 20px rgba(17,20,24,.12); }
 .menu button { display: block; width: 100%; height: 36px; text-align: center; padding: 0 10px; white-space: nowrap; border-radius: 5px; color: var(--text-1); font-size: 13px; }
 .menu button:hover { background: var(--ink-0); }

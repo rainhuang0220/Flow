@@ -237,6 +237,8 @@ public class DirectoryService {
         return tx.execute(status -> mutateInvite(me, id, "read"));
     }
 
+    public record InviteResolved(long recipient) {}
+
     public InvitationCard acceptInvitation(long me, long id) {
         return retry(() -> {
             AtomicReference<ApiException> error = new AtomicReference<>();
@@ -584,6 +586,7 @@ public class DirectoryService {
             }
             throw new ApiException(409, "请重试");
         }
+        events.publishEvent(new InviteResolved(row.getInviteeId()));
         row.setStatus("ACCEPTED");
         return present(row, false);
     }
@@ -598,6 +601,7 @@ public class DirectoryService {
         if (!"PENDING".equals(row.getStatus()) || invitationMapper.reject(row.getId(), me) != 1) {
             throw new ApiException(409, inviteConflict(row.getStatus()));
         }
+        events.publishEvent(new InviteResolved(row.getInviteeId()));
         row.setStatus("REJECTED");
         return present(row, false);
     }
@@ -612,6 +616,7 @@ public class DirectoryService {
         if (!"PENDING".equals(row.getStatus()) || invitationMapper.cancel(row.getId(), me) != 1) {
             throw new ApiException(409, inviteConflict(row.getStatus()));
         }
+        events.publishEvent(new InviteResolved(row.getInviteeId()));
         row.setStatus("CANCELLED");
         return present(row, false);
     }

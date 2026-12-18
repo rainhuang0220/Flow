@@ -190,7 +190,8 @@ async function createPrivateRoom(page) {
 }
 
 async function joinFromHome(page, room) {
-  await page.goto(origin + "/", { waitUntil: "networkidle0" });
+  await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=room-id-input]", { visible: true });
   await page.click("[data-testid=room-id-input]");
   await page.type("[data-testid=room-id-input]", room);
   await page.evaluate(() => {
@@ -548,13 +549,13 @@ async function main() {
     );
     log("meeting-ended");
 
-    await guest.goto(origin + "/meeting/" + room, { waitUntil: "networkidle0" });
+    await guest.goto(origin + "/meeting/" + room, { waitUntil: "domcontentloaded" });
     await guest.waitForFunction(() => location.pathname === "/" || document.body.innerText.includes("会议已结束"), {
       timeout: 10000,
     });
     log("room-number-rejected");
 
-    await guest.goto(origin + "/history", { waitUntil: "networkidle0" });
+    await guest.goto(origin + "/history", { waitUntil: "domcontentloaded" });
     await guest.waitForFunction((id) => document.body.innerText.replace(/\s/g, "").includes(id), { timeout: 10000 }, room);
     await guest.waitForSelector(".st.off");
     log("history-shows-ended");

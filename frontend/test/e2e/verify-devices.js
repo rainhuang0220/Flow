@@ -36,7 +36,8 @@ const clickByText = (page, text, scope = "") => page.evaluate((t, sc) => {
     const notFound = [];
     h.on("response", r => { if (r.status() === 404) notFound.push(r.url()) });
     await seedAuth(h, host);
-    await h.goto(BASE + "/", { waitUntil: "networkidle0" });
+    await h.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+    await h.waitForSelector("[data-testid=room-id-input]", { visible: true });
     await clickByText(h, "创建新会议");
     await h.waitForSelector(".create-card", { timeout: 8000 });
     await clickByText(h, "创建", ".create-card");
@@ -69,7 +70,8 @@ const clickByText = (page, text, scope = "") => page.evaluate((t, sc) => {
     assert(max > 5, `切换后大电平条有起伏 (峰值 ${max.toFixed(1)}%)`);
 
     console.log("[3] favicon 不再 404");
-    await h.goto(BASE + "/", { waitUntil: "networkidle0" });
+    await h.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+    await h.waitForSelector("[data-testid=room-id-input]", { visible: true });
     assert(!notFound.some(u => u.includes("favicon")), `无 favicon 404 (${notFound.join(",") || "clean"})`);
   } finally {
     await Promise.race([browser.close(), new Promise(r => setTimeout(r, 5000))]);

@@ -79,7 +79,7 @@
         <span v-if="room && !pwGate" class="mode-chip" :class="{ hosted: isHosted }" data-testid="mode-chip">{{ isHosted ? '主持会议' : '自由讨论' }}</span>
       </div>
       <div class="tb-right">
-        <button v-if="room && !pwGate" type="button" class="icon-btn" data-testid="invite-btn" aria-label="邀请" title="邀请" @click="openInvite">
+        <button v-if="room && !pwGate" ref="inviteButton" type="button" class="icon-btn" data-testid="invite-btn" :disabled="inviteSending" aria-label="邀请" title="邀请" @click="openInvite">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
         </button>
         <button type="button" class="icon-btn" data-testid="participants-btn" :aria-label="`参与者 ${participantCount}`" @click="toggleDrawer('participants')">
@@ -664,6 +664,7 @@
         </div>
         <div class="invite-friends" data-testid="slot-friends-invite">
           <InviteComposer
+            ref="inviteComposer"
             :room-id="roomId"
             :friends="inviteFriends"
             :disabled="inviteFriendsLoading"
@@ -673,7 +674,7 @@
           <p v-if="inviteFriendsLoading" class="invite-tip" role="status">正在加载好友…</p>
           <p v-else-if="inviteError" class="invite-tip" role="alert">{{ inviteError }}</p>
 
-          <button v-if="inviteFriendsCursor" type="button" class="ir-copy" :disabled="inviteFriendsLoading" @click="loadInviteFriends(inviteFriendsCursor)">更多好友</button>
+          <button v-if="inviteFriendsCursor" type="button" class="ir-copy" :disabled="inviteFriendsLoading || inviteSending" @click="loadInviteFriends(inviteFriendsCursor)">更多好友</button>
         </div>
 
       </div>
@@ -703,7 +704,7 @@ import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import ConnectionDiagnostics from '@/components/ConnectionDiagnostics.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
 import InviteComposer from '@/components/friends/InviteComposer.vue'
-import { invitationBody, PAGE_LIMIT } from '@/utils/friends-api'
+import { sendInvitations, PAGE_LIMIT } from '@/utils/friends-api'
 import { shareDockLabel } from '@/utils/share-control'
 import { useAudioLevels } from '@/composables/useAudioLevels'
 import { useViewport } from '@/composables/useViewport'
@@ -2178,6 +2179,8 @@ function hasLiveAudio(peerId) {
 
 // ---- P1：邀请入口（顶栏「邀请」→ 弹层展示会议号/链接/复制）+ 空房等待态音柱 ----
 const inviteOpen = ref(false)
+const inviteButton = ref(null)
+const inviteComposer = ref(null)
 const inviteLink = ref('')
 const inviteCopied = ref(false)
 const roomIdCopied = ref(false)
@@ -2191,13 +2194,17 @@ function flashCopied(flag) {
   setTimeout(() => (flag.value = false), 1500)
 }
 function openInvite() {
+  if (inviteSending.value || inviteOpen.value) return
   inviteOpen.value = true
   if (!inviteLink.value) {
     loadPublicConfig().then(config => { inviteLink.value = inviteUrl(roomId.value, config) })
   }
   loadInviteFriends()
 }
-function closeInvite() { inviteOpen.value = false }
+function closeInvite() {
+  inviteOpen.value = false
+  nextTick(() => inviteButton.value?.focus({ preventScroll: true }))
+}
 
 async function loadInviteFriends(cursor) {
   if (inviteFriendsLoading.value) return
@@ -2220,19 +2227,16 @@ async function sendFriendInvite(payloads) {
   inviteSending.value = true
   inviteError.value = ''
   try {
-    let sent = 0
-    const failures = []
-    for (const payload of payloads) {
-      try {
-        const { data } = await api.post('/invitations', invitationBody(payload))
-        if (data.data.status === 'PENDING' && data.data.enterable) sent += 1
-        else failures.push(payload.username)
-      } catch { failures.push(payload.username) }
+    const { sent, failures } = await sendInvitations(api, payloads)
+    if (!failures.length) {
+      if (inviteOpen.value) closeInvite()
+      toast.success(`已邀请 ${sent} 位好友`)
+    } else if (inviteOpen.value) {
+      inviteComposer.value?.keepFailed(failures)
+      inviteError.value = `${sent ? '已邀请 ' + sent + ' 人，' : ''}${failures.length} 人发送失败，请重试`
+    } else {
+      toast.warning(`${failures.length} 位好友邀请失败，请重新邀请`)
     }
-    if (sent) toast.success(`已邀请 ${sent} 位好友`)
-    if (failures.length) inviteError.value = `未能邀请：${failures.join('、')}，可重试`
-  } catch (error) {
-    inviteError.value = error?.message || '发送邀请失败'
   } finally {
     inviteSending.value = false
   }
@@ -3088,6 +3092,7 @@ function cleanup() {
 .ir-copy:disabled { opacity: 0.5; cursor: default; }
 .ir-copy.ok { background: var(--signal-soft); color: var(--signal); }
 .invite-tip { margin-top: 12px; font-size: 12px; color: var(--text-3); line-height: 1.5; }
+.invite-tip[role="alert"] { color: #b45309; }
 .invite-friends { border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .invite-friends .ir-copy { margin-top: 8px; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

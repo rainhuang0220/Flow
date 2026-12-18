@@ -93,6 +93,7 @@ async function main() {
       }
     })
     let fixtureHost = true
+    const invitations = []
     await page.setRequestInterception(true)
     page.on('request', req => {
       const path = new URL(req.url()).pathname
@@ -112,6 +113,12 @@ async function main() {
       }
       if (path === '/api/meeting/participants/123456789') return ok([])
       if (path === '/api/friends') return ok({items:[{friendshipId:1,username:'alex',displayName:'Alex'},{friendshipId:2,username:'aurora',displayName:'Aurora'}]})
+      if (path === '/api/invitations') {
+        const body = JSON.parse(req.postData())
+        invitations.push(body)
+        if (body.username === 'aurora' && invitations.length === 2) return ok({status:'EXPIRED', enterable:false})
+        return ok({status:'PENDING', enterable:true})
+      }
       if (path === '/api/meeting/ice') return ok({ iceServers: [] })
       if (path === '/sfu/health') return req.respond({ contentType: 'application/json', body: '{"rooms":1,"peers":1}' })
       if (path.startsWith('/api/')) return ok({})
@@ -242,10 +249,37 @@ async function main() {
     await page.keyboard.press('Escape')
     await page.click('[data-testid=invite-btn]')
     await page.waitForSelector('[data-testid=invite-person-alex]')
-    await page.click('[data-testid=invite-person-alex]')
+    const bulk = '[data-testid=invite-select-all]'
+    const selectedNames = () => page.$$eval('.invite-dialog input:checked', rows => rows.map(row => row.value))
+    await page.click(bulk)
+    assert.deepEqual(await selectedNames(), ['alex', 'aurora'])
+    assert.equal(await page.$eval(bulk, button => button.innerText), '取消全选')
+    await page.click(bulk)
+    assert.deepEqual(await selectedNames(), [])
     await page.click('[data-testid=invite-person-aurora]')
+    const search = '.invite-dialog input[type=search]'
+    await page.type(search, 'alex')
+    await page.click(bulk)
+    assert.deepEqual(await selectedNames(), ['alex'])
+    await page.click(bulk)
+    await page.$eval(search, input => { input.value = ''; input.dispatchEvent(new Event('input')) })
+    assert.deepEqual(await selectedNames(), ['aurora'])
+    await page.click('[data-testid=invite-person-aurora]')
+    await page.click(bulk)
     assert.match(await page.$eval('[data-testid=invite-send]', el => el.textContent), /2 位好友/)
     await page.screenshot({path:'/tmp/flow-interaction-invite.png'})
+    await page.click('[data-testid=invite-send]')
+    await page.waitForSelector('.invite-dialog [role=alert]')
+    assert.deepEqual(await selectedNames(), ['aurora'])
+    await page.click('[data-testid=invite-send]')
+    await page.waitForSelector('.invite-dialog', {hidden:true})
+    await page.waitForFunction(() => document.querySelector('.fb-toast.success')?.textContent.includes('已邀请 1 位好友'))
+    assert.deepEqual(invitations.map(row => row.username), ['alex', 'aurora', 'aurora'])
+    assert.equal(invitations[1].clientRequestId, invitations[2].clientRequestId)
+    await page.click('[data-testid=invite-btn]')
+    await page.waitForSelector('[data-testid=invite-person-alex]')
+    assert.equal(await page.$('.invite-dialog input:checked'), null)
+    console.log('PASS: retry only failed invitations, close on success and clear selection')
     await page.keyboard.press('Escape')
     await page.evaluate(() => {
       const send = data => window.__flowTestSocket.onmessage({data:JSON.stringify({type:'chat-message',data})})

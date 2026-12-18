@@ -237,7 +237,8 @@ async function waitGone(page, selector, timeout = 15000) {
 // A room from the home page's dialog: public or with a password, open or
 // hosted. Returns the room number.
 async function createRoom(page, { password = null, mode = "open" } = {}) {
-  await page.goto(origin + "/", { waitUntil: "networkidle0" });
+  await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=room-id-input]", { visible: true });
   await page.click("button.btn-ghost");
   await page.waitForSelector("input[placeholder='留空为公开会议']");
   if (password) await page.type("input[placeholder='留空为公开会议']", password);
@@ -261,7 +262,8 @@ async function joinedSocket(page) {
 }
 
 async function joinFromHome(page, room, password = null) {
-  await page.goto(origin + "/", { waitUntil: "networkidle0" });
+  await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=room-id-input]", { visible: true });
   await page.click("[data-testid=room-id-input]");
   await page.type("[data-testid=room-id-input]", room);
   await page.evaluate(() => {
@@ -986,7 +988,7 @@ async function main() {
     log("meeting-ended");
 
     // --- history ---
-    await guest.goto(origin + "/history", { waitUntil: "networkidle0" });
+    await guest.goto(origin + "/history", { waitUntil: "domcontentloaded" });
     await guest.waitForFunction((id) => document.body.innerText.replace(/\s/g, "").includes(id), { timeout: 10000 }, room);
     await guest.waitForSelector(".st.off");
     log("history-shows-ended");

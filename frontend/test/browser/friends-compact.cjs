@@ -45,7 +45,7 @@ async function main() {
       await page.screenshot({path:dir+'/'+w+'-empty.png'})
       await page.click('[data-testid=friends-add]');await page.waitForSelector('[data-testid=lookup-username]');await page.type('[data-testid=lookup-username]','alex');await page.click('[data-testid=lookup-submit]');await page.waitForSelector('[data-testid=lookup-result]');await page.screenshot({path:dir+'/'+w+'-add.png'})
       await page.keyboard.press('Escape');await page.waitForSelector('[data-testid=friends-search]');await page.keyboard.press('Escape');await page.waitForSelector('[data-testid=friends-page]',{hidden:true})
-      people=Array.from({length:15},(_,i)=>person(i));inbound=[{...person(22),status:'PENDING'}]
+      people=Array.from({length:20},(_,i)=>person(i));inbound=[{...person(22),status:'PENDING'}]
       await open();await page.waitForSelector('[data-testid=friend-row]');m=await metrics();console.log('list',w,h,m);assert(m.scroll);assert(m.bottom<=h+1);assert(!m.overflow)
       await page.waitForSelector('[data-testid=friend-unread-dot]')
       assert(await page.$eval('[data-testid=friend-unread-dot]', e=>!!e.closest('[data-testid=friend-chat]')))
@@ -62,6 +62,13 @@ async function main() {
         await page.screenshot({path:dir+'/'+w+'-conversation.png'})
         await page.click('[data-testid=friends-back]')
         await page.click('[data-testid=friends-start-meeting]')
+        const bulk = '[data-testid=invite-select-all]'
+        await page.click(bulk)
+        assert.equal((await page.$$('.pick-row input:checked')).length,19)
+        assert.equal((await page.$$('.pick-row input:disabled')).length,1)
+        assert.equal(await page.$eval(bulk,button=>button.innerText),'取消全选')
+        await page.click(bulk)
+        assert.equal(await page.$('.pick-row input:checked'),null)
         await page.click('.pick-row input')
         await delay(80)
         await page.click('.list li:nth-child(2) .pick-row input')

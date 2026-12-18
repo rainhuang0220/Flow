@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.HashSet;
@@ -36,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -538,6 +540,41 @@ class DirectoryFlowTest {
                         .content("{\"roomId\":\"" + source + "\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("会议已结束"));
+    }
+
+    @Test
+    void committedInviteWakesOnlyRecipientTabsAndCatchesUpAcrossRequests() throws Exception {
+        Session ada = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        befriend(ada, bob);
+        String room = create(ada, "实时邀请", null, 4);
+        String endpoint = "/api/inbox/events";
+        mvc.perform(get(endpoint)).andExpect(status().isUnauthorized());
+        var other = mvc.perform(get(endpoint).header("Authorization", bearer(ada)))
+                .andExpect(MockMvcResultMatchers.request().asyncStarted()).andReturn();
+        var first = mvc.perform(get(endpoint).header("Authorization", bearer(bob)))
+                .andExpect(MockMvcResultMatchers.request().asyncStarted())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(MockMvcResultMatchers.header().string("X-Accel-Buffering", "no")).andReturn();
+        var second = mvc.perform(get(endpoint).header("Authorization", bearer(bob))).andReturn();
+        String ready = "data:ready\n\n";
+        String changed = "data:changed\n\n";
+        assertEquals(ready, first.getResponse().getContentAsString());
+        long id = invite(ada, room, "bob", "live-1").path("id").asLong();
+        await().atMost(2, TimeUnit.SECONDS).untilAsserted(() -> {
+            assertEquals(ready + changed, first.getResponse().getContentAsString());
+            assertEquals(ready + changed, second.getResponse().getContentAsString());
+        });
+        assertEquals(ready, other.getResponse().getContentAsString());
+        mvc.perform(get("/api/inbox").header("Authorization", bearer(bob)))
+                .andExpect(jsonPath("$.data.items[0].id").value(id));
+        mvc.perform(post("/api/invitations/" + id + "/reject").header("Authorization", bearer(bob)))
+                .andExpect(status().isOk());
+        await().atMost(2, TimeUnit.SECONDS).untilAsserted(() ->
+                assertEquals(ready + changed + changed, first.getResponse().getContentAsString()));
+        for (MvcResult result : java.util.List.of(first, second, other)) {
+            result.getRequest().getAsyncContext().complete();
+        }
     }
 
     @Test

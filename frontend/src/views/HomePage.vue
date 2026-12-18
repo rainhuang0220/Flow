@@ -66,7 +66,6 @@
         </div>
 
         <InvitePushToggle v-if="authStore.isLoggedIn && !bundled" :key="authStore.userId" />
-        <MeetingInvites v-if="authStore.isLoggedIn" />
 
         <div v-if="recentRooms.length > 0" class="recent">
           <div class="recent-head">
@@ -169,9 +168,8 @@ import { formatRoomId, inspectRoomId } from '@/utils/roomId'
 import { joinErrorInfo } from '@/utils/mediaErrors'
 import { useMeetingStore } from '@/stores/meeting'
 import { api, useAuthStore } from '@/stores/auth'
-import { invitationBody, newClientRequestId } from '@/utils/friends-api'
+import { sendInvitations, newClientRequestId } from '@/utils/friends-api'
 import CaptionPreparation from '@/components/CaptionPreparation.vue'
-import MeetingInvites from '@/components/friends/MeetingInvites.vue'
 import InvitePushToggle from '@/components/friends/InvitePushToggle.vue'
 import FlowClock from '@/components/FlowClock.vue'
 import FlowPocket from '@/components/FlowPocket.vue'
@@ -420,16 +418,9 @@ async function createMeetingBackend() {
     )
     if (epoch !== createEpoch) return
     toast.success(`会议已创建：${formatRoomId(room.roomId)}`)
-    const people = inviteOnCreate.value
-    let sent = 0
-    const failed = []
-    for (const person of people) {
-      try {
-        const { data } = await api.post('/invitations', invitationBody({ roomId: room.roomId, username: person.username, clientRequestId: newClientRequestId() }))
-        if (data.data.status === 'PENDING' && data.data.enterable) sent += 1
-        else failed.push(person.username)
-      } catch { failed.push(person.username) }
-    }
+    const { sent, failures: failed } = await sendInvitations(api, inviteOnCreate.value.map(person => ({
+      roomId: room.roomId, username: person.username, clientRequestId: newClientRequestId()
+    })))
     if (sent) toast.success(`已邀请 ${sent} 位好友`)
     if (failed.length) toast.error(`未能邀请：${failed.join('、')}，可在会中重试`)
     inviteOnCreate.value = []
