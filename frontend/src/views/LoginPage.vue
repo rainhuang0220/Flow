@@ -97,6 +97,7 @@
 </template>
 
 <script setup>
+import { usePageFailure } from '@/utils/failure'
 import { ref, nextTick, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
@@ -104,6 +105,7 @@ import { useAuthStore } from '@/stores/auth'
 import { loadPublicConfig } from '@/utils/public-config'
 import { safeReturnPath } from '@/utils/return-path'
 
+const showFailure = usePageFailure()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -194,6 +196,7 @@ async function submit() {
       router.push(safeReturnPath(redirect))
     }
   } catch (e) {
+    if (e.response?.status >= 500 && showFailure(e)) return
     formError.value = e.message || '操作失败，请稍后再试'
   } finally {
     loading.value = false

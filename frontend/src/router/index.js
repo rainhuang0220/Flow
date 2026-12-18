@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { showFailure } from '@/utils/failure'
 import { dismissToastScope } from '@/utils/feedback'
 
 const routes = [
@@ -46,10 +47,20 @@ const router = createRouter({
 
 // 登录前置（设计文档 §1 决策）：会议页必须登录，未登录带 redirect 去登录页
 router.beforeEach((to) => {
+  if (!to.matched.length) {
+    const status = /^\/(403|500|502|503|504)$/.test(to.path) ? Number(to.path.slice(1)) : 404
+    if (showFailure(status, to.fullPath)) return false
+    return { name: 'Home' }
+  }
   const needsLogin = to.name === 'Meeting' || to.name === 'InviteLink' || to.name === 'History' || to.name === 'Admin'
   if (needsLogin && !localStorage.getItem('token')) {
     return { name: 'Login', query: { redirect: to.fullPath } }
   }
+})
+
+router.onError((error, to) => {
+  if (/dynamically imported module|module script|loading css chunk|preload CSS/i.test(error.message))
+    showFailure(500, to.fullPath)
 })
 
 router.afterEach((to, from, failure) => {

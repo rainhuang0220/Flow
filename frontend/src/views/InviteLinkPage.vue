@@ -8,12 +8,14 @@
 </template>
 
 <script setup>
+import { usePageFailure } from '@/utils/failure'
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, useAuthStore } from '@/stores/auth'
 import { consumeInviteClick } from '@/utils/invite-push'
 import { joinPathOf } from '@/utils/friends-api'
 
+const showFailure = usePageFailure()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -36,6 +38,7 @@ async function join() {
     }
   } catch (error) {
     if (route.params.id !== id) return
+    if (showFailure(error)) return
     const status = error?.response?.status
     canJoin.value = ![403, 404, 409].includes(status)
     message.value = error?.response?.data?.message || '暂时无法接受邀请，请重试。'
@@ -55,6 +58,7 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
     const response = await api.get('/invitations/' + id)
     if (!active) return
     const card = response.data.data
+    if (card.inviteeUsername !== auth.username && showFailure(403)) return
     if (!joinPathOf(card) || card.inviteeUsername !== auth.username) {
       message.value = '这份邀请已失效、会议已结束，或该邀请属于另一个账号。'
       return
@@ -63,7 +67,7 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
     message.value = (card.inviterUsername || '好友') + ' 邀请你加入 ' + (card.roomName || '会议') + '。'
     if (await consumeInviteClick(id, auth.userId) && active) await join()
   } catch (error) {
-    if (active) message.value = error?.response?.data?.message || '暂时无法读取邀请，请稍后再试。'
+    if (active && !showFailure(error)) message.value = error?.response?.data?.message || '暂时无法读取邀请，请稍后再试。'
   }
 }, { immediate: true })
 </script>

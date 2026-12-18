@@ -161,6 +161,7 @@
 </template>
 
 <script setup>
+import { usePageFailure } from '@/utils/failure'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
@@ -176,6 +177,7 @@ import FlowPocket from '@/components/FlowPocket.vue'
 import FriendsPanel from '@/components/friends/FriendsPanel.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
 
+const showFailure = usePageFailure()
 const bundled = import.meta.env.VITE_PACKAGED === '1'
 const router = useRouter()
 const route = useRoute()
@@ -371,6 +373,7 @@ async function quickJoin() {
     }
     router.push(`/meeting/${found.id}`)
   } catch (e) {
+    if (e.response?.status >= 500 && showFailure(e)) return
     const info = joinErrorInfo(e)
     roomError.value = info.action ? `${info.title}。${info.action}` : info.title
   } finally {
@@ -428,6 +431,7 @@ async function createMeetingBackend() {
     router.push(`/meeting/${room.roomId}`)
   } catch (e) {
     if (epoch !== createEpoch) return
+    if (e.response?.status >= 500 && showFailure(e)) return
     toast.error(joinErrorInfo(e).title)
   } finally {
     if (epoch === createEpoch) creating.value = false

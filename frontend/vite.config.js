@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { offlineSurf } from './scripts/surf.mjs'
 import { companionDownload } from './scripts/companion.mjs'
 import vue from '@vitejs/plugin-vue'
 import AutoImport from 'unplugin-auto-import/vite'
@@ -32,6 +33,7 @@ export default defineConfig({
   plugins: [
     vue(),
     companionDownload(),
+    process.env.VITE_PACKAGED !== '1' && offlineSurf(),
     AutoImport({
       resolvers: [ElementPlusResolver()],
       imports: ['vue', 'vue-router', 'pinia'],

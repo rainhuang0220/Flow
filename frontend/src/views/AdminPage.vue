@@ -52,9 +52,11 @@
 </template>
 
 <script setup>
+import { usePageFailure } from '@/utils/failure'
 import { computed, onMounted, ref } from 'vue'
 import { api, useAuthStore } from '@/stores/auth'
 
+const showFailure = usePageFailure()
 const auth = useAuthStore()
 const health = ref(null)
 const audit = ref([])
@@ -68,6 +70,7 @@ const auditPages = computed(() => Math.max(1, Math.ceil(auditTotal.value / audit
 
 onMounted(() => {
   if (auth.role === 'ADMIN') load()
+  else showFailure(403)
 })
 
 async function load() {
@@ -80,7 +83,7 @@ async function load() {
     audit.value = auditRes.data.data.items || []
     auditTotal.value = auditRes.data.data.total || 0
   } catch (e) {
-    error.value = e.message || '加载失败'
+    if (!showFailure(e)) error.value = e.message || '加载失败'
   } finally {
     busy.value = false
   }

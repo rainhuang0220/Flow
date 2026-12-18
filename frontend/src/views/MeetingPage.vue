@@ -683,6 +683,7 @@
 </template>
 
 <script setup>
+import { usePageFailure } from '@/utils/failure'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import LiveCaptions from '@/components/LiveCaptions.vue'
 import PersonalCaptions from '@/components/PersonalCaptions.vue'
@@ -719,6 +720,7 @@ import { createAudioGate } from '@/utils/audio-gate'
 import { liveAudioTrack, remoteAudible } from '@/utils/remote-audible'
 import { formatRoomId } from '@/utils/roomId'
 
+const showFailure = usePageFailure()
 const route = useRoute()
 const router = useRouter()
 const meetingStore = useMeetingStore()
@@ -1779,6 +1781,7 @@ async function initMeeting() {
     }
     await joinAndConnect(null)
   } catch (e) {
+    if (showFailure(e)) return
     toast.error(joinErrorText(e))
     router.push('/')
   }

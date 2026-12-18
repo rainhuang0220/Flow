@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import { usePageFailure } from '@/utils/failure'
 import TranscriptViewer from '@/components/TranscriptViewer.vue'
 import { getTranscripts, inProgress } from '@/captions/archive'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -65,6 +66,7 @@ import { formatRoomId } from '@/utils/roomId'
 import { useAuthStore } from '@/stores/auth'
 import { useMeetingStore } from '@/stores/meeting'
 
+const showFailure = usePageFailure()
 const router = useRouter()
 const auth = useAuthStore()
 const meetings = useMeetingStore()
@@ -103,7 +105,7 @@ async function load() {
     items.value = result.items || []
     total.value = result.total || 0
   } catch (e) {
-    error.value = e.message || '加载失败'
+    if (!showFailure(e)) error.value = e.message || '加载失败'
   } finally {
     loading.value = false
   }

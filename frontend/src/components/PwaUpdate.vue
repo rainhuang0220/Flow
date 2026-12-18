@@ -9,18 +9,48 @@
         <button class="pwa-update-btn" @click="applyUpdate">刷新</button>
         <button class="pwa-update-x" @click="dismissUpdate">稍后</button>
       </div>
+      <div v-else-if="offline && canPlay && route.name !== 'Meeting'" class="pwa-update" role="status">
+        <span class="pwa-update-msg">网络已断开</span>
+        <a href="/surf.html" class="pwa-update-btn">声波冲浪</a>
+      </div>
     </transition>
   </teleport>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { showFailure } from '@/utils/failure'
 import { useRoute } from 'vue-router'
 import { pwaState, applyUpdate, dismissUpdate } from '@/utils/pwa'
 
 const route = useRoute()
+const offline = ref(false)
+const canPlay = ref(false)
+async function updateConnection() {
+  offline.value = !navigator.onLine
+  if (!offline.value || !navigator.serviceWorker?.controller) return
+  // Preserve ongoing calls, unfinished forms, local transcripts and dialogs.
+  try {
+    canPlay.value = !!(await caches.match('/surf.html'))
+  } catch { canPlay.value = false }
+  if (canPlay.value && offline.value && ['Home', 'Login', 'Admin', 'InviteLink'].includes(route.name) &&
+      !document.querySelector('[role="dialog"], input:focus, textarea:focus') &&
+      !Array.from(document.querySelectorAll('input, textarea')).some(el => el.value)) {
+    showFailure('offline')
+  }
+}
+onMounted(() => {
+  if (import.meta.env.VITE_PACKAGED === '1') return
+  updateConnection()
+  window.addEventListener('online', updateConnection)
+  window.addEventListener('offline', updateConnection)
+})
+onUnmounted(() => {
+  window.removeEventListener('online', updateConnection)
+  window.removeEventListener('offline', updateConnection)
+})
 // 会中（/meeting/*）隐藏：刷新会断开实时连接，更新提示只在非会议页出现
-const visible = computed(() => pwaState.updateReady && !String(route.path).startsWith('/meeting'))
+const visible = computed(() => !offline.value && pwaState.updateReady && !String(route.path).startsWith('/meeting'))
 </script>
 
 <style scoped>
@@ -43,6 +73,7 @@ const visible = computed(() => pwaState.updateReady && !String(route.path).start
 }
 .pwa-update-msg { font-size: 13px; color: var(--text-1); white-space: nowrap; }
 .pwa-update-btn {
+  text-decoration: none;
   border: none;
   background: var(--signal);
   color: #fff;
