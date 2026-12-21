@@ -1,6 +1,8 @@
 package com.txhy.meeting.service;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -17,12 +19,28 @@ import static org.mockito.Mockito.when;
 class SchemaPatchTest {
 
     @Test
+    void grantColumnsExistBeforeTheSchedulerCanStart() {
+        JdbcTemplate jdbc = upToDateDatabase("flow_capstone_test");
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq("media_grant"),
+                eq("interaction_paused"))).thenReturn(0);
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.registerBean(SchemaPatch.class, () -> new SchemaPatch(jdbc, "flow_capstone_test"));
+            context.addApplicationListener(event -> {
+                if (event instanceof ContextRefreshedEvent) {
+                    verify(jdbc).execute(contains("ALTER TABLE media_grant ADD COLUMN interaction_paused"));
+                }
+            });
+            context.refresh();
+        }
+    }
+
+    @Test
     void defaultCatalogsRefuseADeploymentDatabase() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForObject("SELECT DATABASE()", String.class)).thenReturn("flow_deploy");
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).run(null));
+                () -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).afterSingletonsInstantiated());
 
         assertTrue(error.getMessage().contains("flow_deploy"));
         verify(jdbc, never()).execute(anyString());
@@ -34,7 +52,7 @@ class SchemaPatchTest {
         when(jdbc.queryForObject("SELECT DATABASE()", String.class)).thenReturn("txhy_meeting");
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).run(null));
+                () -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).afterSingletonsInstantiated());
 
         assertTrue(error.getMessage().contains("txhy_meeting"));
         verify(jdbc, never()).execute(anyString());
@@ -45,7 +63,7 @@ class SchemaPatchTest {
         for (String catalog : SchemaPatch.DEFAULT_CATALOGS.split(",")) {
             JdbcTemplate jdbc = upToDateDatabase(catalog);
 
-            assertDoesNotThrow(() -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).run(null));
+            assertDoesNotThrow(() -> new SchemaPatch(jdbc, SchemaPatch.DEFAULT_CATALOGS).afterSingletonsInstantiated());
 
             verify(jdbc).execute(contains("CREATE TABLE IF NOT EXISTS media_revoke"));
             verify(jdbc).execute(contains("CREATE TABLE IF NOT EXISTS friendship"));
@@ -58,7 +76,7 @@ class SchemaPatchTest {
     void listedDeploymentDatabaseIsPatchedAndSpacesAreIgnored() {
         JdbcTemplate jdbc = upToDateDatabase("flow_deploy");
 
-        assertDoesNotThrow(() -> new SchemaPatch(jdbc, " flow_capstone_test , flow_deploy ,").run(null));
+        assertDoesNotThrow(() -> new SchemaPatch(jdbc, " flow_capstone_test , flow_deploy ,").afterSingletonsInstantiated());
 
         verify(jdbc).execute(contains("CREATE TABLE IF NOT EXISTS media_revoke"));
     }
@@ -68,7 +86,7 @@ class SchemaPatchTest {
         JdbcTemplate jdbc = upToDateDatabase("flow_capstone");
 
         assertThrows(IllegalStateException.class,
-                () -> new SchemaPatch(jdbc, "flow_deploy").run(null));
+                () -> new SchemaPatch(jdbc, "flow_deploy").afterSingletonsInstantiated());
 
         verify(jdbc, never()).execute(anyString());
     }

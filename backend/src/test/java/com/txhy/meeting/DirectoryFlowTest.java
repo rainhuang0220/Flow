@@ -754,8 +754,8 @@ class DirectoryFlowTest {
         jdbc.update("DROP TABLE IF EXISTS directory_replay");
         try {
             assertEquals(0, tableCount("friendship"));
-            new SchemaPatch(jdbc, CATALOG).run(null);
-            new SchemaPatch(jdbc, CATALOG).run(null);
+            new SchemaPatch(jdbc, CATALOG).afterSingletonsInstantiated();
+            new SchemaPatch(jdbc, CATALOG).afterSingletonsInstantiated();
             assertEquals(1, tableCount("friendship"));
             assertEquals(1, tableCount("meeting_invitation"));
             assertEquals(1, tableCount("directory_replay"));
@@ -764,7 +764,7 @@ class DirectoryFlowTest {
             assertEquals(1, uniqueColumns("meeting_invitation", "uk_invite_active"));
             assertTrue(uniqueColumns("directory_replay", "PRIMARY") >= 3);
         } finally {
-            new SchemaPatch(jdbc, CATALOG).run(null);
+            new SchemaPatch(jdbc, CATALOG).afterSingletonsInstantiated();
         }
     }
 

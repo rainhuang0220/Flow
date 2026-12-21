@@ -1,9 +1,7 @@
 package com.txhy.meeting.service;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -18,8 +16,7 @@ import java.util.stream.Collectors;
  * It does not open another database.
  */
 @Component
-@Order(0)
-public class SchemaPatch implements ApplicationRunner {
+public class SchemaPatch implements SmartInitializingSingleton {
     public static final String DEFAULT_CATALOGS = "flow_capstone,flow_capstone_test";
 
     private final JdbcTemplate jdbc;
@@ -34,8 +31,10 @@ public class SchemaPatch implements ApplicationRunner {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    // Apply upgrades after SQL initialization and before context refresh can
+    // start the scheduled grant workers or the embedded web server.
     @Override
-    public void run(ApplicationArguments args) {
+    public void afterSingletonsInstantiated() {
         String catalog = jdbc.queryForObject("SELECT DATABASE()", String.class);
         if (!catalogs.contains(catalog)) {
             throw new IllegalStateException("refusing to patch schema in " + catalog);
