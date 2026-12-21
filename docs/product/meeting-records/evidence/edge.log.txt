@@ -1,0 +1,15 @@
+PASS: cancelled window picker leaves no image
+PASS: temporary source released, screenshot removed
+shot to local commit (ms) 43
+snapshot [
+  '\n![共享 20:59:02](shots/743be404.png)\n# 我的手记',
+  1920,
+  255,
+  0,
+  0,
+  255
+]
+PASS: shot, annotation and limited handoff export
+PASS: failed dictation keeps draft and meeting mute
+PASS: stale revision cannot overwrite saved note
+PASS: narrow layouts, reopen, account isolation and removal

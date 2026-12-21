@@ -68,6 +68,10 @@ func (s *Server) handleBoard(p *peer.Peer, rm *room.Room, raw json.RawMessage) {
 	if live == nil || live.peer != p || rm.IsClosed() {
 		return
 	}
+	if op != "sync" && !s.interactionAllowedLocked(p) {
+		reject("paused")
+		return
+	}
 	now := time.Now()
 	b := &rm.Board
 	if op == "sync" {

@@ -30,6 +30,7 @@ export function useMediaPlayback() {
 
   return {
     blockedCount,
+    recount: playback.recount,
     attach: playback.attach,
     detach: playback.detach,
     unlock: playback.unlock,

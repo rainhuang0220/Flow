@@ -121,3 +121,28 @@ func mustPicture(t *testing.T, payload []byte) (uint16, uint8) {
 	}
 	return parsed.PictureID, parsed.TL0PICIDX
 }
+
+func TestSubscriberCannotInheritPublisherMID(t *testing.T) {
+	// An inactive listener negotiated audio on MID 1, video on MID 2.
+	// The publisher negotiated video on MID 1. Its extension IDs are local.
+	p := videoPacket(11, 90000, 2, 1, true)
+	p.Header.Version = 2
+	if err := p.SetExtension(4, []byte("1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SetExtension(3, []byte{0, 9}); err != nil {
+		t.Fatal(err)
+	}
+	clearSourceExtensions(&p.Header)
+	raw, err := p.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out rtp.Packet
+	if err := out.Unmarshal(raw); err != nil {
+		t.Fatal(err)
+	}
+	if out.Extension || out.GetExtension(4) != nil || out.SequenceNumber != 11 || out.Timestamp != 90000 || string(out.Payload) != string(p.Payload) {
+		t.Fatalf("unexpected outgoing packet %+v", out.Header)
+	}
+}

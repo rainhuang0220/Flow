@@ -1,3 +1,6 @@
+import { guestSession } from '@/utils/guest-session'
+import { waitForApproval } from '@/utils/waiting-room'
+import { deviceHeaders } from '@/devices/link'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from './auth'
@@ -13,12 +16,13 @@ export const useMeetingStore = defineStore('meeting', () => {
   const transcriptions = ref([])
   const isRecording = ref(false)
 
-  async function createRoom(roomName, password, maxParticipants = 20, mode = 'open', scheduledAt = null) {
+  async function createRoom(roomName, password, maxParticipants = 20, mode = 'open', scheduledAt = null, waitingRoom = false) {
     const response = await api.post('/meeting/create', {
       roomName,
       password,
       maxParticipants,
       mode,
+      ...(waitingRoom ? { waitingRoom } : {}),
       ...(scheduledAt != null ? { scheduledAt } : {})
     })
     if (response.data.code === 200) {
@@ -48,6 +52,7 @@ export const useMeetingStore = defineStore('meeting', () => {
 
   // 后端参会者名单（participantId → displayName/state），用于解析持有者姓名。
   async function getParticipants(roomId) {
+    if (guestSession) return []
     const response = await api.get(`/meeting/participants/${roomId}`)
     if (response.data.code === 200) {
       return response.data.data
@@ -87,7 +92,7 @@ export const useMeetingStore = defineStore('meeting', () => {
   }
 
   async function reissueTicket(roomId) {
-    const response = await api.post('/meeting/ticket', { roomId })
+    const response = await api.post('/meeting/ticket', { roomId }, { headers:deviceHeaders })
     if (response.data.code === 200) {
       return response.data.data
     }
@@ -95,10 +100,11 @@ export const useMeetingStore = defineStore('meeting', () => {
   }
 
   async function joinRoom(roomId, guestName = null, password = null) {
-    const response = await api.post('/meeting/join', {
-      roomId,
-      guestName,
-      password // 私密会议凭密码加入（公开会议为 null，后端跳过校验）
+    const attempt = () => api.post('/meeting/join', {roomId,guestName,password}, {headers:deviceHeaders})
+    const response = await attempt().catch(async error => {
+      if (error.response?.status !== 428) throw error
+      await waitForApproval(roomId, api)
+      return attempt()
     })
     if (response.data.code === 200) {
       return response.data.data
@@ -108,7 +114,7 @@ export const useMeetingStore = defineStore('meeting', () => {
 
   async function leaveMeeting(participantId) {
     if (participantId) {
-      await api.post('/meeting/leave', { participantId })
+      await api.post('/meeting/leave', { participantId }, { headers:deviceHeaders })
     }
   }
 

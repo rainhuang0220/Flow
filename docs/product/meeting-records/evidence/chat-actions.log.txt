@@ -1,0 +1,24 @@
+npm notice run flow-meeting-frontend@1.0.0 test:chat
+npm notice run node --test src/utils/chat-state.test.js
+✔ room and direct drafts stay independent of the selected target (1.578333ms)
+✔ an incoming private message does not change who the draft is for (0.24175ms)
+✔ composition blocks send and an unsupported private send is not rewritten as room chat (0.76775ms)
+✔ the unread badge is only a count and hides private text (0.185792ms)
+✔ unread private messages and drafts remain reachable after a sender leaves (0.238333ms)
+✔ pasted control characters leave an editable draft instead of a pending message (0.135666ms)
+✔ queue full stays failed and retry keeps the same client message id (0.32925ms)
+✔ accepted is not receipt, and a receipt marks only that message received (0.141459ms)
+✔ a departed recipient keeps the direct draft and blocks the send (0.146167ms)
+✔ the same incoming id is stored once and a room message is visible to the room thread (0.203375ms)
+✔ direct ack is requested once the message is stored, including a duplicate delivery (0.110708ms)
+✔ the visible buffer drops the oldest message past the bound (1.581ms)
+✔ legacy public chat stays public and text is rendered as text (0.300916ms)
+✔ twenty sends in the window are kept and the twenty-first is refused (0.257917ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 88.442417

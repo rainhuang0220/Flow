@@ -69,6 +69,7 @@ type Server struct {
 
 	// The per-sender rate window and accepted-message log use admitMu so
 	// peer replacement cannot interleave with a chat or its receipt.
+	history   map[string]*roomHistory
 	chatHits  map[string][]time.Time
 	chatKept  map[string]chatRecord
 	chatOrder map[string][]string
@@ -80,6 +81,10 @@ type Server struct {
 }
 
 type livePeer struct {
+	ink           *inkPage // follows this exact publishing connection
+	lastProgress  time.Time
+	inkWindow     time.Time
+	inkWrites     int
 	boardWindow   time.Time
 	boardWrites   int
 	boardSync     time.Time
@@ -332,7 +337,8 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 	if _, dead := s.endedAt[roomID]; dead {
 		return nil, nil, errAdmitRejected
 	}
-	if gen <= s.generationSeen(roomID, pid) {
+	previous := s.generationSeen(roomID, pid)
+	if gen <= previous {
 		return nil, nil, errAdmitRejected
 	}
 	key := pidKey(roomID, pid)
@@ -358,6 +364,7 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 	if err := rm.AddParticipant(p); err != nil {
 		return nil, replaced, err
 	}
+	missed := s.resumeRoomLocked(p, time.Now(), previous > 0)
 	s.peers[p.ID] = p
 	s.conns[p.ID] = conn
 	s.byPID[key] = &livePeer{id: p.ID, conn: conn, peer: p, room: roomID, pid: pid, gen: gen}
@@ -375,9 +382,13 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 			"room_id":      roomID,
 			"participants": participantList(rm),
 			"chat":         chatVersion,
+			"quality":      1,
+			"catchup":      missed,
 			"board":        1,
 			"boardCount":   len(rm.Board.Items),
+			"ink":          1,
 		})
+		s.syncInkLocked(p)
 		rm.Router.BroadcastExcept(p.ID, "peer-joined", map[string]any{
 			"id":            p.ID,
 			"name":          p.Name,
@@ -391,6 +402,7 @@ func (s *Server) admit(roomID string, pid, gen int64, p *peer.Peer, conn *websoc
 // mergeGrantLocked keeps the newer snapshot. admitMu is held.
 func (s *Server) mergeGrantLocked(roomID string, grant admission.Grant) {
 	next := router.MediaPolicy{
+		HostPID: grant.HostPID, InteractionPaused: grant.InteractionPaused,
 		Hosted:    grant.Hosted,
 		AudioPID:  grant.AudioPID,
 		AudioGen:  grant.AudioGen,
@@ -402,6 +414,7 @@ func (s *Server) mergeGrantLocked(roomID string, grant admission.Grant) {
 		return
 	}
 	s.grants[roomID] = accepted
+	s.revokeInkLocked(roomID)
 }
 
 func (s *Server) generationSeen(roomID string, pid int64) int64 {
@@ -428,6 +441,9 @@ func (s *Server) raiseSeen(roomID string, pid, gen int64) {
 const tombstoneGrace = 15 * time.Minute
 
 func (s *Server) sweepLocked(now time.Time) {
+	for _, h := range s.history {
+		h.trim(now)
+	}
 	for room, n := range s.notes {
 		if n.recording && !n.valid(now) {
 			s.endNotesLocked(room, "cancelled")
@@ -464,6 +480,9 @@ func (s *Server) detach(id, roomID string, pid, gen int64) {
 	delete(s.conns, id)
 	key := pidKey(roomID, pid)
 	if cur, ok := s.byPID[key]; ok && cur.id == id && cur.gen == gen {
+		if h := s.history[roomID]; h != nil {
+			h.depart(pid, time.Now())
+		}
 		s.removeNotesPeerLocked(roomID, cur.peer)
 		delete(s.byPID, key)
 	}
@@ -498,6 +517,8 @@ func (s *Server) readPump(conn *websocket.Conn, p *peer.Peer, rm *room.Room) {
 		}
 
 		switch msg.Type {
+		case "audio-progress":
+			s.audioProgress(p, rm)
 		case "offer":
 			s.handleOffer(p, rm, msg.Data)
 		case "answer":
@@ -591,10 +612,41 @@ func (s *Server) handleICECandidate(p *peer.Peer, data json.RawMessage) {
 }
 
 func (s *Server) handleBroadcast(p *peer.Peer, rm *room.Room, data json.RawMessage) {
+	var tag struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(data, &tag) == nil && (strings.HasPrefix(tag.Type, "screen-share-") || strings.HasPrefix(tag.Type, "anno-")) {
+		s.handleInk(p, rm, data)
+		return
+	}
 	canonical, err := canonicalMemberBroadcast(data)
 	if err != nil {
 		p.SendError("broadcast type is not allowed")
 		return
+	}
+	if tag.Type == "unmute" {
+		s.admitMu.Lock()
+		defer s.admitMu.Unlock()
+		live := s.byPID[pidKey(rm.ID, p.ParticipantID)]
+		if live == nil || live.peer != p || !s.interactionAllowedLocked(p) {
+			return
+		}
+		rm.Router.ResumePublication(p, webrtc.RTPCodecTypeAudio)
+	}
+	if tag.Type == "chat" {
+		s.admitMu.Lock()
+		defer s.admitMu.Unlock()
+		if !s.interactionAllowedLocked(p) {
+			p.SendError("chat paused")
+			return
+		}
+		// Legacy chat does not carry a stable message id for replay.
+		if h := s.history[p.RoomID]; h != nil {
+			for pid, a := range h.away {
+				a.lost = true
+				h.away[pid] = a
+			}
+		}
 	}
 	out, err := json.Marshal(peer.Message{Type: "broadcast", From: p.ID, Data: canonical})
 	if err != nil {
@@ -791,6 +843,7 @@ func (s *Server) closeRoomHTTP(w http.ResponseWriter, roomID string) {
 	s.endNotesLocked(roomID, "cancelled")
 	s.endedAt[roomID] = time.Now()
 	delete(s.grants, roomID)
+	delete(s.history, roomID)
 	s.sweepLocked(time.Now())
 	if mem, ok := s.verifier.(*admission.Memory); ok {
 		mem.End(roomID)
@@ -834,6 +887,8 @@ func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string
 		FloorParticipantID  *int64 `json:"floorParticipantId"`
 		FloorGen            int64  `json:"floorGen"`
 		ScreenParticipantID *int64 `json:"screenParticipantId"`
+		HostPID             *int64 `json:"hostParticipantId"`
+		InteractionPaused   bool   `json:"interactionPaused"`
 		ScreenGen           int64  `json:"screenGen"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || (body.Mode != "open" && body.Mode != "hosted") || body.FloorGen < 0 || body.ScreenGen < 0 {
@@ -841,6 +896,7 @@ func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string
 		return
 	}
 	next := router.MediaPolicy{
+		HostPID: nonNegative(body.HostPID), InteractionPaused: body.InteractionPaused,
 		Hosted:    body.Mode == "hosted",
 		AudioPID:  nonNegative(body.FloorParticipantID),
 		AudioGen:  body.FloorGen,
@@ -860,11 +916,11 @@ func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string
 			s.endNotesLocked(roomID, "cancelled")
 		}
 		s.grants[roomID] = accepted
+		s.revokeInkLocked(roomID)
 	}
 	policy := s.grants[roomID]
-	s.admitMu.Unlock()
-
 	if stale {
+		s.admitMu.Unlock()
 		writeGrant(w, false, true, false)
 		return
 	}
@@ -876,6 +932,7 @@ func (s *Server) grantHTTP(w http.ResponseWriter, r *http.Request, roomID string
 		}
 		rm.Router.BroadcastExcept("", "broadcast", floorBroadcast(policy))
 	}
+	s.admitMu.Unlock()
 	writeGrant(w, true, false, present)
 }
 
@@ -954,6 +1011,11 @@ func (s *Server) handleDropPeer(w http.ResponseWriter, r *http.Request) {
 func (s *Server) revokeParticipant(roomID string, pid, gen int64) ([]*websocket.Conn, []*peer.Peer, []string) {
 	s.admitMu.Lock()
 	defer s.admitMu.Unlock()
+	// A revoke can arrive after detach. A stale generation must not
+	// erase a later connection's replay marker.
+	if h := s.history[roomID]; h != nil && gen >= s.generationSeen(roomID, pid) {
+		h.forget(pid)
+	}
 	s.raiseSeen(roomID, pid, gen)
 	key := pidKey(roomID, pid)
 	live, ok := s.byPID[key]

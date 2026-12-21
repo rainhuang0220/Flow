@@ -1,0 +1,7 @@
+{"tick":1,"elapsedMs":60024,"frames":345,"audio":3261,"energy":17.180130526007666}
+{"tick":2,"elapsedMs":120021,"frames":645,"audio":6262,"energy":33.71215141930448}
+{"localTime":"03:01:31.822","role":"Presenter","state":"disconnected"}
+{"localTime":"03:01:32.366","role":"Audience","state":"disconnected"}
+{"localTime":"03:01:37.281","role":"Presenter","state":"connected"}
+{"localTime":"03:01:37.877","role":"Audience","state":"connected"}
+{"attemptedTick":3,"frames":9,"audio":0,"energy":0,"companionAudio":0,"companionClosed":true}

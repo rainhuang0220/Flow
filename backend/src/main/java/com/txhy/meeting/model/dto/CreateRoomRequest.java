@@ -28,4 +28,5 @@ public class CreateRoomRequest {
     /** UTC epoch milliseconds. Omitted for an immediate meeting. */
     @Max(253402300799999L)
     private Long scheduledAt;
+    private boolean waitingRoom;
 }

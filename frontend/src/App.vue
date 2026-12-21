@@ -1,8 +1,9 @@
 <template>
   <div id="app">
     <router-view />
+    <WaitingRoom />
     <MeetingInvites
-      v-if="auth.isLoggedIn && route.name && !['Login', 'InviteLink'].includes(route.name)"
+      v-if="auth.isLoggedIn && auth.role !== 'GUEST' && route.name && !['Login', 'InviteLink'].includes(route.name)"
       :key="auth.userId"
     />
     <FeedbackHost />
@@ -14,6 +15,7 @@
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import MeetingInvites from '@/components/friends/MeetingInvites.vue'
+import WaitingRoom from '@/components/WaitingRoom.vue'
 import FeedbackHost from '@/components/FeedbackHost.vue'
 import PwaUpdate from '@/components/PwaUpdate.vue'
 

@@ -1,5 +1,12 @@
 const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
+const { mkdirSync } = require('node:fs')
+const { join, dirname } = require('node:path')
+const screenshot = (name) => {
+  const target = join(process.env.FLOW_UI_SHOTS || '/tmp', name)
+  mkdirSync(dirname(target), { recursive:true })
+  return target
+}
 const puppeteer = require('../e2e/node_modules/puppeteer-core')
 
 const port = Number(process.env.FLOW_HOME_PORT || 5174)
@@ -98,7 +105,7 @@ async function main() {
     assert.equal(clock.label, await page.$eval('.clock-ink', svg => svg.dataset.time))
     assert(clock.orbitLength > 240, 'date and time share the circular track')
     assert.equal(clock.animation, 'none')
-    await page.screenshot({ path: '/tmp/flow-v5-home.png' })
+    await page.screenshot({ path: screenshot('flow-v5-home.png') })
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
     assert.equal(await page.$eval('.clock-orbit', el => getComputedStyle(el).animationDuration), '100s')
     const dot = await page.$eval('.dot-core', el => {
@@ -130,7 +137,7 @@ async function main() {
     assert.equal(await page.$eval(arcade + ' .flight', el => getComputedStyle(el).visibility), 'hidden')
     assert.equal(await page.$eval(arcade + ' .hud', el => /[\u4e00-\u9fff]/.test(el.textContent)), false)
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.scene')).opacity === '1')
-    await page.screenshot({ path: '/tmp/flow-v6-arcade.png' })
+    await page.screenshot({ path: screenshot('flow-v6-arcade.png') })
     assert.equal(await page.$('dialog.pocket[open]'), null, 'release must not open notes after long press')
     await page.keyboard.press('ArrowLeft')
     await page.waitForFunction(() => Number(document.querySelector('[data-testid="arcade-score"]').textContent) > 0)
@@ -242,11 +249,11 @@ async function main() {
     assert(await page.$eval('.note:last-child', el => Number(el.style.getPropertyValue('--x'))) > 0)
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('flow.pocket.42')).notes), 'Meeting note')
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('flow.pocket.7.space.v1'))[0].text), 'Private other account')
-    await page.screenshot({ path: '/tmp/flow-space-v3.png' })
+    await page.screenshot({ path: screenshot('flow-space-v3.png') })
     await page.setViewport({ width: 375, height: 812 })
     assert.equal(await page.$eval('.clock-fallback', el => getComputedStyle(el).visibility), 'visible')
     assert(await page.$eval('dialog', el => el.scrollWidth <= el.clientWidth+1))
-    await page.screenshot({ path: '/tmp/flow-space-mobile-v3.png' })
+    await page.screenshot({ path: screenshot('flow-space-mobile-v3.png') })
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('dialog[open]'))
     await page.evaluate(() => { for(const key of ['flow.pocket.42','flow.pocket.42.space.v1','flow.pocket.7.space.v1']) localStorage.removeItem(key) })
@@ -305,7 +312,7 @@ async function main() {
         console.log(width+'x'+height, count, metrics)
         if (width === 1440 && count === 100) {
           await page.evaluate(() => document.querySelector('.recent-list').scrollTop = 0)
-          await page.screenshot({ path: '/tmp/flow-ui-shots/home-history-1440.png' })
+          await page.screenshot({ path: screenshot('flow-ui-shots/home-history-1440.png') })
         }
       }
     }

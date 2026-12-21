@@ -29,6 +29,8 @@ public class InternalController {
         payload.put("pid", admission.pid());
         payload.put("room", admission.room());
         payload.put("mode", admission.mode());
+        payload.put("interactionPaused", admission.interactionPaused());
+        payload.put("hostParticipantId", admission.hostPid());
         payload.put("floorParticipantId", admission.floorPid());
         payload.put("floorGen", admission.floorGen());
         payload.put("screenParticipantId", admission.screenPid());

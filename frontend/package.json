@@ -8,23 +8,33 @@
     "build": "vite build",
     "build:release": "vite build && python3 scripts/build-captions.py",
     "preview": "vite preview",
-    "test:diagnostics": "node --test src/utils/ice-retry.test.js src/utils/connection-diagnostics.test.js src/utils/network-sample.test.js src/utils/share-control.test.js src/utils/public-config.test.js src/utils/copy-text.test.js src/utils/roster.test.js src/utils/mic-preference.test.js src/utils/howl-guard.test.js src/utils/feedback-suppressor.test.js src/utils/audio-chain.test.js src/utils/space-audio.test.js src/utils/feedback-risk.test.js src/utils/roomId.test.js src/utils/remote-audible.test.js src/utils/audio-gate.test.js src/utils/network-quality.test.js src/utils/level-ring.test.js src/composables/useMediaPlayback.test.js src/utils/audio-probe.test.js src/utils/friends-api.test.js src/utils/invite-push.test.js test/local-notes.test.mjs test/live-captions.test.mjs",
+    "test:diagnostics": "node --test src/utils/ice-retry.test.js src/utils/connection-diagnostics.test.js src/utils/network-sample.test.js src/utils/share-control.test.js src/utils/public-config.test.js src/utils/copy-text.test.js src/utils/roster.test.js src/utils/mic-preference.test.js src/utils/howl-guard.test.js src/utils/feedback-suppressor.test.js src/utils/audio-chain.test.js src/utils/space-audio.test.js src/utils/feedback-risk.test.js src/utils/roomId.test.js src/utils/remote-audible.test.js src/utils/audio-gate.test.js src/utils/network-quality.test.js src/utils/level-ring.test.js src/composables/useMediaPlayback.test.js src/utils/audio-probe.test.js src/utils/friends-api.test.js src/utils/invite-push.test.js test/local-notes.test.mjs test/live-captions.test.mjs test/notebook.test.mjs",
+    "test:quality": "node --test test/quality/*.test.mjs test/annotation-session.test.mjs",
+    "test:quality:browser": "node test/quality/listening.cjs && node test/browser/meeting-races.cjs && node test/quality/congestion.cjs && node test/quality/direction.cjs && node test/quality/faults.cjs && node test/quality/entry.cjs && node test/quality/invitation.cjs && node test/quality/keyboard.cjs",
+    "test:quality:recovery": "node test/quality/caption-reconnect.cjs && node test/quality/chat-window.cjs && node test/quality/chat-expiry.cjs",
+    "test:quality:link": "node test/quality/link.cjs",
+    "test:quality:matrix": "node test/quality/matrix.mjs",
     "test:chat": "node --test src/utils/chat-state.test.js"
   },
   "dependencies": {
-    "vue": "^3.5.41",
-    "vue-router": "^5.2.0",
-    "pinia": "^4.0.3",
+    "@element-plus/icons-vue": "^2.3.2",
+    "@fontsource/noto-sans-sc": "5.3.2",
+    "@pdf-lib/fontkit": "1.1.1",
+    "archive-codec": "1.11.31",
     "axios": "^1.19.0",
+    "doc-codec": "6.1.30",
     "element-plus": "^2.14.4",
-    "@element-plus/icons-vue": "^2.3.2"
+    "fflate": "0.8.2",
+    "pdf-lib": "1.17.1",
+    "pinia": "^4.0.3",
+    "vue": "^3.5.41",
+    "vue-router": "^5.2.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.8",
-    "vite": "^8.2.1",
-    "fflate": "0.8.2",
     "sass": "^1.102.0",
     "unplugin-auto-import": "^21.1.0",
-    "unplugin-vue-components": "^32.1.0"
+    "unplugin-vue-components": "^32.1.0",
+    "vite": "^8.2.1"
   }
 }

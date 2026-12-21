@@ -1,0 +1,955 @@
+=== 20-hosted
+host darwin/arm64 cpus=10 mode=hosted rooms=1 clients_per_room=20 window=8s
+goroutines_before=4 heap_before=0MiB maxrss_before=12MiB
+[2026-12-19 00:50:42.104] [INFO] Room created: cap-0 (cap-0), total rooms: 1
+[2026-12-19 00:50:42.104] [INFO] Room cap-0: participant c19 (peer-7e7d1059) joined, total: 1
+[2026-12-19 00:50:42.104] [INFO] Room cap-0: participant c11 (peer-17d07ef9) joined, total: 2
+[2026-12-19 00:50:42.105] [INFO] Room cap-0: participant c9 (peer-fe0d45a8) joined, total: 3
+[2026-12-19 00:50:42.105] [INFO] Room cap-0: participant c10 (peer-1b557420) joined, total: 4
+[2026-12-19 00:50:42.105] [INFO] Room cap-0: participant c2 (peer-db86eb8e) joined, total: 5
+[2026-12-19 00:50:42.105] [INFO] Room cap-0: participant c8 (peer-8d855735) joined, total: 6
+[2026-12-19 00:50:42.106] [INFO] Room cap-0: participant c16 (peer-841a876d) joined, total: 7
+[2026-12-19 00:50:42.106] [INFO] Room cap-0: participant c0 (peer-36f3eeda) joined, total: 8
+[2026-12-19 00:50:42.107] [INFO] Room cap-0: participant c14 (peer-0f2152d5) joined, total: 9
+[2026-12-19 00:50:42.108] [INFO] Room cap-0: participant c4 (peer-86932365) joined, total: 10
+[2026-12-19 00:50:42.109] [INFO] Room cap-0: participant c3 (peer-0e0ed9d3) joined, total: 11
+[2026-12-19 00:50:42.109] [INFO] Peer peer-17d07ef9 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.109] [INFO] Peer peer-17d07ef9 (c11) state: connecting
+[2026-12-19 00:50:42.110] [INFO] Peer peer-36f3eeda connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.110] [INFO] Peer peer-36f3eeda (c0) state: connecting
+[2026-12-19 00:50:42.110] [INFO] Peer peer-1b557420 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.110] [INFO] Peer peer-fe0d45a8 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.110] [INFO] Peer peer-fe0d45a8 (c9) state: connecting
+[2026-12-19 00:50:42.110] [INFO] Peer peer-db86eb8e connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.110] [INFO] Peer peer-db86eb8e (c2) state: connecting
+[2026-12-19 00:50:42.110] [INFO] Peer peer-1b557420 (c10) state: connecting
+[2026-12-19 00:50:42.112] [INFO] Room cap-0: participant c18 (peer-a79071d3) joined, total: 12
+[2026-12-19 00:50:42.112] [INFO] Room cap-0: participant c13 (peer-619c8f29) joined, total: 13
+[2026-12-19 00:50:42.112] [INFO] Peer peer-841a876d connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.112] [INFO] Peer peer-841a876d (c16) state: connecting
+[2026-12-19 00:50:42.112] [INFO] Room cap-0: participant c1 (peer-83265ddc) joined, total: 14
+[2026-12-19 00:50:42.112] [INFO] Room cap-0: participant c17 (peer-b2c12059) joined, total: 15
+[2026-12-19 00:50:42.112] [INFO] Peer peer-8d855735 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.112] [INFO] Peer peer-8d855735 (c8) state: connecting
+[2026-12-19 00:50:42.112] [INFO] Room cap-0: participant c15 (peer-3996b06a) joined, total: 16
+[2026-12-19 00:50:42.112] [INFO] Room cap-0: participant c6 (peer-270b2f1d) joined, total: 17
+[2026-12-19 00:50:42.113] [INFO] Room cap-0: participant c12 (peer-674e8a36) joined, total: 18
+[2026-12-19 00:50:42.113] [INFO] Room cap-0: participant c5 (peer-dd1cfff6) joined, total: 19
+[2026-12-19 00:50:42.114] [INFO] Peer peer-0f2152d5 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.114] [INFO] Peer peer-0f2152d5 (c14) state: connecting
+[2026-12-19 00:50:42.115] [INFO] Room cap-0: participant c7 (peer-b4f5a56e) joined, total: 20
+[2026-12-19 00:50:42.115] [INFO] Peer peer-7e7d1059 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.115] [INFO] Peer peer-7e7d1059 (c19) state: connecting
+[2026-12-19 00:50:42.117] [INFO] Peer peer-270b2f1d connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.117] [INFO] Peer peer-270b2f1d (c6) state: connecting
+[2026-12-19 00:50:42.118] [INFO] Peer peer-674e8a36 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.118] [INFO] Peer peer-674e8a36 (c12) state: connecting
+[2026-12-19 00:50:42.118] [INFO] Peer peer-0e0ed9d3 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.118] [INFO] Peer peer-0e0ed9d3 (c3) state: connecting
+[2026-12-19 00:50:42.118] [INFO] Peer peer-83265ddc connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.118] [INFO] Peer peer-83265ddc (c1) state: connecting
+[2026-12-19 00:50:42.118] [INFO] Peer peer-86932365 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.118] [INFO] Peer peer-86932365 (c4) state: connecting
+[2026-12-19 00:50:42.119] [INFO] Peer peer-619c8f29 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.119] [INFO] Peer peer-619c8f29 (c13) state: connecting
+[2026-12-19 00:50:42.120] [INFO] Peer peer-a79071d3 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.121] [INFO] Peer peer-a79071d3 (c18) state: connecting
+[2026-12-19 00:50:42.121] [INFO] Peer peer-b4f5a56e connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.121] [INFO] Peer peer-b4f5a56e (c7) state: connecting
+[2026-12-19 00:50:42.122] [INFO] Peer peer-b2c12059 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.122] [INFO] Peer peer-b2c12059 (c17) state: connecting
+[2026-12-19 00:50:42.123] [INFO] Peer peer-3996b06a connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.123] [INFO] Peer peer-3996b06a (c15) state: connecting
+[2026-12-19 00:50:42.123] [INFO] Peer peer-1b557420 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.123] [INFO] Peer peer-1b557420 (c10) state: connected
+[2026-12-19 00:50:42.123] [INFO] Peer peer-dd1cfff6 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:42.123] [INFO] Peer peer-dd1cfff6 (c5) state: connecting
+[2026-12-19 00:50:42.124] [INFO] Peer peer-17d07ef9 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.124] [INFO] Peer peer-17d07ef9 (c11) state: connected
+[2026-12-19 00:50:42.125] [INFO] Peer peer-36f3eeda connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.125] [INFO] Peer peer-36f3eeda (c0) state: connected
+[2026-12-19 00:50:42.125] [INFO] Peer peer-fe0d45a8 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.125] [INFO] Peer peer-fe0d45a8 (c9) state: connected
+[2026-12-19 00:50:42.127] [INFO] Router cap-0: track peer-36f3eeda-2828375650 (audio) published by peer-36f3eeda, 19 subscriber(s)
+[2026-12-19 00:50:42.127] [INFO] Peer peer-db86eb8e connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.127] [INFO] Peer peer-db86eb8e (c2) state: connected
+[2026-12-19 00:50:42.127] [INFO] Peer peer-83265ddc connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.127] [INFO] Peer peer-83265ddc (c1) state: connected
+[2026-12-19 00:50:42.127] [INFO] Peer peer-841a876d connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.127] [INFO] Peer peer-841a876d (c16) state: connected
+[2026-12-19 00:50:42.128] [INFO] Peer peer-86932365 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.128] [INFO] Peer peer-86932365 (c4) state: connected
+[2026-12-19 00:50:42.128] [INFO] Peer peer-0f2152d5 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.128] [INFO] Peer peer-0f2152d5 (c14) state: connected
+[2026-12-19 00:50:42.128] [INFO] Peer peer-b4f5a56e connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.128] [INFO] Peer peer-b4f5a56e (c7) state: connected
+[2026-12-19 00:50:42.128] [INFO] Peer peer-0e0ed9d3 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.128] [INFO] Peer peer-0e0ed9d3 (c3) state: connected
+[2026-12-19 00:50:42.129] [INFO] Peer peer-7e7d1059 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.129] [INFO] Peer peer-7e7d1059 (c19) state: connected
+[2026-12-19 00:50:42.129] [INFO] Peer peer-270b2f1d connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.129] [INFO] Peer peer-270b2f1d (c6) state: connected
+[2026-12-19 00:50:42.129] [INFO] Peer peer-8d855735 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.129] [INFO] Peer peer-8d855735 (c8) state: connected
+[2026-12-19 00:50:42.130] [INFO] Peer peer-674e8a36 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.130] [INFO] Peer peer-674e8a36 (c12) state: connected
+[2026-12-19 00:50:42.130] [INFO] Peer peer-b2c12059 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.130] [INFO] Peer peer-b2c12059 (c17) state: connected
+[2026-12-19 00:50:42.130] [INFO] Peer peer-619c8f29 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.130] [INFO] Peer peer-619c8f29 (c13) state: connected
+[2026-12-19 00:50:42.130] [INFO] Peer peer-dd1cfff6 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.130] [INFO] Peer peer-dd1cfff6 (c5) state: connected
+[2026-12-19 00:50:42.130] [INFO] Peer peer-3996b06a connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.130] [INFO] Peer peer-3996b06a (c15) state: connected
+[2026-12-19 00:50:42.130] [INFO] Peer peer-a79071d3 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:42.130] [INFO] Peer peer-a79071d3 (c18) state: connected
+connected 20/20 in 47ms p50=30ms p95=35ms p99=35ms
+peers=20 published=1 subscriptions=19 forwarded_writes=7638 dropped_by_grant=0
+goroutines_during=1250 heap_during=15MiB maxrss=56MiB cpu_user=12.7s cpu_sys=2.2s
+[2026-12-19 00:50:50.148] [INFO] Router cap-0: peer peer-17d07ef9 removed (19 peers left)
+[2026-12-19 00:50:50.148] [INFO] Room cap-0: participant c11 (peer-17d07ef9) left, total: 19
+[2026-12-19 00:50:50.148] [INFO] Router cap-0: peer peer-1b557420 removed (18 peers left)
+[2026-12-19 00:50:50.148] [INFO] Room cap-0: participant c10 (peer-1b557420) left, total: 18
+[2026-12-19 00:50:50.148] [INFO] Peer peer-17d07ef9 (c11) closed
+[2026-12-19 00:50:50.148] [INFO] Peer peer-17d07ef9 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.148] [INFO] Peer peer-17d07ef9 (c11) state: closed
+[2026-12-19 00:50:50.148] [INFO] Router cap-0: peer peer-db86eb8e removed (17 peers left)
+[2026-12-19 00:50:50.148] [INFO] Room cap-0: participant c2 (peer-db86eb8e) left, total: 17
+[2026-12-19 00:50:50.148] [INFO] Peer peer-1b557420 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.148] [INFO] Peer peer-1b557420 (c10) state: closed
+[2026-12-19 00:50:50.148] [INFO] Peer peer-1b557420 (c10) closed
+[2026-12-19 00:50:50.148] [INFO] Peer peer-db86eb8e (c2) closed
+[2026-12-19 00:50:50.148] [INFO] Peer peer-db86eb8e connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.148] [INFO] Peer peer-db86eb8e (c2) state: closed
+[2026-12-19 00:50:50.148] [INFO] Router cap-0: peer peer-36f3eeda removed (16 peers left)
+[2026-12-19 00:50:50.148] [INFO] Room cap-0: participant c0 (peer-36f3eeda) left, total: 15
+[2026-12-19 00:50:50.148] [INFO] Peer peer-36f3eeda (c0) closed
+[2026-12-19 00:50:50.149] [INFO] Peer peer-36f3eeda connection=closed ice=closed dtls=closed pair=host/udp->prflx/udp
+[2026-12-19 00:50:50.149] [INFO] Peer peer-36f3eeda (c0) state: closed
+[2026-12-19 00:50:50.149] [INFO] Router cap-0: peer peer-fe0d45a8 removed (15 peers left)
+[2026-12-19 00:50:50.149] [INFO] Room cap-0: participant c9 (peer-fe0d45a8) left, total: 15
+[2026-12-19 00:50:50.149] [INFO] Router cap-0: peer peer-7e7d1059 removed (14 peers left)
+[2026-12-19 00:50:50.149] [INFO] Room cap-0: participant c19 (peer-7e7d1059) left, total: 14
+[2026-12-19 00:50:50.149] [INFO] Peer peer-fe0d45a8 (c9) closed
+[2026-12-19 00:50:50.149] [INFO] Peer peer-fe0d45a8 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.149] [INFO] Peer peer-fe0d45a8 (c9) state: closed
+[2026-12-19 00:50:50.149] [INFO] Peer peer-7e7d1059 (c19) closed
+[2026-12-19 00:50:50.149] [INFO] Peer peer-7e7d1059 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.149] [INFO] Router cap-0: peer peer-0e0ed9d3 removed (13 peers left)
+[2026-12-19 00:50:50.149] [INFO] Room cap-0: participant c3 (peer-0e0ed9d3) left, total: 13
+[2026-12-19 00:50:50.149] [INFO] Peer peer-7e7d1059 (c19) state: closed
+[2026-12-19 00:50:50.149] [INFO] Router cap-0: peer peer-841a876d removed (12 peers left)
+[2026-12-19 00:50:50.149] [INFO] Room cap-0: participant c16 (peer-841a876d) left, total: 12
+[2026-12-19 00:50:50.149] [INFO] Peer peer-841a876d (c16) closed
+[2026-12-19 00:50:50.149] [INFO] Peer peer-0e0ed9d3 (c3) closed
+[2026-12-19 00:50:50.149] [INFO] Peer peer-841a876d connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.149] [INFO] Peer peer-841a876d (c16) state: closed
+[2026-12-19 00:50:50.149] [INFO] Peer peer-0e0ed9d3 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.149] [INFO] Peer peer-0e0ed9d3 (c3) state: closed
+[2026-12-19 00:50:50.149] [INFO] Router cap-0: peer peer-86932365 removed (11 peers left)
+[2026-12-19 00:50:50.149] [INFO] Room cap-0: participant c4 (peer-86932365) left, total: 11
+[2026-12-19 00:50:50.149] [INFO] Peer peer-86932365 (c4) closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-86932365 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-86932365 (c4) state: closed
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-0f2152d5 removed (10 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c14 (peer-0f2152d5) left, total: 10
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-674e8a36 removed (9 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c12 (peer-674e8a36) left, total: 9
+[2026-12-19 00:50:50.150] [INFO] Peer peer-0f2152d5 (c14) closed
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-270b2f1d removed (8 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c6 (peer-270b2f1d) left, total: 8
+[2026-12-19 00:50:50.150] [INFO] Peer peer-0f2152d5 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-0f2152d5 (c14) state: closed
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-619c8f29 removed (7 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c13 (peer-619c8f29) left, total: 7
+[2026-12-19 00:50:50.150] [INFO] Peer peer-674e8a36 (c12) closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-270b2f1d (c6) closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-674e8a36 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-674e8a36 (c12) state: closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-270b2f1d connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-270b2f1d (c6) state: closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-619c8f29 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-619c8f29 (c13) state: closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-619c8f29 (c13) closed
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-a79071d3 removed (6 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c18 (peer-a79071d3) left, total: 6
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-83265ddc removed (5 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c1 (peer-83265ddc) left, total: 5
+[2026-12-19 00:50:50.150] [INFO] Peer peer-a79071d3 (c18) closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-a79071d3 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-a79071d3 (c18) state: closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-83265ddc (c1) closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-83265ddc connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-dd1cfff6 removed (4 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c5 (peer-dd1cfff6) left, total: 4
+[2026-12-19 00:50:50.150] [INFO] Peer peer-83265ddc (c1) state: closed
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-b4f5a56e removed (3 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c7 (peer-b4f5a56e) left, total: 3
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-3996b06a removed (2 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c15 (peer-3996b06a) left, total: 2
+[2026-12-19 00:50:50.150] [INFO] Peer peer-dd1cfff6 (c5) closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-dd1cfff6 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-dd1cfff6 (c5) state: closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-3996b06a (c15) closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-b4f5a56e (c7) closed
+[2026-12-19 00:50:50.150] [INFO] Router cap-0: peer peer-b2c12059 removed (1 peers left)
+[2026-12-19 00:50:50.150] [INFO] Room cap-0: participant c17 (peer-b2c12059) left, total: 1
+[2026-12-19 00:50:50.150] [INFO] Peer peer-3996b06a connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-3996b06a (c15) state: closed
+[2026-12-19 00:50:50.150] [INFO] Peer peer-b4f5a56e connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.150] [INFO] Peer peer-b4f5a56e (c7) state: closed
+[2026-12-19 00:50:50.151] [INFO] Peer peer-b2c12059 (c17) closed
+[2026-12-19 00:50:50.151] [INFO] Peer peer-b2c12059 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.151] [INFO] Peer peer-b2c12059 (c17) state: closed
+[2026-12-19 00:50:50.151] [INFO] Router cap-0: peer peer-8d855735 removed (0 peers left)
+[2026-12-19 00:50:50.151] [INFO] Room cap-0: participant c8 (peer-8d855735) left, total: 0
+[2026-12-19 00:50:50.151] [INFO] Peer peer-8d855735 (c8) closed
+[2026-12-19 00:50:50.151] [INFO] Peer peer-8d855735 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:50:50.151] [INFO] Peer peer-8d855735 (c8) state: closed
+goroutines_after_close=9 heap_after=7MiB maxrss=56MiB
+[2026-12-19 00:50:52.153] [INFO] Router cap-0 closed
+[2026-12-19 00:50:52.153] [INFO] Room cap-0 closed
+[2026-12-19 00:50:52.153] [INFO] Room manager closed
+[2026-12-19 00:50:52.153] [INFO] SFU server closed
+=== 20-mesh
+host darwin/arm64 cpus=10 mode=mesh rooms=1 clients_per_room=20 window=8s
+goroutines_before=4 heap_before=0MiB maxrss_before=12MiB
+[2026-12-19 00:50:52.165] [INFO] Room created: cap-0 (cap-0), total rooms: 1
+[2026-12-19 00:50:52.165] [INFO] Room cap-0: participant c8 (peer-c56a41ef) joined, total: 1
+[2026-12-19 00:50:52.166] [INFO] Room cap-0: participant c13 (peer-2850bd98) joined, total: 2
+[2026-12-19 00:50:52.166] [INFO] Room cap-0: participant c2 (peer-1fc0ca0b) joined, total: 3
+[2026-12-19 00:50:52.168] [INFO] Room cap-0: participant c4 (peer-069d6fb3) joined, total: 4
+[2026-12-19 00:50:52.169] [INFO] Room cap-0: participant c19 (peer-6deeda46) joined, total: 5
+[2026-12-19 00:50:52.173] [INFO] Room cap-0: participant c3 (peer-74002d82) joined, total: 6
+[2026-12-19 00:50:52.173] [INFO] Room cap-0: participant c10 (peer-be694685) joined, total: 7
+[2026-12-19 00:50:52.173] [INFO] Room cap-0: participant c6 (peer-8d85c36d) joined, total: 8
+[2026-12-19 00:50:52.181] [INFO] Peer peer-8d85c36d connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.181] [INFO] Peer peer-8d85c36d (c6) state: connecting
+[2026-12-19 00:50:52.184] [INFO] Peer peer-c56a41ef connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.184] [INFO] Peer peer-c56a41ef (c8) state: connecting
+[2026-12-19 00:50:52.185] [INFO] Room cap-0: participant c9 (peer-da7741f6) joined, total: 9
+[2026-12-19 00:50:52.185] [INFO] Room cap-0: participant c0 (peer-f33015b3) joined, total: 10
+[2026-12-19 00:50:52.187] [INFO] Room cap-0: participant c1 (peer-5bd48c8e) joined, total: 11
+[2026-12-19 00:50:52.187] [INFO] Peer peer-1fc0ca0b connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.187] [INFO] Peer peer-1fc0ca0b (c2) state: connecting
+[2026-12-19 00:50:52.187] [INFO] Room cap-0: participant c16 (peer-a457c4ee) joined, total: 12
+[2026-12-19 00:50:52.188] [INFO] Room cap-0: participant c14 (peer-e226ff38) joined, total: 13
+[2026-12-19 00:50:52.188] [INFO] Room cap-0: participant c11 (peer-36c40b17) joined, total: 14
+[2026-12-19 00:50:52.189] [INFO] Room cap-0: participant c7 (peer-161823a7) joined, total: 15
+[2026-12-19 00:50:52.190] [INFO] Peer peer-2850bd98 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.190] [INFO] Peer peer-2850bd98 (c13) state: connecting
+[2026-12-19 00:50:52.190] [INFO] Room cap-0: participant c17 (peer-13274e85) joined, total: 16
+[2026-12-19 00:50:52.190] [INFO] Peer peer-6deeda46 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.190] [INFO] Peer peer-6deeda46 (c19) state: connecting
+[2026-12-19 00:50:52.191] [INFO] Room cap-0: participant c18 (peer-2c6ef1aa) joined, total: 17
+[2026-12-19 00:50:52.192] [INFO] Room cap-0: participant c15 (peer-c030c410) joined, total: 18
+[2026-12-19 00:50:52.193] [INFO] Room cap-0: participant c5 (peer-d1e324ff) joined, total: 19
+[2026-12-19 00:50:52.193] [INFO] Peer peer-36c40b17 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.193] [INFO] Peer peer-36c40b17 (c11) state: connecting
+[2026-12-19 00:50:52.193] [INFO] Room cap-0: participant c12 (peer-35b0baef) joined, total: 20
+[2026-12-19 00:50:52.194] [INFO] Peer peer-f33015b3 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.194] [INFO] Peer peer-f33015b3 (c0) state: connecting
+[2026-12-19 00:50:52.195] [INFO] Peer peer-be694685 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.195] [INFO] Peer peer-be694685 (c10) state: connecting
+[2026-12-19 00:50:52.196] [INFO] Peer peer-da7741f6 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.196] [INFO] Peer peer-da7741f6 (c9) state: connecting
+[2026-12-19 00:50:52.197] [INFO] Peer peer-069d6fb3 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.197] [INFO] Peer peer-069d6fb3 (c4) state: connecting
+[2026-12-19 00:50:52.197] [INFO] Peer peer-e226ff38 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.197] [INFO] Peer peer-e226ff38 (c14) state: connecting
+[2026-12-19 00:50:52.197] [INFO] Peer peer-c030c410 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.197] [INFO] Peer peer-c030c410 (c15) state: connecting
+[2026-12-19 00:50:52.197] [INFO] Peer peer-74002d82 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.197] [INFO] Peer peer-74002d82 (c3) state: connecting
+[2026-12-19 00:50:52.198] [INFO] Peer peer-5bd48c8e connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.198] [INFO] Peer peer-5bd48c8e (c1) state: connecting
+[2026-12-19 00:50:52.198] [INFO] Peer peer-161823a7 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.198] [INFO] Peer peer-161823a7 (c7) state: connecting
+[2026-12-19 00:50:52.198] [INFO] Peer peer-d1e324ff connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.198] [INFO] Peer peer-d1e324ff (c5) state: connecting
+[2026-12-19 00:50:52.198] [INFO] Peer peer-a457c4ee connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.198] [INFO] Peer peer-a457c4ee (c16) state: connecting
+[2026-12-19 00:50:52.200] [INFO] Peer peer-13274e85 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.200] [INFO] Peer peer-13274e85 (c17) state: connecting
+[2026-12-19 00:50:52.201] [INFO] Peer peer-2c6ef1aa connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.201] [INFO] Peer peer-2c6ef1aa (c18) state: connecting
+[2026-12-19 00:50:52.201] [INFO] Peer peer-1fc0ca0b connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.201] [INFO] Peer peer-1fc0ca0b (c2) state: connected
+[2026-12-19 00:50:52.202] [INFO] Peer peer-35b0baef connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:50:52.202] [INFO] Peer peer-35b0baef (c12) state: connecting
+[2026-12-19 00:50:52.203] [INFO] Peer peer-8d85c36d connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.203] [INFO] Peer peer-8d85c36d (c6) state: connected
+[2026-12-19 00:50:52.206] [INFO] Peer peer-36c40b17 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.206] [INFO] Peer peer-36c40b17 (c11) state: connected
+[2026-12-19 00:50:52.206] [INFO] Peer peer-c56a41ef connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.206] [INFO] Peer peer-c56a41ef (c8) state: connected
+[2026-12-19 00:50:52.206] [INFO] Peer peer-2850bd98 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.206] [INFO] Peer peer-2850bd98 (c13) state: connected
+[2026-12-19 00:50:52.206] [INFO] Router cap-0: track peer-1fc0ca0b-4109211027 (audio) published by peer-1fc0ca0b, 19 subscriber(s)
+[2026-12-19 00:50:52.207] [INFO] Peer peer-be694685 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.207] [INFO] Peer peer-be694685 (c10) state: connected
+[2026-12-19 00:50:52.207] [INFO] Peer peer-c030c410 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.207] [INFO] Peer peer-c030c410 (c15) state: connected
+[2026-12-19 00:50:52.207] [INFO] Peer peer-5bd48c8e connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.207] [INFO] Peer peer-5bd48c8e (c1) state: connected
+[2026-12-19 00:50:52.208] [INFO] Peer peer-f33015b3 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.208] [INFO] Peer peer-f33015b3 (c0) state: connected
+[2026-12-19 00:50:52.208] [INFO] Peer peer-e226ff38 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.208] [INFO] Peer peer-e226ff38 (c14) state: connected
+[2026-12-19 00:50:52.208] [INFO] Peer peer-6deeda46 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.208] [INFO] Peer peer-6deeda46 (c19) state: connected
+[2026-12-19 00:50:52.208] [INFO] Peer peer-d1e324ff connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.208] [INFO] Peer peer-d1e324ff (c5) state: connected
+[2026-12-19 00:50:52.208] [INFO] Router cap-0: track peer-8d85c36d-1767381085 (audio) published by peer-8d85c36d, 19 subscriber(s)
+[2026-12-19 00:50:52.208] [INFO] Peer peer-069d6fb3 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.208] [INFO] Peer peer-069d6fb3 (c4) state: connected
+[2026-12-19 00:50:52.209] [INFO] Peer peer-74002d82 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.209] [INFO] Peer peer-74002d82 (c3) state: connected
+[2026-12-19 00:50:52.209] [INFO] Peer peer-a457c4ee connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.209] [INFO] Peer peer-a457c4ee (c16) state: connected
+[2026-12-19 00:50:52.210] [INFO] Peer peer-161823a7 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.210] [INFO] Peer peer-161823a7 (c7) state: connected
+[2026-12-19 00:50:52.210] [INFO] Peer peer-da7741f6 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.210] [INFO] Peer peer-da7741f6 (c9) state: connected
+[2026-12-19 00:50:52.210] [INFO] Peer peer-13274e85 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.210] [INFO] Peer peer-13274e85 (c17) state: connected
+[2026-12-19 00:50:52.211] [INFO] Peer peer-2c6ef1aa connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.211] [INFO] Peer peer-2c6ef1aa (c18) state: connected
+[2026-12-19 00:50:52.211] [INFO] Peer peer-35b0baef connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:50:52.211] [INFO] Peer peer-35b0baef (c12) state: connected
+[2026-12-19 00:50:52.211] [INFO] Router cap-0: track peer-35b0baef-5957533 (audio) published by peer-35b0baef, 19 subscriber(s)
+[2026-12-19 00:50:52.215] [INFO] Router cap-0: track peer-161823a7-3923926072 (audio) published by peer-161823a7, 19 subscriber(s)
+[2026-12-19 00:50:52.216] [INFO] Router cap-0: track peer-be694685-1821573007 (audio) published by peer-be694685, 19 subscriber(s)
+[2026-12-19 00:50:52.222] [INFO] Router cap-0: track peer-da7741f6-1046508351 (audio) published by peer-da7741f6, 19 subscriber(s)
+[2026-12-19 00:50:52.225] [INFO] Router cap-0: track peer-36c40b17-864698968 (audio) published by peer-36c40b17, 19 subscriber(s)
+[2026-12-19 00:50:52.226] [INFO] Router cap-0: track peer-069d6fb3-3553973990 (audio) published by peer-069d6fb3, 19 subscriber(s)
+[2026-12-19 00:50:52.226] [INFO] Router cap-0: track peer-e226ff38-2464404680 (audio) published by peer-e226ff38, 19 subscriber(s)
+[2026-12-19 00:50:52.226] [INFO] Router cap-0: track peer-74002d82-1741466148 (audio) published by peer-74002d82, 19 subscriber(s)
+connected 20/20 in 62ms p50=46ms p95=55ms p99=55ms
+[2026-12-19 00:50:52.228] [INFO] Router cap-0: track peer-c030c410-1762817512 (audio) published by peer-c030c410, 19 subscriber(s)
+[2026-12-19 00:50:52.230] [INFO] Router cap-0: track peer-d1e324ff-3006927108 (audio) published by peer-d1e324ff, 19 subscriber(s)
+[2026-12-19 00:50:52.231] [INFO] Router cap-0: track peer-2850bd98-2495072727 (audio) published by peer-2850bd98, 19 subscriber(s)
+[2026-12-19 00:50:52.231] [INFO] Router cap-0: track peer-6deeda46-3390745860 (audio) published by peer-6deeda46, 19 subscriber(s)
+[2026-12-19 00:50:52.240] [INFO] Router cap-0: track peer-2c6ef1aa-2904466533 (audio) published by peer-2c6ef1aa, 19 subscriber(s)
+[2026-12-19 00:50:52.242] [INFO] Router cap-0: track peer-5bd48c8e-1964442162 (audio) published by peer-5bd48c8e, 19 subscriber(s)
+[2026-12-19 00:50:52.243] [INFO] Router cap-0: track peer-f33015b3-615976549 (audio) published by peer-f33015b3, 19 subscriber(s)
+[2026-12-19 00:50:52.244] [INFO] Router cap-0: track peer-a457c4ee-1515673190 (audio) published by peer-a457c4ee, 19 subscriber(s)
+[2026-12-19 00:50:52.248] [INFO] Router cap-0: track peer-c56a41ef-1650997227 (audio) published by peer-c56a41ef, 19 subscriber(s)
+[2026-12-19 00:50:52.249] [INFO] Router cap-0: track peer-13274e85-330909769 (audio) published by peer-13274e85, 19 subscriber(s)
+peers=20 published=20 subscriptions=380 forwarded_writes=151772 dropped_by_grant=0
+goroutines_during=1668 heap_during=90MiB maxrss=137MiB cpu_user=2.4s cpu_sys=3.0s
+[2026-12-19 00:51:00.227] [INFO] Router cap-0: peer peer-5bd48c8e removed (19 peers left)
+[2026-12-19 00:51:00.227] [INFO] Room cap-0: participant c1 (peer-5bd48c8e) left, total: 19
+[2026-12-19 00:51:00.227] [INFO] Peer peer-5bd48c8e (c1) closed
+[2026-12-19 00:51:00.227] [INFO] Peer peer-5bd48c8e connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.227] [INFO] Peer peer-5bd48c8e (c1) state: closed
+[2026-12-19 00:51:00.228] [INFO] Peer peer-c030c410 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.228] [INFO] Peer peer-c030c410 (c15) state: closed
+[2026-12-19 00:51:00.228] [INFO] Peer peer-74002d82 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.228] [INFO] Peer peer-74002d82 (c3) state: closed
+[2026-12-19 00:51:00.228] [INFO] Peer peer-e226ff38 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.228] [INFO] Peer peer-e226ff38 (c14) state: closed
+[2026-12-19 00:51:00.228] [INFO] Peer peer-f33015b3 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.228] [INFO] Peer peer-f33015b3 (c0) state: closed
+[2026-12-19 00:51:00.228] [INFO] Peer peer-da7741f6 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.228] [INFO] Peer peer-da7741f6 (c9) state: closed
+[2026-12-19 00:51:00.228] [INFO] Peer peer-161823a7 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.228] [INFO] Peer peer-161823a7 (c7) state: closed
+[2026-12-19 00:51:00.228] [INFO] Peer peer-2c6ef1aa connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.228] [INFO] Peer peer-2c6ef1aa (c18) state: closed
+[2026-12-19 00:51:00.229] [INFO] Peer peer-36c40b17 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.229] [INFO] Peer peer-36c40b17 (c11) state: closed
+[2026-12-19 00:51:00.229] [INFO] Peer peer-be694685 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.229] [INFO] Peer peer-be694685 (c10) state: closed
+[2026-12-19 00:51:00.229] [INFO] Peer peer-a457c4ee connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.229] [INFO] Peer peer-a457c4ee (c16) state: closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-1fc0ca0b connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-1fc0ca0b (c2) state: closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-069d6fb3 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-069d6fb3 (c4) state: closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-d1e324ff connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-d1e324ff (c5) state: closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-2850bd98 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-2850bd98 (c13) state: closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-13274e85 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-13274e85 (c17) state: closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-35b0baef connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-35b0baef (c12) state: closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-1fc0ca0b removed (18 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c2 (peer-1fc0ca0b) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-1fc0ca0b (c2) closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-c56a41ef connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-c56a41ef (c8) state: closed
+[2026-12-19 00:51:00.230] [INFO] Peer peer-8d85c36d connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.230] [INFO] Peer peer-8d85c36d (c6) state: closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-be694685 removed (17 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c10 (peer-be694685) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-be694685 (c10) closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-c030c410 removed (16 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c15 (peer-c030c410) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-c030c410 (c15) closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-74002d82 removed (15 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c3 (peer-74002d82) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-74002d82 (c3) closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-e226ff38 removed (14 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c14 (peer-e226ff38) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-e226ff38 (c14) closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-13274e85 removed (13 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c17 (peer-13274e85) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-13274e85 (c17) closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-2c6ef1aa removed (12 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c18 (peer-2c6ef1aa) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-2c6ef1aa (c18) closed
+[2026-12-19 00:51:00.230] [INFO] Router cap-0: peer peer-da7741f6 removed (11 peers left)
+[2026-12-19 00:51:00.230] [INFO] Room cap-0: participant c9 (peer-da7741f6) left, total: 0
+[2026-12-19 00:51:00.230] [INFO] Peer peer-da7741f6 (c9) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-f33015b3 removed (10 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c0 (peer-f33015b3) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-f33015b3 (c0) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-161823a7 removed (9 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c7 (peer-161823a7) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-161823a7 (c7) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-a457c4ee removed (8 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c16 (peer-a457c4ee) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-a457c4ee (c16) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-36c40b17 removed (7 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c11 (peer-36c40b17) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-36c40b17 (c11) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-8d85c36d removed (6 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c6 (peer-8d85c36d) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-8d85c36d (c6) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-069d6fb3 removed (5 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c4 (peer-069d6fb3) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-069d6fb3 (c4) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-2850bd98 removed (3 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c13 (peer-2850bd98) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-2850bd98 (c13) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-c56a41ef removed (4 peers left)
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-35b0baef removed (0 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c12 (peer-35b0baef) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-35b0baef (c12) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-6deeda46 removed (2 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c19 (peer-6deeda46) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-6deeda46 (c19) closed
+[2026-12-19 00:51:00.231] [INFO] Router cap-0: peer peer-d1e324ff removed (1 peers left)
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c5 (peer-d1e324ff) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-d1e324ff (c5) closed
+[2026-12-19 00:51:00.231] [INFO] Room cap-0: participant c8 (peer-c56a41ef) left, total: 0
+[2026-12-19 00:51:00.231] [INFO] Peer peer-c56a41ef (c8) closed
+[2026-12-19 00:51:00.231] [INFO] Peer peer-6deeda46 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:00.231] [INFO] Peer peer-6deeda46 (c19) state: closed
+goroutines_after_close=28 heap_after=57MiB maxrss=137MiB
+[2026-12-19 00:51:02.242] [INFO] Router cap-0 closed
+[2026-12-19 00:51:02.242] [INFO] Room cap-0 closed
+[2026-12-19 00:51:02.242] [INFO] Room manager closed
+[2026-12-19 00:51:02.242] [INFO] SFU server closed
+=== 50-hosted
+host darwin/arm64 cpus=10 mode=hosted rooms=1 clients_per_room=50 window=8s
+goroutines_before=4 heap_before=0MiB maxrss_before=12MiB
+[2026-12-19 00:51:02.253] [INFO] Room created: cap-0 (cap-0), total rooms: 1
+[2026-12-19 00:51:02.253] [INFO] Room cap-0: participant c19 (peer-ee504043) joined, total: 1
+[2026-12-19 00:51:02.254] [INFO] Room cap-0: participant c35 (peer-eb7e3244) joined, total: 2
+[2026-12-19 00:51:02.255] [INFO] Room cap-0: participant c26 (peer-4784d512) joined, total: 3
+[2026-12-19 00:51:02.255] [INFO] Room cap-0: participant c32 (peer-45297b4d) joined, total: 4
+[2026-12-19 00:51:02.259] [INFO] Room cap-0: participant c34 (peer-c053123e) joined, total: 5
+[2026-12-19 00:51:02.259] [INFO] Room cap-0: participant c41 (peer-bc146ea6) joined, total: 6
+[2026-12-19 00:51:02.260] [INFO] Peer peer-eb7e3244 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.260] [INFO] Peer peer-eb7e3244 (c35) state: connecting
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c8 (peer-94c827d9) joined, total: 7
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c20 (peer-ccbc7b8a) joined, total: 8
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c29 (peer-2962a020) joined, total: 9
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c47 (peer-0e7e6b3a) joined, total: 10
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c9 (peer-2c9c23ae) joined, total: 11
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c10 (peer-83bd372e) joined, total: 12
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c17 (peer-ca0d6d16) joined, total: 13
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c1 (peer-c262537b) joined, total: 14
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c30 (peer-e197ee02) joined, total: 15
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c39 (peer-140dede9) joined, total: 16
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c44 (peer-91186dd5) joined, total: 17
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c25 (peer-c071edb9) joined, total: 18
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c21 (peer-4ee56f35) joined, total: 19
+[2026-12-19 00:51:02.260] [INFO] Room cap-0: participant c38 (peer-4abace13) joined, total: 20
+[2026-12-19 00:51:02.261] [INFO] Peer peer-ee504043 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.261] [INFO] Peer peer-ee504043 (c19) state: connecting
+[2026-12-19 00:51:02.261] [INFO] Room cap-0: participant c22 (peer-9feda4ee) joined, total: 21
+[2026-12-19 00:51:02.261] [INFO] Room cap-0: participant c18 (peer-fccda126) joined, total: 22
+[2026-12-19 00:51:02.261] [INFO] Room cap-0: participant c15 (peer-690bc1b3) joined, total: 23
+[2026-12-19 00:51:02.261] [INFO] Room cap-0: participant c46 (peer-ea55cce8) joined, total: 24
+[2026-12-19 00:51:02.262] [INFO] Peer peer-c053123e connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.262] [INFO] Peer peer-c053123e (c34) state: connecting
+[2026-12-19 00:51:02.265] [INFO] Room cap-0: participant c36 (peer-81f39640) joined, total: 25
+[2026-12-19 00:51:02.265] [INFO] Room cap-0: participant c48 (peer-6fd099f1) joined, total: 26
+[2026-12-19 00:51:02.266] [INFO] Room cap-0: participant c37 (peer-e3eb0372) joined, total: 27
+[2026-12-19 00:51:02.267] [INFO] Room cap-0: participant c40 (peer-30bf8e2d) joined, total: 28
+[2026-12-19 00:51:02.267] [INFO] Peer peer-c262537b connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.267] [INFO] Peer peer-c262537b (c1) state: connecting
+[2026-12-19 00:51:02.268] [INFO] Peer peer-45297b4d connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.268] [INFO] Peer peer-45297b4d (c32) state: connecting
+[2026-12-19 00:51:02.269] [INFO] Peer peer-83bd372e connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.269] [INFO] Peer peer-83bd372e (c10) state: connecting
+[2026-12-19 00:51:02.269] [INFO] Peer peer-0e7e6b3a connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.269] [INFO] Peer peer-0e7e6b3a (c47) state: connecting
+[2026-12-19 00:51:02.269] [INFO] Peer peer-140dede9 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.269] [INFO] Peer peer-140dede9 (c39) state: connecting
+[2026-12-19 00:51:02.270] [INFO] Peer peer-4784d512 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.270] [INFO] Peer peer-4784d512 (c26) state: connecting
+[2026-12-19 00:51:02.271] [INFO] Peer peer-9feda4ee connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.271] [INFO] Peer peer-9feda4ee (c22) state: connecting
+[2026-12-19 00:51:02.272] [INFO] Peer peer-2c9c23ae connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.272] [INFO] Peer peer-2c9c23ae (c9) state: connecting
+[2026-12-19 00:51:02.272] [INFO] Peer peer-ea55cce8 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.272] [INFO] Peer peer-ea55cce8 (c46) state: connecting
+[2026-12-19 00:51:02.273] [INFO] Peer peer-bc146ea6 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.273] [INFO] Peer peer-bc146ea6 (c41) state: connecting
+[2026-12-19 00:51:02.274] [INFO] Room cap-0: participant c3 (peer-77cf3b69) joined, total: 29
+[2026-12-19 00:51:02.275] [INFO] Peer peer-4ee56f35 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.275] [INFO] Peer peer-4ee56f35 (c21) state: connecting
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c2 (peer-63686dde) joined, total: 30
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c31 (peer-c5f4743a) joined, total: 31
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c6 (peer-cdfe4f05) joined, total: 32
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c14 (peer-71c4b283) joined, total: 33
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c27 (peer-c7fdd869) joined, total: 34
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c5 (peer-d3bf76ad) joined, total: 35
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c45 (peer-bd895973) joined, total: 36
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c24 (peer-f524a0af) joined, total: 37
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c13 (peer-c5541b1a) joined, total: 38
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c7 (peer-7dc30d9e) joined, total: 39
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c12 (peer-a6bd6d04) joined, total: 40
+[2026-12-19 00:51:02.275] [INFO] Room cap-0: participant c0 (peer-327d17ab) joined, total: 41
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c33 (peer-41067ffc) joined, total: 42
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c43 (peer-f46ba309) joined, total: 43
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c42 (peer-5f43947f) joined, total: 44
+[2026-12-19 00:51:02.276] [INFO] Peer peer-4abace13 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.276] [INFO] Peer peer-4abace13 (c38) state: connecting
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c16 (peer-4f5e07ed) joined, total: 45
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c49 (peer-b1cc5867) joined, total: 46
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c28 (peer-ee8c635d) joined, total: 47
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c4 (peer-3c68b123) joined, total: 48
+[2026-12-19 00:51:02.276] [INFO] Room cap-0: participant c23 (peer-d1286a3f) joined, total: 49
+[2026-12-19 00:51:02.284] [INFO] Peer peer-63686dde connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.284] [INFO] Peer peer-63686dde (c2) state: connecting
+[2026-12-19 00:51:02.284] [INFO] Peer peer-6fd099f1 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.284] [INFO] Peer peer-6fd099f1 (c48) state: connecting
+[2026-12-19 00:51:02.285] [INFO] Peer peer-e3eb0372 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.285] [INFO] Peer peer-e3eb0372 (c37) state: connecting
+[2026-12-19 00:51:02.285] [INFO] Peer peer-f46ba309 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.285] [INFO] Peer peer-f46ba309 (c43) state: connecting
+[2026-12-19 00:51:02.285] [INFO] Peer peer-ee8c635d connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.285] [INFO] Peer peer-ee8c635d (c28) state: connecting
+[2026-12-19 00:51:02.285] [INFO] Peer peer-c071edb9 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.285] [INFO] Peer peer-c071edb9 (c25) state: connecting
+[2026-12-19 00:51:02.285] [INFO] Peer peer-a6bd6d04 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.285] [INFO] Peer peer-a6bd6d04 (c12) state: connecting
+[2026-12-19 00:51:02.285] [INFO] Peer peer-c5541b1a connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.285] [INFO] Peer peer-c5541b1a (c13) state: connecting
+[2026-12-19 00:51:02.287] [INFO] Peer peer-3c68b123 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.287] [INFO] Peer peer-3c68b123 (c4) state: connecting
+[2026-12-19 00:51:02.287] [INFO] Peer peer-d1286a3f connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.287] [INFO] Peer peer-d1286a3f (c23) state: connecting
+[2026-12-19 00:51:02.287] [INFO] Peer peer-91186dd5 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.287] [INFO] Peer peer-91186dd5 (c44) state: connecting
+[2026-12-19 00:51:02.287] [INFO] Peer peer-71c4b283 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.287] [INFO] Peer peer-71c4b283 (c14) state: connecting
+[2026-12-19 00:51:02.289] [INFO] Peer peer-c7fdd869 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.289] [INFO] Peer peer-c7fdd869 (c27) state: connecting
+[2026-12-19 00:51:02.289] [INFO] Peer peer-d3bf76ad connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.289] [INFO] Peer peer-d3bf76ad (c5) state: connecting
+[2026-12-19 00:51:02.289] [INFO] Peer peer-327d17ab connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.289] [INFO] Peer peer-327d17ab (c0) state: connecting
+[2026-12-19 00:51:02.289] [INFO] Peer peer-41067ffc connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.289] [INFO] Peer peer-41067ffc (c33) state: connecting
+[2026-12-19 00:51:02.289] [INFO] Peer peer-7dc30d9e connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.289] [INFO] Peer peer-7dc30d9e (c7) state: connecting
+[2026-12-19 00:51:02.289] [INFO] Peer peer-bd895973 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.289] [INFO] Peer peer-bd895973 (c45) state: connecting
+[2026-12-19 00:51:02.289] [INFO] Room cap-0: participant c11 (peer-57b2c05e) joined, total: 50
+[2026-12-19 00:51:02.293] [INFO] Peer peer-e197ee02 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.293] [INFO] Peer peer-e197ee02 (c30) state: connecting
+[2026-12-19 00:51:02.294] [INFO] Peer peer-2962a020 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.294] [INFO] Peer peer-2962a020 (c29) state: connecting
+[2026-12-19 00:51:02.294] [INFO] Peer peer-4f5e07ed connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.294] [INFO] Peer peer-4f5e07ed (c16) state: connecting
+[2026-12-19 00:51:02.294] [INFO] Peer peer-fccda126 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.294] [INFO] Peer peer-fccda126 (c18) state: connecting
+[2026-12-19 00:51:02.294] [INFO] Peer peer-81f39640 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.294] [INFO] Peer peer-81f39640 (c36) state: connecting
+[2026-12-19 00:51:02.294] [INFO] Peer peer-ca0d6d16 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.294] [INFO] Peer peer-ca0d6d16 (c17) state: connecting
+[2026-12-19 00:51:02.294] [INFO] Peer peer-5f43947f connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.294] [INFO] Peer peer-5f43947f (c42) state: connecting
+[2026-12-19 00:51:02.295] [INFO] Peer peer-4ee56f35 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.295] [INFO] Peer peer-4ee56f35 (c21) state: connected
+[2026-12-19 00:51:02.295] [INFO] Peer peer-94c827d9 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.295] [INFO] Peer peer-94c827d9 (c8) state: connecting
+[2026-12-19 00:51:02.297] [INFO] Peer peer-30bf8e2d connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.297] [INFO] Peer peer-30bf8e2d (c40) state: connecting
+[2026-12-19 00:51:02.297] [INFO] Peer peer-77cf3b69 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.297] [INFO] Peer peer-77cf3b69 (c3) state: connecting
+[2026-12-19 00:51:02.298] [INFO] Peer peer-f524a0af connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.298] [INFO] Peer peer-f524a0af (c24) state: connecting
+[2026-12-19 00:51:02.299] [INFO] Peer peer-cdfe4f05 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.299] [INFO] Peer peer-cdfe4f05 (c6) state: connecting
+[2026-12-19 00:51:02.299] [INFO] Peer peer-57b2c05e connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.299] [INFO] Peer peer-57b2c05e (c11) state: connecting
+[2026-12-19 00:51:02.299] [INFO] Peer peer-b1cc5867 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.299] [INFO] Peer peer-b1cc5867 (c49) state: connecting
+[2026-12-19 00:51:02.300] [INFO] Peer peer-690bc1b3 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.300] [INFO] Peer peer-690bc1b3 (c15) state: connecting
+[2026-12-19 00:51:02.300] [INFO] Peer peer-ccbc7b8a connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.300] [INFO] Peer peer-ccbc7b8a (c20) state: connecting
+[2026-12-19 00:51:02.301] [INFO] Peer peer-0e7e6b3a connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.301] [INFO] Peer peer-0e7e6b3a (c47) state: connected
+[2026-12-19 00:51:02.302] [INFO] Peer peer-c5f4743a connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 00:51:02.302] [INFO] Peer peer-c5f4743a (c31) state: connecting
+[2026-12-19 00:51:02.308] [INFO] Peer peer-c5541b1a connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.308] [INFO] Peer peer-c5541b1a (c13) state: connected
+[2026-12-19 00:51:02.309] [INFO] Peer peer-c053123e connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.309] [INFO] Peer peer-c053123e (c34) state: connected
+[2026-12-19 00:51:02.310] [INFO] Peer peer-ee504043 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.310] [INFO] Peer peer-ee504043 (c19) state: connected
+[2026-12-19 00:51:02.311] [INFO] Peer peer-c262537b connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.311] [INFO] Peer peer-c262537b (c1) state: connected
+[2026-12-19 00:51:02.311] [INFO] Peer peer-ca0d6d16 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.311] [INFO] Peer peer-ca0d6d16 (c17) state: connected
+[2026-12-19 00:51:02.311] [INFO] Peer peer-9feda4ee connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.311] [INFO] Peer peer-9feda4ee (c22) state: connected
+[2026-12-19 00:51:02.311] [INFO] Peer peer-ea55cce8 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.311] [INFO] Peer peer-ea55cce8 (c46) state: connected
+[2026-12-19 00:51:02.311] [INFO] Peer peer-140dede9 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.311] [INFO] Peer peer-140dede9 (c39) state: connected
+[2026-12-19 00:51:02.312] [INFO] Peer peer-83bd372e connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 00:51:02.312] [INFO] Peer peer-83bd372e (c10) state: connected
+[2026-12-19 00:51:02.312] [INFO] Peer peer-f46ba309 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.312] [INFO] Peer peer-f46ba309 (c43) state: connected
+[2026-12-19 00:51:02.313] [INFO] Peer peer-c071edb9 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.313] [INFO] Peer peer-c071edb9 (c25) state: connected
+[2026-12-19 00:51:02.313] [INFO] Peer peer-91186dd5 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.313] [INFO] Peer peer-91186dd5 (c44) state: connected
+[2026-12-19 00:51:02.313] [INFO] Peer peer-41067ffc connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.313] [INFO] Peer peer-41067ffc (c33) state: connected
+[2026-12-19 00:51:02.314] [INFO] Peer peer-bd895973 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.314] [INFO] Peer peer-bd895973 (c45) state: connected
+[2026-12-19 00:51:02.314] [INFO] Peer peer-7dc30d9e connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.314] [INFO] Peer peer-7dc30d9e (c7) state: connected
+[2026-12-19 00:51:02.314] [INFO] Peer peer-a6bd6d04 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.314] [INFO] Peer peer-a6bd6d04 (c12) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-d1286a3f connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-d1286a3f (c23) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-2c9c23ae connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-2c9c23ae (c9) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-bc146ea6 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-bc146ea6 (c41) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-c7fdd869 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-c7fdd869 (c27) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-4784d512 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-4784d512 (c26) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-4f5e07ed connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-4f5e07ed (c16) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-4abace13 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-4abace13 (c38) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-e3eb0372 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-d3bf76ad connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-d3bf76ad (c5) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-e3eb0372 (c37) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-cdfe4f05 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-cdfe4f05 (c6) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-63686dde connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-63686dde (c2) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-327d17ab connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-327d17ab (c0) state: connected
+[2026-12-19 00:51:02.315] [INFO] Peer peer-94c827d9 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.315] [INFO] Peer peer-94c827d9 (c8) state: connected
+[2026-12-19 00:51:02.316] [INFO] Peer peer-3c68b123 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.316] [INFO] Peer peer-30bf8e2d connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.316] [INFO] Peer peer-30bf8e2d (c40) state: connected
+[2026-12-19 00:51:02.316] [INFO] Peer peer-fccda126 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.316] [INFO] Peer peer-fccda126 (c18) state: connected
+[2026-12-19 00:51:02.316] [INFO] Peer peer-45297b4d connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.316] [INFO] Peer peer-45297b4d (c32) state: connected
+[2026-12-19 00:51:02.316] [INFO] Peer peer-3c68b123 (c4) state: connected
+[2026-12-19 00:51:02.316] [INFO] Peer peer-ee8c635d connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.316] [INFO] Peer peer-ee8c635d (c28) state: connected
+[2026-12-19 00:51:02.318] [INFO] Peer peer-5f43947f connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.318] [INFO] Peer peer-5f43947f (c42) state: connected
+[2026-12-19 00:51:02.319] [INFO] Peer peer-2962a020 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.319] [INFO] Peer peer-2962a020 (c29) state: connected
+[2026-12-19 00:51:02.319] [INFO] Peer peer-690bc1b3 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.319] [INFO] Peer peer-690bc1b3 (c15) state: connected
+[2026-12-19 00:51:02.319] [INFO] Peer peer-e197ee02 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.319] [INFO] Peer peer-e197ee02 (c30) state: connected
+[2026-12-19 00:51:02.320] [INFO] Peer peer-6fd099f1 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.320] [INFO] Peer peer-6fd099f1 (c48) state: connected
+[2026-12-19 00:51:02.320] [INFO] Peer peer-57b2c05e connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.320] [INFO] Peer peer-57b2c05e (c11) state: connected
+[2026-12-19 00:51:02.320] [INFO] Peer peer-71c4b283 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.320] [INFO] Peer peer-71c4b283 (c14) state: connected
+[2026-12-19 00:51:02.320] [INFO] Peer peer-b1cc5867 connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 00:51:02.320] [INFO] Peer peer-b1cc5867 (c49) state: connected
+[2026-12-19 00:51:02.321] [INFO] Peer peer-81f39640 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.321] [INFO] Peer peer-81f39640 (c36) state: connected
+[2026-12-19 00:51:02.322] [INFO] Peer peer-77cf3b69 connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.322] [INFO] Peer peer-77cf3b69 (c3) state: connected
+[2026-12-19 00:51:02.322] [INFO] Peer peer-ccbc7b8a connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.322] [INFO] Peer peer-ccbc7b8a (c20) state: connected
+[2026-12-19 00:51:02.322] [INFO] Router cap-0: track peer-327d17ab-689063560 (audio) published by peer-327d17ab, 49 subscriber(s)
+[2026-12-19 00:51:02.330] [INFO] Peer peer-c5f4743a connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.330] [INFO] Peer peer-c5f4743a (c31) state: connected
+[2026-12-19 00:51:02.337] [INFO] Peer peer-f524a0af connection=connected ice=connected dtls=connected pair=host/udp->prflx/udp
+[2026-12-19 00:51:02.337] [INFO] Peer peer-f524a0af (c24) state: connected
+[2026-12-19 00:51:32.295] [INFO] Peer peer-eb7e3244 connection=failed ice=failed dtls=new pair=none->none
+[2026-12-19 00:51:32.295] [INFO] Peer peer-eb7e3244 (c35) state: failed
+[2026-12-19 00:51:47.263] [INFO] Router cap-0: peer peer-eb7e3244 removed (49 peers left)
+[2026-12-19 00:51:47.263] [INFO] Room cap-0: participant c35 (peer-eb7e3244) left, total: 49
+join fail room=cap-0 i=35 not connected
+connected 49/50 in 45.013s p50=69ms p95=76ms p99=84ms
+[2026-12-19 00:51:47.266] [INFO] Peer peer-eb7e3244 (c35) closed
+[2026-12-19 00:51:47.266] [INFO] Peer peer-eb7e3244 connection=closed ice=closed dtls=closed pair=none->none
+[2026-12-19 00:51:47.266] [INFO] Peer peer-eb7e3244 (c35) state: closed
+peers=49 published=1 subscriptions=48 forwarded_writes=128961 dropped_by_grant=0
+goroutines_during=3103 heap_during=79MiB maxrss=306MiB cpu_user=355.8s cpu_sys=29.5s
+[2026-12-19 00:51:55.270] [INFO] Router cap-0: peer peer-4ee56f35 removed (48 peers left)
+[2026-12-19 00:51:55.270] [INFO] Room cap-0: participant c21 (peer-4ee56f35) left, total: 48
+[2026-12-19 00:51:55.271] [INFO] Router cap-0: peer peer-9feda4ee removed (47 peers left)
+[2026-12-19 00:51:55.271] [INFO] Room cap-0: participant c22 (peer-9feda4ee) left, total: 47
+[2026-12-19 00:51:55.272] [INFO] Peer peer-9feda4ee (c22) closed
+[2026-12-19 00:51:55.272] [INFO] Router cap-0: peer peer-ea55cce8 removed (46 peers left)
+[2026-12-19 00:51:55.272] [INFO] Room cap-0: participant c46 (peer-ea55cce8) left, total: 46
+[2026-12-19 00:51:55.272] [INFO] Router cap-0: peer peer-0e7e6b3a removed (45 peers left)
+[2026-12-19 00:51:55.272] [INFO] Room cap-0: participant c47 (peer-0e7e6b3a) left, total: 45
+[2026-12-19 00:51:55.272] [INFO] Peer peer-9feda4ee connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.272] [INFO] Peer peer-9feda4ee (c22) state: closed
+[2026-12-19 00:51:55.273] [INFO] Router cap-0: peer peer-81f39640 removed (44 peers left)
+[2026-12-19 00:51:55.273] [INFO] Room cap-0: participant c36 (peer-81f39640) left, total: 44
+[2026-12-19 00:51:55.273] [INFO] Router cap-0: peer peer-ee504043 removed (43 peers left)
+[2026-12-19 00:51:55.273] [INFO] Room cap-0: participant c19 (peer-ee504043) left, total: 43
+[2026-12-19 00:51:55.273] [INFO] Peer peer-ee504043 (c19) closed
+[2026-12-19 00:51:55.273] [INFO] Peer peer-0e7e6b3a (c47) closed
+[2026-12-19 00:51:55.273] [INFO] Router cap-0: peer peer-cdfe4f05 removed (42 peers left)
+[2026-12-19 00:51:55.273] [INFO] Room cap-0: participant c6 (peer-cdfe4f05) left, total: 42
+[2026-12-19 00:51:55.273] [INFO] Peer peer-cdfe4f05 (c6) closed
+[2026-12-19 00:51:55.273] [INFO] Peer peer-4ee56f35 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.273] [INFO] Peer peer-4ee56f35 (c21) state: closed
+[2026-12-19 00:51:55.273] [INFO] Peer peer-0e7e6b3a connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.273] [INFO] Peer peer-0e7e6b3a (c47) state: closed
+[2026-12-19 00:51:55.273] [INFO] Peer peer-4ee56f35 (c21) closed
+[2026-12-19 00:51:55.273] [INFO] Peer peer-ee504043 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.273] [INFO] Peer peer-ee504043 (c19) state: closed
+[2026-12-19 00:51:55.273] [INFO] Peer peer-ea55cce8 (c46) closed
+[2026-12-19 00:51:55.274] [INFO] Peer peer-ea55cce8 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.274] [INFO] Peer peer-ea55cce8 (c46) state: closed
+[2026-12-19 00:51:55.274] [INFO] Peer peer-81f39640 (c36) closed
+[2026-12-19 00:51:55.274] [INFO] Peer peer-cdfe4f05 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.274] [INFO] Peer peer-cdfe4f05 (c6) state: closed
+[2026-12-19 00:51:55.274] [INFO] Router cap-0: peer peer-bd895973 removed (41 peers left)
+[2026-12-19 00:51:55.274] [INFO] Room cap-0: participant c45 (peer-bd895973) left, total: 41
+[2026-12-19 00:51:55.274] [INFO] Peer peer-bd895973 (c45) closed
+[2026-12-19 00:51:55.274] [INFO] Peer peer-bd895973 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.274] [INFO] Peer peer-bd895973 (c45) state: closed
+[2026-12-19 00:51:55.274] [INFO] Peer peer-91186dd5 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.274] [INFO] Peer peer-91186dd5 (c44) state: closed
+[2026-12-19 00:51:55.274] [INFO] Router cap-0: peer peer-30bf8e2d removed (40 peers left)
+[2026-12-19 00:51:55.274] [INFO] Room cap-0: participant c40 (peer-30bf8e2d) left, total: 40
+[2026-12-19 00:51:55.274] [INFO] Peer peer-81f39640 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.274] [INFO] Peer peer-81f39640 (c36) state: closed
+[2026-12-19 00:51:55.275] [INFO] Router cap-0: peer peer-91186dd5 removed (39 peers left)
+[2026-12-19 00:51:55.275] [INFO] Room cap-0: participant c44 (peer-91186dd5) left, total: 39
+[2026-12-19 00:51:55.275] [INFO] Peer peer-91186dd5 (c44) closed
+[2026-12-19 00:51:55.275] [INFO] Router cap-0: peer peer-7dc30d9e removed (38 peers left)
+[2026-12-19 00:51:55.275] [INFO] Room cap-0: participant c7 (peer-7dc30d9e) left, total: 38
+[2026-12-19 00:51:55.275] [INFO] Peer peer-30bf8e2d (c40) closed
+[2026-12-19 00:51:55.275] [INFO] Peer peer-30bf8e2d connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.275] [INFO] Peer peer-30bf8e2d (c40) state: closed
+[2026-12-19 00:51:55.276] [INFO] Peer peer-7dc30d9e (c7) closed
+[2026-12-19 00:51:55.276] [INFO] Peer peer-7dc30d9e connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.276] [INFO] Peer peer-7dc30d9e (c7) state: closed
+[2026-12-19 00:51:55.277] [INFO] Router cap-0: peer peer-c053123e removed (37 peers left)
+[2026-12-19 00:51:55.277] [INFO] Room cap-0: participant c34 (peer-c053123e) left, total: 37
+[2026-12-19 00:51:55.277] [INFO] Router cap-0: peer peer-d3bf76ad removed (36 peers left)
+[2026-12-19 00:51:55.277] [INFO] Room cap-0: participant c5 (peer-d3bf76ad) left, total: 36
+[2026-12-19 00:51:55.277] [INFO] Peer peer-d3bf76ad (c5) closed
+[2026-12-19 00:51:55.277] [INFO] Router cap-0: peer peer-41067ffc removed (35 peers left)
+[2026-12-19 00:51:55.277] [INFO] Room cap-0: participant c33 (peer-41067ffc) left, total: 35
+[2026-12-19 00:51:55.277] [INFO] Peer peer-41067ffc (c33) closed
+[2026-12-19 00:51:55.278] [INFO] Router cap-0: peer peer-45297b4d removed (34 peers left)
+[2026-12-19 00:51:55.278] [INFO] Room cap-0: participant c32 (peer-45297b4d) left, total: 33
+[2026-12-19 00:51:55.278] [INFO] Peer peer-41067ffc connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.278] [INFO] Peer peer-41067ffc (c33) state: closed
+[2026-12-19 00:51:55.278] [INFO] Peer peer-e3eb0372 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.278] [INFO] Peer peer-e3eb0372 (c37) state: closed
+[2026-12-19 00:51:55.278] [INFO] Router cap-0: peer peer-c071edb9 removed (32 peers left)
+[2026-12-19 00:51:55.278] [INFO] Room cap-0: participant c25 (peer-c071edb9) left, total: 32
+[2026-12-19 00:51:55.278] [INFO] Router cap-0: peer peer-4f5e07ed removed (31 peers left)
+[2026-12-19 00:51:55.278] [INFO] Room cap-0: participant c16 (peer-4f5e07ed) left, total: 31
+[2026-12-19 00:51:55.278] [INFO] Peer peer-4f5e07ed (c16) closed
+[2026-12-19 00:51:55.278] [INFO] Router cap-0: peer peer-c262537b removed (30 peers left)
+[2026-12-19 00:51:55.278] [INFO] Room cap-0: participant c1 (peer-c262537b) left, total: 30
+[2026-12-19 00:51:55.278] [INFO] Peer peer-c262537b (c1) closed
+[2026-12-19 00:51:55.278] [INFO] Router cap-0: peer peer-e3eb0372 removed (33 peers left)
+[2026-12-19 00:51:55.278] [INFO] Room cap-0: participant c37 (peer-e3eb0372) left, total: 30
+[2026-12-19 00:51:55.278] [INFO] Peer peer-e3eb0372 (c37) closed
+[2026-12-19 00:51:55.278] [INFO] Peer peer-d3bf76ad connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.278] [INFO] Peer peer-d3bf76ad (c5) state: closed
+[2026-12-19 00:51:55.278] [INFO] Peer peer-ee8c635d connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.278] [INFO] Peer peer-ee8c635d (c28) state: closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-4f5e07ed connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.279] [INFO] Peer peer-4f5e07ed (c16) state: closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c262537b connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c262537b (c1) state: closed
+[2026-12-19 00:51:55.279] [INFO] Router cap-0: peer peer-63686dde removed (29 peers left)
+[2026-12-19 00:51:55.279] [INFO] Room cap-0: participant c2 (peer-63686dde) left, total: 29
+[2026-12-19 00:51:55.279] [INFO] Peer peer-63686dde (c2) closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-63686dde connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.279] [INFO] Peer peer-63686dde (c2) state: closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c053123e (c34) closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-45297b4d (c32) closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c071edb9 (c25) closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c053123e connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c053123e (c34) state: closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-45297b4d connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.279] [INFO] Peer peer-45297b4d (c32) state: closed
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c071edb9 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.279] [INFO] Peer peer-c071edb9 (c25) state: closed
+[2026-12-19 00:51:55.280] [INFO] Router cap-0: peer peer-327d17ab removed (28 peers left)
+[2026-12-19 00:51:55.280] [INFO] Room cap-0: participant c0 (peer-327d17ab) left, total: 27
+[2026-12-19 00:51:55.280] [INFO] Peer peer-327d17ab (c0) closed
+[2026-12-19 00:51:55.280] [INFO] Router cap-0: peer peer-ee8c635d removed (27 peers left)
+[2026-12-19 00:51:55.280] [INFO] Room cap-0: participant c28 (peer-ee8c635d) left, total: 27
+[2026-12-19 00:51:55.280] [INFO] Peer peer-ee8c635d (c28) closed
+[2026-12-19 00:51:55.281] [INFO] Peer peer-327d17ab connection=closed ice=closed dtls=closed pair=host/udp->prflx/udp
+[2026-12-19 00:51:55.281] [INFO] Peer peer-327d17ab (c0) state: closed
+[2026-12-19 00:51:55.281] [INFO] Router cap-0: peer peer-d1286a3f removed (26 peers left)
+[2026-12-19 00:51:55.281] [INFO] Room cap-0: participant c23 (peer-d1286a3f) left, total: 26
+[2026-12-19 00:51:55.281] [INFO] Peer peer-690bc1b3 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.281] [INFO] Peer peer-690bc1b3 (c15) state: closed
+[2026-12-19 00:51:55.281] [INFO] Router cap-0: peer peer-690bc1b3 removed (25 peers left)
+[2026-12-19 00:51:55.281] [INFO] Room cap-0: participant c15 (peer-690bc1b3) left, total: 25
+[2026-12-19 00:51:55.281] [INFO] Peer peer-690bc1b3 (c15) closed
+[2026-12-19 00:51:55.281] [INFO] Router cap-0: peer peer-3c68b123 removed (24 peers left)
+[2026-12-19 00:51:55.281] [INFO] Room cap-0: participant c4 (peer-3c68b123) left, total: 24
+[2026-12-19 00:51:55.281] [INFO] Router cap-0: peer peer-fccda126 removed (23 peers left)
+[2026-12-19 00:51:55.281] [INFO] Room cap-0: participant c18 (peer-fccda126) left, total: 23
+[2026-12-19 00:51:55.281] [INFO] Peer peer-d1286a3f connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.281] [INFO] Peer peer-d1286a3f (c23) state: closed
+[2026-12-19 00:51:55.281] [INFO] Peer peer-d1286a3f (c23) closed
+[2026-12-19 00:51:55.282] [INFO] Peer peer-fccda126 (c18) closed
+[2026-12-19 00:51:55.282] [INFO] Peer peer-3c68b123 (c4) closed
+[2026-12-19 00:51:55.282] [INFO] Peer peer-fccda126 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.282] [INFO] Peer peer-fccda126 (c18) state: closed
+[2026-12-19 00:51:55.282] [INFO] Peer peer-3c68b123 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.282] [INFO] Peer peer-3c68b123 (c4) state: closed
+[2026-12-19 00:51:55.283] [INFO] Router cap-0: peer peer-83bd372e removed (22 peers left)
+[2026-12-19 00:51:55.283] [INFO] Room cap-0: participant c10 (peer-83bd372e) left, total: 22
+[2026-12-19 00:51:55.283] [INFO] Router cap-0: peer peer-bc146ea6 removed (21 peers left)
+[2026-12-19 00:51:55.283] [INFO] Room cap-0: participant c41 (peer-bc146ea6) left, total: 21
+[2026-12-19 00:51:55.283] [INFO] Peer peer-83bd372e (c10) closed
+[2026-12-19 00:51:55.283] [INFO] Peer peer-83bd372e connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.283] [INFO] Peer peer-83bd372e (c10) state: closed
+[2026-12-19 00:51:55.283] [INFO] Peer peer-bc146ea6 (c41) closed
+[2026-12-19 00:51:55.283] [INFO] Peer peer-bc146ea6 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.283] [INFO] Peer peer-bc146ea6 (c41) state: closed
+[2026-12-19 00:51:55.283] [INFO] Router cap-0: peer peer-71c4b283 removed (20 peers left)
+[2026-12-19 00:51:55.283] [INFO] Room cap-0: participant c14 (peer-71c4b283) left, total: 19
+[2026-12-19 00:51:55.283] [INFO] Peer peer-71c4b283 (c14) closed
+[2026-12-19 00:51:55.283] [INFO] Router cap-0: peer peer-ccbc7b8a removed (19 peers left)
+[2026-12-19 00:51:55.283] [INFO] Room cap-0: participant c20 (peer-ccbc7b8a) left, total: 19
+[2026-12-19 00:51:55.283] [INFO] Peer peer-ccbc7b8a (c20) closed
+[2026-12-19 00:51:55.283] [INFO] Peer peer-ccbc7b8a connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.283] [INFO] Peer peer-ccbc7b8a (c20) state: closed
+[2026-12-19 00:51:55.283] [INFO] Peer peer-71c4b283 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.283] [INFO] Peer peer-71c4b283 (c14) state: closed
+[2026-12-19 00:51:55.284] [INFO] Peer peer-e197ee02 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.284] [INFO] Peer peer-e197ee02 (c30) state: closed
+[2026-12-19 00:51:55.284] [INFO] Router cap-0: peer peer-e197ee02 removed (18 peers left)
+[2026-12-19 00:51:55.284] [INFO] Room cap-0: participant c30 (peer-e197ee02) left, total: 18
+[2026-12-19 00:51:55.284] [INFO] Peer peer-e197ee02 (c30) closed
+[2026-12-19 00:51:55.284] [INFO] Router cap-0: peer peer-4784d512 removed (17 peers left)
+[2026-12-19 00:51:55.284] [INFO] Room cap-0: participant c26 (peer-4784d512) left, total: 17
+[2026-12-19 00:51:55.284] [INFO] Router cap-0: peer peer-f46ba309 removed (16 peers left)
+[2026-12-19 00:51:55.284] [INFO] Room cap-0: participant c43 (peer-f46ba309) left, total: 16
+[2026-12-19 00:51:55.284] [INFO] Peer peer-4784d512 (c26) closed
+[2026-12-19 00:51:55.284] [INFO] Router cap-0: peer peer-c7fdd869 removed (15 peers left)
+[2026-12-19 00:51:55.284] [INFO] Room cap-0: participant c27 (peer-c7fdd869) left, total: 15
+[2026-12-19 00:51:55.284] [INFO] Peer peer-4784d512 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.284] [INFO] Peer peer-4784d512 (c26) state: closed
+[2026-12-19 00:51:55.285] [INFO] Peer peer-c7fdd869 (c27) closed
+[2026-12-19 00:51:55.285] [INFO] Peer peer-f46ba309 (c43) closed
+[2026-12-19 00:51:55.285] [INFO] Peer peer-c7fdd869 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.285] [INFO] Peer peer-c7fdd869 (c27) state: closed
+[2026-12-19 00:51:55.285] [INFO] Peer peer-f46ba309 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.285] [INFO] Peer peer-f46ba309 (c43) state: closed
+[2026-12-19 00:51:55.285] [INFO] Router cap-0: peer peer-a6bd6d04 removed (14 peers left)
+[2026-12-19 00:51:55.285] [INFO] Room cap-0: participant c12 (peer-a6bd6d04) left, total: 14
+[2026-12-19 00:51:55.285] [INFO] Peer peer-a6bd6d04 (c12) closed
+[2026-12-19 00:51:55.285] [INFO] Peer peer-a6bd6d04 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.285] [INFO] Peer peer-a6bd6d04 (c12) state: closed
+[2026-12-19 00:51:55.285] [INFO] Router cap-0: peer peer-c5541b1a removed (13 peers left)
+[2026-12-19 00:51:55.285] [INFO] Room cap-0: participant c13 (peer-c5541b1a) left, total: 13
+[2026-12-19 00:51:55.285] [INFO] Peer peer-c5541b1a (c13) closed
+[2026-12-19 00:51:55.285] [INFO] Router cap-0: peer peer-140dede9 removed (12 peers left)
+[2026-12-19 00:51:55.285] [INFO] Room cap-0: participant c39 (peer-140dede9) left, total: 12
+[2026-12-19 00:51:55.285] [INFO] Peer peer-c5541b1a connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-c5541b1a (c13) state: closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-4abace13 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-140dede9 (c39) closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-140dede9 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-140dede9 (c39) state: closed
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-b1cc5867 removed (11 peers left)
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c49 (peer-b1cc5867) left, total: 11
+[2026-12-19 00:51:55.286] [INFO] Peer peer-4abace13 (c38) state: closed
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-4abace13 removed (10 peers left)
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c38 (peer-4abace13) left, total: 10
+[2026-12-19 00:51:55.286] [INFO] Peer peer-4abace13 (c38) closed
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-f524a0af removed (9 peers left)
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c24 (peer-f524a0af) left, total: 9
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-2962a020 removed (8 peers left)
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c29 (peer-2962a020) left, total: 8
+[2026-12-19 00:51:55.286] [INFO] Peer peer-b1cc5867 (c49) closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-b1cc5867 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-b1cc5867 (c49) state: closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-f524a0af (c24) closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-f524a0af connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-f524a0af (c24) state: closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-2962a020 (c29) closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-2962a020 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-2962a020 (c29) state: closed
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-94c827d9 removed (7 peers left)
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c8 (peer-94c827d9) left, total: 7
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-ca0d6d16 removed (6 peers left)
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c17 (peer-ca0d6d16) left, total: 6
+[2026-12-19 00:51:55.286] [INFO] Peer peer-94c827d9 (c8) closed
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-5f43947f removed (5 peers left)
+[2026-12-19 00:51:55.286] [INFO] Peer peer-ca0d6d16 (c17) closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-94c827d9 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-94c827d9 (c8) state: closed
+[2026-12-19 00:51:55.286] [INFO] Peer peer-ca0d6d16 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.286] [INFO] Peer peer-ca0d6d16 (c17) state: closed
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c42 (peer-5f43947f) left, total: 5
+[2026-12-19 00:51:55.286] [INFO] Router cap-0: peer peer-57b2c05e removed (4 peers left)
+[2026-12-19 00:51:55.286] [INFO] Room cap-0: participant c11 (peer-57b2c05e) left, total: 4
+[2026-12-19 00:51:55.287] [INFO] Peer peer-5f43947f (c42) closed
+[2026-12-19 00:51:55.287] [INFO] Peer peer-5f43947f connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.287] [INFO] Peer peer-5f43947f (c42) state: closed
+[2026-12-19 00:51:55.287] [INFO] Router cap-0: peer peer-2c9c23ae removed (3 peers left)
+[2026-12-19 00:51:55.287] [INFO] Peer peer-57b2c05e (c11) closed
+[2026-12-19 00:51:55.287] [INFO] Peer peer-57b2c05e connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.287] [INFO] Peer peer-57b2c05e (c11) state: closed
+[2026-12-19 00:51:55.287] [INFO] Room cap-0: participant c9 (peer-2c9c23ae) left, total: 3
+[2026-12-19 00:51:55.287] [INFO] Router cap-0: peer peer-77cf3b69 removed (2 peers left)
+[2026-12-19 00:51:55.287] [INFO] Room cap-0: participant c3 (peer-77cf3b69) left, total: 2
+[2026-12-19 00:51:55.287] [INFO] Peer peer-2c9c23ae connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.287] [INFO] Peer peer-2c9c23ae (c9) state: closed
+[2026-12-19 00:51:55.287] [INFO] Peer peer-2c9c23ae (c9) closed
+[2026-12-19 00:51:55.287] [INFO] Router cap-0: peer peer-c5f4743a removed (1 peers left)
+[2026-12-19 00:51:55.287] [INFO] Room cap-0: participant c31 (peer-c5f4743a) left, total: 1
+[2026-12-19 00:51:55.287] [INFO] Peer peer-77cf3b69 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.287] [INFO] Peer peer-77cf3b69 (c3) state: closed
+[2026-12-19 00:51:55.287] [INFO] Peer peer-77cf3b69 (c3) closed
+[2026-12-19 00:51:55.287] [INFO] Router cap-0: peer peer-6fd099f1 removed (0 peers left)
+[2026-12-19 00:51:55.287] [INFO] Room cap-0: participant c48 (peer-6fd099f1) left, total: 0
+[2026-12-19 00:51:55.287] [INFO] Peer peer-c5f4743a connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.287] [INFO] Peer peer-c5f4743a (c31) state: closed
+[2026-12-19 00:51:55.287] [INFO] Peer peer-c5f4743a (c31) closed
+[2026-12-19 00:51:55.287] [INFO] Peer peer-6fd099f1 (c48) closed
+[2026-12-19 00:51:55.287] [INFO] Peer peer-6fd099f1 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 00:51:55.287] [INFO] Peer peer-6fd099f1 (c48) state: closed
+goroutines_after_close=9 heap_after=24MiB maxrss=306MiB

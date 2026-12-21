@@ -13,6 +13,17 @@
       <h1>我的会议</h1>
       <p class="sub">这里列出你主持、参加过的会议和已接受的预定会议。</p>
 
+      <section v-if="books.length" class="archive">
+        <h2>本机随记</h2>
+        <small>保存在此设备，清除应用或网站数据前请导出 Markdown。</small>
+        <template v-for="item in books" :key="item.key">
+          <div class="entry">
+            <div><strong>{{ item.name }}</strong><small>{{ formatRoomId(item.room) }} · {{ new Date(item.updated).toLocaleString() }} · {{ item.shots.length }} 张图</small></div>
+            <button class="chip on" @click="opened = opened === item.key ? '' : item.key">{{ opened === item.key ? '收起' : '查看随记' }}</button>
+          </div>
+          <Notebook v-if="opened === item.key" visible :account="auth.userId" :room="item.room" :name="item.name" @deleted="opened = ''" />
+        </template>
+      </section>
       <section v-if="docs.length" class="archive">
         <h2>本机逐字稿</h2>
         <small>仅保存在此设备，清除应用或网站数据前请导出。</small>
@@ -59,6 +70,8 @@
 
 <script setup>
 import { usePageFailure } from '@/utils/failure'
+import Notebook from '@/notebook/Notebook.vue'
+import { listBooks } from '@/notebook/book'
 import TranscriptViewer from '@/components/TranscriptViewer.vue'
 import { getTranscripts, inProgress } from '@/captions/archive'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -92,6 +105,20 @@ const sort = ref('desc')
 const loading = ref(false)
 const error = ref('')
 const pages = computed(() => Math.max(1, Math.ceil(total.value / size)))
+
+const books = ref([]), opened = ref('')
+let reading = 0
+async function refreshBooks() {
+  const generation = ++reading
+  const account = auth.userId
+  const result = await listBooks(account).catch(() => [])
+  if (generation === reading && auth.userId === account) books.value = result
+}
+onMounted(() => {
+  window.addEventListener('flow-notebooks',refreshBooks)
+  void refreshBooks()
+})
+onUnmounted(() => window.removeEventListener('flow-notebooks',refreshBooks))
 
 const docs = ref([])
 const selected = ref('')

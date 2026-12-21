@@ -1,0 +1,7 @@
+Chrome/160.0.8195.19 darwin arm64
+Chrome tab 2560x1440
+{"run":1,"profile":"resume","ended":true,"pausedFrames":0,"audio":[25,40,17],"sameConnection":true,"msToFourFrames":341,"dims":[2560,1440]}
+{"run":2,"profile":"resume","ended":true,"pausedFrames":0,"audio":[25,40,13],"sameConnection":true,"msToFourFrames":264,"dims":[2560,1440]}
+{"run":3,"profile":"resume","ended":true,"pausedFrames":0,"audio":[25,40,16],"sameConnection":true,"msToFourFrames":320,"dims":[2560,1440]}
+{"run":4,"profile":"resume","ended":true,"pausedFrames":0,"audio":[25,40,15],"sameConnection":true,"msToFourFrames":297,"dims":[2560,1440]}
+{"run":5,"profile":"resume","ended":true,"pausedFrames":0,"audio":[25,40,14],"sameConnection":true,"msToFourFrames":283,"dims":[2560,1440]}

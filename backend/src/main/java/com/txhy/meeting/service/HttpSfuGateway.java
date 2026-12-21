@@ -107,7 +107,15 @@ public class HttpSfuGateway implements SfuGateway {
     @Override
     public GrantPush pushGrant(String roomCode, String mode, Long floorPid, long floorGen,
                                Long screenPid, long screenGen) {
+        return pushGrant(roomCode, mode, floorPid, floorGen, screenPid, screenGen, false, null);
+    }
+
+    @Override
+    public GrantPush pushGrant(String roomCode, String mode, Long floorPid, long floorGen,
+                               Long screenPid, long screenGen, boolean paused, Long hostPid) {
         ObjectNode body = mapper.createObjectNode();
+        body.put("interactionPaused", paused);
+        body.put("hostParticipantId", hostPid);
         body.put("mode", mode);
         if (floorPid == null) {
             body.putNull("floorParticipantId");

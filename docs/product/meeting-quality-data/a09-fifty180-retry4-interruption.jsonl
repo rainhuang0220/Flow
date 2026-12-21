@@ -1,0 +1,3 @@
+{"tick":83,"connectedSeats":50,"stalledSeats":[],"browserOfflineEvents":0,"seat":50,"joins":1,"audioPackets":249640,"decodedFrames":24957,"connectionEvents":[[749,"connecting"],[751,"connected"]],"noMediaStatsSeats":[]}
+{"tick":84,"connectedSeats":49,"stalledSeats":[],"browserOfflineEvents":0,"seat":50,"joins":1,"audioPackets":null,"decodedFrames":null,"connectionEvents":[[749,"connecting"],[751,"connected"],[5049888,"disconnected"]],"noMediaStatsSeats":[50]}
+{"tick":85,"connectedSeats":50,"stalledSeats":[],"browserOfflineEvents":0,"seat":50,"joins":2,"audioPackets":2938,"decodedFrames":293,"connectionEvents":[[749,"connecting"],[751,"connected"],[5049888,"disconnected"],[5054827,"connecting"],[5054831,"connected"]],"noMediaStatsSeats":[]}

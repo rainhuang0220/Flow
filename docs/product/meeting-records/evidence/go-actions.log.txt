@@ -1,0 +1,14 @@
+?   	github.com/txhy/sfu/cmd/capacity	[no test files]
+?   	github.com/txhy/sfu/cmd/chatfixture	[no test files]
+ok  	github.com/txhy/sfu/cmd/loadtest	0.650s
+?   	github.com/txhy/sfu/cmd/server	[no test files]
+ok  	github.com/txhy/sfu/internal/admission	1.087s
+ok  	github.com/txhy/sfu/internal/config	1.561s
+ok  	github.com/txhy/sfu/internal/ice	2.081s
+ok  	github.com/txhy/sfu/internal/peer	2.661s
+?   	github.com/txhy/sfu/internal/room	[no test files]
+ok  	github.com/txhy/sfu/internal/router	3.197s
+ok  	github.com/txhy/sfu/internal/sfu	3.754s
+?   	github.com/txhy/sfu/pkg/logger	[no test files]
+?   	github.com/txhy/sfu/pkg/redis	[no test files]
+ok  	github.com/txhy/sfu/test	14.320s

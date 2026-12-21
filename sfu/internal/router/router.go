@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/pion/rtcp"
+	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
 	"github.com/txhy/sfu/internal/peer"
 	"github.com/txhy/sfu/pkg/logger"
@@ -100,6 +101,7 @@ type Router struct {
 
 	// policy is read on the forward path and replaced as a whole value.
 	policy    atomic.Value // MediaPolicy
+	held      sync.Map     // publication -> struct{}, cleared only by new intent or peer removal
 	dropped   atomic.Uint64
 	forwarded atomic.Uint64
 
@@ -136,6 +138,7 @@ func (r *Router) AddPeer(p *peer.Peer) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.peers[p.ID] = p
+	r.holdIfPaused(p, r.current())
 	logger.Debug("Router %s: peer %s registered (%d peers)", r.ID, p.ID, len(r.peers))
 }
 
@@ -148,6 +151,8 @@ func (r *Router) RemovePeer(peerID string) {
 		return
 	}
 	delete(r.peers, peerID)
+	r.held.Delete(publication{peerID, webrtc.RTPCodecTypeAudio})
+	r.held.Delete(publication{peerID, webrtc.RTPCodecTypeVideo})
 
 	// Copy the lifecycle facts under the lock, then record them after the
 	// lock is released. The trace buffer must not be touched while r.mu is held.
@@ -209,7 +214,7 @@ func (r *Router) SubscribePeer(p *peer.Peer) {
 	r.mu.RUnlock()
 
 	for _, ts := range tracks {
-		if !r.current().Allows(ts.kind, ts.publisherPID) {
+		if !r.allowed(ts, r.current()) {
 			continue
 		}
 		r.addSubscription(ts, p)
@@ -267,7 +272,7 @@ func (r *Router) AddTrack(publisher *peer.Peer, remote *webrtc.TrackRemote, rece
 
 	if !exists {
 		peers := []*peer.Peer{}
-		if r.current().Allows(ts.kind, ts.publisherPID) {
+		if r.allowed(ts, r.current()) {
 			r.mu.RLock()
 			peers = make([]*peer.Peer, 0, len(r.peers))
 			for id, other := range r.peers {
@@ -456,6 +461,18 @@ func (r *Router) addSubscription(ts *trackState, sub *peer.Peer) {
 	}
 }
 
+// The inbound and outbound PeerConnections negotiate extension IDs and MIDs
+// independently. In particular the sender's video MID can denote audio at
+// a receive-only peer. TrackLocalStaticRTP rewrites SSRC and payload type,
+// but otherwise copies these extensions. Demux by the signaled outbound
+// SSRC instead. RID has already selected the source layer; transport sequence
+// numbers also belong to the incoming hop, not to a subscriber's connection.
+func clearSourceExtensions(h *rtp.Header) {
+	h.Extension = false
+	h.ExtensionProfile = 0
+	h.Extensions = nil
+}
+
 // forwardLayerLoop pumps RTP from one layer's TrackRemote to every
 // subscriber currently selecting that layer. It ends when the publisher's
 // connection closes (ReadRTP errors out).
@@ -467,7 +484,7 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 			return
 		}
 		videoTrace := ts.kind == webrtc.RTPCodecTypeVideo && r.tracing()
-		if videoTrace {
+		if videoTrace || ts.kind == webrtc.RTPCodecTypeAudio {
 			ls.readN.Add(1)
 			ls.lastSeq.Store(uint32(pkt.SequenceNumber))
 		}
@@ -475,7 +492,7 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 		// Check the grant for this packet. A holder change detaches the old
 		// subscriptions before it attaches the new ones, so this drop and that
 		// detach do not both write.
-		if !r.current().Allows(ts.kind, ts.publisherPID) {
+		if !r.allowed(ts, r.current()) {
 			r.dropped.Add(1)
 			if videoTrace {
 				ls.grantDrop.Add(1)
@@ -500,6 +517,7 @@ func (r *Router) forwardLayerLoop(ts *trackState, ls *layerState) {
 		}
 		ts.mu.RUnlock()
 
+		clearSourceExtensions(&pkt.Header)
 		key := layerSwitchAllowed(pkt.Payload)
 		for _, item := range ready {
 			out, ok := item.sub.cont.accept(ls.rid, item.wanted, pkt, key)
@@ -553,7 +571,7 @@ func (r *Router) forwardRTCP(ts *trackState, subPeer *peer.Peer, sub *subscripti
 
 		// NACK is not in this switch. A subscriber cannot pull an unauthorized
 		// publisher back onto the forward path by asking for a retransmission.
-		if !r.current().Allows(ts.kind, ts.publisherPID) {
+		if !r.allowed(ts, r.current()) {
 			continue
 		}
 
@@ -700,14 +718,52 @@ func (r *Router) Stats() (peers, tracks, subscriptions int, forwarded, dropped u
 	return peers, tracks, subscriptions, r.forwarded.Load(), r.dropped.Load()
 }
 
+// A legacy publisher may continue sending while interaction is paused.
+// Restoring room permission alone must not make that stream audible or visible.
+type publication struct {
+	peer string
+	kind webrtc.RTPCodecType
+}
+
+func (r *Router) holdIfPaused(p *peer.Peer, policy MediaPolicy) {
+	if policy.InteractionPaused && (policy.HostPID == 0 || policy.HostPID != p.ParticipantID) {
+		r.held.Store(publication{p.ID, webrtc.RTPCodecTypeAudio}, struct{}{})
+		r.held.Store(publication{p.ID, webrtc.RTPCodecTypeVideo}, struct{}{})
+	}
+}
+func (r *Router) allowed(ts *trackState, policy MediaPolicy) bool {
+	if !policy.Allows(ts.kind, ts.publisherPID) {
+		return false
+	}
+	_, held := r.held.Load(publication{ts.publisherID, ts.kind})
+	return !held
+}
+
+// ResumePublication is serialized with grant changes by the SFU admission
+// lock. Only an explicit unmute or start-share from this peer can lift its hold.
+func (r *Router) ResumePublication(p *peer.Peer, kind webrtc.RTPCodecType) {
+	policy := r.current()
+	if !policy.Allows(kind, p.ParticipantID) {
+		return
+	}
+	if _, held := r.held.LoadAndDelete(publication{p.ID, kind}); held {
+		r.attachAllowed(policy)
+	}
+}
+
 // SetPolicy enforces a grant. Subscriptions the new policy does not allow are
 // removed before the policy becomes visible to the forward loop, and the new
 // holder's subscriptions are added only after that. The gap is silence, not
 // two publishers.
 func (r *Router) SetPolicy(next MediaPolicy) {
 	r.detachDenied(next)
+	r.mu.Lock()
+	for _, p := range r.peers {
+		r.holdIfPaused(p, next)
+	}
 	next.Set = true
 	r.policy.Store(next)
+	r.mu.Unlock()
 	r.attachAllowed(next)
 }
 
@@ -736,7 +792,7 @@ func (r *Router) snapshot() ([]*trackState, map[string]*peer.Peer) {
 func (r *Router) detachDenied(next MediaPolicy) {
 	tracks, peers := r.snapshot()
 	for _, ts := range tracks {
-		if next.Allows(ts.kind, ts.publisherPID) {
+		if r.allowed(ts, next) {
 			continue
 		}
 		ts.mu.Lock()
@@ -756,7 +812,7 @@ func (r *Router) detachDenied(next MediaPolicy) {
 func (r *Router) attachAllowed(next MediaPolicy) {
 	tracks, peers := r.snapshot()
 	for _, ts := range tracks {
-		if !next.Allows(ts.kind, ts.publisherPID) {
+		if !r.allowed(ts, next) {
 			continue
 		}
 		for id, p := range peers {

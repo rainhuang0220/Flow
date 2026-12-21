@@ -15,6 +15,7 @@
       <div class="diag-row"><span class="diag-k">抖动</span><span class="diag-v">{{ jitterText }}</span></div>
       <div class="diag-row"><span class="diag-k">音频下行</span><span class="diag-v">{{ audioText }}</span></div>
       <div class="diag-row" v-if="videoText"><span class="diag-k">视频下行</span><span class="diag-v">{{ videoText }}</span></div>
+      <div class="diag-row" v-for="row in shareRows" :key="row.title"><span class="diag-k">{{ row.title }}</span><span class="diag-v">{{ row.value }}</span></div>
       <div class="diag-row" v-if="worstText"><span class="diag-k">最差音频</span><span class="diag-v">{{ worstText }}</span></div>
     </div>
 
@@ -50,6 +51,7 @@ const lossPct = ref(null)
 const jitterMs = ref(null)
 const audioKbps = ref(null)
 const videoKbps = ref(null)
+const shareRows = ref([])
 const audioCodec = ref('')
 const readError = ref(false)
 const pill = ref('测量中')
@@ -108,6 +110,11 @@ function applySample(view) {
   jitterMs.value = view.jitterMs
   audioKbps.value = view.audioKbps
   videoKbps.value = view.videoKbps
+  shareRows.value = []
+  for (const [side,title] of [['sent','共享发送'],['received','共享解码']]) {
+    const rate = view.share?.[side]
+    if (rate) shareRows.value.push({ title, value: rate.width + '×' + rate.height + ' · ' + rate.fps.toFixed(1) + ' fps' })
+  }
   audioCodec.value = view.audioCodec
   pathType.value = view.pathType
   pathProto.value = view.pathProto
@@ -124,7 +131,8 @@ function applySample(view) {
     rttMs: view.rttMs,
     lossPct: view.lossPct,
     jitterMs: view.jitterMs,
-    audioKbps: view.audioKbps
+    audioKbps: view.audioKbps,
+    shareRows: shareRows.value
   })
 }
 
@@ -161,6 +169,8 @@ async function sample() {
     }))
   } catch (e) {
     readError.value = true
+    shareRows.value = []
+    emit('reading', { phase: 'measuring' })
   } finally {
     sampling = false
   }
@@ -189,6 +199,7 @@ function snapshot() {
     `音频下行 ${audioText.value}`
   ]
   if (videoText.value) lines.push(`视频下行 ${videoText.value}`)
+  for (const row of shareRows.value) lines.push(row.title + ' ' + row.value)
   lines.push(`质量 ${pill.value}`)
   if (worstText.value) lines.push(`最差音频 ${worstText.value}`)
   if (explain.value) lines.push(explain.value)

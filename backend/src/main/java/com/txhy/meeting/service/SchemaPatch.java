@@ -40,6 +40,31 @@ public class SchemaPatch implements ApplicationRunner {
         if (!catalogs.contains(catalog)) {
             throw new IllegalStateException("refusing to patch schema in " + catalog);
         }
+        addColumn("meeting_room", "waiting_room", "ALTER TABLE meeting_room ADD COLUMN waiting_room TINYINT NOT NULL DEFAULT 0");
+        addColumn("meeting_room", "room_locked", "ALTER TABLE meeting_room ADD COLUMN room_locked TINYINT NOT NULL DEFAULT 0");
+        addColumn("meeting_room", "interaction_paused", "ALTER TABLE meeting_room ADD COLUMN interaction_paused TINYINT NOT NULL DEFAULT 0");
+        addColumn("meeting_room", "guest_enabled", "ALTER TABLE meeting_room ADD COLUMN guest_enabled TINYINT NOT NULL DEFAULT 0");
+        addColumn("meeting_room", "cohost_pid", "ALTER TABLE meeting_room ADD COLUMN cohost_pid BIGINT DEFAULT NULL");
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS meeting_lobby (
+                    room_id BIGINT NOT NULL,
+                    user_id BIGINT NOT NULL,
+                    decision VARCHAR(16) NOT NULL,
+                    expires_at DATETIME DEFAULT NULL,
+                    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (room_id, user_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS guest_pass (
+                    pass_hash CHAR(64) PRIMARY KEY,
+                    room_id BIGINT NOT NULL,
+                    user_id BIGINT DEFAULT NULL UNIQUE,
+                    expires_at DATETIME NOT NULL,
+                    revoked TINYINT NOT NULL DEFAULT 0,
+                    INDEX idx_guest_room(room_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
         addColumn("meeting_room", "scheduled_at",
                 "ALTER TABLE meeting_room ADD COLUMN scheduled_at BIGINT DEFAULT NULL");
         addColumn("meeting_room", "admit_seq",
@@ -60,6 +85,12 @@ public class SchemaPatch implements ApplicationRunner {
                 "ALTER TABLE meeting_room ADD COLUMN screen_pid BIGINT DEFAULT NULL");
         addColumn("meeting_room", "screen_gen",
                 "ALTER TABLE meeting_room ADD COLUMN screen_gen BIGINT NOT NULL DEFAULT 0");
+        addColumn("meeting_participant", "pending_device",
+                "ALTER TABLE meeting_participant ADD COLUMN pending_device VARCHAR(64) DEFAULT NULL");
+        addColumn("meeting_participant", "transfer_deadline",
+                "ALTER TABLE meeting_participant ADD COLUMN transfer_deadline BIGINT DEFAULT NULL");
+        addColumn("meeting_participant", "transfer_generation",
+                "ALTER TABLE meeting_participant ADD COLUMN transfer_generation BIGINT DEFAULT NULL");
         addColumn("meeting_participant", "conn_gen",
                 "ALTER TABLE meeting_participant ADD COLUMN conn_gen BIGINT NOT NULL DEFAULT 0");
         addColumn("meeting_participant", "hand_raised_at",
@@ -95,6 +126,8 @@ public class SchemaPatch implements ApplicationRunner {
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        addColumn("media_grant", "interaction_paused", "ALTER TABLE media_grant ADD COLUMN interaction_paused TINYINT NOT NULL DEFAULT 0");
+        addColumn("media_grant", "host_pid", "ALTER TABLE media_grant ADD COLUMN host_pid BIGINT DEFAULT NULL");
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS web_push_subscription (
                     endpoint_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,

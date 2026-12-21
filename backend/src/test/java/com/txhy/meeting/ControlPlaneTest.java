@@ -12,6 +12,12 @@ import com.txhy.meeting.security.ApiException;
 import com.txhy.meeting.service.MeetingService;
 import com.txhy.meeting.service.RoomReconciler;
 import com.txhy.meeting.service.SfuGateway;
+import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.plugin.Interceptor;
+import org.apache.ibatis.plugin.Intercepts;
+import org.apache.ibatis.plugin.Invocation;
+import org.apache.ibatis.plugin.Signature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -78,8 +84,30 @@ class ControlPlaneTest {
     private static final String INTERNAL = "test-internal-token-do-not-use";
     static final FakeSfu SFU = new FakeSfu();
 
+    // Make two real transactions reach INSERT after both have revoked old tickets.
+    @Intercepts(@Signature(type = Executor.class, method = "update", args = {MappedStatement.class, Object.class}))
+    static class TicketBarrier implements Interceptor {
+        volatile CyclicBarrier gate;
+
+        @Override
+        public Object intercept(Invocation call) throws Throwable {
+            CyclicBarrier current = gate;
+            if (current != null && ((MappedStatement) call.getArgs()[0]).getId().endsWith(".AdmissionTicketMapper.insert")) {
+                current.await(10, TimeUnit.SECONDS);
+            }
+            return call.proceed();
+        }
+    }
+
+    @Autowired TicketBarrier ticketBarrier;
+
     @TestConfiguration
     static class GatewayConfig {
+        @Bean
+        TicketBarrier ticketBarrier() {
+            return new TicketBarrier();
+        }
+
         @Bean
         @Primary
         SfuGateway sfuGateway() {
@@ -677,6 +705,32 @@ class ControlPlaneTest {
     }
 
     @Test
+    void independentRoomsCanIssueTicketsConcurrently() throws Exception {
+        Session a = session("parallel1");
+        Session b = session("parallel2");
+        String first = create(a, "甲", null, 4);
+        String second = create(b, "乙", null, 4);
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            ticketBarrier.gate = new CyclicBarrier(2);
+            var one = workers.submit(() -> meetings.join(first, null, a.userId(), "127.0.0.1"));
+            var two = workers.submit(() -> meetings.join(second, null, b.userId(), "127.0.0.1"));
+            one.get(15, TimeUnit.SECONDS);
+            two.get(15, TimeUnit.SECONDS);
+            var renewOne = workers.submit(() -> meetings.reissue(first, a.userId()));
+            var renewTwo = workers.submit(() -> meetings.reissue(second, b.userId()));
+            renewOne.get(15, TimeUnit.SECONDS);
+            renewTwo.get(15, TimeUnit.SECONDS);
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM admission_ticket WHERE revoked_at IS NOT NULL", Integer.class));
+            assertEquals(List.of(1, 1), jdbc.queryForList(
+                    "SELECT COUNT(*) FROM admission_ticket WHERE revoked_at IS NULL GROUP BY participant_id", Integer.class));
+        } finally {
+            ticketBarrier.gate = null;
+            workers.shutdownNow();
+        }
+    }
+
+    @Test
     void reissueBumpsAdmitSeqWithoutTouchingJoinTime() throws Exception {
         Session host = session("fence2");
         String room = create(host, "换票栅栏", null, 4);
@@ -839,6 +893,38 @@ class ControlPlaneTest {
         Integer migrations = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit_event WHERE action = 'HOST_MIGRATE' AND room_code = ?", Integer.class, room);
         assertTrue(migrations <= 1);
+    }
+
+    @Test
+    void delayedUnloadOnlyExpiresTheDisconnectedGeneration() throws Exception {
+        Session host = session("refresh");
+        Session left = session("closed");
+        Session retry = session("retry");
+        String room = create(host, "刷新和关页", null, 4);
+        long[] seats = new long[3];
+        int index = 0;
+        for (Session member : java.util.List.of(host, left, retry)) {
+            JsonNode joined = join(member, room, null);
+            long pid = joined.path("participantId").asLong();
+            seats[index++] = pid;
+            long gen = verifyTicket(joined.path("joinToken").asText());
+            assertEquals(gen, joined.path("unloadGeneration").asLong());
+            postPresence("/internal/sfu/peers/connected", room, pid, gen);
+            meetings.deferUnload(pid, member.userId, null, gen);
+            postPresence("/internal/sfu/peers/disconnected", room, pid, gen);
+            assertEquals("DISCONNECTED", stateOf(pid));
+        }
+        JsonNode back = join(host, room, null);
+        assertEquals(seats[0], back.path("participantId").asLong());
+        long fresh = verifyTicket(back.path("joinToken").asText());
+        postPresence("/internal/sfu/peers/connected", room, seats[0], fresh);
+        // A second participant has a new ticket but has not reached the SFU yet.
+        assertEquals(seats[2], join(retry, room, null).path("participantId").asLong());
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(25))
+                .until(() -> "LEFT".equals(stateOf(seats[1])));
+        assertEquals("CONNECTED", stateOf(seats[0]));
+        assertEquals("DISCONNECTED", stateOf(seats[2]));
+        assertEquals(host.userId, meetings.getRoom(room).getHostId().longValue());
     }
 
     @Test

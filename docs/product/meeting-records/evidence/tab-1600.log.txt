@@ -1,0 +1,33 @@
+2:07:29 AM [vite] (client) Re-optimizing dependencies because vite config has changed
+Chrome/160.0.8195.19 darwin arm64
+Chrome tab 2560x1600
+{"run":1,"profile":"auto","firstFrameMs":386,"warmupAudioPackets":40,"capture":[1728,1080,15],"dims":[1728,1080],"seen":["1728x1080"],"seconds":1.802,"fps":14.99,"shownFps":14.99,"maxFrameGapMs":83,"kbps":593,"audioPackets":90,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":1,"profile":"clear","switchGapMs":83,"warmupAudioPackets":61,"capture":[2560,1600,30],"dims":[2560,1600],"seen":["2560x1600"],"seconds":6.001,"fps":29.83,"shownFps":29.83,"maxFrameGapMs":83,"kbps":725,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":1,"profile":"smooth","switchGapMs":84,"warmupAudioPackets":62,"capture":[1728,1080,30],"dims":[1728,1080],"seen":["1728x1080"],"seconds":6.002,"fps":30.16,"shownFps":27.99,"maxFrameGapMs":83,"kbps":1252,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":2,"profile":"auto","firstFrameMs":258,"warmupAudioPackets":40,"capture":[1728,1080,15],"dims":[1728,1080],"seen":["1728x1080"],"seconds":1.802,"fps":14.98,"shownFps":14.98,"maxFrameGapMs":83,"kbps":583,"audioPackets":90,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":2,"profile":"smooth","switchGapMs":83,"warmupAudioPackets":61,"capture":[1728,1080,30],"dims":[1728,1080],"seen":["1728x1080"],"seconds":6.001,"fps":30,"shownFps":30,"maxFrameGapMs":50,"kbps":1768,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":2,"profile":"clear","switchGapMs":312,"warmupAudioPackets":61,"capture":[2560,1600,30],"dims":[2560,1600],"seen":["2560x1600"],"seconds":6.002,"fps":28.66,"shownFps":27.82,"maxFrameGapMs":317,"kbps":755,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":3,"profile":"auto","firstFrameMs":1253,"warmupAudioPackets":40,"capture":[1728,1080,15],"dims":[1728,1080],"seen":["1728x1080"],"seconds":1.803,"fps":11.1,"shownFps":11.1,"maxFrameGapMs":383,"kbps":218,"audioPackets":90,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":3,"profile":"clear","switchGapMs":550,"warmupAudioPackets":61,"capture":[2560,1600,30],"dims":[2560,1600],"seen":["2560x1600"],"seconds":6.002,"fps":30.32,"shownFps":28.49,"maxFrameGapMs":50,"kbps":924,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":3,"profile":"smooth","switchGapMs":67,"warmupAudioPackets":62,"capture":[1728,1080,30],"dims":[1728,1080],"seen":["1728x1080"],"seconds":6.001,"fps":29.99,"shownFps":29.16,"maxFrameGapMs":50,"kbps":1255,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":4,"profile":"auto","firstFrameMs":355,"warmupAudioPackets":40,"capture":[1728,1080,15],"dims":[1728,1080],"seen":["1728x1080"],"seconds":1.802,"fps":14.98,"shownFps":14.98,"maxFrameGapMs":83,"kbps":590,"audioPackets":90,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":4,"profile":"smooth","switchGapMs":83,"warmupAudioPackets":61,"capture":[1728,1080,30],"dims":[1728,1080],"seen":["1728x1080"],"seconds":6.002,"fps":29.99,"shownFps":30.16,"maxFrameGapMs":50,"kbps":1793,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":4,"profile":"clear","switchGapMs":67,"warmupAudioPackets":63,"capture":[2560,1600,30],"dims":[2560,1600],"seen":["2560x1600"],"seconds":6.002,"fps":29.99,"shownFps":29.82,"maxFrameGapMs":50,"kbps":801,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":5,"profile":"auto","firstFrameMs":311,"warmupAudioPackets":40,"capture":[1728,1080,15],"dims":[1728,1080],"seen":["1728x1080"],"seconds":1.801,"fps":14.99,"shownFps":15.55,"maxFrameGapMs":100,"kbps":536,"audioPackets":90,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":5,"profile":"clear","switchGapMs":50,"warmupAudioPackets":61,"capture":[2560,1600,30],"dims":[2560,1600],"seen":["2560x1600"],"seconds":6.001,"fps":29.83,"shownFps":29.83,"maxFrameGapMs":50,"kbps":754,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":5,"profile":"smooth","switchGapMs":67,"warmupAudioPackets":62,"capture":[1728,1080,30],"dims":[1728,1080],"seen":["1728x1080"],"seconds":6.002,"fps":30.16,"shownFps":29.82,"maxFrameGapMs":50,"kbps":1228,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":6,"profile":"auto","firstFrameMs":1241,"warmupAudioPackets":40,"capture":[1728,1080,15],"dims":[1728,1080],"seen":["1728x1080"],"seconds":1.801,"fps":10.55,"shownFps":9.99,"maxFrameGapMs":350,"kbps":220,"audioPackets":91,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"bandwidth","encoder":"libvpx","freezes":0,"lost":0}
+{"run":6,"profile":"smooth","switchGapMs":367,"warmupAudioPackets":60,"capture":[1728,1080,30],"dims":[1728,1080],"seen":["1728x1080"],"seconds":6.001,"fps":30.33,"shownFps":29.16,"maxFrameGapMs":50,"kbps":1435,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+{"run":6,"profile":"clear","switchGapMs":83,"warmupAudioPackets":64,"capture":[2560,1600,30],"dims":[2560,1600],"seen":["2560x1600"],"seconds":6.002,"fps":29.99,"shownFps":27.49,"maxFrameGapMs":83,"kbps":739,"audioPackets":300,"sameConnection":true,"sameTrack":true,"codec":"video/VP8","limitation":"none","encoder":"libvpx","freezes":0,"lost":0}
+AssertionError [ERR_ASSERTION]: tab capture, frame rate or audio regression
+
+1 !== 0
+
+    at run (frontend/test/browser/bench-share.cjs:243:12) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 1,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

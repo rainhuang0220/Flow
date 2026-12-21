@@ -1,0 +1,9 @@
+{"tick":1,"elapsedMs":3379,"frames":106,"audio":471,"energy":2.4269319961390843,"down":{"frames":72,"audio":230,"energy":0.41831932506241665},"pairFrames":[72,53],"seats":2,"trial":1}
+{"tick":2,"elapsedMs":6123,"frames":120,"audio":619,"energy":3.3463148608006126,"down":{"frames":87,"audio":373,"energy":0.7450009368233326},"pairFrames":[87,68],"seats":2,"trial":1}
+{"tick":3,"elapsedMs":9517,"frames":135,"audio":772,"energy":4.046023193234489,"down":{"frames":103,"audio":527,"energy":1.098431212594281},"pairFrames":[104,85],"seats":2,"trial":1}
+{"tick":1,"elapsedMs":3036,"frames":67,"audio":468,"energy":2.307172148196688,"down":{"frames":57,"audio":230,"energy":0.37761713866999636},"pairFrames":[57,46],"seats":2,"trial":2}
+{"tick":2,"elapsedMs":6109,"frames":81,"audio":618,"energy":3.121349312744262,"down":{"frames":72,"audio":383,"energy":0.6468921192782355},"pairFrames":[72,61],"seats":2,"trial":2}
+{"tick":3,"elapsedMs":9171,"frames":96,"audio":768,"energy":3.935358953447039,"down":{"frames":88,"audio":537,"energy":0.9794239100310439},"pairFrames":[88,77],"seats":2,"trial":2}
+{"tick":1,"elapsedMs":3312,"frames":102,"audio":512,"energy":2.4605161899127728,"down":{"frames":81,"audio":249,"energy":0.40757114069043215},"pairFrames":[81,58],"seats":2,"trial":3}
+{"tick":2,"elapsedMs":6331,"frames":116,"audio":658,"energy":3.141377097822776,"down":{"frames":94,"audio":401,"energy":0.710720989424777},"pairFrames":[94,71],"seats":2,"trial":3}
+{"tick":3,"elapsedMs":9332,"frames":133,"audio":819,"energy":4.156069430699629,"down":{"frames":110,"audio":555,"energy":1.0392585668155738},"pairFrames":[110,87],"seats":2,"trial":3}

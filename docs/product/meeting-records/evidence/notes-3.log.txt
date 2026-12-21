@@ -1,0 +1,9 @@
+shot to local commit (ms) 43
+snapshot [ '![共享 20:54:58](shots/168b0b0f.png)\n# 我的手记', 1920, 255, 0, 0, 255 ]
+PASS: shot, annotation and limited handoff export
+cold ready (ms) 3448
+real ASR 8450 ![共享 20:54:58](shots/168b0b0f.png)
+# 我的手记本周五下午3点，提交实验报告。
+warm ready (ms) 64
+PASS: personal captions [ '本周五下。', '本周五下午3点。', '本周五下午3点。', '本周五下午3点，提交实验报。', '本周五下午3点提交实验报告。' ]
+PASS: narrow layouts, reopen, account isolation and removal

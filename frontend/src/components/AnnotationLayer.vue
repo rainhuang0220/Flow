@@ -1,6 +1,7 @@
 <template>
   <!-- 互动批注层（设计文档 §5.5）：覆盖共享磁贴的 canvas + 批注工具条 -->
   <div class="anno" :class="{ active }">
+    <div class="anno-plane" :style="planeStyle">
     <canvas
       ref="cvRef"
       class="anno-cv"
@@ -11,7 +12,9 @@
       @pointercancel="onUp"
       @pointerleave="onUp"
     ></canvas>
-    <div v-if="active" class="anno-tools">
+    <div v-if="mark" :class="mark.type === 'anno-focus' ? 'focus-box' : 'laser'" :style="markStyle"></div>
+    </div>
+    <div v-if="active" class="anno-tools" @pointerdown.stop>
       <button
         v-for="c in COLORS"
         :key="c"
@@ -19,23 +22,40 @@
         :class="{ sel: color === c }"
         :aria-label="`笔色 ${c}`"
         :aria-pressed="color === c"
-        @click="color = c"
+        @click="color = c; tool = 'pen'"
       ><span class="anno-dot" :style="{ background: c }"></span></button>
       <span class="anno-sep"></span>
-      <button class="anno-tool" @click="clearAll">清除</button>
+      <button v-if="allowClear" class="anno-tool" @click="clearAll">清除</button>
+      <button v-if="allowUndo" class="anno-tool" @click="undo" :disabled="!canUndo">撤销</button>
+      <button v-if="hasPinned" class="anno-tool" @click="session.restore()">显示固定前笔迹</button>
+      <template v-if="presenter">
+        <button v-for="[mode,label] in [['laser','激光笔'],['focus','聚焦框']]" :key="mode" class="anno-tool"
+          :aria-pressed="tool===mode" @click="tool = tool===mode ? 'pen' : mode">{{ label }}</button>
+      </template>
+      <select v-if="owners.length" class="anno-tool" aria-label="按人显隐笔迹" @change="visibility">
+        <option value="">笔迹显隐</option>
+        <option v-for="id in owners" :key="id" :value="id">{{ session.hidden.has(id) ? '显示' : '隐藏' }} · {{ id === ownerId ? '我' : nameFor(id) }}</option>
+      </select>
       <button class="anno-tool strong" @click="$emit('done')">完成</button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 
 const props = defineProps({
+  session: { type: Object, required: true },
   active: { type: Boolean, default: false },
   // (type, payload) => void —— 走 SFU broadcast（anno-start/points/end/clear）
   broadcast: { type: Function, required: true },
   // 本地笔画 id 前缀（peerId），多人同画时区分笔画归属
+  allowClear: Boolean,
+  allowUndo: Boolean,
+  presenter: Boolean,
+  planeStyle: Object,
+  fixed: Object,
+  nameFor: { type: Function, default: id => id },
   ownerId: { type: String, default: 'me' }
 })
 defineEmits(['done'])
@@ -46,6 +66,57 @@ const FLUSH_MS = 120 // 笔画流式同步批量间隔（设计文档 §5.5）
 const cvRef = ref(null)
 const color = ref(COLORS[0])
 
+const tool = ref('pen')
+const mark = ref(null)
+const geom = ref({})
+const markStyle = computed(() => {
+  const { x, y, w, h } = mark.value
+  const g = geom.value
+  return { left:g.ox+x*g.w+'px', top:g.oy+y*g.h+'px',
+    ...(w && h ? {width:w*g.w+'px',height:h*g.h+'px'} : {}) }
+})
+let markTimer
+let aim
+let sentAt = -Infinity
+function pointer(data) {
+  mark.value = data
+  clearTimeout(markTimer)
+  markTimer = setTimeout(() => { mark.value = null }, data.type === 'anno-laser' ? 900 : 2900)
+}
+function point(e, force = false) {
+  const [x,y] = norm(e)
+  const [x0,y0] = aim.origin
+  const rect = aim.tool === 'focus'
+  const payload = rect ? {x:Math.min(x,x0),y:Math.min(y,y0),w:Math.abs(x-x0),h:Math.abs(y-y0)} : {x,y}
+  if (rect && (!payload.w || !payload.h)) return
+  const type = 'anno-' + aim.tool
+  pointer({type,...payload})
+  if (force || performance.now() - sentAt > 65) {
+    sentAt = performance.now()
+    props.broadcast(type,payload)
+  }
+}
+const owners = ref([])
+const canUndo = ref(false)
+const hasPinned = ref(false)
+function refresh() {
+  hasPinned.value = props.session.pinned.size > 0
+  owners.value = [...new Set(props.session.strokes.filter(s=>!props.session.pinned.has(s.id)).map(s => s.owner))]
+  canUndo.value = owners.value.includes(props.ownerId)
+}
+function visibility(event) {
+  const id = event.target.value
+  if (!id) return
+  const hidden = props.session.hidden
+  if (hidden.has(id)) hidden.delete(id)
+  else hidden.add(id)
+  event.target.value = ''
+  props.session.redraw()
+}
+function undo() {
+  const id = props.session.undo(props.ownerId)
+  if (id) props.broadcast('anno-undo', { id })
+}
 let ctx = null
 let cssW = 0
 let cssH = 0
@@ -55,17 +126,31 @@ let cssH = 0
 let content = { ox: 0, oy: 0, w: 0, h: 0 }
 let ro = null
 let videoEl = null
+let videoObserver
 
-const strokes = [] // 已完成笔画 {color, points:[[nx,ny]…]}
-const activeStrokes = new Map() // 进行中（含远端）id -> stroke
+function bindVideo(container) {
+  const next = container.querySelector('video')
+  if (videoEl === next) return
+  if (videoEl) {
+    videoEl.removeEventListener('loadedmetadata', resize)
+    videoEl.removeEventListener('resize', resize)
+    ro.unobserve(videoEl)
+  }
+  videoEl = next
+  videoEl?.addEventListener('loadedmetadata', resize)
+  videoEl?.addEventListener('resize', resize)
+  if (videoEl) ro.observe(videoEl)
+  resize()
+}
+
+let detachView
 let drawing = null // 本地进行中的 stroke
-let seq = 0
 let pending = [] // 待广播点
 let flushTimer = null
 
 function computeContent() {
-  const vw = videoEl?.videoWidth || 0
-  const vh = videoEl?.videoHeight || 0
+  const vw = props.fixed?.width || videoEl?.videoWidth || 0
+  const vh = props.fixed?.height || videoEl?.videoHeight || 0
   if (!vw || !vh || !cssW || !cssH) {
     content = { ox: 0, oy: 0, w: cssW, h: cssH }
     return
@@ -89,11 +174,12 @@ function resize() {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   computeContent()
+  geom.value = content
   redraw()
 }
 
 function drawStroke(s, fromIdx = 1) {
-  if (!ctx || s.points.length < 2) return
+  if (!ctx || props.session.hidden.has(s.owner) || props.session.pinned.has(s.id) || s.points.length < 2) return
   ctx.strokeStyle = s.color
   ctx.lineWidth = 3
   ctx.beginPath()
@@ -110,8 +196,8 @@ function drawStroke(s, fromIdx = 1) {
 function redraw() {
   if (!ctx) return
   ctx.clearRect(0, 0, cssW, cssH)
-  for (const s of strokes) drawStroke(s)
-  for (const s of activeStrokes.values()) drawStroke(s)
+  for (const s of props.session.strokes) drawStroke(s)
+  for (const s of props.session.active.values()) drawStroke(s)
 }
 
 function norm(e) {
@@ -119,8 +205,8 @@ function norm(e) {
   const w = content.w || r.width
   const h = content.h || r.height
   return [
-    Math.min(1, Math.max(0, (e.clientX - r.left - content.ox) / w)),
-    Math.min(1, Math.max(0, (e.clientY - r.top - content.oy) / h))
+    Math.min(1, Math.max(0, ((e.clientX - r.left) * cssW / r.width - content.ox) / w)),
+    Math.min(1, Math.max(0, ((e.clientY - r.top) * cssH / r.height - content.oy) / h))
   ]
 }
 
@@ -129,11 +215,15 @@ function onDown(e) {
   if (e.isPrimary === false) return // 多指触控只认主指针，第二根手指不另起笔画
   if (e.pointerType === 'mouse' && e.button !== 0) return
   cvRef.value.setPointerCapture(e.pointerId)
-  const id = `${props.ownerId}-${++seq}`
-  drawing = { id, pointerId: e.pointerId, color: color.value, points: [norm(e)] }
-  activeStrokes.set(id, drawing)
-  props.broadcast('anno-start', { id, color: color.value })
-  pending = []
+  if (props.presenter && tool.value !== 'pen') {
+    aim = { origin:norm(e), tool:tool.value, pointerId:e.pointerId }
+    point(e,true)
+    return
+  }
+  drawing = props.session.begin(props.ownerId, color.value, norm(e))
+  drawing.pointerId = e.pointerId
+  props.broadcast('anno-start', { id: drawing.id, color: color.value })
+  pending = [drawing.points[0]]
   flushTimer = setInterval(() => {
     if (drawing && pending.length) {
       props.broadcast('anno-points', { id: drawing.id, points: pending.splice(0) })
@@ -142,18 +232,22 @@ function onDown(e) {
 }
 
 function onMove(e) {
+  if (aim?.pointerId === e.pointerId) return point(e)
   if (!drawing || e.pointerId !== drawing.pointerId) return
   // 高刷触控屏一帧内合并多个采样点，全部取出才能画出平滑曲线（否则折线感明显）
-  const events = e.getCoalescedEvents?.() || [e]
-  for (const ev of events) {
-    const p = norm(ev)
-    drawing.points.push(p)
-    pending.push(p)
-  }
-  drawStroke(drawing, drawing.points.length - events.length)
+  const events = e.getCoalescedEvents?.()
+  const points = events?.length ? events.map(norm) : [norm(e)]
+  pending.push(...points)
+  while (pending.length >= 200) props.broadcast('anno-points', { id:drawing.id, points:pending.splice(0,200) })
+  props.session.append(drawing, points)
 }
 
 function onUp(e) {
+  if (aim && (!e || e.pointerId === aim.pointerId)) {
+    if (e) point(e,true)
+    aim = null
+    return
+  }
   if (!drawing) return
   if (e && e.pointerId !== undefined && e.pointerId !== drawing.pointerId) return
   if (cvRef.value.hasPointerCapture?.(drawing.pointerId)) {
@@ -165,80 +259,76 @@ function onUp(e) {
     props.broadcast('anno-points', { id: drawing.id, points: pending.splice(0) })
   }
   props.broadcast('anno-end', { id: drawing.id })
-  strokes.push(drawing)
-  activeStrokes.delete(drawing.id)
+  props.session.finish(drawing)
   drawing = null
 }
 
-function clearAll() {
-  strokes.length = 0
-  activeStrokes.clear()
+function reset() {
+  clearInterval(flushTimer)
+  drawing = null
+  aim = null
+  mark.value = null
+  pending = []
+  refresh()
   redraw()
+}
+
+function clearAll() {
   props.broadcast('anno-clear', {})
+  props.session.clear()
 }
 
-// 远端批注事件（由 MeetingPage 的 onMessage 路由进来）
-function handleRemote(data) {
-  switch (data.type) {
-    case 'anno-start':
-      activeStrokes.set(data.id, { color: data.color, points: [] })
-      break
-    case 'anno-points': {
-      const s = activeStrokes.get(data.id)
-      if (!s || !data.points?.length) return
-      const from = s.points.length
-      s.points.push(...data.points)
-      drawStroke(s, from)
-      break
-    }
-    case 'anno-end': {
-      const s = activeStrokes.get(data.id)
-      if (s) {
-        activeStrokes.delete(data.id)
-        strokes.push(s)
-      }
-      break
-    }
-    case 'anno-clear':
-      strokes.length = 0
-      activeStrokes.clear()
-      redraw()
-      break
-  }
-}
-
-defineExpose({ handleRemote })
+watch(() => props.session, () => {
+  detachView?.()
+  reset()
+  resize()
+  detachView = props.session.attach({ drawStroke, reset, pointer, refresh, redraw })
+})
 
 watch(
   () => props.active,
   (v) => {
-    if (!v && drawing) onUp() // 退出批注模式时收尾未完成的笔画
+    if (!v && (drawing || aim)) onUp() // 退出批注模式时收尾未完成的笔画
   }
 )
 
 onMounted(() => {
-  // 批注层覆盖在共享磁贴/全屏舞台内，视频是其容器的兄弟节点。
-  videoEl = cvRef.value?.closest('.anno')?.parentElement?.querySelector('video') || null
-  videoEl?.addEventListener('loadedmetadata', resize)
-  videoEl?.addEventListener('resize', resize)
-  resize()
+  refresh()
+  detachView = props.session.attach({ drawStroke, reset, pointer, refresh, redraw })
   ro = new ResizeObserver(resize)
   ro.observe(cvRef.value)
-  if (videoEl) ro.observe(videoEl)
+  // 迟到成员会先收到笔迹再挂视频，视频节点出现时重算黑边。
+  const container = cvRef.value.closest('.anno').parentElement
+  videoObserver = new MutationObserver(() => bindVideo(container))
+  videoObserver.observe(container, {childList:true})
+  bindVideo(container)
+  if (!videoEl) resize()
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
+  clearTimeout(markTimer)
+  if (drawing) onUp()
+  detachView?.()
   if (flushTimer) clearInterval(flushTimer)
   videoEl?.removeEventListener('loadedmetadata', resize)
   videoEl?.removeEventListener('resize', resize)
+  videoObserver?.disconnect()
   ro?.disconnect()
 })
 </script>
 
 <style scoped>
 .anno { position: absolute; inset: 0; z-index: 3; }
+.anno-plane { position:absolute; inset:0; pointer-events:none }
+.laser,.focus-box { position:absolute; pointer-events:none; border:2px solid #f43f5e; box-shadow:0 0 0 1px #fff }
+.laser { width:12px; height:12px; border-radius:50%; background:#f43f5e; transform:translate(-50%,-50%) }
+.focus-box { box-sizing:border-box; border-radius:5px; background:rgba(244,63,94,.08) }
+.anno-tool:disabled { opacity:.4 }
+.anno-tool[aria-pressed=true] { background:#2563eb; color:white }
 .anno-cv { width: 100%; height: 100%; display: block; touch-action: none; }
 .anno-tools {
+  max-width:calc(100% - 20px); overflow:auto; white-space:nowrap; box-sizing:border-box;
+  touch-action:pan-x;
   position: absolute;
   top: 10px; left: 10px;
   display: flex;
@@ -251,6 +341,7 @@ onUnmounted(() => {
   padding: 5px 10px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
 }
+.anno-tools > * { flex-shrink:0 }
 /* 色板：视觉圆点 18px，外层按钮承担命中区（桌面 28，触控 44） */
 .anno-color {
   width: 28px; height: 28px;
@@ -278,7 +369,7 @@ onUnmounted(() => {
 .anno-tool.strong { color: var(--signal); font-weight: 600; }
 
 /* 触控设备（Android / iPhone / 触屏笔电）：命中区放大到 ≥44px，圆点视觉不变 */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width:580px) {
   .anno-tools { gap: 2px; padding: 3px 8px; }
   .anno-color { width: 44px; height: 44px; }
   .anno-tool { min-height: 44px; padding: 8px 12px; font-size: 13px; }

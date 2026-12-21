@@ -4,6 +4,8 @@
  * 发布与订阅复用它。远端流通过服务器设置的 streamID（= 发布者 peerID）关联参与者。
  */
 
+import { createAudioProgressMonitor } from './peer-monitor.js'
+import { createVoicePriority } from './voice-priority.js'
 import { canRetryDirect, watchInitialIce } from './ice-retry.js'
 import { fetchIceServers } from '@/utils/ice-config'
 import {
@@ -32,14 +34,22 @@ import {
 import { createSendChain } from './audio-chain.js'
 import { interpretChatError, wireChat } from './chat-state.js'
 
-// 屏幕共享画质档位（克制入口：自动 / 清晰 / 流畅）。约束均为 ideal，设备/网络
+// 屏幕共享画质档位。用同一组约束控制首次采集和共享中切档。设备/网络
 // 不足时浏览器自动降级，不硬性强求。屏幕共享是主讲内容，所有观看者都要最大清晰度，
 // 因此发布单条全分辨率层（不做 simulcast 降层）：SFU 跨层切换会令接收端解码器停摆
 // （见 docs/collab/changes.md），且低层会让小字糊掉。detail 内容优先保分辨率、降帧率。
 export const SCREEN_SHARE_PROFILES = {
-  auto: { width: 1920, height: 1080, frameRate: 15, maxFrameRate: 30, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 3_500_000 },
-  clear: { width: 2560, height: 1440, frameRate: 10, maxFrameRate: 15, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 5_000_000 },
-  smooth: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-framerate', maxBitrate: 4_000_000 }
+  auto: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 3_500_000 },
+  clear: { width: 2560, height: 1600, frameRate: 30, maxFrameRate: 30, contentHint: 'detail', degradationPreference: 'maintain-resolution', maxBitrate: 8_000_000 },
+  smooth: { width: 1920, height: 1080, frameRate: 30, maxFrameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-resolution', maxBitrate: 4_000_000 }
+}
+
+function captureConstraints(p) {
+  return {
+    width: { ideal: p.width, max: p.width },
+    height: { ideal: p.height, max: p.height },
+    frameRate: { ideal: p.frameRate, max: p.maxFrameRate }
+  }
 }
 
 function browserStorage() {
@@ -95,12 +105,17 @@ export class SFUClient {
     // offer gathers ICE on the page thread and is not needed to exchange text.
     this.signalOnly = options.signalOnly === true
     this.onReconnecting = options.onReconnecting || (() => {})
+    this.onMediaConnected = options.onMediaConnected || (() => {})
     this.onReconnected = options.onReconnected || (() => {})
     this.onReconnectFailed = options.onReconnectFailed || (() => {})
     this.onDiagnostic = options.onDiagnostic || (() => {})
     this.onMicPreference = options.onMicPreference || (() => {})
     // 业务侧预期音频发送者计数（在会 ∧ 已订阅 ∧ 未静音 ∧ 有发言权）。
     // 缺省回退到媒体态：remoteStreams 里有 live 音轨的 peer 数。
+    this.audioEligible = options.audioEligible || (() => true)
+    this.onProgress = options.onProgress || (() => {})
+    this.voice = createVoicePriority()
+    this.onAdapt = options.onAdapt || (() => {})
     this.expectedAudioSenders = options.expectedAudioSenders || null
 
     // 断线重连状态
@@ -135,6 +150,7 @@ export class SFUClient {
     const blocked = insecureContext()
     if (blocked) this.onDiagnostic(blocked)
     await this.ensureIceServers()
+    if (this._intentionalClose) throw new Error('连接已关闭')
     return new Promise((resolve, reject) => {
       let settled = false
       let opened = false
@@ -143,6 +159,14 @@ export class SFUClient {
         const url = `${this.sfuUrl}?ticket=${encodeURIComponent(this.ticket)}`
         const ws = new WebSocket(url)
         this.ws = ws
+        const deadline = setTimeout(() => {
+          if (this.ws !== ws || settled) return
+          settled = true
+          this.ws = null
+          ws.close()
+          reject(this.report(classifyWebSocketClose(null, opened), { throwBack: true }))
+        }, 10000)
+        this._signalDeadline = deadline
 
         ws.onopen = () => {
           opened = true
@@ -154,6 +178,7 @@ export class SFUClient {
           try {
             const msg = JSON.parse(event.data)
             await this.handleMessage(msg, () => {
+              clearTimeout(deadline)
               if (!settled) {
                 settled = true
                 resolve()
@@ -173,6 +198,7 @@ export class SFUClient {
           // A replaced socket belongs to the previous peer. Its close must
           // not start a second reconnect against the socket that replaced it.
           if (this.ws !== ws) return
+          clearTimeout(deadline)
           console.log('SFU WebSocket closed')
           if (!settled) {
             settled = true
@@ -192,9 +218,26 @@ export class SFUClient {
 
   async handleMessage(msg, onJoinedReceived = () => {}) {
     switch (msg.type) {
+      case 'audio-progress':
+        if (this.hasQuality && Array.isArray(msg.data)) {
+          this._lastReport = performance.now()
+          await this.sampleInboundMedia(msg.data)
+        }
+        break
       case 'joined':
+        this.hasQuality = msg.data?.quality === 1
+        this._lastReport = performance.now()
+        this.checkAudio = createAudioProgressMonitor()
         this.localPeerId = msg.data.peer_id
         this.chatVersion = msg.data?.chat === 1 ? 1 : 0
+        // Joining restores the roster, not ICE/DTLS. A missing answer can
+        // leave a PC in "new" forever without an ICE failure event.
+        if (!this.signalOnly && this.refreshTicket) {
+          clearTimeout(this._mediaDeadline)
+          this._mediaDeadline = setTimeout(() => {
+            if (!this._everMediaConnected) this.scheduleReconnect()
+          }, 15000)
+        }
         this.onJoined(msg.data)
         onJoinedReceived()
         break
@@ -478,6 +521,7 @@ export class SFUClient {
           return this.audioSender
         }
       })
+      if (!this._micGen.current(token)) throw Object.assign(new Error('stale mic open'), { code:'mic_stale' })
       this.audioSender = applied.audioSender || this.audioSender
       this._audioChain.commit()
     } catch (error) {
@@ -523,6 +567,7 @@ export class SFUClient {
 
   // 主持式：关麦或发言权被撤销 → 停止采集并撤下发送轨，不保留 live 麦克风。
   async disableMic() {
+    this._micGen.issue()
     this._audioChain.release()
     if (this.audioSender) {
       try { await this.audioSender.replaceTrack(null) } catch (_) {}
@@ -556,6 +601,7 @@ export class SFUClient {
     }
 
     pc.onicecandidate = (event) => {
+      if (this.pc !== pc || this._intentionalClose) return
       if (event.candidate) {
         this.send({
           type: 'ice-candidate',
@@ -567,6 +613,7 @@ export class SFUClient {
     }
 
     pc.ontrack = (event) => {
+      if (this.pc !== pc || this._intentionalClose) return
       // 服务器为每个转发 track 设置 streamID = 发布者 peerID
       const stream = event.streams[0]
       const peerId = stream?.id
@@ -579,12 +626,21 @@ export class SFUClient {
     }
 
     const noteMedia = () => {
+      if (this.pc !== pc || this._intentionalClose || this._reconnectTimer) return
       const ice = pc.iceConnectionState
       const connection = pc.connectionState
       // Peer connection "connected" means ICE and DTLS both finished.
       // ICE connected alone is not enough: DTLS can still fail after that.
-      if (connection === 'connected') {
+      if (connection === 'connected' && (ice === 'connected' || ice === 'completed')) {
+        const first = !this._everMediaConnected
         this._everMediaConnected = true
+        clearTimeout(this._mediaDeadline)
+        if (first) {
+          const recovering = this._reconnectAttempts > 0
+          this._reconnectAttempts = 0
+          this.onMediaConnected()
+          if (recovering) this.onReconnected()
+        }
         if (direct) this._directIceNext = true
         clearTimeout(this._mediaGrace)
         this._mediaGrace = null
@@ -625,7 +681,7 @@ export class SFUClient {
     pc.onconnectionstatechange = () => {
       console.log(`SFU connection state: ${pc.connectionState}`)
       noteMedia()
-      if (pc.connectionState === 'closed') {
+      if (this.pc === pc && pc.connectionState === 'closed') {
         this.remoteStreams.clear()
       }
     }
@@ -668,6 +724,7 @@ export class SFUClient {
     const offer = await pc.createOffer()
     await pc.setLocalDescription(offer)
 
+    if (this.pc !== pc || this._intentionalClose) return
     this.send({
       type: 'offer',
       data: {
@@ -685,11 +742,13 @@ export class SFUClient {
     if (this.signalOnly) return
     const pc = this.createPeerConnection()
     await pc.setRemoteDescription(new RTCSessionDescription(data.sdp))
-    await this.flushPendingCandidates()
+    if (this.pc !== pc) return
+    await this.flushPendingCandidates(pc)
 
     const answer = await pc.createAnswer()
     await pc.setLocalDescription(answer)
 
+    if (this.pc !== pc || this._intentionalClose) return
     this.send({
       type: 'answer',
       data: {
@@ -699,9 +758,10 @@ export class SFUClient {
   }
 
   async handleAnswer(data) {
-    if (!this.pc) return
-    await this.pc.setRemoteDescription(new RTCSessionDescription(data.sdp))
-    await this.flushPendingCandidates()
+    const pc = this.pc
+    if (!pc) return
+    await pc.setRemoteDescription(new RTCSessionDescription(data.sdp))
+    if (this.pc === pc) await this.flushPendingCandidates(pc)
   }
 
   async handleIceCandidate(data) {
@@ -716,9 +776,8 @@ export class SFUClient {
     }
   }
 
-  async flushPendingCandidates() {
-    if (!this.pc) return
-    while (this.pendingCandidates.length > 0) {
+  async flushPendingCandidates(pc = this.pc) {
+    while (pc && this.pc === pc && this.pendingCandidates.length > 0) {
       const candidate = this.pendingCandidates.shift()
       await this.pc.addIceCandidate(new RTCIceCandidate(candidate))
     }
@@ -800,8 +859,14 @@ export class SFUClient {
     for (let i = 0; i < 30 && pc.signalingState !== 'stable'; i++) {
       await new Promise(r => setTimeout(r, 100))
     }
+    const check = () => {
+      if (this.pc !== pc || this._intentionalClose || this._reconnectTimer) throw new Error('连接已替换')
+    }
+    check()
     const offer = await pc.createOffer()
+    check()
     await pc.setLocalDescription(offer)
+    check()
     this.send({ type: 'offer', data: { sdp: pc.localDescription } })
   }
 
@@ -847,9 +912,8 @@ export class SFUClient {
   }
 
   // 屏幕共享编码参数：detail 内容保分辨率降帧率，给全分辨率层稳定码率预算。
-  async applyScreenShareParams() {
+  async applyScreenShareParams(p = this.screenShareProfile) {
     if (!this.videoSender) return
-    const p = this.screenShareProfile || SCREEN_SHARE_PROFILES.auto
     const params = this.videoSender.getParameters()
     params.degradationPreference = p.degradationPreference
     if (params.encodings && params.encodings.length) {
@@ -859,15 +923,43 @@ export class SFUClient {
     try { await this.videoSender.setParameters(params) } catch (_) { /* 协商前 encodings 可能为空 */ }
   }
 
-  // 共享中切换画质档位：编码侧参数（码率/帧率上限/降级偏好）与 contentHint 即时生效；
-  // 采集分辨率 ideal 只在下次 startScreenShare 生效（getDisplayMedia 源尺寸采集时锁定）。
-  setScreenShareProfile(key) {
+  // 提高编码上限不能恢复采集时已丢弃的像素和帧。复用获准的同一条轨，
+  // 让浏览器从原始共享源重新采样，不重复弹出选择器。
+  async setScreenShareProfile(key) {
     const p = SCREEN_SHARE_PROFILES[key]
-    if (!p) return Promise.resolve()
-    this.screenShareProfile = p
     const track = this.videoSender?.track
-    if (track) { try { track.contentHint = p.contentHint } catch (_) {} }
-    return this.applyScreenShareParams()
+    if (!p || !track || track.readyState !== 'live') return false
+    if (this._adapting) await this._adapting
+    await track.applyConstraints(captureConstraints(p))
+    this.voice.reset()
+    this.onAdapt(0)
+    if (track !== this.videoSender?.track || track.readyState !== 'live') return false
+    this.screenShareProfile = p
+    try { track.contentHint = p.contentHint } catch (_) {}
+    await this.applyScreenShareParams()
+    return track === this.videoSender?.track && track.readyState === 'live'
+  }
+
+  // The user's preferred capture profile remains the recovery target.
+  adaptShare(now, rows) {
+    const sender = this.videoSender
+    const track = sender?.track
+    if (!track || track.readyState !== 'live' || this._adapting) return
+    if (this._qualityTrack !== track) {
+      this._qualityTrack = track
+      this.voice.reset()
+      this.onAdapt(0)
+    }
+    const next = this.voice.sample(now, rows, this.screenShareProfile)
+    if (!next.changed) return
+    this._adapting = (async () => {
+      try {
+        await track.applyConstraints(captureConstraints(next.profile))
+      } catch { /* Limited browsers still accept a sender bitrate cap. */ }
+      if (this.videoSender !== sender || sender.track !== track) return
+      await this.applyScreenShareParams(next.profile)
+      this.onAdapt(next.level)
+    })().catch(() => this.voice.reset()).finally(() => { this._adapting = null })
   }
 
   async startScreenShare({ onEnded, profile = 'auto', publish = true } = {}) {
@@ -879,9 +971,7 @@ export class SFUClient {
         video: {
           cursor: 'always',
           displaySurface: 'monitor',
-          width: { ideal: p.width },
-          height: { ideal: p.height },
-          frameRate: { ideal: p.frameRate, max: p.maxFrameRate }
+          ...captureConstraints(p)
         },
         audio: SCREEN_SHARE_AUDIO
       })
@@ -922,21 +1012,34 @@ export class SFUClient {
   // 意外断线 → 指数退避重连（重进房 = 新 peer，信令与媒体面随之重建）
   scheduleReconnect() {
     if (this._intentionalClose || this._reconnecting || this._reconnectTimer) return
+    clearTimeout(this._mediaDeadline)
     if (this._reconnectAttempts >= this._maxReconnectAttempts) {
-      this.onReconnectFailed()
+      const stage = this.ws?.readyState === WebSocket.OPEN ? 'media' : 'signaling'
+      // Late answers from the exhausted attempt must not dismiss the retry UI.
+      const pc = this.pc
+      const ws = this.ws
+      this.pc = null
+      this.ws = null
+      this.disarmMediaWatch()
+      pc?.close()
+      ws?.close()
+      this.onReconnectFailed(stage)
       return
     }
     const delay = Math.min(1000 * 2 ** this._reconnectAttempts, 8000)
+    this._micGen.issue()
     this._reconnectAttempts++
     this.onReconnecting(this._reconnectAttempts, delay)
     this._reconnectTimer = setTimeout(() => {
       this._reconnectTimer = null
-      this.reconnect()
+      this.reconnect(false)
     }, delay)
   }
 
-  async reconnect() {
+  async reconnect(manual = true) {
     if (this._intentionalClose || this._reconnecting) return
+    if (manual) this._reconnectAttempts = 1
+    clearTimeout(this._mediaDeadline)
     this._reconnecting = true
     clearTimeout(this._reconnectTimer)
     this._reconnectTimer = null
@@ -970,10 +1073,16 @@ export class SFUClient {
         this.ws?.close()
         return
       }
-      this._reconnectAttempts = 0
-      this.onReconnected()
+      if (this.signalOnly) {
+        this._reconnectAttempts = 0
+        this.onReconnected()
+      }
     } catch (e) {
       console.error('Reconnect failed:', e)
+      if ([401, 403].includes(e?.response?.status)) {
+        this.onReconnectFailed('permission')
+        return
+      }
       failed = true
     } finally {
       this._reconnecting = false
@@ -981,7 +1090,23 @@ export class SFUClient {
     if (failed && !this._intentionalClose) this.scheduleReconnect()
   }
 
+  networkAvailable() {
+    if (this._intentionalClose || this._reconnecting) return
+    if (this._reconnectTimer) return this.reconnect(false)
+    if (this.pc && ['disconnected','failed'].includes(this.pc.connectionState)) this.scheduleReconnect()
+  }
+
+  resumeAfterHandover() {
+    this._intentionalClose = false
+    if (this.ws?.readyState !== WebSocket.OPEN || this.pc?.connectionState !== 'connected') return false
+    this.armMediaWatch()
+    return true
+  }
+
   suppressReconnect() {
+    this._micGen.issue()
+    clearTimeout(this._signalDeadline)
+    clearTimeout(this._mediaDeadline)
     this._stopIceTrial?.()
     this._stopIceTrial = null
     this._intentionalClose = true
@@ -1024,11 +1149,14 @@ export class SFUClient {
   armMediaWatch() {
     if (this._mediaWatch || !this.pc) return
     this._mediaWindow = null
-    this._mediaWatch = setInterval(() => this.sampleInboundMedia(), 2000)
+    this._mediaWatch = setInterval(() => this.sampleInboundMedia(), this.hasQuality ? 1000 : 2000)
   }
 
   disarmMediaWatch() {
     clearInterval(this._mediaWatch)
+    this.onProgress({ stalled: [], unknown: [] })
+    this._lastReport = 0
+    this.clearMediaSilent()
     this._mediaWatch = null
     this._mediaWindow = null
   }
@@ -1041,12 +1169,52 @@ export class SFUClient {
     return n
   }
 
-  async sampleInboundMedia() {
+  async sampleInboundMedia(sources = null) {
     if (!this.pc || this._intentionalClose) return
     const ice = this.pc.iceConnectionState
     if (ice !== 'connected' && ice !== 'completed') {
       this._mediaWindow = null
       return
+    }
+    const pc = this.pc
+    if (this.hasQuality && sources === null) {
+      this.send({ type: 'audio-progress' })
+      if (performance.now() - this._lastReport < 3000) return
+      this.onProgress({stalled:[], unknown:[...this.remoteStreams.keys()]})
+      if (!this.videoSender?.track) return
+    }
+    if (this.hasQuality || this.videoSender?.track) {
+      if (this._sampling === pc) return
+      this._sampling = pc
+      try {
+        const stats = await pc.getStats()
+        if (pc !== this.pc || this._intentionalClose || this._reconnectTimer) return
+        const now = performance.now()
+        const rows = Array.from(stats.values())
+        if (this.videoSender?.track && (!this._adaptAt || now - this._adaptAt >= 1800)) {
+          this._adaptAt = now
+          this.adaptShare(now, rows)
+        }
+        if (this.hasQuality) {
+          if (sources) {
+            // The negotiated browser track id can differ from the Pion local
+            // track id. The SFU assigns the publisher's peer id as stream id.
+            const mapped = sources.map(source => {
+              const tracks = this.remoteStreams.get(source.peer)?.getAudioTracks().filter(t => t.readyState === 'live') || []
+              return { ...source, receiver:tracks[0]?.id, ambiguous:tracks.length > 1 }
+            })
+            this.onProgress(this.checkAudio(now, mapped, rows, this.audioEligible))
+          }
+          return
+        }
+      } catch {
+        if (this.hasQuality) {
+          if (pc === this.pc) this.onProgress({stalled:[],unknown:[...this.remoteStreams.keys()]})
+          return
+        }
+      } finally {
+        if (this._sampling === pc) this._sampling = null
+      }
     }
     let expected
     try {
@@ -1062,6 +1230,7 @@ export class SFUClient {
     let packets = 0
     try {
       const stats = await this.pc.getStats()
+      if (pc !== this.pc || this._intentionalClose) return
       stats.forEach(row => {
         if (row.type === 'inbound-rtp' && row.kind === 'audio') packets += row.packetsReceived || 0
       })

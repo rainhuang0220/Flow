@@ -5,7 +5,7 @@ Flow is a voice-first meeting for a person or a small team who host it themselve
 ## Language
 
 **Meeting**:
-A live conversation in one room. An immediate meeting starts at creation. A scheduled meeting starts on the first successful join at or after its scheduled time. Either ends when the host ends it, the last participant leaves, or reconciliation confirms the room is idle.
+A live conversation in one room. An immediate meeting starts at creation. A scheduled meeting starts on the first successful join at or after its scheduled time. The host can end either meeting, and reconciliation can end an idle room. The last participant leaving ends the meeting unless it was scheduled and the host has never joined. In that case the room stays open for the host through the idle window after departure.
 _Avoid_: Call, session, conference
 
 **Scheduled meeting**:

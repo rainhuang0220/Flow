@@ -19,6 +19,7 @@ import com.txhy.meeting.security.RateLimiter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -28,6 +29,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -48,6 +50,7 @@ public class MeetingService {
     private final TransactionTemplate tx;
     private final TransactionTemplate readCommitted;
     private final String admissionSecret;
+    private final RoomGovernance governance;
     /** Test seam. Null in production. Runs after the ownership read and before the room lock. */
     private volatile Runnable beforeLeaveLock;
     /** Test seam. Runs inside the business transaction after the revoke row is inserted. */
@@ -71,7 +74,7 @@ public class MeetingService {
                           AdmissionTicketMapper ticketMapper, UserMapper userMapper, Passwords passwords,
                           @Qualifier("rateLimiter") RateLimiter rateLimiter, AuditService auditService,
                           MediaRevoker mediaRevoker, MediaGrants mediaGrants, FloorService floor,
-                          PlatformTransactionManager transactionManager,
+                          PlatformTransactionManager transactionManager, RoomGovernance governance,
                           @Value("${flow.admission-secret}") String admissionSecret,
                           @Value("${flow.rate-limit.password-per-minute:5}") int passwordLimit) {
         this.meetingRoomMapper = meetingRoomMapper;
@@ -85,6 +88,7 @@ public class MeetingService {
         this.mediaRevoker = mediaRevoker;
         this.mediaGrants = mediaGrants;
         this.floor = floor;
+        this.governance = governance;
         this.tx = new TransactionTemplate(transactionManager);
         this.readCommitted = new TransactionTemplate(transactionManager);
         this.readCommitted.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -112,6 +116,7 @@ public class MeetingService {
             throw new ApiException(400, "预定时间必须晚于当前时间");
         }
         room.setScheduledAt(scheduledAt);
+        room.setWaitingRoom(request.isWaitingRoom());
         room.setStatus(scheduledAt == null ? 1 : 2);
         for (int attempt = 0; attempt < 8; attempt++) {
             room.setRoomId(String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000)));
@@ -135,6 +140,10 @@ public class MeetingService {
     }
 
     public JoinView join(String roomCode, String password, long userId, String ip) {
+        return join(roomCode, password, userId, ip, null);
+    }
+
+    public JoinView join(String roomCode, String password, long userId, String ip, String device) {
         if (roomCode == null || roomCode.isBlank()) {
             throw new ApiException(400, "参数不合法");
         }
@@ -143,17 +152,30 @@ public class MeetingService {
         if (!rateLimiter.allow("join:" + userId + ":" + roomCode)) {
             throw new ApiException(429, "尝试过多，请稍后再试");
         }
-        return tx.execute(status -> joinLocked(roomCode, password, userId));
+        // Both issuance paths lock the room first, serializing seat and ticket
+        // changes within it. At REPEATABLE READ, revokeOpen can gap-lock the
+        // same empty index range across rooms before both try to insert.
+        JoinView joined = readCommitted.execute(status -> joinLocked(roomCode, password, userId, device));
+        if (joined == null) throw new ApiException(428, "正在等候主持人批准");
+        if (!skipMediaDispatch && joined.getRoom().getHostId() == userId) mediaGrants.dispatchRoom(roomCode);
+        return joined;
     }
 
     public JoinView reissue(String roomCode, long userId) {
-        return tx.execute(status -> {
+        return reissue(roomCode, userId, null);
+    }
+
+    public JoinView reissue(String roomCode, long userId, String device) {
+        return readCommitted.execute(status -> {
             MeetingRoomEntity room = lockActive(roomCode);
             ParticipantEntity participant = participantMapper.findActiveByRoomAndUser(room.getId(), userId);
             if (participant == null) {
                 throw new ApiException(403, "请重新加入会议");
             }
+            discardExpiredTransfer(participant);
+            DeviceSessions.checkTicket(participant, device);
             UserEntity user = userMapper.findById(userId);
+            if ("GUEST".equals(user.getRole())) governance.validateGuest(room,userId);
             return issue(room, participant, user.getDisplayName(), userId);
         });
     }
@@ -206,6 +228,12 @@ public class MeetingService {
             if (activity != null && !activity.isBefore(cutoff)) {
                 return false;
             }
+            // Allow a full idle window even if the early attendee waited for
+            // longer than that. Keep the SFU drift probe independent of exits.
+            if (room.getScheduledAt() != null) {
+                LocalDateTime lastLeave = participantMapper.lastLeaveFresh(roomDbId);
+                if (lastLeave != null && !lastLeave.isBefore(cutoff)) return false;
+            }
             finishRoom(room, null, "RECONCILE_END", "idle_and_sfu_empty");
             enqueueRoom(roomCode);
             return true;
@@ -218,6 +246,39 @@ public class MeetingService {
     }
 
     public void leave(long participantId, long userId) {
+        leaveFromDevice(participantId, userId, null);
+    }
+
+    public void leaveFromDevice(long participantId, long userId, String device) {
+        leaveFromDevice(participantId, userId, device, null);
+    }
+
+    // Browsers send pagehide on refresh as well as close. Hold at most one
+    // hint per active seat. Explicit leave is immediate. A lost hint falls
+    // back to ordinary SFU presence and room reconciliation.
+    private record Unload(long userId, String device, long generation, long due) {}
+    private final ConcurrentHashMap<Long, Unload> unloads = new ConcurrentHashMap<>();
+
+    public void deferUnload(long pid, long uid, String device, Long generation) {
+        ParticipantEntity p = participantMapper.findById(pid);
+        if (p == null || !Long.valueOf(uid).equals(p.getUserId())) throw new ApiException(403, "不能替他人离开");
+        if (p.getLeaveTime() != null || generation == null || !generation.equals(p.getConnGen())
+                || DeviceSessions.pending(p) || !DeviceSessions.owns(p, device)) return;
+        var hint = new Unload(uid, DeviceSessions.protectedSeat(p) ? device : null,
+                generation, System.nanoTime() + Duration.ofSeconds(12).toNanos());
+        unloads.compute(pid, (key, old) -> old == null || old.generation < generation ? hint : old);
+    }
+
+    @Scheduled(fixedDelay = 1000)
+    public void flushUnloads() {
+        unloads.forEach((pid, hint) -> {
+            if (System.nanoTime() - hint.due >= 0 && unloads.remove(pid, hint)) {
+                leaveFromDevice(pid, hint.userId, hint.device, hint.generation);
+            }
+        });
+    }
+
+    private void leaveFromDevice(long participantId, long userId, String device, Long unloadGeneration) {
         // READ COMMITTED, and every decision read happens after the room lock.
         // A plain read before the lock would pin a REPEATABLE READ snapshot that
         // cannot see a join or leave committed while this transaction waited.
@@ -239,6 +300,10 @@ public class MeetingService {
                     || !current.getUserId().equals(userId)) {
                 return null;
             }
+            // A delayed unload from the previous primary must not tear down its successor.
+            if (DeviceSessions.pending(current) || !DeviceSessions.owns(current, device)) return null;
+            if (unloadGeneration != null && (!unloadGeneration.equals(current.getConnGen())
+                    || !"DISCONNECTED".equals(current.getState()) || ticketMapper.hasOpen(participantId))) return null;
             if (participantMapper.bumpConnGen(participantId) != 1) {
                 return null;
             }
@@ -247,17 +312,23 @@ public class MeetingService {
             if (updated == 0) {
                 return null;
             }
-            if (participantMapper.countActiveFresh(room.getId()) == 0) {
+            governance.departed(room,participantId,userId);
+            boolean empty = participantMapper.countActiveFresh(room.getId()) == 0;
+            // A scheduled meeting may start with only early attendees. Keep its link
+            // alive until the host joins or the normal idle reconciler confirms expiry.
+            boolean waitingForHost = empty && room.getScheduledAt() != null
+                    && participantMapper.countByRoomAndUser(room.getId(), room.getHostId()) == 0;
+            if (empty && !waitingForHost) {
                 finishRoom(room, userId, "ROOM_END", "last_leave");
                 enqueueRoom(room.getRoomId());
                 return new LeaveEffect(room.getRoomId(), participantId, gen, true);
             }
             floor.releaseParticipant(room, participantId);
             if (room.getHostId().equals(userId)) {
-                ParticipantEntity successor = participantMapper.findOldestActiveFresh(room.getId());
-                if (successor != null && successor.getUserId() != null) {
-                    meetingRoomMapper.updateHost(room.getId(), successor.getUserId());
-                    auditService.record(userId, "HOST_MIGRATE", room.getRoomId(), "to=" + successor.getUserId());
+                if (!governance.succeed(room,false)) {
+                    finishRoom(room,userId,"ROOM_END","only_guests");
+                    enqueueRoom(room.getRoomId());
+                    return new LeaveEffect(room.getRoomId(), participantId, gen, true);
                 }
             }
             auditService.record(userId, "ROOM_LEAVE", room.getRoomId(), "gen=" + gen);
@@ -350,6 +421,12 @@ public class MeetingService {
             if (participant == null || participant.getLeaveTime() != null) {
                 throw new ApiException(403, "已离开会议");
             }
+            UserEntity user = userMapper.findById(claims.uid);
+            if (user == null) throw new ApiException(403, "成员无效");
+            if ("GUEST".equals(user.getRole())) governance.validateGuest(room,claims.uid);
+            if (participant.getPendingDevice() != null && !DeviceSessions.pending(participant)) {
+                throw new ApiException(403, "交接已超时，请重新申请入会凭据");
+            }
             if (ticketMapper.consume(claims.jti) != 1) {
                 throw new ApiException(403, "入会凭证无效");
             }
@@ -359,14 +436,17 @@ public class MeetingService {
             }
             long gen = participantMapper.connGen(participant.getId());
             String mode = room.getMeetingMode() == null ? "open" : room.getMeetingMode();
+            var host = participantMapper.findActiveByRoomAndUserFresh(room.getId(),room.getHostId());
             return new Admission(gen, participant.getId(), room.getRoomId(), mode,
                     room.getFloorPid(), room.getFloorGen() == null ? 0 : room.getFloorGen(),
-                    room.getScreenPid(), room.getScreenGen() == null ? 0 : room.getScreenGen());
+                    room.getScreenPid(), room.getScreenGen() == null ? 0 : room.getScreenGen(),
+                    room.isInteractionPaused(),host == null ? null : host.getId());
         });
     }
 
     public record Admission(long gen, long pid, String room, String mode,
-                            Long floorPid, long floorGen, Long screenPid, long screenGen) {
+                            Long floorPid, long floorGen, Long screenPid, long screenGen,
+                            boolean interactionPaused, Long hostPid) {
     }
 
     private record LeaveEffect(String roomCode, long participantId, long generation, boolean roomEnded) {
@@ -386,7 +466,7 @@ public class MeetingService {
         throw new ApiException(403, "没有权限");
     }
 
-    private JoinView joinLocked(String roomCode, String password, long userId) {
+    private JoinView joinLocked(String roomCode, String password, long userId, String device) {
         MeetingRoomEntity room = meetingRoomMapper.lockByRoomId(roomCode);
         if (room == null) {
             throw new ApiException(404, "会议室不存在");
@@ -397,12 +477,7 @@ public class MeetingService {
             if (room.getScheduledAt() == null || room.getScheduledAt() > System.currentTimeMillis()) {
                 throw new ApiException(409, "还未到预定时间");
             }
-            if (meetingRoomMapper.startScheduled(room.getId()) != 1) {
-                throw new ApiException(409, "会议状态已变更，请重试");
-            }
-            room.setStatus(1);
-        }
-        if (room.getStatus() == null || room.getStatus() != 1) {
+        } else if (room.getStatus() == null || room.getStatus() != 1) {
             throw new ApiException(403, "会议已结束");
         }
         boolean host = room.getHostId().equals(userId);
@@ -432,6 +507,26 @@ public class MeetingService {
             throw new ApiException(401, "请先登录");
         }
         ParticipantEntity participant = participantMapper.findActiveByRoomAndUser(room.getId(), userId);
+        if (participant != null) {
+            discardExpiredTransfer(participant);
+            // Only an explicit join (after room password validation) can recover a
+            // crashed browser. Automatic ticket refresh always requires the owner.
+            if (device != null && !"GUEST".equals(user.getRole()) && !DeviceSessions.owns(participant, device)
+                    && room.getStatus() == 1 && !DeviceSessions.pending(participant)) {
+                String key = DeviceSessions.key(device);
+                if (participantMapper.recoverDevice(participant.getId(), key) == 1) {
+                    participant.setJoinToken(key);
+                    auditService.record(userId, "DEVICE_RECOVER", roomCode, "disconnected");
+                }
+            }
+            DeviceSessions.check(participant, device);
+        }
+        if (!governance.enter(room,user,participant)) return null;
+        if (room.getStatus()==2) {
+            if (meetingRoomMapper.startScheduled(room.getId()) != 1)
+                throw new ApiException(409, "会议状态已变更，请重试");
+            room.setStatus(1);
+        }
         boolean created = false;
         if (participant == null) {
             int active = participantMapper.countActiveByRoomId(room.getId());
@@ -447,13 +542,27 @@ public class MeetingService {
             participant.setRoomId(room.getId());
             participant.setUserId(userId);
             participant.setGuestName(user.getDisplayName());
-            participant.setJoinToken(newJti());
+            participant.setJoinToken(device == null ? newJti() : DeviceSessions.key(device));
             participantMapper.insert(participant);
             created = true;
+        }
+        // A scheduled room may already have an SFU snapshot with no host.
+        // Equal-generation changes are rejected, so advance both counters.
+        if (created && host && (room.isInteractionPaused() || room.getAdmitSeq() > 0)) {
+            governance.refreshPolicy(room.getId());
+            room = meetingRoomMapper.findByIdFresh(room.getId());
         }
         JoinView view = issue(room, participant, user.getDisplayName(), userId);
         auditService.record(userId, "ROOM_JOIN", room.getRoomId(), created ? "new" : "rejoin");
         return view;
+    }
+
+    private void discardExpiredTransfer(ParticipantEntity participant) {
+        if (participant.getPendingDevice() != null && !DeviceSessions.pending(participant)) {
+            participantMapper.finishTransfer(participant.getId(), participant.getJoinToken());
+            participant.setPendingDevice(null);
+            ticketMapper.revokeOpen(participant.getId());
+        }
     }
 
     private JoinView issue(MeetingRoomEntity room, ParticipantEntity participant, String displayName, long userId) {
@@ -477,6 +586,9 @@ public class MeetingService {
         claims.uid = userId;
         String signed = AdmissionTokens.sign(admissionSecret, claims);
         JoinView view = new JoinView();
+        // Redemption under the same room lock increments conn_gen exactly once.
+        view.setUnloadGeneration(participantMapper.connGen(participant.getId()) + 1);
+        if (DeviceSessions.protectedSeat(participant)) view.setDeviceVersion(1);
         view.setJoinToken(signed);
         view.setTicket(signed);
         view.setParticipantId(participant.getId());

@@ -20,15 +20,29 @@ export function checkedTranslation(source, answer, target) {
 // Extract references verbatim. A user edit can change its topic, but never
 // changes what the original speaker was recorded as saying.
 export function extractMinutes(rows) {
-  const index = { actions: [], decisions: [], questions: [] }
-  const ids = new Set()
+  const index = { actions: [], decisions: [], questions: [], cautions: [] }
+  const candidates = []
   for (const row of rows) {
     if (row.kind !== 'segment') continue
     const text = row.reading || row.text
-    if (/请|负责|跟进|截止|提交|需要|\b(please|must|need to|will|by|send)\b/i.test(text)) index.actions.push(row.id)
-    if (/确定|决定|通过|同意|\b(agreed|approved|decided)\b/i.test(text)) index.decisions.push(row.id)
-    if (/[?？]|是否|待定|确认一下|\b(why|when|how|pending)\b/i.test(text)) index.questions.push(row.id)
-    if (Object.values(index).some(a => a.at(-1) === row.id)) ids.add(row.id)
+    // Surface limits and corrections without inferring the opposite action.
+    const caution = /先别|暂缓|取消|作废|撤销|不要|不再|不同意|不确定|没通过|未通过|不通过|禁止|别改|不动|改口|\b(?:cancelled|rejected|never|do not|don't|not approved)\b/i.test(text)
+    const question = /[?？]|是否|待定|确认一下|\b(?:why|when|how|pending)\b/i.test(text)
+    const decision = /确定|决定|通过|同意|就按|最终|改到|改成|改为|换成|\b(?:agreed|approved|decided|instead)\b/i.test(text)
+    const action = /请|负责|跟进|截止|提交|需要|我来|发给|交一版|交付|只测|只改|\b(?:please|must|need to|will|by|send|deliver)\b/i.test(text)
+    const deadline = /周[一二三四五六日天]|星期[一二三四五六日天]|明天|[0-9]+月[0-9]+日|[0-9]+[:：][0-9]{2}|\b(?:tomorrow|friday|deadline)\b/i.test(text)
+    const check = /(?:能|可以)(?:看到|听到)|看得见|听得到|听得见|can you (see|hear)/i.test(text)
+    if (caution) index.cautions.push(row.id)
+    if (question) index.questions.push(row.id)
+    if (!caution && !question) {
+      if (action) index.actions.push(row.id)
+      if (decision) index.decisions.push(row.id)
+    }
+    const score = caution ? 5 : check && question && !decision && !deadline ? 0 : question ? 1 : decision || deadline ? 4 : action ? 3 : 0
+    if (score) candidates.push({ id:row.id, score, order:candidates.length })
   }
-  return { rows, index, highlights: [...ids].slice(0, 12), summary: 'extract' }
+  // Keep late revisions ahead of earlier remarks, then restore chronological order.
+  const highlights = candidates.sort((a,b) => b.score-a.score || b.order-a.order)
+    .slice(0,12).sort((a,b) => a.order-b.order).map(r => r.id)
+  return { rows, index, highlights, summary:'extract' }
 }

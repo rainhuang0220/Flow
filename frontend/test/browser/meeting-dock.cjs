@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict')
-const { spawn } = require('node:child_process')
 const puppeteer = require('../e2e/node_modules/puppeteer-core')
 
 const port = Number(process.env.FLOW_HOME_PORT || 5174)
@@ -11,21 +10,11 @@ const floor = {
 }
 
 async function main() {
-  const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
-    cwd: __dirname + '/../..', stdio: ['ignore', 'pipe', 'pipe'], detached: true
-  })
-  let viteLog = ''
-  vite.stdout.on('data', chunk => { viteLog += chunk })
-  vite.stderr.on('data', chunk => { viteLog += chunk })
+  const {createServer} = await import('vite')
+  const vite = await createServer({root:__dirname + '/../..',server:{port,strictPort:true,host:'127.0.0.1'}})
   let browser
   try {
-    let ready = false
-    for (let i = 0; i < 100; i++) {
-      try { ready = (await fetch(base)).ok } catch {}
-      if (ready) break
-      await delay(200)
-    }
-    assert(ready, 'Vite failed to start\n' + viteLog.slice(-1500))
+    await vite.listen()
     browser = await puppeteer.launch({
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       headless: true,
@@ -36,62 +25,7 @@ async function main() {
     page.on('console', msg => {
       if (msg.type() === 'error') console.error('CONSOLE', msg.text())
     })
-    await page.evaluateOnNewDocument(() => {
-      localStorage.setItem('token', 'fixture')
-      localStorage.setItem('userId', '1')
-      localStorage.setItem('username', 'rain')
-      localStorage.setItem('displayName', 'rain')
-      localStorage.setItem('role', 'USER')
-      const Original = WebSocket
-      function FlowSocket(url, protocols) {
-        if (!String(url).includes('/sfu/')) return new Original(url, protocols)
-        window.__flowTestSocket = this
-        this.readyState = 0
-        const pc = new RTCPeerConnection()
-        let chain = Promise.resolve()
-        this.send = (raw) => {
-          let msg
-          try { msg = JSON.parse(raw) } catch { return }
-          if (msg.type !== 'offer' || !msg.data || !msg.data.sdp) return
-          chain = chain.then(async () => {
-            await pc.setRemoteDescription(msg.data.sdp)
-            const answer = await pc.createAnswer()
-            await pc.setLocalDescription(answer)
-            if (this.onmessage) {
-              this.onmessage({ data: JSON.stringify({ type: 'answer', data: { sdp: pc.localDescription } }) })
-            }
-          }).catch(err => console.error('fake-sfu', err && err.message))
-        }
-        this.close = () => { this.readyState = 3 }
-        this.addEventListener = () => {}
-        this.removeEventListener = () => {}
-        setTimeout(() => {
-          this.readyState = 1
-          if (this.onopen) this.onopen({})
-          if (this.onmessage) {
-            this.onmessage({ data: JSON.stringify({ type: 'joined', data: { peer_id: 'self', participants: [], chat: 1 } }) })
-          }
-        }, 30)
-      }
-      FlowSocket.CONNECTING = 0
-      FlowSocket.OPEN = 1
-      FlowSocket.CLOSING = 2
-      FlowSocket.CLOSED = 3
-      window.WebSocket = FlowSocket
-      if (navigator.mediaDevices) {
-        navigator.mediaDevices.getDisplayMedia = async () => {
-          const canvas = document.createElement('canvas')
-          canvas.width = 32
-          canvas.height = 32
-          const g = canvas.getContext('2d')
-          g.fillStyle = '#246'
-          g.fillRect(0, 0, 32, 32)
-          const stream = canvas.captureStream(5)
-          window.__flowShareTrack = stream.getVideoTracks()[0]
-          return stream
-        }
-      }
-    })
+    await require('./fixture-socket.cjs')(page)
     let fixtureHost = true
     const invitations = []
     await page.setRequestInterception(true)
@@ -148,6 +82,29 @@ async function main() {
     await page.click('[data-testid="share-btn"]')
     await page.waitForFunction(() => document.querySelector('[data-testid="share-btn"] .share-label').textContent.includes('停止共享'), { timeout: 10000 })
     console.log('PASS: share button shows 停止共享')
+
+    // The toolbar can only switch profiles after the picker has closed.
+    // Browser capture and actual receiver rates are tested in bench-share.
+    await page.evaluate(() => {
+      window.profileChanges = []
+      window.__flowShareTrack.applyConstraints = async options => {
+        window.profileChanges.push(options)
+        if (window.profileChanges.length === 2) throw new DOMException('test', 'OverconstrainedError')
+      }
+    })
+    const profile = async (index,expected) => {
+      await page.click('.sq-btn:nth-child('+index+')')
+      await page.waitForSelector('.sq-btn:not(:disabled)')
+      assert.equal(await page.$eval('.sq-btn.on', el => el.textContent),expected)
+    }
+    await profile(2,'清晰')
+    await profile(3,'清晰')
+    await profile(3,'流畅')
+    await profile(1,'自动')
+    assert.deepEqual(await page.evaluate(()=>window.profileChanges.map(p=>[p.width.max,p.height.max,p.frameRate.ideal])),
+      [[2560,1600,30],[1920,1080,30],[1920,1080,30],[1920,1080,30]])
+    assert.equal(await page.evaluate(()=>window.__flowShareTrack.readyState),'live')
+    console.log('PASS: live profile buttons retune capture, retain the selection on rejection and allow retry')
 
     for (const [width, height] of [[320, 568], [375, 812], [768, 1024], [1440, 900]]) {
       await page.setViewport({ width, height })
@@ -367,7 +324,7 @@ async function main() {
     console.log('PASS: meeting dock path')
   } finally {
     if (browser) await browser.close()
-    try { process.kill(-vite.pid, 'SIGTERM') } catch {}
+    await vite.close()
   }
 }
 main().catch(err => { console.error(err); process.exitCode = 1 })

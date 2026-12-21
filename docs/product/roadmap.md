@@ -1,5 +1,7 @@
 # Flow roadmap
 
+当前工作见[会议质量迭代计划与验收清单](meeting-quality-plan.md)。下文保留早期里程碑与当时的验证范围。
+
 Flow is a self-hosted meeting for a person or a small team: open a browser, join with a room number, talk, and look at a shared screen. The course checklist is the floor. It is not the product, and RC1 is not the end of the project.
 
 The integration branch is `feat/capstone-control-plane`. `main` stays at `860bf22` until an explicit request. Nothing here is a remote release.

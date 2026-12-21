@@ -2,6 +2,8 @@ package com.txhy.meeting.service;
 
 import com.txhy.meeting.security.ApiException;
 import jakarta.annotation.PreDestroy;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -21,9 +23,10 @@ public class InviteSignals {
     private final ThreadPoolExecutor writers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(256), new ThreadPoolExecutor.CallerRunsPolicy());
 
-    public SseEmitter subscribe(long user, long expiresAt) {
+    public synchronized SseEmitter subscribe(long user, long expiresAt) {
         long ttl = expiresAt - System.currentTimeMillis();
         if (ttl <= 0) throw new ApiException(401, "请先登录");
+        if (writers.isShutdown()) throw new ApiException(503, "服务正在关闭，请稍后重试");
         var stream = new SseEmitter(ttl);
         stream.onCompletion(() -> remove(user, stream));
         stream.onError(error -> remove(user, stream));
@@ -78,10 +81,23 @@ public class InviteSignals {
         });
     }
 
+    // Release long-lived requests before the web server waits for them to drain.
+    @EventListener(ContextClosedEvent.class)
     @PreDestroy
     public void close() {
-        writers.shutdownNow();
-        clients.values().forEach(tabs -> tabs.forEach(SseEmitter::complete));
-        clients.clear();
+        SseEmitter[] pending;
+        synchronized (this) {
+            if (writers.isShutdown()) return;
+            writers.shutdownNow();
+            pending = clients.values().stream().flatMap(tabs -> tabs.stream()).toArray(SseEmitter[]::new);
+            clients.clear();
+        }
+        for (SseEmitter stream : pending) {
+            try {
+                stream.complete();
+            } catch (IllegalStateException disconnected) {
+                // A tab may have gone away and its response already been recycled.
+            }
+        }
     }
 }

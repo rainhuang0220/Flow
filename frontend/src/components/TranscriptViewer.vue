@@ -102,7 +102,7 @@ async function translate() {
 function minutes() {
   const data = extractMinutes(speech.value.map(r => ({ ...r, reading:r.correction })))
   const items = speech.value.filter(r => data.highlights.includes(r.id))
-  download('会议摘录\n' + transcriptText(items) + '\n逐字稿\n' + transcriptText(gaps.value ? rows.value : speech.value), '会议摘录.txt')
+  download('会议摘录（候选原句，最多 12 条，请结合全文复核改口、否定和期限）\n' + transcriptText(items) + '\n逐字稿\n' + transcriptText(gaps.value ? rows.value : speech.value), '会议摘录.txt')
 }
 async function remove() {
   if (!window.confirm('删除这份本机逐字稿？已导出的文件会保留。')) return

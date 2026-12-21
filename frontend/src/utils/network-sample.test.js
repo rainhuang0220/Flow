@@ -240,3 +240,24 @@ test('connecting and failed keep their own labels', () => {
   })
   assert.equal(failed.label, '连接失败')
 })
+
+test('shared video shows the actual send and decode rates independently', () => {
+  const out = { type: 'outbound-rtp', kind: 'video', id: 'out', framesSent: 12, frameWidth: 2560, frameHeight: 1600 }
+  const rx = { type: 'inbound-rtp', kind: 'video', id: 'rx', framesDecoded: 20, frameWidth: 1920, frameHeight: 1080 }
+  const first = sample([out, rx], emptyNetworkBook(), 1000)
+  assert.deepEqual(first.share, {})
+  const next = sample([{ ...out, framesSent: 57 }, { ...rx, framesDecoded: 50 }], first.book, 2500)
+  assert.deepEqual(next.share, {
+    sent: { width: 2560, height: 1600, fps: 30 },
+    received: { width: 1920, height: 1080, fps: 20 }
+  })
+})
+
+test('shared video readings expire on idle, counter reset, new track or background gap', () => {
+  const v = { type: 'inbound-rtp', kind: 'video', id: 'a', framesDecoded: 100, frameWidth: 2560, frameHeight: 1440 }
+  const first = sample([v], emptyNetworkBook(), 1000)
+  const active = sample([{ ...v, framesDecoded: 130 }], first.book, 2000)
+  for (const [delta, at] of [[{ framesDecoded:130 },3000],[{},3000],[{ id:'b', framesDecoded:160 },3000],[{ framesDecoded:160 },11000]]) {
+    assert.deepEqual(sample([{ ...v,...delta }], active.book, at).share, {})
+  }
+})

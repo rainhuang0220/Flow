@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
     private WebView view;
     private PermissionRequest mic;
     private byte[] export;
+    private ValueCallback<Uri[]> importFile;
 
     private static boolean flow(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getEncodedAuthority());
@@ -31,7 +32,7 @@ public final class MainActivity extends Activity {
         String path = url.getEncodedPath();
         if (path.startsWith("/api/") || path.startsWith("/sfu/") || path.startsWith("/ws/")) return null;
         // No network fallback for a missing local asset, including Worker loads.
-        String file = path.matches("/(login|history|admin|friends|meeting/[0-9]+|invite/[0-9]+)?")
+        String file = path.matches("/(login|history|admin|friends|meeting/(?:[0-9]+|guest|companion)|invite/[0-9]+)?")
             ? "index.html" : path.substring(1);
         try {
             if (!file.matches("[a-zA-Z0-9_./-]+") || file.contains("..")) throw new IOException();
@@ -93,15 +94,27 @@ public final class MainActivity extends Activity {
                 }
             }
             @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (mic==r) mic=null; }
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams options) {
+                if (v.getUrl()==null || !flow(Uri.parse(v.getUrl())) || importFile!=null ||
+                    options.getMode()!=FileChooserParams.MODE_OPEN) return false;
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/markdown","text/plain","text/x-markdown","application/octet-stream"});
+                try { importFile=callback; startActivityForResult(pick,3); return true; }
+                catch (android.content.ActivityNotFoundException e) { importFile=null; return false; }
+            }
             @Override public boolean onJsPrompt(WebView v,String url,String message,String text,JsPromptResult result) {
                 if (!flow(Uri.parse(url)) || !message.startsWith("FlowExport/")) return false;
                 String name=message.substring("FlowExport/".length());
-                if (export!=null || text==null || !name.matches("Flow-[0-9]{9}-[a-zA-Z一-龥]+[.](txt|json)")) {
+                if (export!=null || text==null || !name.matches("Flow-[0-9]{9}-[a-zA-Z一-龥]+[.](txt|json|md|doc|pdf)")) {
                     result.cancel(); return true;
                 }
-                export=text.getBytes(StandardCharsets.UTF_8);
+                String type=name.endsWith(".doc") ? "application/msword" : name.endsWith(".pdf") ? "application/pdf" :
+                    name.endsWith(".md") ? "text/markdown" : name.endsWith(".txt") ? "text/plain" : "application/json";
+                try {
+                    export=(name.endsWith(".pdf") || name.endsWith(".doc")) ? android.util.Base64.decode(text,android.util.Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8);
+                } catch (IllegalArgumentException e) { result.cancel(); return true; }
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(name.endsWith(".txt") ? "text/plain" : "application/json").putExtra(Intent.EXTRA_TITLE,name);
+                    .setType(type).putExtra(Intent.EXTRA_TITLE,name);
                 try { startActivityForResult(intent,2); result.confirm(""); }
                 catch (android.content.ActivityNotFoundException e) { export=null; result.cancel(); notice("无法打开文件选择器"); }
                 return true;
@@ -120,6 +133,13 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
+        if (code==3 && importFile!=null) {
+            Uri uri=result==RESULT_OK && data!=null ? data.getData() : null;
+            ValueCallback<Uri[]> callback=importFile;
+            importFile=null;
+            callback.onReceiveValue(uri!=null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
+            return;
+        }
         if (code!=2) return;
         byte[] bytes=export;
         export=null;

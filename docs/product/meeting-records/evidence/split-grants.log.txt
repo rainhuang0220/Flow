@@ -1,0 +1,134 @@
+=== RUN   TestScreenContinuesWhenSpeakerChanges
+[2026-12-19 02:09:41.211] [INFO] Room created: split-grants (split-grants), total rooms: 1
+[2026-12-19 02:09:41.211] [INFO] Room split-grants: participant speaker (peer-0370deff) joined, total: 1
+[2026-12-19 02:09:41.212] [INFO] Room split-grants: participant presenter (peer-b93d2a32) joined, total: 2
+[2026-12-19 02:09:41.212] [INFO] Room split-grants: participant audience (peer-07ef2450) joined, total: 3
+[2026-12-19 02:09:41.220] [INFO] Peer peer-07ef2450 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:41.220] [INFO] Peer peer-07ef2450 (audience) state: connecting
+[2026-12-19 02:09:41.225] [INFO] Peer peer-07ef2450 connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:41.225] [INFO] Peer peer-07ef2450 (audience) state: connected
+[2026-12-19 02:09:41.233] [INFO] Peer peer-0370deff connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:41.233] [INFO] Peer peer-0370deff (speaker) state: connecting
+[2026-12-19 02:09:41.238] [INFO] Peer peer-0370deff connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:41.238] [INFO] Peer peer-0370deff (speaker) state: connected
+[2026-12-19 02:09:41.244] [INFO] Peer peer-b93d2a32 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:41.245] [INFO] Peer peer-b93d2a32 (presenter) state: connecting
+[2026-12-19 02:09:41.246] [INFO] Router split-grants: track peer-0370deff-1272622252 (audio) published by peer-0370deff, 2 subscriber(s)
+[2026-12-19 02:09:41.250] [INFO] Peer peer-b93d2a32 connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:41.250] [INFO] Peer peer-b93d2a32 (presenter) state: connected
+[2026-12-19 02:09:41.258] [INFO] Router split-grants: track peer-b93d2a32-1589210365 (audio) published by peer-b93d2a32, 0 subscriber(s)
+[2026-12-19 02:09:41.266] [INFO] Router split-grants: track peer-0370deff-1610426294 (video) published by peer-0370deff, 0 subscriber(s)
+[2026-12-19 02:09:41.280] [INFO] Router split-grants: track peer-b93d2a32-2582587687 (video) published by peer-b93d2a32, 2 subscriber(s)
+    split_grants_test.go:107: A speaks, B shares: listener received audio=33, original screen=16 packets in 600ms
+    split_grants_test.go:120: B speaks, B shares: listener received audio=30, original screen=15 packets in 600ms
+[2026-12-19 02:09:42.690] [INFO] Router split-grants: peer peer-07ef2450 removed (2 peers left)
+[2026-12-19 02:09:42.690] [INFO] Room split-grants: participant audience (peer-07ef2450) left, total: 2
+[2026-12-19 02:09:42.690] [ERROR] Peer peer-07ef2450: SetLocalDescription(offer) failed: InvalidStateError: connection closed
+[2026-12-19 02:09:42.690] [INFO] Peer peer-07ef2450 (audience) closed
+[2026-12-19 02:09:42.690] [INFO] Router split-grants: peer peer-b93d2a32 removed (1 peers left)
+[2026-12-19 02:09:42.690] [INFO] Room split-grants: participant presenter (peer-b93d2a32) left, total: 1
+[2026-12-19 02:09:42.690] [INFO] Peer peer-07ef2450 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:42.690] [INFO] Peer peer-07ef2450 (audience) state: closed
+[2026-12-19 02:09:42.690] [INFO] Peer peer-b93d2a32 (presenter) closed
+[2026-12-19 02:09:42.690] [INFO] Peer peer-b93d2a32 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:42.690] [INFO] Peer peer-b93d2a32 (presenter) state: closed
+[2026-12-19 02:09:42.690] [INFO] Router split-grants: peer peer-0370deff removed (0 peers left)
+[2026-12-19 02:09:42.690] [INFO] Room split-grants: participant speaker (peer-0370deff) left, total: 0
+[2026-12-19 02:09:42.690] [WARN] Peer peer-0370deff: failed to send renegotiation offer: peer is closed
+[2026-12-19 02:09:42.690] [INFO] Peer peer-0370deff (speaker) closed
+[2026-12-19 02:09:42.690] [INFO] Peer peer-0370deff connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:42.690] [INFO] Peer peer-0370deff (speaker) state: closed
+[2026-12-19 02:09:42.690] [INFO] Router split-grants closed
+[2026-12-19 02:09:42.690] [INFO] Room split-grants closed
+[2026-12-19 02:09:42.690] [INFO] Room manager closed
+[2026-12-19 02:09:42.690] [INFO] SFU server closed
+--- PASS: TestScreenContinuesWhenSpeakerChanges (1.48s)
+=== RUN   TestScreenContinuesWhenSpeakerChanges
+[2026-12-19 02:09:42.691] [INFO] Room created: split-grants (split-grants), total rooms: 1
+[2026-12-19 02:09:42.691] [INFO] Room split-grants: participant speaker (peer-811435b7) joined, total: 1
+[2026-12-19 02:09:42.692] [INFO] Room split-grants: participant presenter (peer-bd89ccbd) joined, total: 2
+[2026-12-19 02:09:42.693] [INFO] Room split-grants: participant audience (peer-dfe34e02) joined, total: 3
+[2026-12-19 02:09:42.698] [INFO] Peer peer-dfe34e02 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:42.698] [INFO] Peer peer-dfe34e02 (audience) state: connecting
+[2026-12-19 02:09:42.704] [INFO] Peer peer-dfe34e02 connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:42.704] [INFO] Peer peer-dfe34e02 (audience) state: connected
+[2026-12-19 02:09:42.711] [INFO] Peer peer-811435b7 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:42.711] [INFO] Peer peer-811435b7 (speaker) state: connecting
+[2026-12-19 02:09:42.717] [INFO] Peer peer-811435b7 connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:42.717] [INFO] Peer peer-811435b7 (speaker) state: connected
+[2026-12-19 02:09:42.723] [INFO] Peer peer-bd89ccbd connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:42.723] [INFO] Peer peer-bd89ccbd (presenter) state: connecting
+[2026-12-19 02:09:42.725] [INFO] Router split-grants: track peer-811435b7-263214186 (audio) published by peer-811435b7, 2 subscriber(s)
+[2026-12-19 02:09:42.729] [INFO] Peer peer-bd89ccbd connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:42.729] [INFO] Peer peer-bd89ccbd (presenter) state: connected
+[2026-12-19 02:09:42.737] [INFO] Router split-grants: track peer-bd89ccbd-1005939160 (audio) published by peer-bd89ccbd, 0 subscriber(s)
+[2026-12-19 02:09:42.745] [INFO] Router split-grants: track peer-811435b7-1414410586 (video) published by peer-811435b7, 0 subscriber(s)
+[2026-12-19 02:09:42.758] [INFO] Router split-grants: track peer-bd89ccbd-2576601841 (video) published by peer-bd89ccbd, 2 subscriber(s)
+    split_grants_test.go:107: A speaks, B shares: listener received audio=33, original screen=16 packets in 600ms
+    split_grants_test.go:120: B speaks, B shares: listener received audio=30, original screen=15 packets in 600ms
+[2026-12-19 02:09:44.169] [INFO] Router split-grants: peer peer-dfe34e02 removed (2 peers left)
+[2026-12-19 02:09:44.169] [INFO] Room split-grants: participant audience (peer-dfe34e02) left, total: 2
+[2026-12-19 02:09:44.170] [ERROR] Peer peer-dfe34e02: SetLocalDescription(offer) failed: InvalidStateError: connection closed
+[2026-12-19 02:09:44.170] [INFO] Peer peer-dfe34e02 (audience) closed
+[2026-12-19 02:09:44.170] [INFO] Peer peer-dfe34e02 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:44.170] [INFO] Peer peer-dfe34e02 (audience) state: closed
+[2026-12-19 02:09:44.170] [INFO] Router split-grants: peer peer-bd89ccbd removed (1 peers left)
+[2026-12-19 02:09:44.170] [INFO] Room split-grants: participant presenter (peer-bd89ccbd) left, total: 1
+[2026-12-19 02:09:44.170] [INFO] Router split-grants: peer peer-811435b7 removed (0 peers left)
+[2026-12-19 02:09:44.170] [INFO] Room split-grants: participant speaker (peer-811435b7) left, total: 0
+[2026-12-19 02:09:44.170] [INFO] Peer peer-bd89ccbd (presenter) closed
+[2026-12-19 02:09:44.170] [INFO] Peer peer-bd89ccbd connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:44.170] [INFO] Peer peer-bd89ccbd (presenter) state: closed
+[2026-12-19 02:09:44.170] [ERROR] Peer peer-811435b7: SetLocalDescription(offer) failed: InvalidStateError: connection closed
+[2026-12-19 02:09:44.170] [INFO] Router split-grants closed
+[2026-12-19 02:09:44.170] [INFO] Room split-grants closed
+[2026-12-19 02:09:44.170] [INFO] Room manager closed
+[2026-12-19 02:09:44.170] [INFO] SFU server closed
+--- PASS: TestScreenContinuesWhenSpeakerChanges (1.48s)
+=== RUN   TestScreenContinuesWhenSpeakerChanges
+[2026-12-19 02:09:44.170] [INFO] Peer peer-811435b7 (speaker) closed
+[2026-12-19 02:09:44.170] [INFO] Peer peer-811435b7 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:44.170] [INFO] Peer peer-811435b7 (speaker) state: closed
+[2026-12-19 02:09:44.171] [INFO] Room created: split-grants (split-grants), total rooms: 1
+[2026-12-19 02:09:44.171] [INFO] Room split-grants: participant speaker (peer-de3fda6f) joined, total: 1
+[2026-12-19 02:09:44.172] [INFO] Room split-grants: participant presenter (peer-be5d0400) joined, total: 2
+[2026-12-19 02:09:44.172] [INFO] Room split-grants: participant audience (peer-8bbebea3) joined, total: 3
+[2026-12-19 02:09:44.177] [INFO] Peer peer-8bbebea3 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:44.177] [INFO] Peer peer-8bbebea3 (audience) state: connecting
+[2026-12-19 02:09:44.182] [INFO] Peer peer-8bbebea3 connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:44.182] [INFO] Peer peer-8bbebea3 (audience) state: connected
+[2026-12-19 02:09:44.189] [INFO] Peer peer-de3fda6f connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:44.189] [INFO] Peer peer-de3fda6f (speaker) state: connecting
+[2026-12-19 02:09:44.196] [INFO] Peer peer-de3fda6f connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:44.196] [INFO] Peer peer-de3fda6f (speaker) state: connected
+[2026-12-19 02:09:44.203] [INFO] Peer peer-be5d0400 connection=connecting ice=checking dtls=new pair=none->none
+[2026-12-19 02:09:44.203] [INFO] Peer peer-be5d0400 (presenter) state: connecting
+[2026-12-19 02:09:44.203] [INFO] Router split-grants: track peer-de3fda6f-2438930716 (audio) published by peer-de3fda6f, 1 subscriber(s)
+[2026-12-19 02:09:44.210] [INFO] Peer peer-be5d0400 connection=connected ice=connected dtls=connected pair=host/udp->host/udp
+[2026-12-19 02:09:44.210] [INFO] Peer peer-be5d0400 (presenter) state: connected
+[2026-12-19 02:09:44.216] [INFO] Router split-grants: track peer-be5d0400-2959722719 (audio) published by peer-be5d0400, 0 subscriber(s)
+[2026-12-19 02:09:44.225] [INFO] Router split-grants: track peer-de3fda6f-1726186178 (video) published by peer-de3fda6f, 0 subscriber(s)
+[2026-12-19 02:09:44.237] [INFO] Router split-grants: track peer-be5d0400-1926994169 (video) published by peer-be5d0400, 2 subscriber(s)
+    split_grants_test.go:107: A speaks, B shares: listener received audio=33, original screen=16 packets in 600ms
+    split_grants_test.go:120: B speaks, B shares: listener received audio=30, original screen=15 packets in 600ms
+[2026-12-19 02:09:45.667] [INFO] Router split-grants: peer peer-8bbebea3 removed (2 peers left)
+[2026-12-19 02:09:45.667] [INFO] Room split-grants: participant audience (peer-8bbebea3) left, total: 2
+[2026-12-19 02:09:45.667] [WARN] Peer peer-8bbebea3: failed to send renegotiation offer: peer is closed
+[2026-12-19 02:09:45.667] [INFO] Peer peer-8bbebea3 (audience) closed
+[2026-12-19 02:09:45.667] [INFO] Peer peer-8bbebea3 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:45.667] [INFO] Peer peer-8bbebea3 (audience) state: closed
+[2026-12-19 02:09:45.668] [INFO] Peer peer-be5d0400 connection=closed ice=closed dtls=closed pair=host/udp->host/udp
+[2026-12-19 02:09:45.668] [INFO] Peer peer-be5d0400 (presenter) state: closed
+[2026-12-19 02:09:45.668] [INFO] Router split-grants: peer peer-be5d0400 removed (1 peers left)
+[2026-12-19 02:09:45.668] [INFO] Room split-grants: participant presenter (peer-be5d0400) left, total: 0
+[2026-12-19 02:09:45.668] [INFO] Peer peer-be5d0400 (presenter) closed
+[2026-12-19 02:09:45.668] [INFO] Router split-grants: peer peer-de3fda6f removed (0 peers left)
+[2026-12-19 02:09:45.668] [INFO] Room split-grants: participant speaker (peer-de3fda6f) left, total: 0
+[2026-12-19 02:09:45.668] [INFO] Peer peer-de3fda6f (speaker) closed
+[2026-12-19 02:09:45.668] [INFO] Router split-grants closed
+[2026-12-19 02:09:45.668] [INFO] Room split-grants closed
+[2026-12-19 02:09:45.668] [INFO] Room manager closed
+[2026-12-19 02:09:45.668] [INFO] SFU server closed
+--- PASS: TestScreenContinuesWhenSpeakerChanges (1.50s)
+PASS
+ok  	github.com/txhy/sfu/test	5.087s

@@ -8,7 +8,8 @@
       <div class="panel rise rise-2">
         <div class="onair-line"><span class="onair-dot"></span><span class="onair-text">{{ isRegister ? 'SIGN UP' : 'SIGN IN' }}</span></div>
         <h1 class="title">{{ isRegister ? '创建账号' : '登录' }}</h1>
-        <p class="subtitle">{{ isRegister ? '一个账号，浏览器即开即会' : '登录以加入会议' }}</p>
+        <p v-if="embeddedInvite" class="subtitle">请点右上角菜单，在系统浏览器中打开链接，再用受邀账号登录。</p>
+        <p v-else class="subtitle">{{ isRegister ? '一个账号，浏览器即开即会' : '登录以加入会议' }}</p>
 
         <!-- 原生 form：任意字段内 Enter 即提交（行业通行细节） -->
         <form class="form" novalidate @submit.prevent="submit">
@@ -98,7 +99,7 @@
 
 <script setup>
 import { usePageFailure } from '@/utils/failure'
-import { ref, nextTick, onMounted } from 'vue'
+import { computed, ref, nextTick, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/feedback'
 import { useAuthStore } from '@/stores/auth'
@@ -109,6 +110,10 @@ const showFailure = usePageFailure()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const embeddedInvite = computed(() =>
+  /MicroMessenger/i.test(navigator.userAgent) &&
+  /^\/(invite|meeting)\/[0-9]+(?:[?#/]|$)/.test(safeReturnPath(route.query.redirect))
+)
 
 const isRegister = ref(false)
 const registrationOpen = ref(true)

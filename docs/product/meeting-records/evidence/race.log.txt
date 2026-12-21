@@ -1,0 +1,3 @@
+ok  	github.com/txhy/sfu/internal/router	1.201s
+ok  	github.com/txhy/sfu/internal/sfu	1.498s
+ok  	github.com/txhy/sfu/test	11.153s

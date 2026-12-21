@@ -1,0 +1,3 @@
+Chrome/160.0.8195.19 darwin arm64
+{"profile":"clear","error":"no frame within 12s","sent":112,"received":0,"videoMids":["1","2"]}
+{"profile":"smooth","error":"no frame within 12s","sent":339,"received":0,"videoMids":["1","2"]}

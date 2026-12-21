@@ -156,6 +156,10 @@ func (s *Server) handleChat(p *peer.Peer, raw json.RawMessage) {
 		s.replyChat(p, req, "superseded")
 		return
 	}
+	if req.Scope == "room" && !s.interactionAllowedLocked(p) {
+		s.replyChat(p, req, "rejected")
+		return
+	}
 	if record, ok := s.chatKept[chatKey(p.RoomID, p.ParticipantID, req.ClientMessageID)]; ok {
 		if record.scope != req.Scope || record.recipient != req.Recipient {
 			s.replyChat(p, req, "rejected")
@@ -198,6 +202,9 @@ func (s *Server) handleChat(p *peer.Peer, raw json.RawMessage) {
 			s.replyChat(p, req, "recipient_left")
 			return
 		}
+	}
+	if req.Scope == "room" {
+		s.rememberPublicLocked(p, body, time.Now())
 	}
 	s.rememberChatLocked(p, req)
 	s.replyChat(p, req, "accepted")

@@ -28,7 +28,9 @@ public class JwtConfig {
 
     public String generateToken(Long userId, String username, String displayName, String role) {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", userId);
+        // Older backends only recognize userId. A guest credential must never
+        // become a normal user session during a rolling upgrade or rollback.
+        claims.put("GUEST".equals(role) ? "guestId" : "userId", userId);
         claims.put("username", username);
         claims.put("displayName", displayName);
         claims.put("role", role == null ? "USER" : role);

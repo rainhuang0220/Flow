@@ -1,0 +1,16 @@
+?   	github.com/txhy/sfu/cmd/capacity	[no test files]
+?   	github.com/txhy/sfu/cmd/chatfixture	[no test files]
+ok  	github.com/txhy/sfu/cmd/loadtest	0.658s
+?   	github.com/txhy/sfu/cmd/relaybench	[no test files]
+?   	github.com/txhy/sfu/cmd/server	[no test files]
+ok  	github.com/txhy/sfu/internal/admission	1.580s
+ok  	github.com/txhy/sfu/internal/config	1.023s
+ok  	github.com/txhy/sfu/internal/ice	2.073s
+ok  	github.com/txhy/sfu/internal/peer	3.136s
+?   	github.com/txhy/sfu/internal/room	[no test files]
+ok  	github.com/txhy/sfu/internal/router	2.580s
+ok  	github.com/txhy/sfu/internal/sfu	3.518s
+?   	github.com/txhy/sfu/pkg/logger	[no test files]
+?   	github.com/txhy/sfu/pkg/redis	[no test files]
+ok  	github.com/txhy/sfu/test	15.304s
+go vet passed

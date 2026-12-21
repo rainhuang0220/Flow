@@ -25,14 +25,14 @@
 
       <div class="meter big"><div class="meter-fill" :style="{ width: ((micTesting ? localLevel : micLevel) * 100).toFixed(1) + '%' }"></div></div>
       <p class="test-status" :class="{ ok: micTesting ? localPeak > .035 : micOk }">{{ micTesting ? (localPeak > .035 ? '检测到声音 · 仅本机测试' : '请说句话 · 不会发送到会议') : (localNote || micStatusText) }}</p>
-      <button v-if="isMuted || micTesting" type="button" class="test-btn" :disabled="testPending" @click="micTesting ? stopMicTest() : startMicTest()">{{ testPending ? '正在申请权限…' : micTesting ? '停止测试' : '测试麦克风' }}</button>
+      <button v-if="isMuted || micTesting" type="button" class="test-btn" :disabled="testPending || watchMode" @click="micTesting ? stopMicTest() : startMicTest()">{{ testPending ? '正在申请权限…' : micTesting ? '停止测试' : '测试麦克风' }}</button>
       <details class="technical"><summary>高级音频信息</summary><p v-if="deviceLine" class="test-diag">{{ deviceLine }}</p><p class="test-diag">{{ processingText }}</p><p class="test-diag">引擎 {{ diagCtx }} · 轨道 {{ diagTrack }}<template v-if="diagDevice"> · {{ diagDevice }}</template></p></details>
-      <button v-if="micDenied" class="test-btn retry" @click="$emit('retry-mic')">重试麦克风</button>
+      <button v-if="micDenied && !watchMode" class="test-btn retry" @click="$emit('retry-mic')">重试麦克风</button>
     </div>
     <div class="test-sec">
       <div class="test-title">扬声器</div>
-      <p class="test-hint">播放三声递增测试音，确认你能听到声音</p>
-      <button class="test-btn" @click="playTestTone">播放测试音</button>
+      <p class="test-hint">{{ customOutput ? "已指定输出，请在会前检查中试听该设备" : "通过系统默认输出播放三声低音量测试音" }}</p>
+      <button class="test-btn" :disabled="watchMode || speakerMuted || customOutput" @click="playTestTone">播放测试音</button>
     </div>
   </div>
 </template>
@@ -67,6 +67,7 @@ const props = defineProps({
   deviceLine: { type: String, default: '' },
   profile: { type: String, default: 'standard' },
   speakerMuted: { type: Boolean, default: false },
+  customOutput: Boolean,
   watchMode: { type: Boolean, default: false },
   getAudioCtx: { type: Function, required: true }
 })
@@ -181,7 +182,7 @@ function stopMicTest(finished = false) {
   localLevel.value = 0
 }
 async function startMicTest() {
-  if (testPending.value || micTesting.value || !props.active || !props.isMuted) return
+  if (props.watchMode || testPending.value || micTesting.value || !props.active || !props.isMuted) return
   localNote.value = ''
   localPeak.value = 0
   testPending.value = true
@@ -219,7 +220,14 @@ async function startMicTest() {
 }
 
 // 扬声器测试：三声递增蜂鸣（点击即手势，AudioContext 必被允许运行）
+const tones = new Set()
+function stopTones() {
+  for (const tone of tones) tone.disconnect()
+  tones.clear()
+}
 function playTestTone() {
+  stopTones()
+  if (props.watchMode || props.speakerMuted || props.customOutput) return
   const ctx = props.getAudioCtx()
   if (!ctx) return
   if (ctx.state !== 'running') ctx.resume().catch(() => {})
@@ -227,10 +235,12 @@ function playTestTone() {
   for (let i = 0; i < 3; i++) {
     const osc = ctx.createOscillator()
     const g = ctx.createGain()
+    tones.add(osc)
+    osc.onended = () => tones.delete(osc)
     osc.type = 'sine'
     osc.frequency.value = 440 + i * 220
     g.gain.setValueAtTime(0.0001, t0 + i * 0.35)
-    g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.35 + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.04, t0 + i * 0.35 + 0.03)
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.35 + 0.25)
     osc.connect(g).connect(ctx.destination)
     osc.start(t0 + i * 0.35)
@@ -238,6 +248,8 @@ function playTestTone() {
   }
 }
 
+watch(() => props.watchMode, active => { if (active) stopMicTest() })
+watch(() => props.watchMode || props.speakerMuted || !props.active || props.customOutput, off => { if (off) stopTones() })
 watch(() => props.active, (v) => { if (v) loadMicDevices(); else stopMicTest() })
 watch(() => props.isMuted, (muted) => { if (!muted) stopMicTest() })
 watch(selectedMicId, () => { if (micTesting.value || testPending.value) stopMicTest() })
@@ -249,6 +261,7 @@ onMounted(() => {
   navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange)
 })
 onUnmounted(() => {
+  stopTones()
   stopMicTest()
   navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange)
 })

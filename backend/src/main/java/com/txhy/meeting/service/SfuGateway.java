@@ -18,6 +18,11 @@ public interface SfuGateway {
         return GrantPush.APPLIED;
     }
 
+    default GrantPush pushGrant(String roomCode, String mode, Long floorPid, long floorGen,
+                                Long screenPid, long screenGen, boolean interactionPaused, Long hostPid) {
+        return pushGrant(roomCode, mode, floorPid, floorGen, screenPid, screenGen);
+    }
+
     SfuHealth ping();
 
     /**

@@ -7,11 +7,13 @@ import "github.com/pion/webrtc/v4"
 // Hosted true forwards at most one audio participant and one video participant.
 // A zero participant id means nobody holds that grant.
 type MediaPolicy struct {
-	Hosted    bool
-	AudioPID  int64
-	AudioGen  int64
-	ScreenPID int64
-	ScreenGen int64
+	HostPID           int64
+	InteractionPaused bool
+	Hosted            bool
+	AudioPID          int64
+	AudioGen          int64
+	ScreenPID         int64
+	ScreenGen         int64
 	// Set is true once a control-plane snapshot has been applied.
 	// The zero policy is not set, and it means open.
 	Set bool
@@ -21,6 +23,9 @@ type MediaPolicy struct {
 // written to subscribers. Open meetings allow everyone. Hosted meetings allow
 // only the current holder, and an unknown kind is dropped.
 func (p MediaPolicy) Allows(kind webrtc.RTPCodecType, participantID int64) bool {
+	if p.InteractionPaused && (p.HostPID <= 0 || participantID != p.HostPID) {
+		return false
+	}
 	if !p.Hosted {
 		return true
 	}
@@ -46,7 +51,7 @@ func Accept(prev, next MediaPolicy) (MediaPolicy, bool, bool) {
 			return prev, true, false
 		}
 		if next.AudioGen == prev.AudioGen && next.ScreenGen == prev.ScreenGen {
-			same := next.Hosted == prev.Hosted && next.AudioPID == prev.AudioPID && next.ScreenPID == prev.ScreenPID
+			same := next.HostPID == prev.HostPID && next.InteractionPaused == prev.InteractionPaused && next.Hosted == prev.Hosted && next.AudioPID == prev.AudioPID && next.ScreenPID == prev.ScreenPID
 			if same {
 				return prev, false, false
 			}

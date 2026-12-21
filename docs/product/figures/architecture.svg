@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 414" width="1120" height="414" role="img" aria-labelledby="title desc">
+<title id="title">Flow · 组件及通信路径</title><desc id="desc">Caddy 代理接口与信令。WebRTC 连接 SFU，本机模型按需加载。</desc>
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1120" height="414" rx="0" fill="#ffffff" />
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#000000"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#000000"/></marker><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#000000"/></marker></defs>
+<rect x="24" y="161" width="210" height="85" rx="0" fill="white" stroke="#000000" stroke-width="2"/>
+<text x="129.0" y="196" font-size="25" fill="#000000" font-weight="700" text-anchor="middle">浏览器</text>
+<text x="129.0" y="226" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">Vue 3 和 Pinia</text>
+<rect x="24" y="24" width="210" height="85" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<text x="129.0" y="59" font-size="25" fill="#000000" font-weight="700" text-anchor="middle">本机模型</text>
+<text x="129.0" y="89" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">按需加载</text>
+<rect x="380" y="161" width="188" height="85" rx="0" fill="white" stroke="#000000" stroke-width="2"/>
+<text x="474.0" y="196" font-size="25" fill="#000000" font-weight="700" text-anchor="middle">Caddy</text>
+<text x="474.0" y="226" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">同源 HTTPS</text>
+<rect x="700" y="24" width="200" height="85" rx="0" fill="white" stroke="#000000" stroke-width="2"/>
+<text x="800.0" y="59" font-size="25" fill="#000000" font-weight="700" text-anchor="middle">Spring Boot</text>
+<text x="800.0" y="89" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">身份与会议状态</text>
+<rect x="965" y="24" width="130" height="85" rx="0" fill="white" stroke="#000000" stroke-width="2"/>
+<text x="1030.0" y="59" font-size="25" fill="#000000" font-weight="700" text-anchor="middle">MySQL</text>
+<text x="1030.0" y="89" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">业务数据</text>
+<rect x="700" y="258" width="200" height="85" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<text x="800.0" y="293" font-size="25" fill="#000000" font-weight="700" text-anchor="middle">Go SFU</text>
+<text x="800.0" y="323" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">信令与媒体转发</text>
+<path d="M129 159V111" fill="none" stroke="#000000" stroke-width="3" marker-end="url(#c)" marker-start="url(#c)"/>
+<text x="148" y="141" font-size="18" fill="#000000" font-weight="500" text-anchor="start">端侧推理</text>
+<path d="M236 204H378" fill="none" stroke="#000000" stroke-width="3" marker-end="url(#a)"/>
+<text x="307" y="186" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">HTTPS</text>
+<text x="307" y="232" font-size="19" fill="#000000" font-weight="500" text-anchor="middle">WSS</text>
+<path d="M474 159V66H698" fill="none" stroke="#000000" stroke-width="3" marker-end="url(#a)"/>
+<text x="590" y="54" font-size="21" fill="#000000" font-weight="500" text-anchor="middle">/api/*</text>
+<path d="M902 66H963" fill="none" stroke="#000000" stroke-width="3" marker-end="url(#a)"/>
+<path d="M570 204H625V300H698" fill="none" stroke="#000000" stroke-width="3" marker-end="url(#a)"/>
+<text x="630" y="185" font-size="20" fill="#000000" font-weight="500" text-anchor="middle">/sfu/ws</text>
+<path d="M800 111V256" fill="none" stroke="#000000" stroke-width="3" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="822" y="166" font-size="20" fill="#000000" font-weight="500" text-anchor="start">验票与成员回调</text>
+<text x="822" y="199" font-size="20" fill="#000000" font-weight="500" text-anchor="start">授权同步与撤销</text>
+<path d="M129 248V380H800V345" fill="none" stroke="#000000" stroke-width="3" marker-end="url(#b)" marker-start="url(#b)"/>
+<text x="443" y="363" font-size="22" fill="#000000" font-weight="600" text-anchor="middle">WebRTC 媒体（UDP 直连或 TURN 中继）</text>
+</g>
+</svg>

@@ -1,0 +1,130 @@
+// Test-only Go overlay. Shape encrypted datagrams in the test SFU's own
+// socket queues. The system network, Chrome stats and production SFU are untouched.
+package ice
+
+import (
+	"io"
+	"net"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/pion/webrtc/v4"
+	"github.com/txhy/sfu/internal/config"
+)
+
+type frame struct {
+	data []byte
+	addr net.Addr
+	due  time.Time
+}
+type link struct {
+	net.PacketConn
+	done           chan struct{}
+	in, out, ready chan frame
+	once           sync.Once
+}
+
+func (l *link) Close() error {
+	l.once.Do(func() { close(l.done) })
+	return l.PacketConn.Close()
+}
+
+func (l *link) ReadFrom(p []byte) (int, net.Addr, error) {
+	select {
+	case f := <-l.ready:
+		return copy(p, f.data), f.addr, nil
+	case <-l.done:
+		return 0, nil, net.ErrClosed
+	}
+}
+func (l *link) WriteTo(p []byte, a net.Addr) (int, error) {
+	select {
+	case l.out <- frame{data: append([]byte(nil), p...), addr: a}:
+	case <-l.done:
+		return 0, net.ErrClosed
+	default:
+	}
+	return len(p), nil
+}
+func (l *link) receive() {
+	b := make([]byte, 65535)
+	for {
+		n, a, err := l.PacketConn.ReadFrom(b)
+		if err != nil {
+			return
+		}
+		select {
+		case l.in <- frame{data: append([]byte(nil), b[:n]...), addr: a}:
+		default:
+		}
+	}
+}
+
+// Independent serialization queues for each endpoint and direction. Cap
+// queuing delay to avoid concealing overload behind an unlimited buffer.
+func (l *link) shape(input chan frame, deliver func(frame)) {
+	var q []frame
+	next := map[string]time.Time{}
+	seq := map[string]int{}
+	for {
+		var wake <-chan time.Time
+		if len(q) > 0 {
+			wake = time.After(time.Until(q[0].due))
+		}
+		select {
+		case <-l.done:
+			return
+		case <-wake:
+			deliver(q[0])
+			q = q[1:]
+		case f := <-input:
+			key := f.addr.String()
+			now := time.Now()
+			rate, delay := 5000000, time.Duration(0)
+			if _, err := os.Stat(os.Getenv("FLOW_LAB_WEAK")); err == nil {
+				rate, delay = 512000, 75*time.Millisecond
+				seq[key]++
+				if seq[key]*37%100 < 3 {
+					continue
+				}
+			}
+			when := next[key]
+			if when.Before(now) {
+				when = now
+			}
+			if when.Sub(now) > 90*time.Millisecond {
+				continue
+			}
+			next[key] = when.Add(time.Duration(len(f.data)*8) * time.Second / time.Duration(rate))
+			f.due = next[key].Add(delay)
+			i := len(q)
+			q = append(q, f)
+			for i > 0 && q[i-1].due.After(f.due) {
+				q[i] = q[i-1]
+				i--
+			}
+			q[i] = f
+		}
+	}
+}
+
+func Prepare(_ *config.WebRTCConfig) (*webrtc.API, io.Closer, error) {
+	c, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		return nil, nil, err
+	}
+	l := &link{PacketConn: c, done: make(chan struct{}), in: make(chan frame, 256), out: make(chan frame, 256), ready: make(chan frame, 256)}
+	go l.receive()
+	go l.shape(l.in, func(f frame) {
+		select {
+		case l.ready <- f:
+		case <-l.done:
+		}
+	})
+	go l.shape(l.out, func(f frame) { l.PacketConn.WriteTo(f.data, f.addr) })
+	var se webrtc.SettingEngine
+	se.SetIncludeLoopbackCandidate(true)
+	se.SetICEUDPMux(webrtc.NewICEUDPMux(nil, l))
+	return webrtc.NewAPI(webrtc.WithSettingEngine(se)), l, nil
+}

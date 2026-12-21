@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import { guestSession } from '@/utils/guest-session'
 import axios from 'axios'
 import { disableInvitePush } from '@/utils/invite-push'
 
@@ -9,6 +10,11 @@ const api = axios.create({
 })
 
 function dropStaleSession() {
+  if (guestSession) {
+    sessionStorage.removeItem('flow.guest')
+    location.replace('/')
+    return
+  }
   for (const key of ['token', 'userId', 'username', 'displayName', 'role']) {
     localStorage.removeItem(key)
   }
@@ -37,12 +43,12 @@ api.interceptors.response.use(
 )
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref(localStorage.getItem('token') || null)
+  const token = ref(guestSession?.token || localStorage.getItem('token') || null)
   if (token.value) api.defaults.headers.common['Authorization'] = `Bearer ${token.value}`
-  const userId = ref(localStorage.getItem('userId') || null)
-  const username = ref(localStorage.getItem('username') || null)
-  const displayName = ref(localStorage.getItem('displayName') || null)
-  const role = ref(localStorage.getItem('role') || 'USER')
+  const userId = ref(guestSession?.userId || localStorage.getItem('userId') || null)
+  const username = ref(guestSession?.username || localStorage.getItem('username') || null)
+  const displayName = ref(guestSession?.displayName || localStorage.getItem('displayName') || null)
+  const role = ref(guestSession?.role || localStorage.getItem('role') || 'USER')
 
   const isLoggedIn = computed(() => !!token.value)
 

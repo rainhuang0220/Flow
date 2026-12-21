@@ -45,11 +45,13 @@ var (
 // A nil Grant on Decision means the control plane did not say, and the SFU
 // keeps whatever it already enforces (open, until a grant push arrives).
 type Grant struct {
-	Hosted    bool
-	AudioPID  int64
-	AudioGen  int64
-	ScreenPID int64
-	ScreenGen int64
+	HostPID           int64
+	InteractionPaused bool
+	Hosted            bool
+	AudioPID          int64
+	AudioGen          int64
+	ScreenPID         int64
+	ScreenGen         int64
 }
 
 type Decision struct {

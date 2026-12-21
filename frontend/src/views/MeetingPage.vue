@@ -1,6 +1,8 @@
 <template>
   <div class="mp" :class="{ 'drawer-visible': drawerOpen, 'board-visible': boardOpen }">
-    <section v-if="waiting" class="gate" data-testid="schedule-details">
+    <MeetingPrep v-if="preparing" :initial-companion="watchMode" :room="room" :display-name="authStore.displayName || authStore.username"
+      :due="!waiting || due" :busy="checkingSchedule" @enter="enterPrepared" @cancel="cancelPrep" />
+    <section v-else-if="waiting" class="gate" data-testid="schedule-details">
       <div class="gate-card booking">
         <div class="booking-day">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
@@ -13,6 +15,7 @@
           <div><dt>会议号</dt><dd>{{ formatRoomId(roomId) }} <button type="button" @click="copyRoomId">{{ roomIdCopied ? '已复制' : '复制' }}</button></dd></div>
         </dl>
         <p class="gate-sub" role="status">{{ due ? '已到预定时间，可以加入会议。' : '到预定时间后即可入会，时间以本地时区显示。' }}</p>
+        <button class="btn" @click="preparing = true">会前设备检查</button>
         <button v-if="due" data-testid="join-scheduled" class="btn btn-primary" :disabled="checkingSchedule" @click="initMeeting">加入会议</button>
         <button v-if="isHost" ref="inviteButton" class="btn" :class="{ 'btn-primary': !due }" data-testid="invite-btn" @click="openInvite">邀请好友</button>
         <div class="booking-links">
@@ -95,6 +98,7 @@
             <div class="nq-row"><span>丢包率</span><span>{{ formatLoss(linkReading?.lossPct) }}</span></div>
             <div class="nq-row"><span>抖动</span><span>{{ formatMillis(linkReading?.jitterMs) }}</span></div>
             <div class="nq-row"><span>音频下行</span><span>{{ formatKbps(linkReading?.audioKbps) }}</span></div>
+            <div class="nq-row" v-for="row in linkReading?.shareRows" :key="row.title"><span>{{ row.title }}</span><span>{{ row.value }}</span></div>
             <button type="button" class="nq-more" data-testid="open-connection-diagnostics" @click="openFullDiagnostics">完整连接诊断</button>
           </div>
         </div>
@@ -126,6 +130,8 @@
         </button>
       </div>
     </header>
+    <RoomGovernance v-if="joined && !(drawerOpen && drawerTab==='settings' && settingsTab==='general')" compact :room-id="roomId"
+      @open="settingsTab = 'general'; openDrawer('settings')" />
 
     <dialog ref="approvalDialog" class="approval-dialog" aria-labelledby="approval-title" @cancel.prevent>
       <template v-if="needsApproval">
@@ -152,6 +158,27 @@
     </div>
     <LiveCaptions v-if="captionRows.length && !drawerOpen && !fullscreenShare"
       class="meeting-captions" :rows="captionRows" />
+    <div v-if="outputLost" class="banner banner-amber" role="alert">
+      已暂停播放，请确认输出设备。
+      <button class="banner-btn" @click="openOutput">选择设备</button>
+    </div>
+    <div v-if="transferring || receiving" class="banner banner-amber" role="status">
+      {{ receiving ? '正在确认接管，麦克风和扬声器暂时关闭' : '正在向新设备转移会议，请保持此页打开' }}
+    </div>
+    <div v-if="watchMode && joined" class="banner banner-amber" role="status">
+      同屋模式 · 麦克风与扬声器已关闭
+      <button class="banner-btn" @click="toggleWatch">退出仅观看</button>
+    </div>
+    <div v-if="pausedByHost" class="banner banner-amber" role="status">主持人已暂停互动。仍可收听和私聊。</div>
+    <div v-if="lossNotice" class="banner banner-amber" role="status">{{ lossNotice }}
+      <button class="banner-btn" @click="openConnection">连接诊断</button>
+    </div>
+    <div v-if="isScreenSharing && adaptLevel" class="banner banner-amber" role="status">网络受限，已优先保障语音。网络恢复后将自动恢复共享画质。</div>
+    <div v-if="captionInterrupted && joined && connState === 'connected'" class="banner banner-amber" role="status">
+      重连后个人字幕已关闭。
+      <button class="banner-btn" data-testid="caption-interrupted" @click="openNotes">打开字幕设置</button>
+      <button class="banner-btn" aria-label="关闭字幕中断提示" @click="captionInterrupted = false">知道了</button>
+    </div>
     <!-- 状态横幅：重连中 -->
     <div v-if="connState === 'reconnecting'" class="banner banner-amber">
       <span class="onair-dot amber"></span>
@@ -231,12 +258,14 @@
           <audio :ref="audioRefFor(person.userId)" autoplay playsinline></audio>
           <AnnotationLayer
             v-if="person.userId === sharingPeerId"
-            :ref="setAnnoRemote"
+            :session="remoteInk"
+            :allow-clear="isHost" :allow-undo="!!remoteInk.share" :name-for="getParticipantName"
             :active="annoEnabled"
-            :broadcast="broadcastAnno"
+            :broadcast="broadcastRemoteAnno"
             :owner-id="sfuPeerId"
             @done="annoEnabled = false"
           />
+          <button v-if="person.userId === sharingPeerId" class="fs-btn snap-btn" @click="book?.snap()" title="截图到随记 · Alt + X">截图</button>
           <span v-if="person.userId === sharingPeerId" class="share-badge">共享中</span>
           <button
             v-if="person.userId === sharingPeerId && hasVideo(remoteStreams[person.userId])"
@@ -272,17 +301,19 @@
         <div v-if="currentScreenShare" class="tile screen">
           <video ref="screenVideoRef" autoplay playsinline :muted="true"></video>
           <AnnotationLayer
-            ref="annoLocalRef"
+            :session="localInk"
+            :allow-clear="isHost" :allow-undo="!!localInk.share" :presenter="!!localInk.share" :name-for="getParticipantName"
             :active="annoEnabled"
             :broadcast="broadcastAnno"
             :owner-id="sfuPeerId"
             @done="annoEnabled = false"
           />
+          <button class="fs-btn snap-btn" @click="book?.snap()" title="截图到随记 · Alt + X">截图</button>
           <span class="share-badge">共享中</span>
           <button class="fs-btn" title="全屏观看" aria-label="全屏观看我的共享" @click="openFullscreen('local')">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
           </button>
-          <div class="tag"><span class="tag-name">我的屏幕共享</span></div>
+          <div class="tag"><span class="tag-name">本机预览{{ feedbackLabel }}</span></div>
         </div>
       </div>
 
@@ -302,8 +333,8 @@
         <p class="failed-title">{{ failureTitle }}</p>
         <p class="failed-sub">{{ failureDetail }}</p>
         <div class="failed-actions">
-          <button class="btn-primary" @click="manualReconnect">重新连接</button>
-          <button class="btn-ghost" @click="reloadPage">刷新页面</button>
+          <button v-if="!permissionLost" class="btn-primary" @click="manualReconnect">重新连接</button>
+          <button v-if="!permissionLost" class="btn-ghost" @click="reloadPage">刷新页面</button>
           <button class="btn-ghost" @click="router.push('/')">返回首页</button>
         </div>
       </div>
@@ -314,7 +345,7 @@
       ref="drawerRef"
       class="drawer"
       :class="{ open: drawerOpen, 'chat-open': drawerTab === 'chat', 'settings-open': drawerTab === 'settings',
-        'notes-open': drawerTab === 'notes' }"
+        'notes-open': drawerTab === 'notes' || drawerTab === 'book' }"
       :inert="!drawerOpen"
       :style="drawerStyle"
       role="dialog"
@@ -428,6 +459,7 @@
           :members="chatMembers"
           :self-participant-id="participantId"
           :supported="chatSupported"
+          :gaps="chatGaps"
           :open="drawerOpen && drawerTab === 'chat'"
           :connected="joined && connState === 'connected'"
           @send="onChatSend"
@@ -436,6 +468,12 @@
         />
       </div>
 
+      <div v-show="drawerTab === 'book'" class="drawer-list settings-panel">
+        <Notebook v-if="joined && authStore.userId" ref="book" live :key="authStore.userId + '/' + roomId"
+          :room="String(roomId)" :name="room?.roomName || '会议'" :account="authStore.userId"
+          :visible="drawerOpen && drawerTab === 'book'" :video="noteVideo" :tab-keys="tabKeys" :can-dictate="canDictate"
+          @busy="dictating = $event" @saved="shotSaved" @failed="shotFailed" />
+      </div>
       <div v-show="drawerTab === 'notes'" class="drawer-list settings-panel">
         <PersonalCaptions v-if="joined" :read="personalTurns" :peer="sfuPeerId" :bundled="bundled" :connected="connState === 'connected'"
           @rows="showRows" @state="captionState = $event" @ready="drawerTab === 'notes' && (drawerOpen = false)" />
@@ -447,7 +485,17 @@
         </nav>
         <section v-show="settingsTab === 'audio'" class="set-sec">
           <h3 class="set-title">声音设备</h3>
-          <DeviceTestPanel
+          <p v-if="companionAudio">音频已交给其他设备。可在通用设置中收回。</p>
+          <label v-if="outputState.supported" class="output-select">会议声音输出
+            <select :value="outputState.selected" @change="chooseOutput($event.target.value)">
+              <option value="default">跟随系统</option>
+              <option v-for="(d,i) in usableOutputs" :key="d.deviceId" :value="d.deviceId">{{ d.label || '输出设备 ' + (i+1) }}</option>
+            </select>
+          </label>
+          <p v-else class="set-note">浏览器无法控制系统输出。拔耳机前请先静音。</p>
+          <button v-if="outputLost" class="mini-btn" @click="chooseOutput('default')">确认使用系统输出</button>
+          <DeviceTestPanel v-else-if="!companionAudio && !transferring && !receiving"
+            :custom-output="outputState.selected !== 'default'"
             :sfu="sfuClient"
             :active="drawerOpen && drawerTab === 'settings' && settingsTab === 'audio'"
             :mic-level="micLevel"
@@ -483,6 +531,7 @@
         </section>
         <section v-show="settingsTab === 'network'" id="connection-settings" class="set-sec">
           <h3 class="set-title">网络与连接</h3>
+          <p v-if="progressInfo.unknown.length" class="set-note">部分音轨无法对应到成员，声音状态待测。</p>
           <ConnectionDiagnostics
             :sfu="sfuClient"
             :live="joined && !pwGate"
@@ -494,8 +543,16 @@
             @reading="onLinkReading"
           />
         </section>
+        <DeviceHub v-show="settingsTab === 'general'" ref="deviceHub" :enabled="deviceEnabled"
+          :room="roomId" :peer="sfuPeerId" :ready="connState === 'connected' && joined && !receiving"
+          :source="currentScreenShare || remoteStreams[sharingPeerId]" :can-talk="deviceCanTalk()"
+          :can-listen="!watchMode" :can-draw="!pausedByHost"
+          :streams="() => Object.values(remoteStreams)" :silence="silenceForDevice" :input="deviceInput"
+          :ink="deviceInk" :handover="handover" @audio="companionAudio = $event" />
+        <RoomGovernance v-if="drawerOpen && drawerTab==='settings' && settingsTab==='general' && joined" :room-id="roomId" @changed="refreshFloorAndNames" />
         <button v-if="settingsTab === 'general' && joined" type="button" class="set-row" @click="openNotes()">个人字幕与翻译</button>
         <section class="set-sec settings-preferences" v-show="settingsTab === 'general'">
+          <label class="setting-toggle"><span>Tab 操作随记<small>关闭后可用 Tab 导航，用 Alt + N 打开随记</small></span><input v-model="tabKeys" type="checkbox" role="switch"></label>
           <h3 class="set-title">消息提醒</h3>
           <label class="setting-toggle"><span>本机显示公屏消息<small>新群聊消息在左下角短暂显示</small></span><input v-model="publicChatPopups" type="checkbox" role="switch" /></label>
           <div class="popup-style-picker">
@@ -611,6 +668,7 @@
           class="dock-btn"
           :class="{ on: annoEnabled }"
           title="互动批注"
+          :disabled="pausedByHost"
           :aria-pressed="annoEnabled"
           aria-label="互动批注"
           @click="annoEnabled = !annoEnabled"
@@ -625,9 +683,12 @@
             :class="{ on: shareProfile === p.key }"
             :title="p.hint"
             :aria-pressed="shareProfile === p.key"
+            :disabled="changingProfile"
             @click="setShareProfile(p.key)"
           >{{ p.label }}</button>
         </div>
+        <button v-if="joined" type="button" class="dock-btn note-dock" :title="tabKeys ? '会议随记 · Tab' : '会议随记 · Alt + N'" aria-label="会议随记"
+          :class="{ on: drawerOpen && drawerTab === 'book' }" @click="toggleDrawer('book')">随记</button>
         <button v-if="joined && isHost" class="dock-btn record-action" type="button" :class="{ recording:notesRecording }"
           :disabled="connState !== 'connected' || ['requesting','closing'].includes(notesPhase)" @click="toggleTranscript"
           :title="bundled ? '逐字稿保存在此设备' : '仅转录已同意的发言，逐字稿保存在当前浏览器。首次使用约 165 MB。'">{{ recordingLabel }}</button>
@@ -647,25 +708,36 @@
 
     <!-- 全屏观看共享画面：视口级原生呈现，消除磁贴缩放损失（object-fit:contain 保内容比例） -->
     <div v-if="fullscreenShare" ref="fsOverlayRef" class="fs-overlay">
-      <div class="fs-stage">
-        <video ref="fsVideoRef" autoplay playsinline :muted="true"></video>
+      <div ref="shareStage" class="fs-stage" v-on="annoEnabled ? {} : view.gestures">
+        <video ref="fsVideoRef" autoplay playsinline :muted="true" :style="planeStyle"></video>
+        <canvas ref="still" v-show="frozenInk" class="still" :style="planeStyle" />
         <AnnotationLayer
-          ref="fsAnnoRef"
+          :session="frozenInk || fsInk"
+          :fixed="frozenInk ? still : null" :plane-style="planeStyle"
+          :allow-clear="!!frozenInk || isHost" :allow-undo="!!frozenInk || !!fsInk.share"
+          :presenter="!frozenInk && fullscreenShare.kind==='local' && !!localInk.share" :name-for="getParticipantName"
           :active="annoEnabled"
-          :broadcast="broadcastAnno"
+          :broadcast="broadcastFullscreenAnno"
           :owner-id="sfuPeerId"
           @done="annoEnabled = false"
         />
       </div>
       <div class="fs-bar">
-        <span class="fs-title">{{ fullscreenTitle }}</span>
+        <span class="fs-title">{{ fullscreenTitle }}{{ fullscreenShare.kind==='local' ? feedbackLabel : '' }}</span>
         <div class="fs-actions">
+          <button class="fs-act" aria-label="缩小" :disabled="scale<=1" @click="view.zoom(scale/1.5)">−</button>
+          <button class="fs-act" aria-label="恢复原始尺寸" @click="view.reset">{{ Math.round(scale*100) }}%</button>
+          <button class="fs-act" aria-label="放大" :disabled="scale>=6" @click="view.zoom(scale*1.5)">＋</button>
+          <button class="fs-act" :class="{on:!!frozenInk}" @click="toggleFreeze">{{ frozenInk ? '回到直播 · 已停 '+elapsed+'s' : '直播中 · 固定画面' }}</button>
+          <button v-if="fullscreenShare.kind==='remote' && remoteInk.share && !frozenInk" :disabled="pausedByHost || blurSent" class="fs-act" @click="reportBlur">{{ blurSent ? '已反馈' : '看不清' }}</button>
+          <button class="fs-act" @click="book?.snap()">{{ shotMessage || '截图' }}</button>
           <button
             class="fs-act"
             :class="{ on: annoEnabled }"
+            :disabled="pausedByHost && !frozenInk"
             :aria-pressed="annoEnabled"
             @click="annoEnabled = !annoEnabled"
-          >批注</button>
+          >{{ frozenInk ? '仅本机批注' : '批注' }}</button>
           <button class="fs-act strong" @click="closeFullscreen">退出全屏</button>
         </div>
       </div>
@@ -720,7 +792,7 @@
 <script setup>
 import { formatSchedule } from '@/utils/schedule'
 import { usePageFailure } from '@/utils/failure'
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import LiveCaptions from '@/components/LiveCaptions.vue'
 import PersonalCaptions from '@/components/PersonalCaptions.vue'
 import { meetingRecorder } from '@/captions/meeting'
@@ -734,10 +806,17 @@ import { classifyApiError, countExpectedAudioSenders, problem } from '@/utils/co
 import { inviteUrl, loadPublicConfig } from '@/utils/public-config'
 import { copyText } from '@/utils/copy-text'
 import { createRosterSession, rosterFromSnapshot, rosterRemove, rosterUpsert } from '@/utils/roster'
+import Notebook from '@/notebook/Notebook.vue'
+import { notebookKeys } from '@/notebook/keys'
 import MeetingWhiteboard from '@/components/MeetingWhiteboard.vue'
+import { useShareView } from '@/composables/useShareView'
+import { createAnnotationSession } from '@/utils/annotation-session'
 import AnnotationLayer from '@/components/AnnotationLayer.vue'
 import LevelRing from '@/components/LevelRing.vue'
 import { formatKbps, formatLoss, formatMillis, networkQualityView } from '@/utils/network-quality'
+import DeviceHub from '@/devices/DeviceHub.vue'
+import { deviceHeaders, takeTransfer, exchange as deviceExchange } from '@/devices/link'
+import { applyOpenMic } from '@/utils/mic-preference'
 import DeviceTestPanel from '@/components/DeviceTestPanel.vue'
 import ConnectionDiagnostics from '@/components/ConnectionDiagnostics.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
@@ -750,6 +829,9 @@ import { useMediaPlayback } from '@/composables/useMediaPlayback'
 import { detectCapabilities } from '@/utils/capabilities'
 import { mediaErrorInfo } from '@/utils/mediaErrors'
 import { loadAudioProfile, loadMicPreference, micStatusLine, rejoinAudioPlan, saveAudioProfile } from '@/utils/mic-preference'
+import MeetingPrep from '@/components/MeetingPrep.vue'
+import RoomGovernance from '@/components/RoomGovernance.vue'
+import { watchOutput } from '@/utils/output-watch'
 import { remoteAudioElement, routeMuted } from '@/utils/playback-routes'
 import { createHowlGuard } from '@/utils/howl-guard'
 import { RISK_NOTICE, audioDiagnosticsEnabled, audioIntent, createFeedbackRisk, feedbackRiskActions, protectionNotice } from '@/utils/feedback-risk'
@@ -769,6 +851,11 @@ const linkReading = ref(null)
 function onLinkReading(reading) { linkReading.value = reading }
 
 const roomId = ref(route.params.roomId)
+const deviceHub = ref(null)
+const deviceEnabled = ref(false)
+const companionAudio = ref(false)
+const transferring = ref(false)
+const receiving = ref(takeTransfer(roomId.value))
 const room = ref(null)
 const displayName = ref('')
 const joinToken = ref('')
@@ -794,7 +881,7 @@ const audioEls = {}
 
 // 远端媒体播放韧性：每个远端 peer 都有音频输出元素（纯音频也听得到），
 // 自动播放被挡/iOS 中断时登记 blocked，手势或回到前台逐个重试（见 useMediaPlayback）。
-const { blockedCount, attach: attachPlayback, detach: detachPlayback, nudge: nudgePlayback, isBlocked: playbackBlocked } = useMediaPlayback()
+const { blockedCount, recount: recountPlayback, attach: attachPlayback, detach: detachPlayback, nudge: nudgePlayback, isBlocked: playbackBlocked } = useMediaPlayback()
 const audioGate = createAudioGate()
 const meteredStreams = new WeakSet()
 
@@ -816,8 +903,46 @@ function videoRefFor(userId) {
 
 const isMuted = ref(true)
 const audioProfile = ref(loadAudioProfile(localStorage))
-const speakerMuted = ref(false)
+const speakerMuted = ref(receiving.value)
 const watchMode = ref(false)
+const watchKey = 'flow.watch.' + roomId.value
+const muteOnReloadKey = 'flow.reload.mute.' + roomId.value
+try {
+  if (performance.getEntriesByType('navigation')[0]?.type === 'reload' &&
+      sessionStorage.getItem(muteOnReloadKey) === '1') speakerMuted.value = true
+  sessionStorage.removeItem(muteOnReloadKey)
+} catch { /* session storage can be disabled */ }
+try { watchMode.value = sessionStorage.getItem(watchKey) === '1' } catch {}
+watch(watchMode, value => {
+  try {
+    if (value) sessionStorage.setItem(watchKey, '1')
+    else sessionStorage.removeItem(watchKey)
+  } catch { /* private windows still retain the in-meeting choice */ }
+}, {flush:'sync'})
+const progressInfo = ref({stalled:[],unknown:[]})
+const adaptLevel = ref(0)
+const outputState = ref({outputs:[],selected:'default',supported:false})
+const usableOutputs = computed(() => outputState.value.outputs.filter(d => d.deviceId && !['default','communications'].includes(d.deviceId)))
+const outputLost = ref(false)
+const routing = new Set()
+const lossNotice = computed(() => {
+  if (connState.value !== 'connected' || !progressInfo.value.stalled.length || watchMode.value || speakerMuted.value) return ''
+  return progressInfo.value.stalled.map(getParticipantName).join('、') + ' 的音频未送达，其他成员可能仍能正常收听。'
+})
+const output = watchOutput({
+  mediaDevices:navigator.mediaDevices,document,window,
+  getElements:() => Object.values(audioEls),
+  pause() { outputLost.value = true; ensureSpeakerMuted() },
+  onChange(value) { outputState.value = value }
+})
+function openOutput() { settingsTab.value = 'audio'; openDrawer('settings') }
+async function chooseOutput(id) {
+  const resume = outputLost.value
+  if (!await output.select(id)) return
+  outputLost.value = false
+  if (resume && !companionAudio.value && !transferring.value && !receiving.value) speakerMuted.value = false
+  syncRemoteAudio()
+}
 const howlGain = ref(1)
 const howlGuard = createHowlGuard()
 const howlEffect = ref({ ducked: false, gain: 1, notches: [] })
@@ -851,6 +976,18 @@ const drawerTab = ref('participants')
 const drawerRef = ref(null)
 let drawerOpener = null
 const chatPanel = ref(null)
+// This local-time warning belongs to the viewer, never to chat history or exports.
+const chatGaps = ref([])
+let disconnectedAt = null
+function finishChatRecovery(catchup) {
+  const start = disconnectedAt
+  disconnectedAt = null
+  if (!start || (catchup?.tracked && !catchup.gap)) return
+  const clock = date => date.toTimeString().slice(0, 8)
+  const range = clock(start) + ' – ' + clock(new Date())
+  chatGaps.value = [...chatGaps.value.slice(-4), range]
+  toast.warning('断线期间部分公屏消息可能缺失')
+}
 const chatSupported = ref(false)
 const chatUnread = computed(() => chatPanel.value?.badge || '')
 const publicChatPopups = ref(true)
@@ -882,6 +1019,9 @@ async function changePublicPopupStyle(style) {
   }
 }
 
+const tabKeys=ref(false)
+try { tabKeys.value=localStorage.getItem('flow.tabKeys')==='on' } catch {}
+watch(tabKeys, value=>{try {localStorage.setItem('flow.tabKeys',value?'on':'off')} catch {}})
 try { publicChatPopups.value = localStorage.getItem('flow.publicChatPopups') !== 'off' } catch {}
 watch(publicChatPopups, (value) => { try { localStorage.setItem('flow.publicChatPopups', value ? 'on' : 'off') } catch {} })
 const publicBubbles = ref([])
@@ -940,7 +1080,35 @@ const connTitle = computed(() => {
   if (connState.value === 'reconnecting') return '连接中断，正在重新连接'
   return '查看网络质量'
 })
+const book = ref(null)
+const dictating = ref(false)
+const shotMessage = ref('')
+let shotTimeout
+function noteVideo() {
+  if (fullscreenShare.value) return frozenInk.value ? still.value : fsVideoRef.value || undefined
+  if (currentScreenShare.value) return screenVideoRef.value || undefined
+  return sharingPeerId.value ? videoEls[sharingPeerId.value] || undefined : null
+}
+function showShot(result) {
+  shotMessage.value = result
+  clearTimeout(shotTimeout)
+  shotTimeout = setTimeout(() => { shotMessage.value = '' }, 1800)
+}
+function shotSaved() {
+  if (fullscreenShare.value) showShot('已截取')
+  else toast.success('截图已插入本机随记')
+}
+function shotFailed(message) {
+  if (fullscreenShare.value) showShot('失败')
+  else toast.warning(message)
+}
+onUnmounted(() => clearTimeout(shotTimeout))
+function canDictate() {
+  return !disposed && !watchMode.value && !companionAudio.value && !transferring.value && !receiving.value && !micLive.value && !sfuClient?.audioSender?.track?.enabled && !openingMic && !micToggleBusy && !hostOpening &&
+    connState.value === 'connected' && !needsApproval.value
+}
 const drawerLabel = computed(() => {
+  if (drawerTab.value === 'book') return '会议随记'
   if (drawerTab.value === 'notes') return '个人字幕与翻译'
   if (drawerTab.value === 'settings') return '会议设置'
   if (drawerTab.value === 'floor') return '发言权'
@@ -957,7 +1125,10 @@ function openDrawer(tab) {
   if (!drawerOpen.value) drawerOpener = document.activeElement
   drawerTab.value = tab
   drawerOpen.value = true
-  nextTick(() => focusDrawer())
+  nextTick(() => {
+    if (tab==='book' && book.value && !window.matchMedia('(pointer: coarse)').matches) book.value.focus()
+    else focusDrawer()
+  })
 }
 function openNotes() {
   openDrawer('notes')
@@ -979,7 +1150,12 @@ watch(drawerOpen, (open) => {
   if (open) return
   const opener = drawerOpener
   drawerOpener = null
-  if (opener && typeof opener.focus === 'function') opener.focus()
+  // Closing the opt-in Tab shortcut must return to a real tab stop.
+  // Returning to body would immediately reopen the notebook on the next Tab.
+  if (drawerTab.value === 'book' && tabKeys.value &&
+      (opener === document.body || opener === document.documentElement)) {
+    document.querySelector('.note-dock')?.focus()
+  } else if (opener && typeof opener.focus === 'function') opener.focus()
 })
 
 // ---- 底部抽屉手势：下拉把手 dismiss（仅 ≤1199 的 bottom-sheet 形态）----
@@ -1035,26 +1211,60 @@ function sendBoard(data) {
   sfuClient?.send({ type: 'board', data })
 }
 const annoEnabled = ref(false)
-const annoLocalRef = ref(null)
-const annoRemoteRef = ref(null)
+const localInk = shallowRef(createAnnotationSession())
+const remoteInk = shallowRef(createAnnotationSession())
+const inkSupported = ref(false)
+const blurSent = ref(false)
+const blurReports = ref(new Map())
+const feedbackLabel = computed(() => {
+  if (!localInk.value.share) return ''
+  const reports = [...blurReports.value.values()]
+  if (!reports.length) return ' · 远端画质未知'
+  const dims = reports.filter(r => r.width && r.height).sort((a,b) => a.width - b.width)
+  return ' · '+reports.length+' 人看不清 · '+(dims.length ? '最低实收 '+dims[0].width+'×'+dims[0].height : '远端画质未知')
+})
+watch(currentScreenShare, () => {
+  blurReports.value.clear()
+  localInk.value = createAnnotationSession(inkSupported.value && currentScreenShare.value ? crypto.randomUUID() : '')
+}, {flush:'sync'})
+watch(sharingPeerId, () => {
+  remoteInk.value = createAnnotationSession()
+  blurSent.value = false
+}, {flush:'sync'})
 const sfuPeerId = ref('me')
-function setAnnoRemote(el) {
-  if (el) annoRemoteRef.value = el
+function sendInk(ink,type,payload = {}, except) {
+  deviceHub.value?.relay({stroke:{type,...payload},from:sfuPeerId.value}, except)
+  sfuClient?.broadcast(type, ink.share ? {...payload,share:ink.share,rev:ink.rev} : payload)
 }
 function broadcastAnno(type, payload) {
-  sfuClient?.broadcast(type, payload)
+  sendInk(currentScreenShare.value ? localInk.value : remoteInk.value, type, payload)
 }
-// 远端批注路由到"当前主讲"磁贴的层：本地共享优先，其次远端共享。
-// 全屏观看时同步路由到全屏层，保证磁贴与全屏两处笔画一致。
-function routeAnno(data) {
-  const target = currentScreenShare.value ? annoLocalRef.value : annoRemoteRef.value
-  target?.handleRemote(data)
-  if (fullscreenShare.value) fsAnnoRef.value?.handleRemote(data)
+function broadcastRemoteAnno(type,payload) { sendInk(remoteInk.value, type, payload) }
+function broadcastFullscreenAnno(type,payload) {
+  if (!frozenInk.value) sendInk(fsInk.value,type,payload)
+}
+function reportBlur() {
+  const v = fsVideoRef.value
+  if (!remoteInk.value.share || !v) return
+  sendInk(remoteInk.value,'anno-feedback',{width:v.videoWidth,height:v.videoHeight})
+  blurSent.value = true
+}
+function routeAnno(data,from = sfuPeerId.value) {
+  if (data.type === 'anno-feedback') {
+    if (data.share && data.share === localInk.value.share) blurReports.value.set(from,data)
+    return
+  }
+  const target = currentScreenShare.value && (data.share || '') === localInk.value.share
+    ? localInk.value : sharingPeerId.value && remoteInk.value
+  if (!target || (data.share || '') !== target.share || (target.share && data.rev !== target.rev)) return
+  target.receive(data,from)
+  deviceHub.value?.relay({stroke:{...data,share:''},from})
 }
 
 // ---- P1 状态系统（设计文档 5.2 状态表）----
 const connState = ref('connecting') // connecting | connected | reconnecting | failed
 const micDenied = ref(false)
+const permissionLost = ref(false)
 const failureTitle = ref('连接已断开')
 const failureDetail = ref('多次重连未成功，请检查网络后重试')
 const connHint = ref(null)
@@ -1125,7 +1335,21 @@ const screenVideoRef = ref(null)
 const fullscreenShare = ref(null) // null | { kind: 'local' | 'remote' }
 const fsVideoRef = ref(null)
 const fsOverlayRef = ref(null)
-const fsAnnoRef = ref(null)
+const view = useShareView()
+const {stage:shareStage,still,scale,planeStyle,frozenInk,elapsed} = view
+const fsInk = computed(() => fullscreenShare.value?.kind === 'local' ? localInk.value : remoteInk.value)
+watch(fsInk, () => view.close(), {flush:'sync'})
+watch(frozenInk, (next, previous) => {
+  // 切回直播时，不能把刚才只在本机使用的画笔变成公开画笔。
+  if (previous && !next) annoEnabled.value = false
+}, {flush:'sync'})
+function toggleFreeze() {
+  try {
+    view.freeze(fsVideoRef.value)
+    if (frozenInk.value) fsInk.value.pin()
+  }
+  catch (e) { showShot('画面未就绪') }
+}
 const fullscreenStream = computed(() => {
   if (!fullscreenShare.value) return null
   return fullscreenShare.value.kind === 'local'
@@ -1149,6 +1373,7 @@ async function openFullscreen(kind) {
 }
 function closeFullscreen() {
   if (!fullscreenShare.value) return
+  view.close()
   detachPlayback('fs-screen')
   if (fsVideoRef.value) fsVideoRef.value.srcObject = null
   fullscreenShare.value = null
@@ -1168,13 +1393,21 @@ function onFullscreenChange() {
 // ---- 共享画质档位（克制的设置入口：自动/清晰/流畅；默认 auto 自适应）----
 const SHARE_PROFILES = [
   { key: 'auto', label: '自动', hint: '1080p · 保清晰，自适应网络' },
-  { key: 'clear', label: '清晰', hint: '1440p · 文档/代码小字优先' },
-  { key: 'smooth', label: '流畅', hint: '1080p30 · 动态/视频优先' }
+  { key: 'clear', label: '清晰', hint: '文档和代码优先，最高 2560 × 1600、30 帧/秒' },
+  { key: 'smooth', label: '流畅', hint: '1080p · 动态演示优先，最高 30 帧/秒' }
 ]
 const shareProfile = ref('auto')
-function setShareProfile(key) {
-  shareProfile.value = key
-  sfuClient?.setScreenShareProfile(key)
+const changingProfile = ref(false)
+async function setShareProfile(key) {
+  if (changingProfile.value || key === shareProfile.value) return
+  changingProfile.value = true
+  try {
+    if (await sfuClient?.setScreenShareProfile(key)) shareProfile.value = key
+  } catch {
+    if (isScreenSharing.value) toast.warning('当前共享源无法切换画质，已保留原设置')
+  } finally {
+    changingProfile.value = false
+  }
 }
 
 // ---- 主持式会议：发言权 / 共享权（契约 docs/product/floor-control.md）----
@@ -1238,6 +1471,11 @@ function refreshInputDevice() {
   inputDeviceText.value = micStatusLine({ preference, track }).text
 }
 
+function muteOnAttach() {
+  return routeMuted('remote-audio') || watchMode.value || companionAudio.value || transferring.value ||
+    speakerMuted.value || outputLost.value || output.selected !== 'default'
+}
+
 function syncRemoteAudio() {
   const next = remoteAudioElement({
     speakerMuted: speakerMuted.value,
@@ -1246,9 +1484,10 @@ function syncRemoteAudio() {
   })
   for (const el of Object.values(audioEls)) {
     if (!el) continue
-    el.muted = next.muted
+    el.muted = next.muted || companionAudio.value || transferring.value || outputLost.value || routing.has(el)
     el.volume = next.volume
   }
+  recountPlayback()
   sfuClient?.setSendGain?.(watchMode.value ? 1 : howlGain.value)
 }
 
@@ -1259,6 +1498,9 @@ function leaveWatchForMic() {
 }
 
 function toggleSpeaker() {
+  if (outputLost.value) return openOutput()
+  if (watchMode.value) return toast.info('请先退出仅观看模式')
+  if (companionAudio.value || transferring.value || receiving.value) return toast.info('请先在通用设置收回音频')
   speakerMuted.value = !speakerMuted.value
   syncRemoteAudio()
   if (speakerMuted.value) clearRemoteRisk()
@@ -1343,10 +1585,10 @@ async function onAudioProfile(profile) {
 async function toggleWatch() {
   watchMode.value = !watchMode.value
   syncRemoteAudio()
-  if (watchMode.value) clearRemoteRisk()
+  if (watchMode.value) { audioGate.close(); clearRemoteRisk() }
   if (!watchMode.value) return
   const live = (sfuClient?.localStream?.getAudioTracks?.() || []).some((track) => track.readyState === 'live')
-  if (!live && isMuted.value && !hostedMicOn.value) return
+  if (!live && isMuted.value && !hostedMicOn.value && !openingMic && !hostOpening && !micToggleBusy) return
   await sfuClient?.disableMic()
   if (isHosted.value) hostedMicOn.value = false
   isMuted.value = true
@@ -1354,6 +1596,105 @@ async function toggleWatch() {
   refreshInputDevice()
 }
 function onDevicesChanged() { refreshInputDevice() }
+
+function deviceInk(type,payload,except) {
+  if (pausedByHost.value) return
+  const target = currentScreenShare.value ? localInk.value : remoteInk.value
+  const data = {...payload,type,share:target.share,rev:target.rev}
+  target.receive(data,sfuPeerId.value)
+  sendInk(target,type,payload,except)
+}
+function deviceCanTalk() {
+  return !watchMode.value && !pausedByHost.value && !needsApproval.value &&
+    !transferring.value && !receiving.value && (!isHosted.value || holdsFloor.value)
+}
+async function silenceForDevice() {
+  if (dictating.value || openingMic || hostOpening || micToggleBusy) throw new Error('请先结束本机音频操作')
+  audioGate.close()
+  ensureSpeakerMuted()
+  await sfuClient.disableMic()
+  isMuted.value = true
+  hostedMicOn.value = false
+  sfuClient.broadcast('mute', {})
+}
+async function deviceInput(track) {
+  if (disposed || !sfuClient) return
+  if (!track || !companionAudio.value || !deviceCanTalk()) {
+    await sfuClient.disableMic()
+    isMuted.value = true
+    hostedMicOn.value = false
+    sfuClient.broadcast('mute', {})
+    return
+  }
+  const pc = sfuClient.pc
+  if (pc?.connectionState !== 'connected') return
+  const stream = sfuClient.localStream ||= new MediaStream()
+  const { audioSender } = await applyOpenMic({
+    audioSender:sfuClient.audioSender, pc, localStream:stream,
+    open:async () => track.clone(), renegotiate:() => sfuClient.renegotiate()
+  })
+  if (sfuClient.pc !== pc || disposed || !deviceCanTalk() || !companionAudio.value) {
+    audioSender.track?.stop()
+    return
+  }
+  sfuClient.audioSender = audioSender
+  isMuted.value = false
+  hostedMicOn.value = isHosted.value
+  sfuClient.broadcast('unmute', {})
+  return true
+}
+function handover(state) {
+  if (disposed) return
+  if (state === 'start') {
+    transferring.value = true
+    sfuClient.suppressReconnect()
+  } else if (state === 'moved') {
+    participantId.value = null
+    cleanup()
+    toast.info('会议已转移到新设备')
+    router.replace('/')
+  } else if (transferring.value) {
+    transferring.value = false
+    if (!sfuClient.resumeAfterHandover()) manualReconnect()
+  }
+}
+let confirmingTransfer = false
+async function confirmTransfer() {
+  // The same receiving page may reconnect while an earlier reply is pending.
+  if (confirmingTransfer) return
+  confirmingTransfer = true
+  const unavailable = e => ['ERR_NETWORK','ECONNABORTED','ETIMEDOUT'].includes(e?.code) || e?.response?.status >= 500
+  for (let n = 0; !disposed && receiving.value; n++) {
+    const verifyOnly = n >= 10
+    let result
+    try {
+      result = await deviceExchange(verifyOnly ? 'status' : 'complete',{ room:roomId.value })
+    } catch (error) {
+      if (disposed || !receiving.value) return
+      // The commit may have reached the server and released the old device.
+      // Stop submitting after ten tries. While ownership is uncertain keep
+      // both audio directions closed and only poll status until we know.
+      if (verifyOnly) {
+        if (!unavailable(error)) break
+        if (n === 10) toast.warning('暂时无法确认接管结果，正在重试。请保持此页打开。')
+      } else if (unavailable(error)) {
+        result = await deviceExchange('status',{ room:roomId.value }).catch(() => null)
+      }
+    }
+    if (disposed || !receiving.value) return
+    if (result?.state === 'primary') {
+      receiving.value = false
+      toast.info('接管成功，麦克风和扬声器已关闭，请按需开启')
+      return
+    }
+    if (result?.state === 'moved') break
+    await new Promise(resolve => setTimeout(resolve, verifyOnly ? 3000 : 600))
+  }
+  if (disposed || !receiving.value) return
+  cleanup()
+  toast.warning('交接未完成，请返回原设备')
+  router.replace('/')
+}
 const shareLabel = computed(() => shareDockLabel({
   sharing: isScreenSharing.value,
   narrow: isCompact.value,
@@ -1380,13 +1721,40 @@ function onChatAck(message) {
   sfuClient?.sendChatAck(message)
 }
 
+const pausedByHost = computed(() => floor.value?.interactionPaused === true && !isHost.value)
+watch(pausedByHost, paused => {
+  if (!paused) return
+  if (!frozenInk.value) annoEnabled.value = false
+  audioGate.close()
+  isMuted.value = true
+  hostedMicOn.value = false
+  sfuClient?.toggleMute(true)
+  void sfuClient?.disableMic()
+  sfuClient?.broadcast('mute', {})
+  shareEpoch++
+  dropPendingCapture()
+  if (isScreenSharing.value) enqueueShare(stopScreenShare)
+}, {flush:'sync'})
 watch(floor, snapshot => {
   applyPublicPopupStyle(snapshot)
   if (typeof snapshot?.you?.host === 'boolean') isHost.value = snapshot.you.host
 }, { flush: 'sync' })
 
+let floorRequest = 0
+function applyFloor(snap) {
+  if (!snap || disposed) return false
+  const current = floor.value
+  if (current && (snap.floorGen < current.floorGen || snap.screenGen < current.screenGen)) return false
+  if (snap.floorGen < announcedFloorGen.value) return false
+  floor.value = snap
+  return true
+}
 async function refreshFloor() {
-  try { floor.value = await meetingStore.getFloor(roomId.value) } catch (_) { /* 未入会/已结束：保留上一份 */ }
+  const request = ++floorRequest
+  try {
+    const next = await meetingStore.getFloor(roomId.value)
+    if (request === floorRequest) applyFloor(next)
+  } catch (_) { /* 未入会/已结束：保留上一份 */ }
 }
 async function refreshParticipants() {
   try { backendParticipants.value = (await meetingStore.getParticipants(roomId.value)) || [] } catch (_) {}
@@ -1398,7 +1766,7 @@ async function refreshFloorAndNames() {
 // 动作方信任本次 HTTP 快照，再拉名单解析持有者姓名
 async function floorAct(subpath, body) {
   const snap = await meetingStore.floorPost(roomId.value, subpath, body)
-  floor.value = snap
+  if (!applyFloor(snap)) return floor.value
   if (isHosted.value) refreshParticipants()
   return snap
 }
@@ -1427,7 +1795,14 @@ function yieldScreenTo(pid) { return guard(() => floorAct('screen/yield', pid ? 
 // 主持式麦克风：获权后由用户显式开/关，绝不在获权时自动采集。
 // 房主在发言权空闲时点麦克风即自获合法发言权并开麦（复用既有 floor/grant，服务端
 // 只校验主持人+目标在会，不禁止授给自己）；他人持有需明确确认接管。普通成员仍举手。
+let hostOpening = false
 async function toggleHostedMic() {
+  if (!hostedMicOn.value && (watchMode.value || pausedByHost.value || companionAudio.value || transferring.value || receiving.value)) return toast.info('当前设备无法发言，请检查音频设置或主持权限')
+  if (dictating.value || hostOpening) return
+  hostOpening = true
+  try { await changeHostedMic() } finally { hostOpening = false }
+}
+async function changeHostedMic() {
   if (hostedMicOn.value) {
     const token = audioGate.close()
     await sfuClient?.disableMic()
@@ -1470,6 +1845,10 @@ async function toggleHostedMic() {
   }
 }
 function onMicButton() {
+  if (pausedByHost.value) return toast.info('主持人已暂停互动')
+  if (watchMode.value) return toast.info('请先退出仅观看模式')
+  if (companionAudio.value || transferring.value || receiving.value) return toast.info('请先在通用设置收回音频')
+  if (dictating.value) { toast.warning('请先结束随记听写'); return }
   if (isHosted.value) { toggleHostedMic(); return }
   // 开放模式：本地无 live 音轨时（如主持式切回后采集已停），显式按键才重新采集，
   // 绝不因模式变化自动开麦；有轨则沿用静音/取消静音。
@@ -1479,7 +1858,7 @@ function onMicButton() {
 }
 let openingMic = false
 async function openMicFromStopped() {
-  if (openingMic) return
+  if (openingMic || dictating.value) return
   const token = audioGate.open()
   openingMic = true
   leaveWatchForMic()
@@ -1505,6 +1884,7 @@ async function openMicFromStopped() {
   }
 }
 function onShareButton() {
+  if (pausedByHost.value && !isScreenSharing.value) return toast.info('主持人已暂停互动')
   if (screenShareBlocked.value) { toast.warning(screenBlockText.value); return }
   if (isHosted.value && !holdsScreen.value) {
     if (isHost.value) { hostAcquireScreen(); return }
@@ -1582,7 +1962,7 @@ async function switchMode(target) {
   modeBusy.value = true
   try {
     const snap = await meetingStore.setRoomMode(roomId.value, target)
-    floor.value = snap
+    if (!applyFloor(snap)) return
     room.value = await meetingStore.getRoom(roomId.value)
     await refreshParticipants()
     if (snap && snap.mediaApplied === false) {
@@ -1602,6 +1982,10 @@ const notesRecording = ref(false)
 const notesPhase = ref('idle')
 const captionRows = ref([])
 const captionState = ref('')
+const captionInterrupted = ref(false)
+watch(captionState, state => {
+  if (state === 'on') captionInterrupted.value = false
+})
 const noteState = ref(null)
 const progress = ref({})
 const approvalDialog = ref(null)
@@ -1672,7 +2056,12 @@ function stopTranscript(reason = '') {
     else toast.success('逐字稿已整理，可在「我的会议」中查看。')
   })
 }
+let pendingConsent = null
 function receiveConsent(data) {
+  if (joined.value && ['connecting', 'reconnecting'].includes(connState.value)) {
+    pendingConsent = data
+    return
+  }
   if (!data.id || connState.value !== 'connected') return
   if (data.state !== 'active') {
     if (noteState.value?.id === data.id) stopTranscript(data.owner ? '转录已中断。' : '')
@@ -1760,7 +2149,10 @@ function meetingTurns(personal) {
 onMounted(async () => {
   inputDeviceText.value = micStatusLine({ preference: loadMicPreference(localStorage), track: null }).text
   authStore.initAuth()
+  window.addEventListener('online', onNetworkReturn)
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('keyup', keys.keyup)
+  window.addEventListener('blur', keys.cancel)
   document.addEventListener('pointerdown', onQualityPointer)
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pageshow', onPageShow)
@@ -1772,7 +2164,12 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  output.dispose()
+  window.removeEventListener('online', onNetworkReturn)
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('keyup', keys.keyup)
+  window.removeEventListener('blur', keys.cancel)
+  keys.cancel()
   document.removeEventListener('pointerdown', onQualityPointer)
   window.removeEventListener('pagehide', onPageHide)
   window.removeEventListener('pageshow', onPageShow)
@@ -1780,28 +2177,29 @@ onUnmounted(() => {
   window.removeEventListener('keydown', resumeLevelCtx)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   navigator.mediaDevices?.removeEventListener?.('devicechange', onDevicesChanged)
+  view.close()
   detachPlayback('fs-screen')
   cleanup()
 })
 
-// 关标签页/刷新兜底：登记离开（正常离开走 cleanup 里的 API 调用，两条路幂等）。
-// 契约要求 leave 必须带 Authorization，而 sendBeacon 带不上任何请求头——
-// 改用 fetch keepalive：既能带鉴权头，又能在页面卸载后把请求发完。
+let unloadGeneration = null
+// 刷新和关页都会触发 pagehide。后端等待重连并核对连接代次，主动离会仍立即处理。
 function onPageHide(event) {
-  // bfcache：页面只是被冻结、随时可能恢复，此时不能登记离开，
-  // 否则恢复后参会者已被服务端移除，会中状态变成僵尸。真正卸载（persisted=false）才离开。
-  if (event?.persisted) return
-  if (!participantId.value) return
+  if (event?.persisted || transferring.value || receiving.value || !participantId.value) return
+  if (speakerMuted.value || companionAudio.value || outputLost.value || output.selected !== 'default') {
+    try { sessionStorage.setItem(muteOnReloadKey,'1') } catch {}
+  }
   const token = authStore.token
   try {
     fetch('/api/meeting/leave', {
       method: 'POST',
       keepalive: true,
       headers: {
+        ...deviceHeaders,
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
-      body: JSON.stringify({ participantId: participantId.value })
+      body: JSON.stringify({ participantId: participantId.value, unloadGeneration: unloadGeneration ?? undefined })
     }).catch(() => {})
   } catch (_) { /* 卸载路径尽力而为，后端读时 reconcile 兜底 */ }
 }
@@ -1812,6 +2210,21 @@ function onPageShow(event) {
   if (event?.persisted) resumeLevelCtx()
 }
 
+function onNetworkReturn() { sfuClient?.networkAvailable() }
+const preparing = ref(false)
+let prepDone = false
+function cancelPrep() {
+  preparing.value = false
+  if (!waiting.value) router.push('/')
+}
+async function enterPrepared({companion, outputId}) {
+  if (checkingSchedule.value || (waiting.value && !due.value)) return
+  prepDone = true
+  watchMode.value = !!companion
+  preparing.value = false
+  if (outputId && outputId !== 'default') await chooseOutput(outputId)
+  if (!disposed) await initMeeting()
+}
 const waiting = ref(false)
 const due = ref(false)
 const checkingSchedule = ref(false)
@@ -1895,15 +2308,19 @@ async function initMeeting() {
     isHost.value = Number(authStore.userId) === Number(room.value?.hostId)
     displayName.value = authStore.displayName || '参会者'
 
+    if (!receiving.value && !prepDone && route.query.prepare === '1') {
+      preparing.value = true
+      return
+    }
     // 私密会议：先过密码门，过了才 join（不过门不占参会名额）；主持人本人免密（后端同样放行）
-    if (room.value?.hasPassword && !isHost.value) {
+    if (!receiving.value && room.value?.hasPassword && !isHost.value) {
       pwGate.value = true
       nextTick(() => pwInputRef.value?.focus())
       return
     }
     await joinAndConnect(null)
   } catch (e) {
-    if (showFailure(e)) return
+    if (disposed || showFailure(e)) return
     toast.error(joinErrorText(e))
     router.push('/')
   } finally {
@@ -1927,9 +2344,19 @@ async function submitPw() {
 
 async function joinAndConnect(password) {
   // 加入会议（私密会议带密码）
-  const joinResult = await meetingStore.joinRoom(roomId.value, displayName.value, password)
+  const joinResult = receiving.value
+    ? await meetingStore.reissueTicket(roomId.value)
+    : await meetingStore.joinRoom(roomId.value, displayName.value, password)
+  if (disposed) {
+    if (!receiving.value && joinResult.participantId && router.currentRoute.value.params.roomId !== roomId.value) {
+      meetingStore.leaveMeeting(joinResult.participantId).catch(() => {})
+    }
+    return
+  }
+  deviceEnabled.value = joinResult.deviceVersion === 1
   joinToken.value = joinResult.joinToken
   participantId.value = joinResult.participantId
+  unloadGeneration = joinResult.unloadGeneration
   if (joinResult.displayName) {
     displayName.value = joinResult.displayName
   }
@@ -1958,11 +2385,19 @@ async function initSFUClient() {
     refreshTicket: async () => {
       const view = await meetingStore.reissueTicket(roomId.value)
       joinToken.value = view.joinToken
+      unloadGeneration = view.unloadGeneration
       return view.joinToken
     },
     // 预期音频发送者 = 在会名单 ∩ 已订阅 live 音轨 ∩ 未静音 ∩ 有发言权。
     // 主持式：SFU 只订阅当前发言权持有者，故 canSpeak 以「存在持有者」为门；
     // 单人房间、成员未发布媒体、全员静音/无持有者时计数为 0，媒体观测不会误报。
+    onAdapt: level => { adaptLevel.value = level },
+    onProgress: report => { progressInfo.value = report },
+    audioEligible: id => {
+      const p = participants.value.find(p => p.userId === id)
+      return !!p && !p.muted && !playbackBlocked('a-'+id) && !speakerMuted.value && !watchMode.value &&
+        (!isHosted.value || Number(p.participantId) === Number(floorHolderId.value))
+    },
     expectedAudioSenders: () => countExpectedAudioSenders(
       participants.value.map(p => ({
         hasAudioTrack: (remoteStreams.value[p.userId]?.getAudioTracks?.() || []).some(t => t.readyState === 'live'),
@@ -1973,21 +2408,33 @@ async function initSFUClient() {
     // sfuUrl 缺省走同源 /sfu/ws（vite 代理到 SFU）
 
     onJoined: async (data) => {
-      console.log('Joined SFU room:', data)
+      if (disposed) return
+      const wasRejoining = connState.value === 'reconnecting'
       const epoch = rosterSession.begin()
       const selfId = data.peer_id || sfuClient.localPeerId
       sfuPeerId.value = selfId || 'me'
       chatSupported.value = data.chat === 1
       boardSupported.value = data.board === 1
+      inkSupported.value = data.ink === 1
+      sharingPeerId.value = null
+      if (currentScreenShare.value && !isHosted.value) {
+        localInk.value = createAnnotationSession(inkSupported.value ? crypto.randomUUID() : '')
+        sendInk(localInk.value,'screen-share-start')
+      }
       if (!boardSupported.value) boardOpen.value = false
       boardUnread.value = !boardOpen.value && data.boardCount > 0
       // 快照在第一个 await 之前归一化。之后到达的加入/离开改这份名单，
       // 旧连接恢复后若 epoch 已变，不得再写回。
       participants.value = rosterFromSnapshot(data.participants, selfId, participants.value)
       remoteStreams.value = {}
-      meetingStore.isConnected = true
+      pendingConsent = null
       joined.value = true
-      connState.value = 'connected'
+      if (wasRejoining) {
+        finishChatRecovery(data.catchup)
+        for (const item of data.catchup?.messages || []) {
+          if (item.scope === 'room') chatPanel.value?.receive({...item, replay:true})
+        }
+      }
 
       // 先取发言权快照，决定入会即采集（open）还是默认收听（hosted）
       await refreshFloorAndNames()
@@ -2040,14 +2487,13 @@ async function initSFUClient() {
     },
 
     onPeerJoined: async (data) => {
-      console.log('Peer joined:', data)
       if (!data?.id || data.id === sfuClient?.localPeerId) return
       participants.value = rosterUpsert(participants.value, data)
       void refreshParticipants()
       toast.info(`${data.name} 加入了会议`)
       // 迟到者同步共享态：本地正在共享则补发一次 start（broadcast 无持久态）
-      if (isScreenSharing.value) {
-        sfuClient?.broadcast('screen-share-start', {})
+      if (isScreenSharing.value && !localInk.value.share) {
+        sendInk(localInk.value,'screen-share-start')
       }
       // 迟到者同步静音态：本地已静音则补发一次 mute，避免对方把静音者当预期发送者
       if (!micLive.value) {
@@ -2056,7 +2502,6 @@ async function initSFUClient() {
     },
 
     onPeerLeft: (peerId) => {
-      console.log('Peer left:', peerId)
       const p = participants.value.find(p => p.userId === peerId)
       if (p) {
         toast.info(`${p.displayName} 离开了会议`)
@@ -2072,6 +2517,7 @@ async function initSFUClient() {
       delete videoEls[peerId]
       audioRefSetters.delete(peerId)
       videoRefSetters.delete(peerId)
+      blurReports.value.delete(peerId)
       if (sharingPeerId.value === peerId) sharingPeerId.value = null
       // 主持人顺延感知：离开的可能是主持人（后端会把 host 顺延给最早在会者），
       // 延迟 800ms 再拉房间信息，给对端 leave API 落库留出时间
@@ -2084,12 +2530,11 @@ async function initSFUClient() {
     },
 
     onRemoteStream: (peerId, stream) => {
-      console.log('Remote stream from:', peerId)
       remoteStreams.value[peerId] = stream
       armRemoteAudio(peerId, stream)
       nextTick(() => {
         // 流更新（含 replaceTrack 后的共享切换）：重挂音频/视频输出并接管播放
-        if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: routeMuted('remote-audio') })
+        if (audioEls[peerId]) attachPlayback(`a-${peerId}`, audioEls[peerId], stream, { muted: muteOnAttach() })
         if (videoEls[peerId]) attachPlayback(`v-${peerId}`, videoEls[peerId], stream, { muted: routeMuted('remote-video') })
         syncRemoteAudio()
       })
@@ -2120,8 +2565,13 @@ async function initSFUClient() {
       } else if (data.type === 'screen-share-start') {
         // 远端开始共享：其磁贴切入主讲视图（contain + amber 角标）
         sharingPeerId.value = from
+        if (data.share && remoteInk.value.share !== data.share) {
+          remoteInk.value = createAnnotationSession(data.share, data.snapshot)
+          blurSent.value = false
+          if (data.snapshot?.truncated) toast.info('只恢复了最近的批注')
+        }
       } else if (data.type === 'screen-share-stop') {
-        if (sharingPeerId.value === from) {
+        if (sharingPeerId.value === from && (data.share || '') === remoteInk.value.share) {
           sharingPeerId.value = null
           annoEnabled.value = false // 共享结束，批注随之退出
         }
@@ -2147,7 +2597,7 @@ async function initSFUClient() {
         cleanup()
         router.push('/')
       } else if (data.type?.startsWith('anno-')) {
-        routeAnno(data)
+        routeAnno(data,from)
       }
     },
 
@@ -2177,34 +2627,78 @@ async function initSFUClient() {
 
     onLeft: () => {
       console.log('Left SFU room')
+      if (transferring.value) {
+        // A replacement may have already joined while the HTTP status
+        // response is still in flight. Stop the old capture immediately.
+        shareEpoch++
+        dropPendingCapture()
+        if (isScreenSharing.value) enqueueShare(stopScreenShare)
+      }
       meetingStore.isConnected = false
       joined.value = false
     },
 
     onReconnecting: () => {
+      // onLeft may unmount the captions drawer before the next peer arrives.
+      if (captionState.value) captionInterrupted.value = true
+      if (sfuClient?.localPeerId) disconnectedAt ??= new Date()
+      shareEpoch++
+      dropPendingCapture()
+      audioGate.close()
+      meetingStore.isConnected = false
+      pendingConsent = null
       connState.value = 'reconnecting'
       feedbackRisk.reset()
       publishRisk()
     },
 
-    onReconnected: () => {
+    onMediaConnected: () => {
+      if (receiving.value) void confirmTransfer()
+      meetingStore.isConnected = true
       connState.value = 'connected'
-      joined.value = true
+      if (pendingConsent) receiveConsent(pendingConsent)
+      pendingConsent = null
+    },
+
+    onReconnected: () => {
       toast.success('已重新连接')
       // 断线期间权利可能已变更（撤销/让出/顺延）：重拉快照恢复正确状态
       refreshFloorAndNames()
     },
 
-    onReconnectFailed: () => {
-      failureTitle.value = '信令重连没有成功'
-      failureDetail.value = '多次重连未成功。请检查 WebSocket 地址、证书和网络后再试。'
+    onReconnectFailed: (stage) => {
+      if (stage === 'permission') {
+        permissionLost.value = true
+        audioGate.close()
+        isMuted.value = true
+        hostedMicOn.value = false
+        joined.value = false
+        shareEpoch++
+        dropPendingCapture()
+        stopCaptureTracks(screenStream.value)
+        currentScreenShare.value = null
+        screenStream.value = null
+        isScreenSharing.value = false
+        remoteStreams.value = {}
+        participants.value = []
+        sfuClient?.disconnect()
+        failureTitle.value = '入会权限已失效'
+        failureDetail.value = '请返回首页确认身份或联系主持人。'
+        connState.value = 'failed'
+        boardOpen.value = false
+        return
+      }
+      failureTitle.value = stage === 'media' ? '媒体连接未恢复' : '信令重连没有成功'
+      failureDetail.value = stage === 'media'
+        ? '已进入会议，但音频通道未建立。请检查网络后重新连接。'
+        : '多次重连未成功。请检查 WebSocket 地址、证书和网络后再试。'
       connState.value = 'failed'
       boardOpen.value = false
     }
   })
 
   await sfuClient.connect()
-  window.__sfu = sfuClient // 测试/调试钩子（e2e 断言用）
+  if (!disposed) window.__sfu = sfuClient // 测试/调试钩子（e2e 断言用）
 }
 
 function updateParticipant(userId, data) {
@@ -2239,8 +2733,12 @@ function setAudioRef(userId, el) {
   if (el) {
     if (audioEls[userId] === el) return // 幂等：同一元素重复 patch 不重挂
     audioEls[userId] = el
+    if (output.selected !== 'default') {
+      routing.add(el)
+      Promise.resolve(output.apply(el)).finally(() => { routing.delete(el); syncRemoteAudio() })
+    }
     const stream = remoteStreams.value[userId]
-    if (stream) attachPlayback(`a-${userId}`, el, stream, { muted: routeMuted('remote-audio') })
+    if (stream) attachPlayback(`a-${userId}`, el, stream, { muted: muteOnAttach() })
     syncRemoteAudio()
   } else {
     if (!audioEls[userId]) return
@@ -2521,7 +3019,13 @@ function onMicSwitched(stream) {
 // 麦克风故障后的重试：单发送轨替换（有 sender 走 replaceTrack 不重协商，
 // 无 sender 才 publish），旧采集由 sfu-client 释放，避免重复音轨与重复协商
 async function retryMic() {
-  if (!isHosted.value && !sfuClient?.localStream?.getAudioTracks().length) return openMicFromStopped()
+  if (watchMode.value || pausedByHost.value) return
+  if (companionAudio.value || transferring.value || receiving.value) return
+  if (dictating.value) return
+  if (!micLive.value) {
+    if (isHosted.value) return toggleHostedMic()
+    return openMicFromStopped()
+  }
   try {
     await sfuClient.retryMic()
     micDenied.value = false
@@ -2543,7 +3047,14 @@ async function retryMic() {
 function armMicEndedWatch() {
   const track = sfuClient?.localStream?.getAudioTracks?.()[0]
   if (!track) return
-  track.onended = () => {
+  const ended = () => {
+    if (disposed || !sfuClient?.localStream?.getAudioTracks().includes(track)) return
+    audioGate.close()
+    isMuted.value = true
+    hostedMicOn.value = false
+    sfuClient.toggleMute(true)
+    sfuClient.broadcast('mute', {})
+    void sfuClient.disableMic()
     connHint.value = problem(
       'device_missing',
       '麦克风已断开',
@@ -2552,16 +3063,68 @@ function armMicEndedWatch() {
     )
     micDenied.value = true
   }
+  track.onended = ended
+  const raw = sfuClient.captureTrack()
+  if (raw && raw !== track) raw.onended = ended
 }
 
 // Editable controls and the invitation dialog own their keystrokes.
+watch([micLive, connState, needsApproval, watchMode, companionAudio, transferring, receiving], () => {
+  if (dictating.value && !canDictate()) book.value?.cancel()
+}, { flush:'sync' })
+const keys=notebookKeys({
+  enabled(target) {
+    if(!target?.matches || !tabKeys.value || !book.value || inviteOpen.value || needsApproval.value || qualityOpen.value ||
+       document.querySelector('dialog[open], [aria-modal="true"]:not(.drawer)') ||
+       (drawerOpen.value && drawerTab.value!=='book')) return false
+    return target.matches('.book > textarea, .note-dock') ||
+      !target.closest('input,select,textarea,[contenteditable],button,a,summary,[role="button"]')
+  },
+  previous() {
+    const options=Array.from(document.querySelectorAll('button:not([disabled]),a[href],input,textarea,select'))
+    options.reverse().find(el=>el.getClientRects().length && !el.closest('[inert]'))?.focus()
+  },
+  open(hold) {
+    if(hold && dictating.value) return false
+    if(fullscreenShare.value) closeFullscreen()
+    if(hold) openDrawer('book')
+    else toggleDrawer('book')
+    nextTick(()=>{
+      if(!drawerOpen.value || hold?.aborted) return
+      book.value?.focus()
+      if(hold) book.value?.toggleVoice(hold)
+    })
+  },
+  release(discard) {book.value?.endHold(discard)}
+})
 function onKeydown(e) {
+  if (preparing.value || pwGate.value || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return
+  if (e.target?.closest?.('dialog[open]') || document.querySelector('[role="alertdialog"]')) return
   if (waiting.value) {
     if (e.key === 'Escape' && inviteOpen.value) closeInvite()
     return
   }
+  if(e.key==='Escape') keys.cancel()
+  if (e.key === 'Tab' && e.target?.closest?.('button, a, select, summary, [role=button]')) return
+  if(keys.keydown(e)) return
+  if (book.value?.modal?.open) return
   if (needsApproval.value || e.repeat || e.isComposing) return
   const key = e.key.toLowerCase()
+  if (e.target?.closest?.('input, select, textarea, [contenteditable=true]') && !e.target.closest('.book') && key !== 'escape') return
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !inviteOpen.value && book.value &&
+      ['KeyN','KeyV','KeyX'].includes(e.code)) {
+    e.preventDefault()
+    if (e.code === 'KeyX') { book.value.snap(); return }
+    if (fullscreenShare.value) closeFullscreen()
+    if (e.code === 'KeyN') toggleDrawer('book')
+    else openDrawer('book')
+    nextTick(() => {
+      if (drawerOpen.value) book.value?.focus()
+      if (e.code === 'KeyV') book.value?.toggleVoice()
+    })
+    return
+  }
+  if (e.altKey || e.ctrlKey || e.metaKey) return
   if (key === 'escape') {
     if (qualityOpen.value) { qualityOpen.value = false; return }
     if (inviteOpen.value) closeInvite()
@@ -2632,7 +3195,7 @@ async function startScreenShare({ selfGrant = false, expectHolder = null } = {})
       profile: shareProfile.value,
       // 原生停止栏 / 系统中断：停止排队执行，不与进行中的启动竞态
       onEnded: () => { enqueueShare(() => stopScreenShare()) },
-      publish: !selfGrant
+      publish: false
     })
     pendingScreenCapture = stream
     if (shareAborted(epoch)) {
@@ -2673,9 +3236,12 @@ async function startScreenShare({ selfGrant = false, expectHolder = null } = {})
         await releaseCapturedScreen(stream)
         throw e
       }
-    } else if (isHosted.value && !holdsScreen.value) {
-      await releaseCapturedScreen(stream)
-      return
+    } else {
+      if (pausedByHost.value || (isHosted.value && !holdsScreen.value)) {
+        await releaseCapturedScreen(stream)
+        return
+      }
+      await sfuClient.replaceVideoTrack(stream.getVideoTracks()[0])
     }
     if (shareAborted(epoch) || (isHosted.value && selfGrant && !holdsScreen.value)) {
       await releaseCapturedScreen(stream)
@@ -2684,11 +3250,9 @@ async function startScreenShare({ selfGrant = false, expectHolder = null } = {})
     if (pendingScreenCapture === stream) pendingScreenCapture = null
     screenStream.value = stream
 
-    // 通知其他人开始屏幕共享
-    sfuClient?.broadcast('screen-share-start', {})
-
     // 先置状态让 v-if 磁贴渲染，下一帧 ref 就绪后再挂预览（否则 srcObject 永远挂不上）
     currentScreenShare.value = stream
+    sendInk(localInk.value,'screen-share-start')
     isScreenSharing.value = true
     await nextTick()
     if (shareAborted(epoch)) {
@@ -2725,12 +3289,10 @@ async function stopScreenShare() {
   detachPlayback('local-screen')
   if (screenVideoRef.value) screenVideoRef.value.srcObject = null
   screenStream.value = null
+  sendInk(localInk.value,'screen-share-stop')
   currentScreenShare.value = null
   isScreenSharing.value = false
   annoEnabled.value = false // 共享结束，批注随之退出
-
-  // 通知其他人停止屏幕共享
-  sfuClient?.broadcast('screen-share-stop', {})
 
   // 无摄像头（§1 决策）：共享结束即回到无视频发布状态
   try {
@@ -2779,7 +3341,11 @@ async function endMeeting() {
     await meetingStore.endMeeting(roomId.value)
     toast.success('会议已结束', 'meeting-end')
   } catch (e) {
-    console.error('End meeting failed:', e)
+    endingMeeting = false
+    toast.error(e.message || '未能确认会议结束，请重试')
+    if (!sfuClient?.resumeAfterHandover()) manualReconnect()
+    await refreshFloorAndNames()
+    return
   }
 
   cleanup()
@@ -2787,6 +3353,7 @@ async function endMeeting() {
 }
 
 function cleanup() {
+  book.value?.cancel()
   disposed = true
   stopTranscript()
   feedbackRisk.reset()
@@ -2802,7 +3369,7 @@ function cleanup() {
 
   // 登记离开：后端在最后一人离开时自动结束会议（防幽灵会议）。
   // 不 await——cleanup 也可能跑在卸载路径上，失败静默（对账由后端读时 reconcile 兜底）
-  if (participantId.value) {
+  if (participantId.value && !transferring.value && !receiving.value) {
     meetingStore.leaveMeeting(participantId.value).catch(() => {})
     participantId.value = null
   }
@@ -2998,7 +3565,7 @@ function cleanup() {
 @media (max-width: 900px) {
   .layout-2, .layout-4, .layout-9, .layout-many { grid-template-columns: 1fr; }
   .layout-presenter { grid-template-columns: 1fr; }
-  .layout-presenter .tile.screen { grid-row: auto; }
+  .layout-presenter .tile.screen { grid-row: auto; order:-1 }
 }
 .tile {
   position: relative;
@@ -3515,6 +4082,7 @@ function cleanup() {
 .dock-btn.live { background: #e7f6ee; color: #15803d; box-shadow: inset 0 0 0 1.5px #15803d; }
 .dock-btn.off { background: var(--signal); color: #fff; }
 .dock-btn.muted { background: #9a3412; color: #fff; }
+.dock-btn.note-dock { font-size:13px; font-weight:650; white-space:nowrap }
 .dock-btn.warn { background: var(--amber); color: #1a1405; }
 .dock-btn.on { background: var(--signal-soft); color: var(--signal); }
 .dock-btn.blocked { opacity: 0.45; }
@@ -3618,7 +4186,10 @@ function cleanup() {
 .tile.speaking { box-shadow: 0 0 0 2px var(--green); }
 
 /* ---- 私密会议密码门（与登录页同一语言） ---- */
+.output-select { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-block:12px; font-size:14px }
+.output-select select { min-width:0; max-width:65%; padding:8px; border:1px solid var(--line); background:var(--ink-1); color:var(--text-1); border-radius:8px }
 .gate {
+  overflow-y:auto;
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -3634,6 +4205,7 @@ function cleanup() {
   transition: padding-bottom 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gate-card {
+  margin-block:auto;
   width: 360px;
   max-width: 100%;
   background: rgba(255, 255, 255, 0.82);
@@ -3777,9 +4349,11 @@ function cleanup() {
   }
   .drawer.open { transform: translateY(0); }
   .drawer.settings-open { height: min(75dvh, 560px); }
-  .drawer.chat-open {
+  .drawer.open.chat-open {
+    /* A wrapped dock can cover the send button, especially at 320px. */
+    z-index: 32;
     bottom: max(0px, calc(var(--kbd, 0px) - var(--vvtop, 0px)));
-    height: min(76dvh, 520px, var(--vvh, 100dvh));
+    height: min(86dvh, 560px, var(--vvh, 100dvh));
   }
   /* 抽屉为贴底全宽形态，控制坞（z-index 30）浮在其底部之上；
      列表预留坞高度，末尾内容（诊断复制按钮/最后一位参与者）可滚到坞上方，不被遮挡 */
@@ -3788,8 +4362,9 @@ function cleanup() {
      not intercept those controls on narrow screens. */
   .drawer.open.notes-open { z-index: 32; height: min(86dvh, 720px); }
   .drawer.notes-open .settings-panel { padding-bottom: 24px; }
-  .drawer.notes-open .drawer-close { width: 44px; height: 44px; }
-  .drawer-chat { padding-bottom: max(12px, calc(96px - var(--kbd, 0px))); }
+  .drawer.notes-open .drawer-close,
+  .drawer.chat-open .drawer-close { width: 44px; height: 44px; }
+  .drawer-chat { padding-bottom: 12px; }
   .drawer-grip {
     display: flex;
     justify-content: center;
@@ -3917,7 +4492,10 @@ function cleanup() {
   min-height: 0;
   display: flex; align-items: center; justify-content: center;
 }
-.fs-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.fs-stage {overflow:hidden; touch-action:none}
+.fs-stage:has(.anno.active) {touch-action:pan-x}
+.fs-stage .still {position:absolute; inset:0}
+.fs-stage .still,.fs-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; }
 .fs-bar {
   flex: 0 0 auto;
   display: flex; align-items: center; justify-content: space-between;
@@ -3939,6 +4517,7 @@ function cleanup() {
   min-height: 36px;
   transition: background 0.2s, color 0.2s;
 }
+.fs-act:disabled { opacity:.5 }
 .fs-act:hover { background: rgba(255, 255, 255, 0.12); }
 .fs-act.on { background: var(--signal); color: #fff; border-color: var(--signal); }
 .fs-act.strong { background: var(--signal); color: #fff; border-color: var(--signal); }
@@ -3949,6 +4528,27 @@ function cleanup() {
   .fs-btn { width: 44px; height: 44px; }
   .fs-act { min-height: 44px; padding: 10px 18px; }
   .sq-btn { padding: 10px 12px; }
+}
+.fs-btn.snap-btn { right:62px; width:auto; padding:0 11px; font-size:13px }
+.tile.screen .snap-btn { top:10px; bottom:auto; right:auto; left:10px; height:auto; min-height:36px; padding-block:4px }
+.tile.screen:has(.anno.active) .snap-btn { bottom:10px; top:auto; right:62px; left:auto }
+.tile.screen:has(.anno.active) .share-badge { visibility:hidden }
+.tile.screen .tag { max-width:calc(100% - 76px); pointer-events:none }
+.tile.screen:has(.anno.active) .tag { max-width:calc(100% - 156px) }
+.tile.screen .tag-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+@media(max-width:580px), (pointer:coarse) {
+  .tile.screen .snap-btn,.fs-act,.fs-btn { min-width:44px; min-height:44px }
+}
+.fs-bar { max-height:45dvh; overflow:auto; overscroll-behavior:contain }
+.fs-actions { flex-wrap:wrap; justify-content:flex-end }
+@media(max-width:1024px) { .fs-title { display:none } .fs-actions { gap:5px; justify-content:center } .fs-actions .fs-act { padding-inline:9px } .fs-bar {justify-content:center; padding-inline:6px} }
+@media(max-width:580px) { .fs-title { display:none } .fs-bar { justify-content:center } .fs-actions .fs-act { padding-inline:10px } }
+@media(min-width:769px) { .dock { flex-wrap:wrap; justify-content:center; border-radius:32px; max-width:100% } }
+@media (min-width:1200px) and (max-width:1460px) {
+  .drawer-visible .dock { gap:5px; padding-inline:8px }
+  .drawer-visible .dock-btn.caption-dock { width:44px; padding:0 }
+  .drawer-visible .caption-dock span { display:none }
+  .drawer-visible .leave-btn { padding-inline:12px }
 }
 .dock-btn.board-dock { position: relative; width: auto; gap: 6px; padding: 0 12px; font-weight: 650; font-size: 13px; border-radius: 999px; white-space: nowrap; }
 .board-dock.unread::after { content: ''; position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; background: var(--signal); border-radius: 50%; border: 2px solid white; }

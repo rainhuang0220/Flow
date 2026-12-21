@@ -8,7 +8,7 @@ export function createPlaybackElements(blockedCount = { value: 0 }) {
   // 只有承载声音的元素（unmuted）被挡才算"声音被拦截"：
   // 远端视频/本地共享预览都是 muted，画面被挡不影响声音，不该误报。
   function recount() {
-    blockedCount.value = [...els.values()].filter((r) => r.blocked && !r.muted).length
+    blockedCount.value = [...els.values()].filter((r) => r.blocked && !r.el.muted).length
   }
 
   function current(key, token, el) {
@@ -35,7 +35,9 @@ export function createPlaybackElements(blockedCount = { value: 0 }) {
     if (pending && typeof pending.then === 'function') {
       pending.then(() => {
         if (!current(key, token, el)) {
-          try { el.pause() } catch { /* the element was already stopped */ }
+          if (els.get(key)?.el !== el) {
+            try { el.pause() } catch { /* the element was already stopped */ }
+          }
           return
         }
         mark(key, false, token, el)
@@ -96,5 +98,5 @@ export function createPlaybackElements(blockedCount = { value: 0 }) {
     return Boolean(els.get(key)?.blocked)
   }
 
-  return { blockedCount, attach, detach, unlock, retryAll, nudge, detachAll, isBlocked }
+  return { blockedCount, recount, attach, detach, unlock, retryAll, nudge, detachAll, isBlocked }
 }

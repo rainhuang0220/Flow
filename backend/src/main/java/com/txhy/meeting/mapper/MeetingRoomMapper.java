@@ -31,9 +31,9 @@ public interface MeetingRoomMapper {
 
     @Insert("""
             INSERT INTO meeting_room(room_id, room_name, host_id, password, max_participants,
-                                     status, meeting_mode, scheduled_at, start_time)
+                                     status, waiting_room, meeting_mode, scheduled_at, start_time)
             VALUES(#{roomId}, #{roomName}, #{hostId}, #{password}, #{maxParticipants},
-                   #{status}, #{meetingMode}, #{scheduledAt,jdbcType=BIGINT}, IF(#{status} = 1, NOW(), NULL))
+                   #{status}, #{waitingRoom}, #{meetingMode}, #{scheduledAt,jdbcType=BIGINT}, IF(#{status} = 1, NOW(), NULL))
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(MeetingRoomEntity room);

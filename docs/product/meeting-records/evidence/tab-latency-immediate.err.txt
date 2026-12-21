@@ -1,0 +1,12 @@
+AssertionError [ERR_ASSERTION]: tab capture, frame rate or audio regression
+
+2 !== 0
+
+    at run (frontend/test/browser/bench-share.cjs:302:12) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

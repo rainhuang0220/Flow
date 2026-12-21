@@ -1,0 +1,14 @@
+Chrome/160.0.8195.19 darwin arm64
+{"profile":"auto","error":"no frame within 12s","sent":175,"received":174,"videoMids":["1","2"]}
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert(result.audioPackets>0 && result.fps>0 && result.sameConnection)
+
+    at run (frontend/test/browser/bench-share.cjs:217:7) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}

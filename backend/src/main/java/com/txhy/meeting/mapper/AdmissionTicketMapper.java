@@ -5,6 +5,9 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface AdmissionTicketMapper {
+    @Select("SELECT EXISTS (SELECT 1 FROM admission_ticket WHERE participant_id = #{pid} AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > NOW())")
+    boolean hasOpen(@Param("pid") long pid);
+
 
     @Select("SELECT * FROM admission_ticket WHERE jti = #{jti} FOR UPDATE")
     AdmissionTicket lock(@Param("jti") String jti);

@@ -384,6 +384,7 @@ public class FloorService {
         MeetingRoomEntity room = rooms.findByIdFresh(roomDbId);
         FloorView view = new FloorView();
         view.setMode(room.getMeetingMode() == null ? "open" : room.getMeetingMode());
+        view.setInteractionPaused(room.isInteractionPaused());
         view.setModeGen(gen(room.getModeGen()));
         view.setPublicPopupStyle("glass".equals(room.getPublicPopupStyle()) ? "glass" : "rail");
         view.setPublicPopupGen(gen(room.getPublicPopupGen()));

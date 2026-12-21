@@ -1,0 +1,60 @@
+npm notice run flow-meeting-frontend@1.0.0 build
+npm notice run vite build --outDir <build-directory>
+vite v8.2.1 building client environment for production...
+[2K
+transforming...✓ 2121 modules transformed.
+
+(!) outDir <build-directory> is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/index.html                                                           1.25 kB │ gzip:   0.70 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/engine.worker-C8WbVSq5.js                                     6.62 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/Flow-Live-Mac.zip                                                  103.41 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/surf.html                                                        1,154.66 kB │ gzip: 771.19 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/errors/403.html                                                  1,154.67 kB │ gzip: 771.20 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/errors/404.html                                                  1,154.67 kB │ gzip: 771.20 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/errors/500.html                                                  1,154.67 kB │ gzip: 771.20 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/errors/502.html                                                  1,154.67 kB │ gzip: 771.20 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/errors/503.html                                                  1,154.67 kB │ gzip: 771.20 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/errors/504.html                                                  1,154.67 kB │ gzip: 771.20 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/noto-sans-sc-chinese-simplified-400-normal-CN8EQoOj.woff  1,564.08 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/noto-sans-sc-chinese-simplified-700-normal-CDPtaw17.woff  1,586.93 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/InviteLinkPage-DxTyRfIe.css                                   0.39 kB │ gzip:   0.22 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/InviteSelection-N9z6Qm-9.css                                  0.57 kB │ gzip:   0.32 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/AdminPage-DKeeBU7f.css                                        2.26 kB │ gzip:   0.78 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/LoginPage-Byyx37-i.css                                        3.94 kB │ gzip:   1.26 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/HistoryPage-iNWxYkSX.css                                      4.34 kB │ gzip:   1.24 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/Notebook-B9ts0-VH.css                                         4.98 kB │ gzip:   1.44 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/css-cyJZB4WD.css                                              7.85 kB │ gzip:   1.96 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/HomePage-D3w52G5f.css                                        32.62 kB │ gzip:   6.82 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/MeetingPage-BODmUZMa.css                                     50.64 kB │ gzip:   9.39 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/index-51yokqTo.css                                          365.37 kB │ gzip:  49.86 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/noto-sans-sc-chinese-simplified-400-normal-C9imTNYn.js        0.09 kB │ gzip:   0.10 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/noto-sans-sc-chinese-simplified-700-normal-vZ6rovOZ.js        0.09 kB │ gzip:   0.10 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/public-config-D3ZepUNB.js                                     0.31 kB │ gzip:   0.24 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/rolldown-runtime-hePW80VL.js                                  0.71 kB │ gzip:   0.42 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/InviteLinkPage-CVBajnMz.js                                    1.78 kB │ gzip:   1.08 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/meeting-BI_Z8eDV.js                                           3.15 kB │ gzip:   1.16 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/AdminPage-C8cFcVx-.js                                         3.76 kB │ gzip:   1.83 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/font-CyyzqMTR.js                                              4.73 kB │ gzip:   2.46 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/LoginPage-5oBuuzn5.js                                         5.79 kB │ gzip:   2.41 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/InviteSelection-nRA8OGia.js                                  10.58 kB │ gzip:   5.04 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/HistoryPage-DJyIT-by.js                                      11.16 kB │ gzip:   4.92 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/browser-DyHev2xy.js                                          15.41 kB │ gzip:   6.84 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/Notebook-Bn-3JZXT.js                                         30.16 kB │ gzip:  12.95 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/pako-BVEJBKDP.js                                             45.14 kB │ gzip:  14.38 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/HomePage--gDU4Ytk.js                                         53.98 kB │ gzip:  20.06 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/MeetingPage-wJoBmf3P.js                                     173.30 kB │ gzip:  58.99 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/index-8SUHWHZz.js                                           187.97 kB │ gzip:  71.95 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/doc-CiQqDtMa.js                                             189.43 kB │ gzip:  64.87 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/es-DkOLeLHF.js                                              382.49 kB │ gzip: 163.79 kB
+../../../.codex/visualizations/2026/12/18/01a28914-c67b-7c42-9251-7abe2d56d2a9/meeting-actions-build/assets/fontkit.es-XbLNlONj.js                                      710.97 kB │ gzip: 329.70 kB
+
+✓ built in 1.88s
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.

@@ -1,0 +1,11 @@
+{"seat":1,"tick":1,"elapsedMs":5016,"connected":1,"meeting":1,"timers":7,"tracks":2,"receivers":3,"audio":0,"video":0,"freezeSeconds":0,"hidden":1,"heap":9271208,"taskRatio":0.029031297619937127,"workers":0,"growth":0,"lost":0}
+{"seat":2,"tick":1,"elapsedMs":5029,"connected":1,"meeting":1,"timers":6,"tracks":0,"receivers":3,"audio":270,"video":25,"freezeSeconds":0,"hidden":1,"heap":8973096,"taskRatio":0.02450405917289906,"workers":0,"growth":0,"lost":0}
+{"seat":1,"tick":2,"elapsedMs":10015,"connected":1,"meeting":1,"timers":7,"tracks":2,"receivers":3,"audio":0,"video":0,"freezeSeconds":0,"hidden":1,"heap":9339412,"taskRatio":0.027064886570527063,"workers":0,"growth":0.00735653865170538,"lost":0}
+{"seat":2,"tick":2,"elapsedMs":10027,"connected":1,"meeting":1,"timers":6,"tracks":0,"receivers":3,"audio":520,"video":50,"freezeSeconds":0,"hidden":1,"heap":9037848,"taskRatio":0.024000246312462194,"workers":0,"growth":0.007216238408683129,"lost":0}
+{"seat":1,"tick":3,"elapsedMs":15014,"connected":1,"meeting":1,"timers":7,"tracks":2,"receivers":3,"audio":0,"video":0,"freezeSeconds":0,"hidden":1,"heap":9369576,"taskRatio":0.02738773144975402,"workers":0,"growth":0.01061005210971433,"lost":0}
+{"seat":2,"tick":3,"elapsedMs":15028,"connected":1,"meeting":1,"timers":6,"tracks":0,"receivers":3,"audio":771,"video":74,"freezeSeconds":0,"hidden":1,"heap":9110128,"taskRatio":0.022162743845542166,"workers":0,"growth":0.015271429170043538,"lost":0}
+{"seat":1,"tick":4,"elapsedMs":20015,"connected":1,"meeting":1,"timers":7,"tracks":2,"receivers":3,"audio":0,"video":0,"freezeSeconds":0,"hidden":1,"heap":9399608,"taskRatio":0.02672473107033213,"workers":0,"growth":0.013849327940868017,"lost":0}
+{"seat":2,"tick":4,"elapsedMs":20027,"connected":1,"meeting":1,"timers":6,"tracks":0,"receivers":3,"audio":1020,"video":99,"freezeSeconds":0,"hidden":1,"heap":9101764,"taskRatio":0.022570818052553086,"workers":0,"growth":0.014339309420070778,"lost":0}
+{"seat":1,"exit":1,"baseline":4,"live":0,"timers":3,"workers":0}
+{"seat":2,"exit":1,"baseline":4,"live":0,"timers":3,"workers":0}
+{"seats":2,"hosted":true,"smoke":true,"failed":false}

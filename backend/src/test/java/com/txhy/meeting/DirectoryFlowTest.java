@@ -3,6 +3,8 @@ package com.txhy.meeting;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.txhy.meeting.service.DirectoryService;
+import com.txhy.meeting.service.DeviceSessions;
+import com.txhy.meeting.security.ApiException;
 import com.txhy.meeting.service.MeetingService;
 import com.txhy.meeting.service.SchemaPatch;
 import com.txhy.meeting.service.WebPushInvitations;
@@ -34,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -58,6 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:mysql://127.0.0.1:${DB_PORT:3306}/flow_dev_d?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai",
         "flow.schema.catalogs=flow_dev_d",
+        "flow.guests.enabled=true",
         "jwt.secret=test-jwt-secret-do-not-use-0123456789abcdef",
         "flow.admission-secret=test-admission-secret-do-not-use-0123456789",
         "flow.internal-token=test-internal-token-do-not-use"
@@ -69,6 +73,8 @@ class DirectoryFlowTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired MeetingService meetings;
+    @Autowired DeviceSessions devices;
+    @Autowired com.txhy.meeting.service.RoomGovernance governance;
     @Autowired DirectoryService directory;
     @Autowired ApplicationEvents applicationEvents;
 
@@ -107,6 +113,8 @@ class DirectoryFlowTest {
         if (!CATALOG.equals(catalog)) {
             throw new IllegalStateException("refusing to delete rows in catalog " + catalog);
         }
+        jdbc.update("DELETE FROM meeting_lobby");
+        jdbc.update("DELETE FROM guest_pass");
         jdbc.update("DELETE FROM meeting_invitation");
         jdbc.update("DELETE FROM friend_message");
         jdbc.update("DELETE FROM friendship");
@@ -352,6 +360,51 @@ class DirectoryFlowTest {
         mvc.perform(get("/api/invitations/" + sent.path("id").asLong()).header("Authorization", bearer(cee)))
                 .andExpect(status().isNotFound());
         assertTrue(friendship > 0);
+    }
+
+    private String dueMeeting(Session host) throws Exception {
+        String room = data(mvc.perform(post("/api/meeting/create").header("Authorization", bearer(host))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomName\":\"周会\",\"scheduledAt\":" + (System.currentTimeMillis() + 60000) + "}"))
+                .andExpect(status().isOk()).andReturn()).path("roomId").asText();
+        jdbc.update("UPDATE meeting_room SET scheduled_at = ? WHERE room_id = ?", System.currentTimeMillis() - 1, room);
+        return room;
+    }
+
+    @Test
+    void scheduledRoomStillExpiresWhenHostNeverArrives() throws Exception {
+        Session host = session("ada", "Ada");
+        Session early = session("bob", "Bob");
+        String room = dueMeeting(host);
+        long id = jdbc.queryForObject("SELECT id FROM meeting_room WHERE room_id=?", Long.class, room);
+        long pid = meetings.join(room, null, early.userId, "127.0.0.1").getParticipantId();
+        meetings.leave(pid, early.userId);
+        long seq = jdbc.queryForObject("SELECT admit_seq FROM meeting_room WHERE id=?", Long.class, id);
+        jdbc.update("UPDATE meeting_participant SET join_time=NOW() - INTERVAL 25 MINUTE, leave_time=NOW() - INTERVAL 20 MINUTE WHERE id=?", pid);
+        assertTrue(meetings.endIfIdle(id, room, seq, java.time.LocalDateTime.now().minusMinutes(10)));
+        assertEquals(0, jdbc.queryForObject("SELECT status FROM meeting_room WHERE id=?", Integer.class, id));
+    }
+
+    @Test
+    void scheduledRoomWaitsForHostAfterEarlyParticipantLeaves() throws Exception {
+        Session host = session("ada", "Ada");
+        Session early = session("bob", "Bob");
+        String room = dueMeeting(host);
+        long id = jdbc.queryForObject("SELECT id FROM meeting_room WHERE room_id=?", Long.class, room);
+        long pid = meetings.join(room, null, early.userId, "127.0.0.1").getParticipantId();
+        jdbc.update("UPDATE meeting_participant SET join_time = NOW() - INTERVAL 20 MINUTE WHERE id=?", pid);
+        meetings.leave(pid, early.userId);
+        meetings.leave(pid, early.userId);
+        assertEquals(1, jdbc.queryForObject("SELECT status FROM meeting_room WHERE id=?", Integer.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM meeting_participant WHERE room_id=? AND leave_time IS NULL", Integer.class, id));
+        long seq = jdbc.queryForObject("SELECT admit_seq FROM meeting_room WHERE id=?", Long.class, id);
+        assertFalse(meetings.endIfIdle(id, room, seq, java.time.LocalDateTime.now().minusMinutes(10)));
+        long owner = meetings.join(room, null, host.userId, "127.0.0.1").getParticipantId();
+        long member = meetings.join(room, null, early.userId, "127.0.0.1").getParticipantId();
+        assertNotEquals(pid, member);
+        meetings.leave(owner, host.userId);
+        meetings.leave(member, early.userId);
+        assertEquals(0, jdbc.queryForObject("SELECT status FROM meeting_room WHERE id=?", Integer.class, id));
     }
 
     @Test
@@ -821,6 +874,281 @@ class DirectoryFlowTest {
 
     private static String bearer(Session session) {
         return "Bearer " + session.token;
+    }
+
+    @Test
+    void deviceSingleUsePairingAndHandover() throws Exception {
+        Session host = session("ada", "Ada");
+        Session other = session("bob", "Bob");
+        String room = create(host, "接力", null, 4);
+        String a = "a".repeat(32), b = "b".repeat(32);
+        long uid = host.userId;
+        var join = meetings.join(room, null, uid, "127.0.0.1", a);
+        assertEquals(1, join.getDeviceVersion());
+        var first = meetings.verifyTicket(join.getTicket());
+        meetings.confirmConnected(room, first.pid(), first.gen());
+        assertThrows(ApiException.class, () -> meetings.join(room, null, uid, "127.0.0.1", b));
+        assertThrows(ApiException.class, () -> meetings.reissue(room, uid));
+        var offer = devices.exchange(uid, "offer", new DeviceSessions.Request(room, null, a, null, "v=0 offer"));
+        assertTrue(offer.code().matches("[0-9]{8}"));
+        var answer = new DeviceSessions.Request(room, offer.code(), b, null, "v=0 answer");
+        assertThrows(ApiException.class, () -> devices.exchange(other.userId, "read", answer));
+        assertThrows(ApiException.class, () -> devices.exchange(uid, "poll", answer));
+        assertEquals("v=0 offer", devices.exchange(uid, "read", answer).sdp());
+        devices.exchange(uid, "answer", answer);
+        assertThrows(ApiException.class, () -> devices.exchange(uid, "answer", answer));
+        var poll = new DeviceSessions.Request(room, offer.code(), a, null, null);
+        assertEquals("v=0 answer", devices.exchange(uid, "poll", poll).sdp());
+        assertThrows(ApiException.class, () -> devices.exchange(uid, "read", answer));
+        var stale = meetings.reissue(room, uid, a);
+        devices.exchange(uid, "transfer", new DeviceSessions.Request(room, null, a, b, null));
+        assertEquals("pending", devices.exchange(uid, "status", poll).state());
+        assertThrows(ApiException.class, () -> devices.exchange(uid, "complete", answer));
+        assertThrows(ApiException.class, () -> meetings.verifyTicket(stale.getTicket()));
+        assertThrows(ApiException.class, () -> meetings.reissue(room, uid, a));
+        meetings.leaveFromDevice(first.pid(), uid, a);
+        var second = meetings.verifyTicket(meetings.reissue(room, uid, b).getTicket());
+        assertEquals(first.pid(), second.pid());
+        assertEquals(first.hostPid(), second.hostPid());
+        assertTrue(second.gen() > first.gen());
+        assertThrows(ApiException.class, () -> devices.exchange(uid, "complete", answer));
+        meetings.confirmConnected(room, second.pid(), second.gen());
+        assertEquals("primary", devices.exchange(uid, "complete", answer).state());
+        assertEquals("primary", devices.exchange(uid, "complete", answer).state());
+        assertEquals("moved", devices.exchange(uid, "status", poll).state());
+        meetings.leaveFromDevice(first.pid(), uid, a);
+        meetings.leaveFromDevice(first.pid(), uid, null);
+        assertEquals(first.pid(), meetings.reissue(room, uid, b).getParticipantId());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM meeting_participant WHERE user_id = ?", Integer.class, uid));
+        meetings.leaveFromDevice(second.pid(), uid, b);
+        assertThrows(ApiException.class, () -> meetings.reissue(room, uid, b));
+    }
+
+    @Test
+    void deviceTimeoutRestoresOnlyTheOriginalSeat() throws Exception {
+        Session host = session("ada", "Ada");
+        String room = create(host, "超时", null, 4);
+        String a = "a".repeat(32), b = "b".repeat(32);
+        long uid = host.userId;
+        var first = meetings.verifyTicket(meetings.join(room, null, uid, "127.0.0.1", a).getTicket());
+        meetings.confirmConnected(room, first.pid(), first.gen());
+        var req = new DeviceSessions.Request(room, null, a, b, null);
+        devices.exchange(uid, "transfer", req);
+        var pending = meetings.reissue(room, uid, b);
+        meetings.leaveFromDevice(first.pid(), uid, b);
+        jdbc.update("UPDATE meeting_participant SET transfer_deadline = 1 WHERE id = ?", first.pid());
+        assertThrows(ApiException.class, () -> meetings.verifyTicket(pending.getTicket()));
+        assertThrows(ApiException.class, () -> meetings.reissue(room, uid, b));
+        assertEquals("primary", devices.exchange(uid, "status", req).state());
+        assertThrows(ApiException.class, () -> meetings.verifyTicket(pending.getTicket()));
+        assertEquals(first.pid(), meetings.verifyTicket(meetings.reissue(room, uid, a).getTicket()).pid());
+        meetings.leaveFromDevice(first.pid(), uid, a);
+    }
+
+    @Test
+    void deviceRecoveryRequiresConfirmedAbsenceAndExplicitAdmission() throws Exception {
+        Session host = session("ada", "Ada");
+        Session bob = session("bob", "Bob");
+        String room = create(host, "断电", "333333", 4);
+        String a = "a".repeat(32), b = "b".repeat(32);
+        long uid = bob.userId;
+        var seat = meetings.verifyTicket(meetings.join(room, "333333", uid, "127.0.0.1", a).getTicket());
+        meetings.confirmConnected(room, seat.pid(), seat.gen());
+        meetings.markDisconnected(room, seat.pid(), seat.gen());
+        assertThrows(ApiException.class, () -> meetings.join(room, "333333", uid, "127.0.0.1", b));
+        jdbc.update("UPDATE meeting_participant SET disconnected_at=NOW()-INTERVAL 3 MINUTE WHERE id=?", seat.pid());
+        assertThrows(ApiException.class, () -> meetings.reissue(room, uid, b));
+        assertThrows(ApiException.class, () -> meetings.join(room, null, uid, "127.0.0.1", b));
+        var recovered = meetings.join(room, "333333", uid, "127.0.0.1", b);
+        assertThrows(ApiException.class, () -> meetings.join(room, "333333", uid, "127.0.0.1", a));
+        assertThrows(ApiException.class, () -> meetings.reissue(room, uid, a));
+        assertEquals(seat.pid(), meetings.verifyTicket(recovered.getTicket()).pid());
+        meetings.leaveFromDevice(seat.pid(), uid, b);
+    }
+
+    @Test
+    void deviceLegacySeatRemainsUsable() throws Exception {
+        Session host = session("ada", "Ada");
+        String room = create(host, "旧版", null, 4);
+        var join = meetings.join(room, null, host.userId, "127.0.0.1");
+        assertNull(join.getDeviceVersion());
+        var claim = meetings.verifyTicket(join.getTicket());
+        meetings.confirmConnected(room, claim.pid(), claim.gen());
+        String device = "a".repeat(32);
+        assertThrows(ApiException.class, () -> meetings.join(room, null, host.userId, "127.0.0.1", device));
+        assertThrows(ApiException.class, () -> devices.exchange(host.userId, "offer",
+                new DeviceSessions.Request(room, null, device, null, "v=0")));
+        assertEquals(claim.pid(), meetings.reissue(room, host.userId).getParticipantId());
+        meetings.leave(claim.pid(), host.userId);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions control(Session actor, String room, String action, long target, boolean flag) throws Exception {
+        return mvc.perform(post("/api/meeting/" + room + "/governance").header("Authorization", bearer(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"action\":\"" + action + "\",\"target\":" + target + ",\"enabled\":" + flag + "}"));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions admission(Session user, String room) throws Exception {
+        return mvc.perform(post("/api/meeting/join").header("Authorization",bearer(user))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"roomId\":\"" + room + "\"}"));
+    }
+
+    @Test
+    void waitingBeforeHostDoesNotStartRoomAndLockCancelsPendingTicket() throws Exception {
+        var host = session("teacher", "Teacher");
+        var member = session("student", "Student");
+        String room = dueMeeting(host);
+        control(host, room, "waiting", 0, true).andExpect(status().isOk());
+        admission(member,room).andExpect(status().is(428));
+        admission(member,room).andExpect(status().is(428));
+        assertEquals(2,jdbc.queryForObject("SELECT status FROM meeting_room WHERE room_id=?",Integer.class,room));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM admission_ticket",Integer.class));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM meeting_participant",Integer.class));
+        join(host,room,null);
+        mvc.perform(get("/api/meeting/"+room+"/governance").header("Authorization",bearer(host)))
+                .andExpect(jsonPath("$.data.requests.length()").value(1));
+        control(member,room,"approve",member.userId,true).andExpect(status().isForbidden());
+        control(host,room,"deny",member.userId,true).andExpect(status().isOk());
+        admission(member,room).andExpect(status().is(428));
+        mvc.perform(delete("/api/meeting/"+room+"/lobby").header("Authorization",bearer(member))).andExpect(status().isOk());
+        control(host,room,"approve",member.userId,true).andExpect(status().isConflict());
+        admission(member,room).andExpect(status().is(428));
+        control(host,room,"approve",member.userId,true).andExpect(status().isOk());
+        var pending = meetings.join(room,null,member.userId,"localhost");
+        control(host,room,"lock",0,true).andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertThrows(com.txhy.meeting.security.ApiException.class, ()->meetings.verifyTicket(pending.getTicket()));
+        admission(member,room).andExpect(status().isConflict());
+        control(host,room,"lock",0,false).andExpect(status().isOk());
+        admission(member,room).andExpect(status().is(428));
+    }
+
+    @Test
+    void lateHostInScheduledMeetingAdvancesExistingPolicy() throws Exception {
+        var host = session("prof", "Professor");
+        var first = session("student", "Student");
+        String room = dueMeeting(host);
+        var early = meetings.verifyTicket(meetings.join(room,null,first.userId,"localhost").getTicket());
+        assertNull(early.hostPid());
+        var hostAdmission = meetings.verifyTicket(meetings.join(room,null,host.userId,"localhost").getTicket());
+        assertEquals(hostAdmission.pid(),hostAdmission.hostPid());
+        assertTrue(hostAdmission.floorGen() > early.floorGen());
+        assertTrue(hostAdmission.screenGen() > early.screenGen());
+        assertEquals(hostAdmission.pid(),jdbc.queryForObject(
+                "SELECT host_pid FROM media_grant WHERE room_code=? ORDER BY id DESC LIMIT 1",Long.class,room));
+    }
+
+    @Test
+    void simultaneousApprovalsCompeteForJustOneRemainingSeat() throws Exception {
+        var host = session("host", "Host");
+        var alice = session("alice", "Alice");
+        var bob = session("bob", "Bob");
+        String room = create(host, "Two seats", null, 2);
+        join(host,room,null);
+        control(host,room,"waiting",0,true).andExpect(status().isOk());
+        for (var member : java.util.List.of(alice,bob)) {
+            admission(member,room).andExpect(status().is(428));
+            control(host,room,"approve",member.userId,true).andExpect(status().isOk());
+        }
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.function.Function<Session, java.util.concurrent.Callable<Integer>> attempt = member -> () -> {
+                start.await(5,java.util.concurrent.TimeUnit.SECONDS);
+                return admission(member,room).andReturn().getResponse().getStatus();
+            };
+            var a = pool.submit(attempt.apply(alice));
+            var b = pool.submit(attempt.apply(bob));
+            assertEquals(java.util.Set.of(200,400),java.util.Set.of(a.get(10,java.util.concurrent.TimeUnit.SECONDS),
+                    b.get(10,java.util.concurrent.TimeUnit.SECONDS)));
+            assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM meeting_participant",Integer.class));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void transferRevokesHostRightsAndBanSurvivesRejoin() throws Exception {
+        var host = session("owner","Owner");
+        var helper = session("helper","Helper");
+        var member = session("member","Member");
+        String room = create(host,"Group",null,4);
+        var owner = meetings.join(room,null,host.userId,"localhost");
+        var assistant = meetings.join(room,null,helper.userId,"localhost");
+        var target = meetings.join(room,null,member.userId,"localhost");
+        meetings.verifyTicket(assistant.getTicket());
+        control(host,room,"cohost",assistant.getParticipantId(),true).andExpect(status().isOk());
+        control(helper,room,"ban",target.getParticipantId(),true).andExpect(status().isForbidden());
+        control(host,room,"pause",0,true).andExpect(status().isOk());
+        var admission = meetings.verifyTicket(owner.getTicket());
+        assertTrue(admission.interactionPaused());
+        assertEquals(owner.getParticipantId(), admission.hostPid());
+        control(host,room,"transfer",assistant.getParticipantId(),true).andExpect(status().isOk());
+        control(host,room,"lock",0,true).andExpect(status().isForbidden());
+        control(helper,room,"ban",target.getParticipantId(),true).andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertThrows(com.txhy.meeting.security.ApiException.class, ()->meetings.verifyTicket(target.getTicket()));
+        admission(member,room).andExpect(status().isForbidden());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_revoke WHERE participant_id=?",Integer.class,target.getParticipantId()));
+        var refreshed = meetings.verifyTicket(meetings.reissue(room,helper.userId).getTicket());
+        assertEquals(assistant.getParticipantId(),refreshed.hostPid());
+    }
+
+    @Test
+    void offlineHostKeepsShortGraceThenYieldsToCohostOnce() throws Exception {
+        var host = session("coach", "Coach");
+        var first = session("alice", "Alice");
+        var helper = session("helper", "Helper");
+        String room = create(host, "Study", null, 4);
+        var owner = meetings.verifyTicket(meetings.join(room,null,host.userId,"localhost").getTicket());
+        var early = meetings.verifyTicket(meetings.join(room,null,first.userId,"localhost").getTicket());
+        var later = meetings.verifyTicket(meetings.join(room,null,helper.userId,"localhost").getTicket());
+        for (var p : java.util.List.of(owner,early,later)) meetings.confirmConnected(room,p.pid(),p.gen());
+        control(host,room,"cohost",later.pid(),true).andExpect(status().isOk());
+        meetings.markDisconnected(room,owner.pid(),owner.gen());
+        governance.handoverOffline();
+        assertEquals(host.userId,meetings.getRoom(room).getHostId());
+        jdbc.update("UPDATE meeting_participant SET disconnected_at=NOW()-INTERVAL 3 MINUTE WHERE id=?",owner.pid());
+        governance.handoverOffline();
+        governance.handoverOffline();
+        assertEquals(helper.userId,meetings.getRoom(room).getHostId());
+        control(host,room,"lock",0,true).andExpect(status().isForbidden());
+        meetings.leave(later.pid(),helper.userId);
+        assertEquals(first.userId,meetings.getRoom(room).getHostId());
+    }
+
+    @Test
+    void visitorIsSingleUseRoomScopedMustWaitAndCannotReturnAfterLeave() throws Exception {
+        var host = session("teacher","Teacher");
+        String room = create(host,"Interview",null,4);
+        String other = create(host,"Other",null,4);
+        join(host,room,null);
+        String passPath = "/api/meeting/" + room + "/guest-pass";
+        mvc.perform(post(passPath).header("Authorization",bearer(host))).andExpect(status().isForbidden());
+        control(host,room,"guests",0,true).andExpect(status().isOk());
+        String pass = data(mvc.perform(post(passPath).header("Authorization",bearer(host))).andExpect(status().isOk()).andReturn()).asText();
+        String body = "{\"room\":\"" + room + "\",\"pass\":\"" + pass + "\",\"name\":\"访客\"}";
+        jdbc.update("UPDATE guest_pass SET expires_at=NOW()-INTERVAL 1 MINUTE WHERE pass_hash=SHA2(?,256)",pass);
+        mvc.perform(post("/api/guest/redeem").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        jdbc.update("UPDATE guest_pass SET expires_at=NOW()+INTERVAL 15 MINUTE WHERE pass_hash=SHA2(?,256)",pass);
+        JsonNode login = data(mvc.perform(post("/api/guest/redeem").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn());
+        mvc.perform(post("/api/guest/redeem").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        var guest = new Session(login.path("token").asText(),login.path("userId").asLong(),"guest");
+        for (var url : java.util.List.of("/api/friends","/api/meeting/mine","/api/meeting/participants/"+room,"/api/meeting/room/"+other)) {
+            mvc.perform(get(url).header("Authorization",bearer(guest))).andExpect(status().isForbidden());
+        }
+        admission(guest,other).andExpect(status().isForbidden());
+        admission(guest,room).andExpect(status().is(428));
+        control(host,room,"approve",guest.userId,true).andExpect(status().isOk());
+        long id = data(admission(guest,room).andExpect(status().isOk()).andReturn()).path("participantId").asLong();
+        control(host,room,"transfer",id,true).andExpect(status().isForbidden());
+        mvc.perform(get("/api/meeting/room/"+room).header("Authorization",bearer(guest))).andExpect(status().isOk());
+        meetings.leave(id,guest.userId);
+        admission(guest,room).andExpect(status().isForbidden());
+        mvc.perform(get("/api/meeting/room/"+room).header("Authorization",bearer(guest))).andExpect(status().isForbidden());
+        String pass2 = data(mvc.perform(post(passPath).header("Authorization",bearer(host))).andExpect(status().isOk()).andReturn()).asText();
+        control(host,room,"guests",0,false).andExpect(status().isOk());
+        control(host,room,"guests",0,true).andExpect(status().isOk());
+        mvc.perform(post("/api/guest/redeem").contentType(MediaType.APPLICATION_JSON).content(body.replace(pass,pass2)))
+                .andExpect(status().isForbidden());
     }
 
     private record Session(String token, long userId, String username) {

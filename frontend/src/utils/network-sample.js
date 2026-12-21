@@ -202,6 +202,29 @@ function codecOf(rows, streams) {
   return String(codec?.mimeType || '').replace(/^audio\//i, '').toUpperCase()
 }
 
+// Only screen sharing publishes video in Flow. A static slide can stop
+// producing frames. Don't report an old size/rate as a current measurement.
+function shareRates(rows, previous, dt) {
+  const counts = {}
+  const rates = {}
+  for (const row of rows) {
+    if (row.kind !== 'video' || !row.id) continue
+    const sending = row.type === 'outbound-rtp'
+    if (!sending && row.type !== 'inbound-rtp') continue
+    const count = num(sending ? row.framesSent : row.framesDecoded)
+    if (count == null) continue
+    counts[row.id] = count
+    const before = previous?.[row.id]
+    if (before == null || count <= before || !dt || !row.frameWidth || !row.frameHeight) continue
+    const fps = (count - before) * 1000 / dt
+    const side = sending ? 'sent' : 'received'
+    if (!rates[side] || rates[side].fps < fps) {
+      rates[side] = { width:row.frameWidth, height:row.frameHeight, fps }
+    }
+  }
+  return { counts, rates }
+}
+
 function present(stepped, measured, extra) {
   const grade = stepped.grade
   let phase = 'measuring'
@@ -227,6 +250,7 @@ function present(stepped, measured, extra) {
     book: {
       at: extra.now,
       inbound: extra.inbound,
+      frameCounts: extra.frameCounts,
       grade: stepped.grade,
       badStreak: stepped.badStreak,
       goodStreak: stepped.goodStreak
@@ -287,6 +311,7 @@ export function foldNetworkSample(rows, book, ctx) {
   const diff = diffInbound(rows, current, now)
   const audio = aggregate(diff.streams, 'audio')
   const video = aggregate(diff.streams, 'video')
+  const share = shareRates(rows, current.frameCounts, diff.gap ? 0 : diff.dt)
   const rtt = selected.pair && num(selected.pair.currentRoundTripTime) != null
     ? selected.pair.currentRoundTripTime * 1000
     : null
@@ -312,11 +337,12 @@ export function foldNetworkSample(rows, book, ctx) {
     jitterMs: audio.jitterMs,
     audioKbps: audio.kbps,
     videoKbps: video.kbps,
+    share: share.rates,
     audioCodec: codecOf(rows, diff.streams),
     pathType: route.pathType,
     pathProto: route.pathProto,
     pathSource: selected.source,
     worst: audio.worst,
     explain
-  }, { now, inbound: diff.inbound, playbackBlocked: !!ctx.playbackBlocked })
+  }, { now, inbound: diff.inbound, frameCounts: share.counts, playbackBlocked: !!ctx.playbackBlocked })
 }

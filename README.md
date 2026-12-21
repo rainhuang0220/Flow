@@ -6,16 +6,22 @@ Flow 提供基于浏览器的会议体验，无需安装原生客户端。用户
 
 项目采用 Spring Boot 控制平面与 Go SFU 媒体服务分离的架构，支持独立部署，使会议服务和业务数据由部署者自行管理。
 
-**在线体验：** [flow.plainlist.space](https://flow.plainlist.space) · [自托管部署](deploy/README.md) · [本地开发](docs/product/development.md)
+**在线体验：** [flow.plainlist.space](https://flow.plainlist.space) · [Android 安装包](https://github.com/rainhuang0220/Flow/releases/tag/android-1.1.0) · [自托管部署](deploy/README.md) · [本地开发](docs/product/development.md)
+
+## 项目文档
+
+[需求规格说明书](docs/product/requirements.md) · [系统设计说明书](docs/product/system-design.md) · [项目进度与甘特图](docs/product/progress.md) · [开发规范](docs/product/development-standards.md)
 
 ## 核心功能
 
 - **会议管理**：创建、加入和结束会议，设置会议密码、查看参会成员与个人会议历史，支持主持人交接。
 - **实时语音**：基于 WebRTC 的多人语音通信，支持麦克风控制、音频设备检测及连接质量诊断。
-- **屏幕共享与批注**：共享桌面、窗口或浏览器标签页，参会者可在共享画面上实时批注。
+- **屏幕共享与批注**：共享桌面、窗口或浏览器标签页，参会者可在共享画面上实时批注。共享中可切换清晰或流畅，点会议名称旁的网络图标查看本机发送或解码的分辨率与帧率。
 - **会议秩序**：支持自由讨论和主持会议两种模式；在主持模式下，发言权与屏幕共享权独立管理。
 - **消息与邀请**：支持会议公屏消息、好友管理、私聊及会议邀请。启用 Web Push 后，可在受支持的设备上接收系统通知并进入对应的入会流程。
-- **[实时转录与翻译](tools/meeting-transcript/LIVE.md)** 在主持会议中，主持人可在全员同意后查看原文和中英字幕，校对并下载原文、双语文字或 JSON。语音模型在主持人的 Apple 芯片 Mac 上运行。
+- **[会议随记](docs/product/meeting-evidence.md)**：在共享画面上点「截图」或按 Alt + X 保存当前画面和可见批注。按 Alt + N 打开或收起本机 Markdown 随记。闭麦后按 Alt + V 开始听写，再按一次插入文字。可在设置里启用 Tab 操作随记。点击「打开 MD」编辑本地文件副本。⌘ / Ctrl + S 保存到本机随记。点击「导出文件」另存为 MD、Word DOC 或 PDF。也可以单独导出一张带任务说明的截图。
+- [五款会议系统对照与 Flow 实测](docs/product/meeting-comparison.html) · [SFU 对照方法与原始记录](docs/product/meeting-benchmarks.md)
+- **[个人字幕与会议转录](frontend/scripts/CAPTIONS.md)**：中英字幕、翻译和转录在设备上处理。个人字幕只对本人可见。主持人开启转录后，其他成员逐一确认，只有同意之后的发言才纳入。拒绝将离会。主持人可在本机查看、校对和导出逐字稿。
 - **跨端使用**：适配桌面与移动浏览器，支持以 PWA 形式安装至系统桌面或主屏幕。
 
 ## 技术架构
@@ -97,6 +103,8 @@ cp .env.example .env.local
 ```
 
 MySQL 需提前启动。开发脚本会启动 Vite（3000）、Spring Boot（8080）和 SFU（7100），浏览器访问 [http://localhost:3000](http://localhost:3000)。
+
+本地调试字幕和听写时，首次在仓库根目录运行 `python3 frontend/scripts/build-captions.py --dist frontend/public` 准备同源模型。完整发布按[打包说明](frontend/scripts/CAPTIONS.md)构建。
 
 数据库初始化、端口及测试环境配置见 [本地开发指南](docs/product/development.md)。
 

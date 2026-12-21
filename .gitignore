@@ -64,6 +64,7 @@ dump.rdb
 *.bak
 
 # Flow 项目特定
+/output/quality-runs/
 .sfu-bin
 
 frontend/src/auto-imports.d.ts

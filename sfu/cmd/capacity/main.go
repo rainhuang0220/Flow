@@ -1,4 +1,6 @@
-// Command capacity measures a hosted room against a full-publish mesh.
+// Command capacity compares three policies on the same SFU. "mesh" means
+// all clients publish and subscribe (not P2P). "gated" keeps the same
+// publishers but grants only one the floor. "hosted" has one sender.
 //
 // It counts PeerConnections, published tracks, subscriptions, forwarded and
 // dropped RTP writes, goroutines and process RSS. The packets are synthetic
@@ -23,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -39,7 +42,7 @@ const secret = "capacity-admission-secret-do-not-use"
 func main() {
 	n := flag.Int("n", 20, "clients per room")
 	rooms := flag.Int("rooms", 1, "independent rooms")
-	mode := flag.String("mode", "hosted", "hosted or mesh")
+	mode := flag.String("mode", "hosted", "hosted, gated or mesh")
 	dur := flag.Duration("dur", 10*time.Second, "media window after everyone has joined")
 	serverOnly := flag.Bool("server", false, "run only the SFU and print its URL; the clients are another process")
 	split := flag.Bool("split", false, "start this binary again as the SFU and measure that process")
@@ -52,8 +55,8 @@ func main() {
 		runSplit(*n, *rooms, *mode, *dur)
 		return
 	}
-	if *n < 2 || *rooms < 1 || (*mode != "hosted" && *mode != "mesh") {
-		fmt.Fprintln(os.Stderr, "need -n >= 2, -rooms >= 1, -mode hosted|mesh")
+	if *n < 2 || *rooms < 1 || (*mode != "hosted" && *mode != "mesh" && *mode != "gated") {
+		fmt.Fprintln(os.Stderr, "need -n >= 2, -rooms >= 1, -mode hosted|mesh|gated")
 		os.Exit(2)
 	}
 
@@ -82,14 +85,14 @@ func main() {
 	var wg sync.WaitGroup
 	for r := 0; r < *rooms; r++ {
 		room := fmt.Sprintf("cap-%d", r)
-		if *mode == "hosted" {
+		if *mode != "mesh" {
 			postGrant(httpSrv.URL, room, 1, 1)
 		}
 		for i := 0; i < *n; i++ {
 			wg.Add(1)
 			go func(room string, i int) {
 				defer wg.Done()
-				publish := *mode == "mesh" || i == 0
+				publish := *mode != "hosted" || i == 0
 				c, ms, err := dial(wsBase, room, i, publish)
 				mu.Lock()
 				defer mu.Unlock()
@@ -107,7 +110,23 @@ func main() {
 		len(all), *n**rooms, time.Since(setupStart).Round(time.Millisecond),
 		pct(joinMS, 0.50), pct(joinMS, 0.95), pct(joinMS, 0.99))
 
+	// Keep setup and renegotiation outside the receiver measurement.
+	time.Sleep(time.Second)
+	startCounts := make([]uint64, len(all))
+	for i, c := range all {
+		startCounts[i] = c.rx.Load()
+	}
 	time.Sleep(*dur)
+	var received uint64
+	active := 0
+	for i, c := range all {
+		count := c.rx.Load() - startCounts[i]
+		received += count
+		if count > 0 {
+			active++
+		}
+	}
+	fmt.Printf("receivers=%d received_packets=%d payload_bytes=%d\n", active, received, received*160)
 
 	var published, subs int
 	var forwarded, dropped float64
@@ -137,6 +156,7 @@ func main() {
 }
 
 type client struct {
+	rx atomic.Uint64
 	ws *websocket.Conn
 	pc *webrtc.PeerConnection
 }
@@ -168,7 +188,13 @@ func dial(wsBase, room string, index int, publish bool) (*client, float64, error
 			pc.Close()
 			return nil, 0, err
 		}
-		go pump(track)
+		done := make(chan struct{})
+		pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+			if state == webrtc.PeerConnectionStateClosed {
+				close(done)
+			}
+		})
+		go pump(track, done)
 	} else if _, err := pc.AddTransceiverFromKind(webrtc.RTPCodecTypeAudio, webrtc.RTPTransceiverInit{
 		Direction: webrtc.RTPTransceiverDirectionRecvonly,
 	}); err != nil {
@@ -182,6 +208,14 @@ func dial(wsBase, room string, index int, publish bool) (*client, float64, error
 		return nil, 0, err
 	}
 	c := &client{ws: ws, pc: pc}
+	pc.OnTrack(func(t *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+		for {
+			if _, _, err := t.ReadRTP(); err != nil {
+				return
+			}
+			c.rx.Add(1)
+		}
+	})
 	joined := make(chan struct{})
 	go c.read(joined)
 	select {
@@ -195,11 +229,27 @@ func dial(wsBase, room string, index int, publish bool) (*client, float64, error
 		c.close()
 		return nil, 0, err
 	}
+	// This harness sends no trickled candidates. Include local candidates
+	// in the initial offer instead of relying on peer-reflexive discovery.
+	gathered := webrtc.GatheringCompletePromise(pc)
 	if err := pc.SetLocalDescription(offer); err != nil {
 		c.close()
 		return nil, 0, err
 	}
-	c.send("offer", map[string]any{"sdp": pc.LocalDescription()})
+	select {
+	case <-gathered:
+	case <-time.After(5 * time.Second):
+		c.close()
+		return nil, 0, fmt.Errorf("ICE gathering timed out")
+	}
+	initial := *pc.LocalDescription()
+	if !publish {
+		// Match the browser's inactive placeholder until the SFU offers a
+		// track. A recvonly offer creates an empty sender on the bridge and
+		// makes Pion continuously request renegotiation.
+		initial.SDP = strings.ReplaceAll(initial.SDP, "a=recvonly", "a=inactive")
+	}
+	c.send("offer", map[string]any{"sdp": initial})
 	deadline := time.Now().Add(45 * time.Second)
 	for pc.ConnectionState() != webrtc.PeerConnectionStateConnected && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
@@ -278,12 +328,17 @@ func (c *client) close() {
 	_ = c.pc.Close()
 }
 
-func pump(track *webrtc.TrackLocalStaticRTP) {
+func pump(track *webrtc.TrackLocalStaticRTP, done <-chan struct{}) {
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	var seq uint16
 	var ts uint32
-	for range ticker.C {
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+		}
 		pkt := &rtp.Packet{
 			Header:  rtp.Header{Version: 2, PayloadType: 0, SequenceNumber: seq, Timestamp: ts, SSRC: 1},
 			Payload: make([]byte, 160),
@@ -408,14 +463,14 @@ func runClients(base string, n, rooms int, mode string, dur time.Duration) {
 	var wg sync.WaitGroup
 	for r := 0; r < rooms; r++ {
 		room := fmt.Sprintf("cap-%d", r)
-		if mode == "hosted" {
+		if mode != "mesh" {
 			postGrant(base, room, 1, 1)
 		}
 		for i := 0; i < n; i++ {
 			wg.Add(1)
 			go func(room string, i int) {
 				defer wg.Done()
-				publish := mode == "mesh" || i == 0
+				publish := mode != "hosted" || i == 0
 				c, _, err := dial(wsBase, room, i, publish)
 				mu.Lock()
 				defer mu.Unlock()

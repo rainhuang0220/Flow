@@ -8,6 +8,7 @@ import java.util.List;
 /** Authoritative floor and screen snapshot. A grant is not a microphone or a capture. */
 @Data
 public class FloorView {
+    private boolean interactionPaused;
     private String mode;
     private long modeGen;
     private String publicPopupStyle;

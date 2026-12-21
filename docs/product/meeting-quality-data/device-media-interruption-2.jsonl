@@ -1,0 +1,9 @@
+{"tick":1,"elapsedMs":60031,"frames":343,"audio":3263,"energy":17.68380856711808}
+{"tick":2,"elapsedMs":120019,"frames":644,"audio":6263,"energy":33.874436252857606}
+{"tick":3,"elapsedMs":180023,"frames":944,"audio":9263,"energy":50.30451215027526}
+{"tick":4,"elapsedMs":240024,"frames":1244,"audio":12263,"energy":66.57018758007591}
+{"localTime":"03:35:03.031","role":"Presenter","state":"disconnected"}
+{"localTime":"03:35:03.522","role":"Audience","state":"disconnected"}
+{"localTime":"03:35:09.021","role":"Audience","state":"connected"}
+{"localTime":"03:35:09.022","role":"Presenter","state":"connected"}
+{"attemptedTick":5,"exit":1}

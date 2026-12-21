@@ -47,6 +47,8 @@ func (h *HTTPVerifier) Verify(ctx context.Context, ticket string, _ Claims) (Dec
 		FloorParticipantID  *int64 `json:"floorParticipantId"`
 		FloorGen            int64  `json:"floorGen"`
 		ScreenParticipantID *int64 `json:"screenParticipantId"`
+		HostPID             *int64 `json:"hostParticipantId"`
+		InteractionPaused   bool   `json:"interactionPaused"`
 		ScreenGen           int64  `json:"screenGen"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil || !payload.Allow || payload.Gen <= 0 {
@@ -57,6 +59,7 @@ func (h *HTTPVerifier) Verify(ctx context.Context, ticket string, _ Claims) (Dec
 	case "":
 	case "open", "hosted":
 		decision.Grant = &Grant{
+			HostPID: pidOrZero(payload.HostPID), InteractionPaused: payload.InteractionPaused,
 			Hosted:    payload.Mode == "hosted",
 			AudioPID:  pidOrZero(payload.FloorParticipantID),
 			AudioGen:  payload.FloorGen,

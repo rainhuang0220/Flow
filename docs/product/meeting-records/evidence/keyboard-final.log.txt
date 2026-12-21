@@ -1,0 +1,32 @@
+PASS: Tab opens and closes, short Shift+Tab does not dictate
+shot to local commit (ms) 33
+snapshot [
+  '![共享 01:17:32](shots/592f8f09.png)\n# 我的手记\n只改图三的纵轴单位。\n',
+  1920,
+  255,
+  0,
+  0,
+  255
+]
+PASS: shot, annotation and limited handoff export
+cold ready (ms) 2232
+real ASR 6951 ![共享 01:17:32](shots/592f8f09.png)
+# 我的手记
+只改图三的纵轴单位。
+本周五下午3点提交实验报告。
+PASS: hold Shift+Tab records, release inserts and ends stream
+warm ready (ms) 32
+PASS: personal captions [
+  '本周五下。',
+  '本周五下午3点。',
+  '本周五下午3点。',
+  '本周五下午3点提交时。',
+  '本周五下午3点提交实验报。',
+  '本周五下午3点提交实验报告。'
+]
+PASS: export md 173965
+PASS: export doc 136704
+PASS: export pdf 3353826
+PASS: import, formatting and embedded image round-trip
+PASS: stale revision cannot overwrite saved note
+PASS: narrow layouts, reopen, account isolation and removal

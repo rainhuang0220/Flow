@@ -12,6 +12,12 @@ public class ParticipantEntity {
     private String guestName;
     @JsonIgnore
     private String joinToken;
+    @JsonIgnore
+    private String pendingDevice;
+    @JsonIgnore
+    private Long transferDeadline;
+    @JsonIgnore
+    private Long transferGeneration;
     private String state;
     private Long connGen;
     private String sfuPeerId;

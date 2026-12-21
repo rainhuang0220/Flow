@@ -30,6 +30,9 @@
         </button>
       </div>
 
+      <p v-if="gaps.length && state.target.scope !== 'direct'" class="chat-notice chat-gap" role="status" data-testid="chat-gap">
+        部分公屏消息可能缺失<span v-for="(gap, index) in gaps" :key="index">{{ gap }}</span>
+      </p>
       <p v-if="state.notice" class="chat-notice" data-testid="chat-notice">{{ state.notice }}</p>
       <p v-if="!connected" class="chat-notice">连接恢复后可发送，草稿会保留。</p>
       <p v-if="state.target.scope === 'direct' && !state.supported" class="chat-notice" data-testid="chat-unsupported">
@@ -107,6 +110,7 @@ import {
 
 const props = defineProps({
   members: { type: Array, default: () => [] },
+  gaps: { type: Array, default: () => [] },
   selfParticipantId: { type: Number, default: null },
   supported: { type: Boolean, default: false },
   open: { type: Boolean, default: null },
@@ -262,7 +266,7 @@ function receive(data) {
   const found = applyIncoming(state.value, data)
   const changed = found.state !== state.value
   state.value = found.state
-  if (changed && data.scope === 'room') emit('public-message', { senderName: data.senderName, text: displayText(data.text) })
+  if (changed && !data.replay && data.scope === 'room') emit('public-message', { senderName: data.senderName, text: displayText(data.text) })
   if (found.ack) {
     emit('ack', {
       scope: 'direct',
@@ -377,6 +381,8 @@ defineExpose({ receive, result, receipt, legacy, badge, state })
   font-size: 12px;
   line-height: 1.4;
 }
+.chat-gap { max-height: 4.2em; overflow: auto; flex-shrink: 0; }
+.chat-gap span { display: block; font-variant-numeric: tabular-nums; }
 .chat-log {
   list-style: none;
   margin: 0;

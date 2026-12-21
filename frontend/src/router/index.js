@@ -1,8 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { guestSession } from '@/utils/guest-session'
 import { showFailure } from '@/utils/failure'
 import { dismissToastScope } from '@/utils/feedback'
 
 const routes = [
+  { path:'/meeting/guest', name:'Guest', component:() => import('@/views/GuestPage.vue') },
+  { path: '/meeting/companion', name: 'Companion', component: () => import('@/devices/CompanionPage.vue') },
   {
     path: '/',
     name: 'Home',
@@ -52,7 +55,13 @@ router.beforeEach((to) => {
     if (showFailure(status, to.fullPath)) return false
     return { name: 'Home' }
   }
-  const needsLogin = to.name === 'Meeting' || to.name === 'InviteLink' || to.name === 'History' || to.name === 'Admin'
+  const needsLogin = to.name === 'Companion' || to.name === 'Meeting' || to.name === 'InviteLink' || to.name === 'History' || to.name === 'Admin'
+  if (guestSession) {
+    if (to.name === 'Meeting' && to.params.roomId === guestSession.room) return
+    sessionStorage.removeItem('flow.guest')
+    location.replace('/')
+    return false
+  }
   if (needsLogin && !localStorage.getItem('token')) {
     return { name: 'Login', query: { redirect: to.fullPath } }
   }

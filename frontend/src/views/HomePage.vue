@@ -38,6 +38,7 @@
               @input="onRoomInput"
             />
           </label>
+          <label class="join-check"><input type="checkbox" v-model="prepareFirst"> 入会前检测设备或选择同屋模式</label>
           <p v-if="roomError" class="room-error" role="alert" data-testid="room-id-error">{{ roomError }}</p>
           <div class="actions">
             <button class="btn btn-primary" type="submit" data-testid="join-meeting" :disabled="!joinForm.roomId.trim() || joining">
@@ -48,6 +49,9 @@
             </button>
           </div>
         </form>
+        <p v-if="authStore.isLoggedIn && authStore.role !== 'GUEST'" class="panel-foot">
+          已在另一台设备参会？<router-link to="/meeting/companion" class="foot-link">连接设备</router-link>
+        </p>
         <p v-if="!authStore.isLoggedIn" class="panel-foot">
           需要账号才能开会 —— <router-link to="/login" class="foot-link">去登录 / 注册</router-link>
         </p>
@@ -161,7 +165,7 @@
               </button>
             </span>
           </label>
-          <p class="create-hint">设置密码后为私密会议，凭密码才能加入</p>
+          <label class="create-hint"><input type="checkbox" v-model="waitingRoom" data-testid="waiting-room" /> 开启等候室，由主持人批准后加入</label>
           <button type="button" class="pick-friends" :aria-expanded="picking" @click="togglePicker">
             <span>{{ inviteOnCreate.length ? '将邀请 ' + inviteOnCreate.length + ' 位好友' : '邀请好友' }}</span>
             <span aria-hidden="true">{{ picking ? '收起' : '＋' }}</span>
@@ -263,6 +267,7 @@ function createWithFriends(people) {
 
 const now = ref(Date.now())
 const scheduled = ref(false)
+const waitingRoom = ref(false)
 const startInput = ref('')
 const picking = ref(false)
 const picker = ref(null)
@@ -303,6 +308,7 @@ const showCreatePw = ref(false)
 const openModeRef = ref(null)
 const creating = ref(false)
 const joining = ref(false)
+const prepareFirst = ref(false)
 const recentRooms = ref([])
 const stats = ref(undefined)
 const waveRef = ref(null)
@@ -432,7 +438,7 @@ async function quickJoin() {
   }
   roomError.value = ''
   if (!authStore.isLoggedIn) {
-    router.push({ path: '/login', query: { redirect: `/meeting/${found.id}` } })
+    router.push({ path: '/login', query: { redirect: `/meeting/${found.id}${prepareFirst.value ? '?prepare=1' : ''}` } })
     return
   }
 
@@ -443,7 +449,7 @@ async function quickJoin() {
       roomError.value = '会议已结束'
       return
     }
-    router.push(`/meeting/${found.id}`)
+    router.push(`/meeting/${found.id}${prepareFirst.value ? '?prepare=1' : ''}`)
   } catch (e) {
     if (e.response?.status >= 500 && showFailure(e)) return
     const info = joinErrorInfo(e)
@@ -461,6 +467,7 @@ function quickCreate() {
   inviteOnCreate.value = []
   now.value = Date.now()
   scheduled.value = false
+  waitingRoom.value = false
   startInput.value = localMinute(Math.ceil((now.value + 15 * 60000) / 1800000) * 1800000)
   picking.value = false
   friendsLoaded = false
@@ -509,7 +516,8 @@ async function createMeetingBackend() {
       createForm.value.password.trim() || null, // 留空 = 公开会议
       mode === 'hosted' ? 50 : 20,
       mode,
-      scheduledAt
+      scheduledAt,
+      waitingRoom.value
     )
     if (epoch !== createEpoch) {
       // An immediate meeting was cancelled while the create request was in flight.
@@ -540,6 +548,7 @@ function joinById(roomId) {
 </script>
 
 <style scoped>
+.join-check { display:flex; gap:6px; align-items:center; margin:8px 0; font-size:13px; color:var(--text-2); cursor:pointer }
 .friend-unread-dot { display: inline-block; width: 6px; height: 6px; background: var(--signal); border-radius: 50%; margin-left: 4px; vertical-align: top; }
 .home {
   min-height: 100vh;
@@ -956,7 +965,12 @@ button.login-link[aria-pressed="true"] { color: var(--signal); }
 }
 
 .create-hint {
-  margin: -6px 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+  margin: -6px 0 8px;
   font-size: 12px;
   color: var(--text-2);
 }
@@ -991,6 +1005,12 @@ button.login-link[aria-pressed="true"] { color: var(--signal); }
 }
 .eye:hover { color: var(--text-1); background: var(--ink-3); }
 
+@media (min-width: 901px) and (max-height: 820px) {
+  /* Keep room for the device options and the independently scrollable history. */
+  .stage { padding-block: 8px 16px; }
+  .panel .actions { flex-direction: row; }
+  .panel-foot { margin-top: 10px; }
+}
 @media (max-width: 900px) {
   /* 常见手机高度：整页锁在视口内，历史列表吃掉剩余高度并独自滚动。
      文档不再被记录条数撑高。放得下时不出现页面滚动条。 */

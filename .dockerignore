@@ -5,6 +5,7 @@
 !backend
 !sfu
 !frontend
+frontend/public/captions-v1
 !sql
 !deploy
 **/node_modules

@@ -12,6 +12,11 @@ CREATE TABLE IF NOT EXISTS `user` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `meeting_room` (
+    waiting_room TINYINT NOT NULL DEFAULT 0,
+    room_locked TINYINT NOT NULL DEFAULT 0,
+    interaction_paused TINYINT NOT NULL DEFAULT 0,
+    guest_enabled TINYINT NOT NULL DEFAULT 0,
+    cohost_pid BIGINT DEFAULT NULL,
     `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
     `room_id` VARCHAR(32) NOT NULL UNIQUE,
     `room_name` VARCHAR(100) NOT NULL,
@@ -104,6 +109,8 @@ CREATE TABLE IF NOT EXISTS `media_revoke` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `media_grant` (
+    interaction_paused TINYINT NOT NULL DEFAULT 0,
+    host_pid BIGINT DEFAULT NULL,
     `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
     `room_code` VARCHAR(32) NOT NULL,
     `meeting_mode` VARCHAR(16) NOT NULL,
@@ -161,4 +168,21 @@ CREATE TABLE IF NOT EXISTS directory_replay (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (actor_id, action, client_request_id),
     CONSTRAINT fk_replay_actor FOREIGN KEY (actor_id) REFERENCES `user`(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS meeting_lobby (
+    room_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    decision VARCHAR(16) NOT NULL,
+    expires_at DATETIME DEFAULT NULL,
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (room_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS guest_pass (
+    pass_hash CHAR(64) PRIMARY KEY,
+    room_id BIGINT NOT NULL,
+    user_id BIGINT DEFAULT NULL UNIQUE,
+    expires_at DATETIME NOT NULL,
+    revoked TINYINT NOT NULL DEFAULT 0,
+    INDEX idx_guest_room(room_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

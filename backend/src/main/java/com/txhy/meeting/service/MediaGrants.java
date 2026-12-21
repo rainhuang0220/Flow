@@ -34,15 +34,17 @@ public class MediaGrants {
     /** Call inside the business transaction, with the row already updated. */
     public void enqueue(MeetingRoomEntity room) {
         jdbc.update("""
-                INSERT INTO media_grant(room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen)
-                VALUES (?,?,?,?,?,?)
+                INSERT INTO media_grant(room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen,
+                                        interaction_paused, host_pid)
+                VALUES (?,?,?,?,?,?,?, (SELECT id FROM meeting_participant
+                    WHERE room_id=? AND user_id=? AND leave_time IS NULL LIMIT 1))
                 """,
                 room.getRoomId(),
                 room.getMeetingMode() == null ? "open" : room.getMeetingMode(),
                 room.getFloorPid(),
                 room.getFloorGen() == null ? 0L : room.getFloorGen(),
                 room.getScreenPid(),
-                room.getScreenGen() == null ? 0L : room.getScreenGen());
+                room.getScreenGen() == null ? 0L : room.getScreenGen(), room.isInteractionPaused(), room.getId(), room.getHostId());
     }
 
     /** True when this room has nothing waiting, including rows that exhausted the fast retries. */
@@ -55,7 +57,7 @@ public class MediaGrants {
 
     public boolean dispatchRoom(String roomCode) {
         var rows = jdbc.query("""
-                SELECT id, room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen, attempts
+                SELECT id, room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen, interaction_paused, host_pid, attempts
                 FROM media_grant
                 WHERE room_code = ? AND done_at IS NULL AND failed_at IS NULL AND attempts < ?
                 ORDER BY id
@@ -97,7 +99,7 @@ public class MediaGrants {
     private int attempt(boolean exhausted, int minAgeSeconds) {
         String sql = exhausted
                 ? """
-                SELECT id, room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen, attempts
+                SELECT id, room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen, interaction_paused, host_pid, attempts
                 FROM media_grant
                 WHERE done_at IS NULL AND failed_at IS NOT NULL
                   AND failed_at <= DATE_SUB(NOW(), INTERVAL ? SECOND)
@@ -105,7 +107,7 @@ public class MediaGrants {
                 LIMIT 5
                 """
                 : """
-                SELECT id, room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen, attempts
+                SELECT id, room_code, meeting_mode, floor_pid, floor_gen, screen_pid, screen_gen, interaction_paused, host_pid, attempts
                 FROM media_grant
                 WHERE done_at IS NULL AND failed_at IS NULL AND attempts < ?
                 ORDER BY id
@@ -125,7 +127,7 @@ public class MediaGrants {
 
     private boolean settle(Pending row, boolean exhausted) {
         GrantPush result = gateway.pushGrant(row.roomCode, row.mode, row.floorPid, row.floorGen,
-                row.screenPid, row.screenGen);
+                row.screenPid, row.screenGen, row.interactionPaused, row.hostPid);
         if (result == GrantPush.APPLIED || result == GrantPush.STALE) {
             int updated = jdbc.update(
                     "UPDATE media_grant SET done_at = NOW(), attempts = attempts + 1 WHERE id = ? AND done_at IS NULL",
@@ -151,10 +153,10 @@ public class MediaGrants {
         return new Pending(rs.getLong("id"), rs.getString("room_code"), rs.getString("meeting_mode"),
                 rs.getObject("floor_pid") == null ? null : rs.getLong("floor_pid"), rs.getLong("floor_gen"),
                 rs.getObject("screen_pid") == null ? null : rs.getLong("screen_pid"), rs.getLong("screen_gen"),
-                rs.getInt("attempts"));
+                rs.getBoolean("interaction_paused"), rs.getObject("host_pid", Long.class), rs.getInt("attempts"));
     }
 
     private record Pending(long id, String roomCode, String mode, Long floorPid, long floorGen,
-                           Long screenPid, long screenGen, int attempts) {
+                           Long screenPid, long screenGen, boolean interactionPaused, Long hostPid, int attempts) {
     }
 }

@@ -1,0 +1,25 @@
+2:15:28 AM [vite] (client) Re-optimizing dependencies because vite config has changed
+2:15:30 AM [vite] (client) dependencies optimized: element-plus/es, element-plus/es/components/base/style/css, element-plus/es/components/icon/style/css
+2:15:30 AM [vite] (client) optimized dependencies changed. reloading
+PASS: cancelled window picker leaves no image
+PASS: temporary source released, screenshot removed
+PASS: Tab opens and closes, short Shift+Tab does not dictate
+shot to local commit (ms) 46
+PASS: Cmd+S saves in the meeting without exporting or stopping the share
+snapshot [
+  '\n![共享 02:15:33](shots/447ef6ae.png)\n# 我的手记\n只改图三的纵轴单位。\n',
+  1920,
+  255,
+  0,
+  0,
+  255
+]
+PASS: shot, annotation and limited handoff export
+PASS: failed dictation keeps draft and meeting mute
+PASS: open via visible file picker, Cmd/Ctrl+O unhandled, Cmd/Ctrl+S and Save commit without export
+PASS: export md 173885
+PASS: export doc 136704
+PASS: export pdf 3353773
+PASS: import, formatting and embedded image round-trip
+PASS: stale revision cannot overwrite saved note
+PASS: narrow layouts, reopen, account isolation and removal

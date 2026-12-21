@@ -55,6 +55,32 @@ public interface ParticipantMapper {
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(ParticipantEntity participant);
 
+    @Update("""
+            UPDATE meeting_participant
+            SET pending_device = #{token}, transfer_deadline = #{deadline}, transfer_generation = conn_gen
+            WHERE id = #{id} AND leave_time IS NULL
+            """)
+    int beginTransfer(@Param("id") long id, @Param("token") String token, @Param("deadline") long deadline);
+
+    @Update("""
+            UPDATE meeting_participant
+            SET join_token = #{token}, pending_device = NULL, transfer_deadline = NULL, transfer_generation = NULL
+            WHERE id = #{id} AND leave_time IS NULL
+            """)
+    int finishTransfer(@Param("id") long id, @Param("token") String token);
+
+    // The new ticket gets its own grace period, so two stale tabs cannot
+    // repeatedly replace each other's claim before either reaches the SFU.
+    @Update("""
+            UPDATE meeting_participant
+            SET join_token = #{token}, state = 'DISCONNECTED', disconnected_at = NOW()
+            WHERE id = #{id} AND leave_time IS NULL AND pending_device IS NULL AND (
+                (state = 'DISCONNECTED' AND disconnected_at < NOW() - INTERVAL 2 MINUTE) OR
+                (state = 'AUTHORIZED' AND conn_gen = 0 AND join_time < NOW() - INTERVAL 2 MINUTE)
+            )
+            """)
+    int recoverDevice(@Param("id") long id, @Param("token") String token);
+
     @Update("UPDATE meeting_participant SET leave_time = NOW() WHERE id = #{id}")
     int leaveMeeting(@Param("id") Long id);
 
@@ -101,6 +127,10 @@ public interface ParticipantMapper {
             """)
     @Options(flushCache = Options.FlushCachePolicy.TRUE)
     List<ParticipantEntity> screenRequestsFresh(@Param("roomId") long roomId);
+
+    @Select("SELECT MAX(leave_time) FROM meeting_participant WHERE room_id = #{roomId}")
+    @Options(flushCache = Options.FlushCachePolicy.TRUE)
+    java.time.LocalDateTime lastLeaveFresh(@Param("roomId") Long roomId);
 
     @Select("SELECT COUNT(*) FROM meeting_participant WHERE room_id = #{roomId} AND user_id = #{userId}")
     int countByRoomAndUser(@Param("roomId") Long roomId, @Param("userId") Long userId);

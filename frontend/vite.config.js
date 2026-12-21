@@ -30,6 +30,11 @@ const proxy = {
 }
 
 export default defineConfig({
+  // Vue 插件转换模板后才引入这些模块。预先打包，避免冷启动打开会议页时
+  // 重建依赖并重载，尤其是关闭 HMR 的自动化与本地联调。
+  optimizeDeps: {
+    include: ['element-plus/es', 'element-plus/es/components/base/style/css', 'element-plus/es/components/icon/style/css']
+  },
   plugins: [
     vue(),
     companionDownload(),

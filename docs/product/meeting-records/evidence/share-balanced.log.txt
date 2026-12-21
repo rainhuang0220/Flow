@@ -1,0 +1,7 @@
+Chrome/160.0.8195.19 darwin arm64
+{"profile":"clear","firstAudioMs":140,"firstFrameMs":687,"dims":[2560,1440],"fps":10,"kbps":298,"maxFrameGapMs":150,"darkRetainedPct":100,"audioPackets":300,"sameConnection":true}
+{"profile":"smooth","firstAudioMs":109,"firstFrameMs":281,"dims":[480,270],"fps":14.98,"kbps":57,"maxFrameGapMs":100,"darkRetainedPct":10.27,"audioPackets":300,"sameConnection":true}
+{"profile":"smooth","firstAudioMs":66,"firstFrameMs":278,"dims":[480,270],"fps":14.98,"kbps":59,"maxFrameGapMs":117,"darkRetainedPct":10.29,"audioPackets":300,"sameConnection":true}
+{"profile":"clear","firstAudioMs":141,"firstFrameMs":394,"dims":[2560,1440],"fps":9.83,"kbps":267,"maxFrameGapMs":117,"darkRetainedPct":100,"audioPackets":300,"sameConnection":true}
+{"profile":"clear","firstAudioMs":132,"firstFrameMs":397,"dims":[2560,1440],"fps":9.33,"kbps":259,"maxFrameGapMs":400,"darkRetainedPct":100,"audioPackets":299,"sameConnection":true}
+{"profile":"smooth","firstAudioMs":111,"firstFrameMs":272,"dims":[480,270],"fps":14.98,"kbps":57,"maxFrameGapMs":100,"darkRetainedPct":10.24,"audioPackets":300,"sameConnection":true}

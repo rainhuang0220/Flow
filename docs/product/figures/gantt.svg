@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 558" width="1200" height="558" role="img" aria-labelledby="title desc">
+<title id="title">Flow · 2026 年 12 月进度</title><desc id="desc">主线提交截至 17 日。18 日至 31 日为建议复验安排。</desc>
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1200" height="558" rx="0" fill="#ffffff" />
+<text x="24" y="40" font-size="26" fill="#000000" font-weight="700" text-anchor="start">2026 年 12 月</text>
+<rect x="460" y="23" width="45" height="16" rx="0" fill="#000000" />
+<text x="517" y="38" font-size="21" fill="#000000" font-weight="600" text-anchor="start">主线提交</text>
+<rect x="660" y="23" width="45" height="16" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2" stroke-dasharray="6 3"/>
+<text x="718" y="38" font-size="21" fill="#000000" font-weight="600" text-anchor="start">建议排期</text>
+<text x="1176" y="38" font-size="21" fill="#000000" font-weight="500" text-anchor="end">基线  df82f12</text>
+<rect x="280" y="98" width="896" height="442" rx="0" fill="#ffffff" />
+<text x="296" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">4</text>
+<path d="M280 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="312" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="328" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">5</text>
+<path d="M312 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="344" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="360" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">6</text>
+<path d="M344 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="392" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">7</text>
+<path d="M376 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="424" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">8</text>
+<path d="M408 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="456" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">9</text>
+<path d="M440 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="488" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">10</text>
+<path d="M472 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="520" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">11</text>
+<path d="M504 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="536" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="552" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">12</text>
+<path d="M536 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="568" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="584" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">13</text>
+<path d="M568 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="616" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">14</text>
+<path d="M600 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="648" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">15</text>
+<path d="M632 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="680" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">16</text>
+<path d="M664 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="712" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">17</text>
+<path d="M696 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="744" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">18</text>
+<path d="M728 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="760" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="776" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">19</text>
+<path d="M760 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="792" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="808" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">20</text>
+<path d="M792 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="840" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">21</text>
+<path d="M824 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="872" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">22</text>
+<path d="M856 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="904" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">23</text>
+<path d="M888 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="936" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">24</text>
+<path d="M920 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="968" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">25</text>
+<path d="M952 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="984" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="1000" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">26</text>
+<path d="M984 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<rect x="1016" y="62" width="32" height="478" rx="0" fill="#f5f5f5" />
+<text x="1032" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">27</text>
+<path d="M1016 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="1064" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">28</text>
+<path d="M1048 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="1096" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">29</text>
+<path d="M1080 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="1128" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">30</text>
+<path d="M1112 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="1160" y="86" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">31</text>
+<path d="M1144 98V540" fill="none" stroke="#cccccc" stroke-width="1" />
+<path d="M20 98H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="122" font-size="21" fill="#000000" font-weight="500" text-anchor="start">控制面与部署</text>
+<text x="269" y="122" font-size="17" fill="#000000" font-weight="500" text-anchor="end">a6e8389</text>
+<rect x="284" y="105" width="56" height="20" rx="0" fill="#000000" />
+<path d="M20 132H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="156" font-size="21" fill="#000000" font-weight="500" text-anchor="start">主持授权与切换</text>
+<text x="269" y="156" font-size="17" fill="#000000" font-weight="500" text-anchor="end">9dd6d7e</text>
+<rect x="348" y="139" width="56" height="20" rx="0" fill="#000000" />
+<path d="M20 166H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="190" font-size="21" fill="#000000" font-weight="500" text-anchor="start">音频处理</text>
+<text x="269" y="190" font-size="17" fill="#000000" font-weight="500" text-anchor="end">6094538</text>
+<rect x="412" y="173" width="24" height="20" rx="0" fill="#000000" />
+<path d="M20 200H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="224" font-size="21" fill="#000000" font-weight="500" text-anchor="start">聊天与邀请</text>
+<text x="269" y="224" font-size="17" fill="#000000" font-weight="500" text-anchor="end">07d082d</text>
+<rect x="444" y="207" width="24" height="20" rx="0" fill="#000000" />
+<path d="M20 234H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="258" font-size="21" fill="#000000" font-weight="500" text-anchor="start">首页与交互</text>
+<text x="269" y="258" font-size="17" fill="#000000" font-weight="500" text-anchor="end">47bdd4c</text>
+<rect x="476" y="241" width="24" height="20" rx="0" fill="#000000" />
+<path d="M20 268H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="292" font-size="21" fill="#000000" font-weight="500" text-anchor="start">网络质量</text>
+<text x="269" y="292" font-size="17" fill="#000000" font-weight="500" text-anchor="end">39f8835</text>
+<rect x="636" y="275" width="24" height="20" rx="0" fill="#000000" />
+<path d="M20 302H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="326" font-size="21" fill="#000000" font-weight="500" text-anchor="start">转录与连接重试</text>
+<text x="269" y="326" font-size="17" fill="#000000" font-weight="500" text-anchor="end">df82f12</text>
+<rect x="700" y="309" width="24" height="20" rx="0" fill="#000000" />
+<path d="M20 336H1176" fill="none" stroke="#cccccc" stroke-width="2" />
+<text x="22" y="360" font-size="21" fill="#000000" font-weight="500" text-anchor="start">A   冻结候选基线</text>
+<rect x="732" y="343" width="24" height="20" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2" stroke-dasharray="6 3"/>
+<path d="M20 370H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="394" font-size="21" fill="#000000" font-weight="500" text-anchor="start">B   准入和协作</text>
+<rect x="828" y="377" width="88" height="20" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2" stroke-dasharray="6 3"/>
+<path d="M20 404H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="428" font-size="21" fill="#000000" font-weight="500" text-anchor="start">C   设备和网络</text>
+<rect x="828" y="411" width="120" height="20" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2" stroke-dasharray="6 3"/>
+<path d="M20 438H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="462" font-size="21" fill="#000000" font-weight="500" text-anchor="start">D   本机转录</text>
+<rect x="860" y="445" width="88" height="20" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2" stroke-dasharray="6 3"/>
+<path d="M20 472H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="496" font-size="21" fill="#000000" font-weight="500" text-anchor="start">E   修复后复测</text>
+<rect x="956" y="479" width="184" height="20" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2" stroke-dasharray="6 3"/>
+<path d="M20 506H1176" fill="none" stroke="#cccccc" stroke-width="1" />
+<text x="22" y="530" font-size="21" fill="#000000" font-weight="500" text-anchor="start">F   版本评审</text>
+<rect x="1148" y="513" width="24" height="20" rx="0" fill="#ffffff" stroke="#000000" stroke-width="2" stroke-dasharray="6 3"/>
+<path d="M728 58V540" fill="none" stroke="#000000" stroke-width="2" />
+</g>
+</svg>

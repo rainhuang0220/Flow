@@ -1,0 +1,20 @@
+8:55:53 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+8:55:55 PM [vite] (client) dependencies optimized: element-plus/es, element-plus/es/components/base/style/css, element-plus/es/components/icon/style/css
+8:55:55 PM [vite] (client) optimized dependencies changed. reloading
+PASS: no blocking join skeleton or old meeting-end toast
+PASS: share button shows 停止共享
+320x568 停止共享 { width: 320, height: 568 }
+375x812 停止共享 { width: 375, height: 812 }
+768x1024 停止共享 { width: 768, height: 1024 }
+1440x900 停止共享 { width: 1440, height: 900 }
+settings hit {"box":{"top":10.5,"left":1384,"width":36,"height":36},"top":{}}
+PASS: closing settings leaves the shared stage
+PASS: retry only failed invitations, close on success and clear selection
+PASS: public bubble appears and fades; private text excluded
+PASS: two inline reminder previews; host applies style without closing settings or emitting bubbles
+PASS: Enter and the s key go through the same share control
+capture track after stop ended
+PASS: stopping the capture track clears 停止共享
+PASS: late member receives style, cannot edit and follows host update
+tab switch {"visibility":"hidden","chip":"已转入后台"}
+PASS: meeting dock path

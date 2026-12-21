@@ -15,6 +15,12 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/meeting")
 public class MeetingController {
+    @org.springframework.beans.factory.annotation.Value("${flow.devices.enabled:true}")
+    private boolean devicesEnabled;
+    private String device(HttpServletRequest http) {
+        return devicesEnabled && !"GUEST".equals(CurrentUser.require().role()) ? http.getHeader("X-Flow-Device") : null;
+    }
+
     private final MeetingService meetingService;
     private final MeetingQueryService queryService;
 
@@ -43,24 +49,39 @@ public class MeetingController {
         return ResponseEntity.ok(ApiResponse.success(queryService.mine(CurrentUser.require().userId(), page, size, status, sort)));
     }
 
+    private String scopedRoom(Map<String, String> request) {
+        String room = request.get("roomId");
+        var user = CurrentUser.require();
+        if ("GUEST".equals(user.role()) && !user.username().equals(room)) {
+            throw new com.txhy.meeting.security.ApiException(403, "访客只能加入受邀会议");
+        }
+        return room;
+    }
+
     @PostMapping("/join")
     public ResponseEntity<ApiResponse<JoinView>> join(@RequestBody Map<String, String> request, HttpServletRequest http) {
-        JoinView view = meetingService.join(request.get("roomId"), request.get("password"), CurrentUser.require().userId(), http.getRemoteAddr());
+        JoinView view = meetingService.join(scopedRoom(request), request.get("password"), CurrentUser.require().userId(), http.getRemoteAddr(), device(http));
         return ResponseEntity.ok(ApiResponse.success(view));
     }
 
     @PostMapping("/ticket")
-    public ResponseEntity<ApiResponse<JoinView>> ticket(@RequestBody Map<String, String> request) {
-        return ResponseEntity.ok(ApiResponse.success(meetingService.reissue(request.get("roomId"), CurrentUser.require().userId())));
+    public ResponseEntity<ApiResponse<JoinView>> ticket(@RequestBody Map<String, String> request, HttpServletRequest http) {
+        return ResponseEntity.ok(ApiResponse.success(meetingService.reissue(scopedRoom(request), CurrentUser.require().userId(), http.getHeader("X-Flow-Device"))));
     }
 
     @PostMapping("/leave")
-    public ResponseEntity<ApiResponse<Void>> leave(@RequestBody Map<String, Long> request) {
+    public ResponseEntity<ApiResponse<Void>> leave(@RequestBody Map<String, Long> request, HttpServletRequest http) {
         Long participantId = request.get("participantId");
         if (participantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error(400, "参数不合法"));
         }
-        meetingService.leave(participantId, CurrentUser.require().userId());
+        long uid = CurrentUser.require().userId();
+        String device = http.getHeader("X-Flow-Device");
+        if (request.containsKey("unloadGeneration")) {
+            meetingService.deferUnload(participantId, uid, device, request.get("unloadGeneration"));
+        } else {
+            meetingService.leaveFromDevice(participantId, uid, device);
+        }
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 

@@ -3,6 +3,8 @@
     <h1>会议邀请</h1>
     <p role="status">{{ message }}</p>
     <button v-if="canJoin" type="button" :disabled="busy" @click="join">{{ scheduled ? '接受并查看预定' : '接受并入会' }}</button>
+    <p v-if="canJoin">需要登录受邀账号。可以先检查设备，准备好再入会。</p>
+    <p v-if="embedded">请通过右上角菜单在系统浏览器中打开原邀请链接。</p>
     <router-link to="/">返回 Flow</router-link>
   </main>
 </template>
@@ -24,6 +26,7 @@ const message = ref('正在核对邀请…')
 const canJoin = ref(false)
 const busy = ref(false)
 const scheduled = ref(false)
+const embedded = /MicroMessenger/i.test(navigator.userAgent)
 
 async function join() {
   if (busy.value) return
@@ -33,7 +36,7 @@ async function join() {
     const response = await api.post('/invitations/' + id + '/accept')
     if (route.params.id !== id) return
     const path = joinPathOf(response.data.data)
-    if (path) await router.replace(path)
+    if (path) await router.replace({path,query:{prepare:'1'}})
     else {
       canJoin.value = false
       message.value = '这场会议已无法进入。'
