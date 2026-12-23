@@ -30,7 +30,7 @@ final class Meeting implements FlowMedia.Listener {
     final String id, ticket, display;
     final Handler handler=new Handler(Looper.getMainLooper());
     private final Map<String,JSONObject> peers=new LinkedHashMap<>();
-    private final Map<String,View> rings=new HashMap<>();
+    private final Map<String,VoicePrint> voices=new HashMap<>();
     private final Map<String,TextView> micLabels=new HashMap<>();
     private final Set<String> quietPeers=new HashSet<>();
     private JSONObject floor=new JSONObject(), panel=new JSONObject();
@@ -52,7 +52,7 @@ final class Meeting implements FlowMedia.Listener {
     private String self="",remote="",currentLine="",state="正在连接…";
     private long poll;
     private int lastRequests;
-    private static final int green=0xff0b946c;
+
 
     Meeting(MainActivity activity,JSONObject admission,boolean speaker,boolean quiet) {
         a=activity;
@@ -150,30 +150,61 @@ final class Meeting implements FlowMedia.Listener {
         container.addView(screen);
         top=a.row();
         LinearLayout details=a.col();
-        TextView title=a.label(room.optString("roomName","Flow 会议"),18,a.ink,true);
+        TextView title=a.label(room.optString("roomName","Flow 会议"),20,a.ink,true);
         a.single(title);
         details.addView(title);
-        a.space(details,4);
-        details.addView(a.label(MainActivity.pretty(id)+"   ·   邀请",14,a.blue,true));
-        a.press(details,0,14,this::invite);
-        a.pad(details,6,4);
+        a.space(details,5);
+        LinearLayout code=a.row();
+        TextView number=a.label(MainActivity.pretty(id),13,a.sub,false);
+        number.setFontFeatureSettings("tnum");
+        number.setLetterSpacing(.04f);
+        a.single(number);
+        code.addView(number,new LinearLayout.LayoutParams(W,W,1));
+        a.space(code,10);
+        code.addView(a.label("邀请",13,a.blue,true));
+        details.addView(code,W,W);
+        a.press(details,0,8,this::invite);
+        a.pad(details,4,3);
         a.flex(top,details);
+        a.space(top,6);
+
+        LinearLayout connection=a.col();
+        connection.setGravity(Gravity.END);
         Chronometer clock=new Chronometer(a);
         clock.setBase(SystemClock.elapsedRealtime()-Math.max(0,System.currentTimeMillis()-started));
-        clock.setTextSize(15);clock.setTextColor(a.sub);clock.start();
-        top.addView(clock,W,W);
-        a.space(top,6);
-        top.addView(a.action("离开",a.dark?0xff472431:0xffffe6ea,a.red,this::leaveSheet),W,W);
-        screen.addView(top);
-        status=a.label(state,14,a.sub,true);
-        status.setGravity(Gravity.CENTER);
-        status.setOnClickListener(v->{
+        clock.setTextSize(16);
+        clock.setIncludeFontPadding(false);
+        clock.setFontFeatureSettings("tnum");
+        clock.setTypeface(Typeface.create(Typeface.DEFAULT,550,false));
+        clock.setTextColor(a.ink);
+        clock.start();
+        connection.addView(clock,W,W);
+        a.space(connection,3);
+        status=a.label(state,12,a.sub,false);
+        status.setGravity(Gravity.END);
+        status.setMaxWidth(a.dp(94));
+        status.setMaxLines(2);
+        status.setEllipsize(TextUtils.TruncateAt.END);
+        connection.addView(status,W,W);
+        a.press(connection,0,8,()->{
             if(failed)media.retry();
             else if(video!=null&&compact)enterViewer();
             else members();
         });
-        a.pad(status,8,4);
-        screen.addView(status);
+        connection.setMinimumHeight(a.dp(48));
+        connection.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        a.pad(connection,5,0);
+        top.addView(connection,W,W);
+        a.space(top,9);
+        top.addView(rule(),1,a.dp(28));
+        a.space(top,6);
+        LinearLayout leave=a.col();
+        leave.setGravity(Gravity.CENTER);
+        leave.addView(a.icon("end",a.red,21),a.dp(24),a.dp(24));
+        leave.addView(a.label("离开",12,a.red,true));
+        a.press(leave,0,10,this::leaveSheet);
+        top.addView(leave,a.dp(48),a.dp(50));
+        screen.addView(top);
         stage=new FrameLayout(a);
         a.flex(screen,stage);
         notice=a.label("",15,a.blue,true);notice.setGravity(Gravity.CENTER);
@@ -186,18 +217,30 @@ final class Meeting implements FlowMedia.Listener {
         line.setEllipsize(TextUtils.TruncateAt.START);
         screen.addView(line);
         controls=a.row();
-        controls.setBackgroundColor(a.surface);
-        controls.setElevation(a.dp(5));
         container.addView(controls);
         layout();
         stage();controls();caption();
+    }
+    private View rule() {
+        View v=new View(a);
+        v.setBackgroundColor(a.line);
+        return v;
     }
     private void layout() {
         container.setOrientation(compact?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         screen.setLayoutParams(new LinearLayout.LayoutParams(compact?0:F,compact?F:0,1));
         controls.setOrientation(compact?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
         controls.setLayoutParams(new LinearLayout.LayoutParams(compact?a.dp(82):F,compact?F:W));
-        a.pad(top,14,compact?2:9);
+        // One device-pixel divider, including on high-density displays.
+        GradientDrawable border=a.round(a.bg,0);
+        border.setStroke(1,a.line);
+        top.setBackground(new android.graphics.drawable.InsetDrawable(border,-1,-1,-1,0));
+        top.setPadding(a.dp(16),a.dp(compact?1:9),a.dp(9),a.dp(compact?1:10)+1);
+        GradientDrawable rail=a.round(a.bg,0);
+        rail.setStroke(1,a.line);
+        controls.setBackground(new android.graphics.drawable.InsetDrawable(rail,
+            compact?0:-1,compact?-1:0,-1,-1));
+        a.pad(controls,compact?3:6,compact?4:5);
         line.setMaxLines(compact?2:5);
     }
     private void caption(){
@@ -213,10 +256,12 @@ final class Meeting implements FlowMedia.Listener {
         String text=sharing?"正在共享屏幕  ·  点此停止":lastRequests>0?lastRequests+" 项入会或发言申请":
             captions.isRecording()?"正在本机转录":paused()?"主持人已暂停互动":"";
         updateLabel(notice,text);notice.setVisibility(fullscreen||text.isEmpty()?View.GONE:View.VISIBLE);
-        updateLabel(status,video!=null&&compact&&connected?"正在共享屏幕  ·  全屏查看":state);
+        updateLabel(status,video!=null&&compact&&connected?"全屏查看":state);
         if(video!=null)previewBar.setVisibility(fullscreen||compact?View.GONE:View.VISIBLE);
         int color=failed?a.red:connected?a.blue:a.sub;
         if(status.getCurrentTextColor()!=color)status.setTextColor(color);
+        int chatColor=tools.unread()>0?a.blue:a.ink;
+        if(chat.getCurrentTextColor()!=chatColor)chat.setTextColor(chatColor);
         if(fullscreen)updateViewer();
     }
     private static void updateLabel(TextView view,String value) {
@@ -224,14 +269,14 @@ final class Meeting implements FlowMedia.Listener {
     }
     private TextView control(String symbol,String name,boolean active,Runnable run){
         LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);
-        a.press(cell,0,16,()->{controls.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);run.run();});
-        a.pad(cell,0,compact?2:9);
+        a.press(cell,0,10,()->{controls.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);run.run();});
+        a.pad(cell,0,compact?2:10);
         boolean silenced="muted".equals(symbol);
-        View icon=a.icon(symbol,active?white:silenced?a.red:a.ink,23);
-        icon.setBackground(a.round(active?accent:silenced?(a.dark?0xff472431:0xffffe6ea):a.bg,24));
-        cell.addView(icon,a.dp(52),a.dp(compact?32:42));
-        a.space(cell,compact?2:5);
-        TextView title=a.label(name,13,active?a.blue:silenced?a.red:a.ink,true);
+        int tint=active?a.blue:silenced?a.red:a.ink;
+        View icon=a.icon(symbol,tint,compact?22:24);
+        cell.addView(icon,a.dp(28),a.dp(compact?24:28));
+        a.space(cell,compact?3:6);
+        TextView title=a.label(name,12,active?a.blue:a.ink,true);
         a.single(title);
         title.setGravity(Gravity.CENTER);
         if("mic".equals(symbol)||silenced)
@@ -260,7 +305,7 @@ final class Meeting implements FlowMedia.Listener {
         media.unbindScreen();
         stage.removeAllViews();
         video=null;
-        rings.clear();
+        voices.clear();
         micLabels.clear();
         roster=null;
         if(!remote.isEmpty()) {
@@ -329,13 +374,10 @@ final class Meeting implements FlowMedia.Listener {
         viewerDock=shade(false);
         viewerDock.setGravity(Gravity.CENTER);
         viewerMic=viewerAction("开麦",this::mic);
-        viewerDock.addView(viewerMic);
-        a.space(viewerDock,8);
-        viewerDock.addView(viewerAction("音频",audio::show));
-        a.space(viewerDock,8);
-        viewerDock.addView(viewerAction("字幕",()->captions.show(host)));
-        a.space(viewerDock,8);
-        viewerDock.addView(viewerAction("更多",this::more));
+        a.flex(viewerDock,viewerMic);
+        a.flex(viewerDock,viewerAction("音频",audio::show));
+        a.flex(viewerDock,viewerAction("字幕",()->captions.show(host)));
+        a.flex(viewerDock,viewerAction("更多",this::more));
         viewerFooter.addView(viewerDock,F,W);
         stage.addView(viewerFooter,new FrameLayout.LayoutParams(F,W,Gravity.BOTTOM));
 
@@ -343,6 +385,7 @@ final class Meeting implements FlowMedia.Listener {
             if(sharing)media.stopShare();
             else if(!muted)media.setMuted(true);
         });
+        viewerPrivacy.setBackground(a.round(0xc817202f,8));
         FrameLayout.LayoutParams privacyParams=new FrameLayout.LayoutParams(W,W,Gravity.TOP|Gravity.END);
         privacyParams.setMargins(a.dp(8),a.dp(8),a.dp(12),0);
         stage.addView(viewerPrivacy,privacyParams);
@@ -354,23 +397,23 @@ final class Meeting implements FlowMedia.Listener {
     }
 
     private TextView viewerAction(String title,Runnable run) {
-        TextView button=a.action(title,0xc62a3242,white,()->{
+        TextView button=a.action(title,Color.TRANSPARENT,white,()->{
             if(closed||video==null)return;
             if(fullscreen)showOverlays(true);
             run.run();
         });
-        button.setTextSize(14);
+        button.setTextSize(15);
         a.single(button);
         button.setMinWidth(a.dp(54));
         button.setMinHeight(a.dp(48));
-        a.pad(button,12,6);
+        a.pad(button,6,6);
         return button;
     }
 
     private LinearLayout shade(boolean header) {
         LinearLayout row=a.row();
         row.setBackground(new GradientDrawable(header?GradientDrawable.Orientation.TOP_BOTTOM:
-                GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xe1091120,0x00091120}));
+                GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xe6091120,0xc9091120,0xaf091120,0x00091120}));
         row.setPadding(a.dp(14),a.dp(header?8:18),a.dp(14),a.dp(header?18:8));
         return row;
     }
@@ -504,67 +547,214 @@ final class Meeting implements FlowMedia.Listener {
         viewerPrivacy.setVisibility(overlays||privacy.isEmpty()?View.GONE:View.VISIBLE);
     }
 
+    // A stable visual signature per participant. The envelope is decorative.
+    // Only PCM peaks move it. No timer, animator or frame loop while idle.
+    private final class VoicePrint extends View {
+        final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final String initial;
+        final boolean mine;
+        final float density=a.getResources().getDisplayMetrics().density;
+        final float[] envelope=new float[96];
+        final float[] ticks=new float[72*4];
+        int bars;
+        float radius,outer,spacing,baseline,from,to;
+        long changed;
+        boolean quiet;
+
+        VoicePrint(String name,boolean mine) {
+            super(a);
+            this.mine=mine;
+            initial=name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.create(Typeface.DEFAULT,600,false));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int seed=name.hashCode();
+            for(int i=0;i<envelope.length;i++){
+                seed=seed*1664525+1013904223;
+                envelope[i]=.42f+.58f*((seed>>>16)/65535f);
+            }
+        }
+
+        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+            outer=Math.min(h*.44f,w*.31f);
+            radius=outer*.74f;
+            paint.setTextSize(radius*.8f);
+            if(paint.measureText(initial)>radius*1.4f)
+                paint.setTextSize(paint.getTextSize()*radius*1.4f/paint.measureText(initial));
+            baseline=-(paint.ascent()+paint.descent())*.5f;
+            int n=0;
+            for(int i=0;i<72;i++){
+                double angle=i*Math.PI/36;
+                float dx=(float)Math.cos(angle),dy=(float)Math.sin(angle);
+                float inner=outer*(i%6==0?.864f:.934f);
+                ticks[n++]=dx*inner;
+                ticks[n++]=dy*inner;
+                ticks[n++]=dx*outer;
+                ticks[n++]=dy*outer;
+            }
+            float room=Math.max(0,Math.min(w*.5f-outer-8*density,148*density));
+            bars=Math.min(envelope.length/2,(int)(room/(outer>45*density?4.8f:3.4f)/density));
+            spacing=room/Math.max(1,bars);
+        }
+
+        private float amplitude(long now) {
+            float t=Math.min(1f,(now-changed)/(to>from?105f:165f));
+            float left=1f-t;
+            return to+(from-to)*left*left;
+        }
+
+        void level(float peak) {
+            float target=quiet?0f:Math.min(1f,Math.max(0f,peak));
+            if(target==to)return;
+            long now=SystemClock.uptimeMillis();
+            from=amplitude(now);
+            to=target;
+            changed=now;
+            postInvalidateOnAnimation();
+        }
+
+        void silence(boolean value) {
+            if(quiet==value)return;
+            quiet=value;
+            if(quiet)level(0);
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if(radius<=0)return;
+            long now=SystemClock.uptimeMillis();
+            float level=amplitude(now);
+            canvas.translate(getWidth()*.5f,getHeight()*.5f);
+            // Narrow vertical strokes with a tapered, asymmetric outline.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1f,spacing*.46f));
+            for(int side=0;side<2;side++){
+                for(int i=0;i<bars;i++){
+                    float f=(i+.5f)/bars;
+                    float x=(side==0?-1:1)*(outer+density*5+(i+.5f)*spacing);
+                    float shape=(float)Math.sin(Math.PI*f);
+                    float ripple=envelope[side*48+i];
+                    float h=(quiet?.26f:.38f)+.63f*level*(.65f+ripple);
+                    float peak=outer*h*shape*ripple*(1-.55f*f);
+                    paint.setColor(a.blue);
+                    paint.setAlpha(Math.min(255,(int)((quiet?74:145)+90*level+32*shape)));
+                    canvas.drawLine(x,-peak,x,peak,paint);
+                }
+            }
+            paint.setStrokeWidth(Math.max(1f,Math.min(1.4f*density,outer*.025f)));
+            paint.setColor(a.line);
+            canvas.drawLines(ticks,paint);
+            paint.setColor(a.blue);
+            paint.setAlpha(quiet?125:235);
+            if(level>0) {
+                int span=Math.max(1,Math.min(36,(int)(36*level)));
+                canvas.drawLines(ticks,0,4*span,paint);
+                canvas.drawLines(ticks,4*(72-span),4*span,paint);
+            } else if(mine) {
+                for(int i=0;i<72;i+=18)canvas.drawLines(ticks,4*i,4,paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(mine?accent:a.soft);
+            canvas.drawCircle(0,0,radius,paint);
+            paint.setColor(mine?white:a.blue);
+            canvas.drawText(initial,0,baseline,paint);
+            if(from!=to && now-changed<(to>from?105:165))postInvalidateOnAnimation();
+        }
+    }
+
+    private boolean isPresenter(String peer) {
+        JSONObject row=peers.get(peer);
+        long pid=row==null?0:row.optLong("participantId");
+        return hosted&&pid>0&&floor.optLong("floorParticipantId")==pid;
+    }
+
     private void tiles() {
         if(closed)return;
         badges();
         if(!remote.isEmpty())return;
-        rings.clear();
+        voices.clear();
         micLabels.clear();
         roster.removeAllViews();
-        int count=Math.max(1,peers.size());
-        int columns=Math.min(count,maxColumns);
+        List<String> ids=new ArrayList<>(peers.keySet());
+        if(ids.isEmpty())ids.add(self);
+        String lead=self;
+        for(String peer:ids)if(isPresenter(peer)){lead=peer;break;}
+        if(ids.remove(lead))ids.add(0,lead);
+
+        int count=ids.size();
+        boolean duo=count==2&&!compact&&maxColumns==2;
+        int columns=duo?1:Math.min(count,maxColumns);
+        boolean featured=count>2&&count<=5&&!compact&&count%columns==1;
         int i=0;
-        LinearLayout band=null;
-        Set<String> ids=peers.isEmpty()?Collections.singleton(self):peers.keySet();
-        for(String peer:ids) {
-            if(i++%columns==0){band=a.row();roster.addView(band);}
-            boolean mine=self.equals(peer);
-            String name=mine?display:peers.get(peer).optString("name","参会者");
-            if(name.isEmpty())name="参会者";
-            LinearLayout tile=a.col();tile.setGravity(Gravity.CENTER);
-            a.pad(tile,6,compact?8:count==1?24:16);
-            a.press(tile,count==1?0:a.surface,24,this::members);
-            int size=compact?54:count==1?108:62;
-            FrameLayout avatar=new FrameLayout(a);
-            TextView initial=a.label(name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT),count==1&&!compact?40:24,mine?white:a.blue,true);
-            initial.setGravity(Gravity.CENTER);
-            initial.setBackground(a.round(mine?accent:a.soft,size));
-            avatar.addView(initial,new FrameLayout.LayoutParams(a.dp(size),a.dp(size),Gravity.CENTER));
-            avatar.setBackground(a.round(a.soft,100));
-            rings.put(peer,avatar);
-            tile.addView(avatar,a.dp(size+16),a.dp(size+16));
-            a.space(tile,compact?6:14);
-            TextView title=a.label(name+(mine?"（我）":""),count==1?21:16,a.ink,true);
-            a.single(title);
-            tile.addView(title,W,W);
-            a.space(tile,5);
-            TextView micLabel=a.label("",13,a.sub,false);
-            tile.addView(micLabel,W,W);
-            micLabels.put(peer,micLabel);
-            updateMic(peer);
-            if(count==1&&connected&&!compact){
-                a.space(tile,22);
-                tile.addView(a.secondary("邀请参会",this::invite),W,W);
-            }
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,W,1);
-            p.setMargins(a.dp(5),a.dp(5),a.dp(5),a.dp(5));
-            band.addView(tile,p);
+        if(featured){
+            roster.addView(person(ids.get(i++),true,false,count),F,W);
+            roster.addView(rule(),F,1);
         }
-        while(i++%columns!=0)a.flex(band,new Space(a));
+        while(i<count) {
+            LinearLayout band=a.row();
+            band.setBaselineAligned(false);
+            if(i>0&&(!featured||i>1))roster.addView(rule(),F,1);
+            roster.addView(band,F,W);
+            int length=Math.min(columns,count-i);
+            for(int col=0;col<length;col++){
+                if(col>0)band.addView(rule(),1,a.dp(compact?84:112));
+                LinearLayout voice=person(ids.get(i++),count==1||duo,count==1,count);
+                band.addView(voice,new LinearLayout.LayoutParams(0,W,1));
+            }
+        }
+    }
+
+    private LinearLayout person(String peer,boolean large,boolean solo,int count) {
+        boolean mine=self.equals(peer);
+        String name=mine?display:peers.get(peer).optString("name","参会者");
+        if(name.trim().isEmpty())name="参会者";
+        LinearLayout tile=a.col();
+        tile.setGravity(Gravity.CENTER);
+        boolean dense=count>8;
+        a.pad(tile,large?0:5,compact||dense?9:large?24:17);
+        a.press(tile,0,8,this::members);
+        VoicePrint voice=new VoicePrint(name,mine);
+        voices.put(peer,voice);
+        int height=compact?(solo?104:78):solo?184:large?134:dense?76:96;
+        tile.addView(voice,F,a.dp(height));
+        a.space(tile,compact?6:large?16:8);
+        TextView title=a.label(name+(mine?"（我）":""),solo&&!compact?25:large?20:16,a.ink,true);
+        a.single(title);
+        title.setGravity(Gravity.CENTER);
+        tile.addView(title,F,W);
+        a.space(tile,large?7:4);
+        TextView micLabel=a.label("",large?14:12,a.sub,false);
+        micLabel.setGravity(Gravity.CENTER);
+        a.single(micLabel);
+        tile.addView(micLabel,F,W);
+        micLabels.put(peer,micLabel);
+        updateMic(peer);
+        if(solo&&connected&&!compact){
+            a.space(tile,26);
+            LinearLayout invite=a.row();
+            invite.setGravity(Gravity.CENTER);
+            a.press(invite,0,8,this::invite);
+            a.pad(invite,14,0);
+            invite.addView(a.icon("people",a.blue,19),a.dp(20),a.dp(20));
+            a.space(invite,8);
+            invite.addView(a.label("邀请参会",15,a.blue,true));
+            tile.addView(invite,W,a.dp(48));
+        }
+        return tile;
     }
     private void updateMic(String peer) {
         TextView label=micLabels.get(peer);
         if(label==null)return;
         boolean quiet=self.equals(peer)?muted:quietPeers.contains(peer);
-        updateLabel(label,quiet?"已静音":"麦克风已打开");
+        String role=isPresenter(peer)?"主讲人  ·  ":host&&self.equals(peer)?"主持人  ·  ":"";
+        updateLabel(label,role+(quiet?"已静音":"麦克风已打开"));
         label.setTextColor(quiet?a.sub:a.blue);
+        voices.get(peer).silence(quiet);
     }
     @Override public void onLevel(String peer,float level) {
-        View ring=rings.get(peer);
-        if(ring==null||closed)return;
-        ((android.graphics.drawable.GradientDrawable)ring.getBackground()).setColor(level>0?green:a.soft);
-        float scale=1+level*.065f;
-        ring.animate().scaleX(scale).scaleY(scale).setDuration(130).start();
+        VoicePrint voice=voices.get(peer);
+        if(voice!=null&&!closed)voice.level(level);
     }
     @Override public void onState(String value) {
         if(closed)return;
@@ -682,6 +872,7 @@ final class Meeting implements FlowMedia.Listener {
         boolean prior=holds(false),wasHost=host,wasHosted=hosted;
         if(d.optLong("modeGen")<floor.optLong("modeGen")||d.optLong("floorGen")<floor.optLong("floorGen")||
             d.optLong("screenGen")<floor.optLong("screenGen"))return;
+        boolean newLead=d.optLong("floorParticipantId")!=floor.optLong("floorParticipantId");
         floor=d;
         hosted="hosted".equals(d.optString("mode"));
         JSONObject you=d.optJSONObject("you");
@@ -691,6 +882,7 @@ final class Meeting implements FlowMedia.Listener {
         } else if(!prior&&hosted)a.toast("已获得发言权，点开麦开始发言");
         if((!holds(true)||paused())&&sharing)media.stopShare();
         if(wasHosted!=hosted||wasHost!=host||prior!=holds(false))controls();
+        if(newLead||wasHosted!=hosted||wasHost!=host)tiles();
         requests();
     }
     private void request(boolean screen){

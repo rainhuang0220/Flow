@@ -150,71 +150,110 @@ public final class MainActivity extends UI {
         scroll.setVerticalScrollBarEnabled(false);
         flex(shell,scroll);
         page=col();
+        page.setClipToPadding(false);
         scroll.addView(page);
-        pad(page,20,16);
+        final boolean small=homeLayout(getResources().getConfiguration())==0;
+        int margin=small?18:24;
+        page.setPadding(dp(margin),dp(12),dp(margin),dp(22));
         LinearLayout top=row();
-        TextView title=label(new String[]{"Flow","好友","我的"}[tab],32,ink,true);
-        title.setLetterSpacing(-.04f);
-        top.addView(title);
-        if(tab==0) {
-            View dot=new View(this);
-            dot.setBackground(round(accent,9));
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(9),dp(9));
-            p.setMargins(dp(3),dp(9),0,0);
-            top.addView(dot,p);
+        if(tab==0){
+            top.addView(Identity.mark(this),dp(104),dp(33));
+            flex(top,new Space(this));
+            View tune=icon("sliders",ink,23);
+            tune.setContentDescription("入会设置");
+            press(tune,0,24,()->{
+                Sheet settings=sheet("入会设置");
+                audioPreferences(settings.body);
+                settings.show();
+            });
+            LinearLayout.LayoutParams pos=new LinearLayout.LayoutParams(dp(48),dp(48));
+            pos.setMarginEnd(-dp(10));
+            top.addView(tune,pos);
+        }else{
+            TextView heading=label(tab==1?"好友":"我的",26,ink,true);
+            heading.setMinHeight(dp(48));
+            top.addView(heading);
+            space(page,4);
         }
         page.addView(top);
-        space(page,18);
-        if (tab==0) home();
-        if (tab==1) contacts.render(page);
-        if (tab==2) account();
-        space(page,22);
-        LinearLayout nav=navigation=row();
-        nav.setBackgroundColor(surface);
-        pad(nav,10,7);
-        for(int i=0;i<3;i++) {
+        if(tab==0)home(scroll);
+        else{
+            space(page,18);
+            if(tab==1)contacts.render(page);else account();
+        }
+        LinearLayout nav=navigation=col();
+        nav.setBackgroundColor(bg);
+        rule(nav,0);
+        LinearLayout tabs=row();
+        pad(tabs,8,4);
+        String[] titles={"会议","好友","我的"};
+        String[] icons={"meeting","people","profile"};
+        for(int i=0;i<3;i++){
             int target=i;
             boolean selected=i==tab;
             LinearLayout cell=col();
             cell.setGravity(Gravity.CENTER);
+            cell.setMinimumHeight(dp(62));
             int tint=selected?blue:sub;
-            View symbol=icon(new String[]{"meeting","people","user"}[i],tint,23);
-            if(selected) symbol.setBackground(round(soft,22));
-            cell.addView(symbol,dp(66),dp(33));
+            cell.addView(icon(icons[i],tint,24),dp(44),dp(29));
             space(cell,3);
-            cell.addView(label(new String[]{"会议","好友","我的"}[i],13,tint,selected),W,W);
-            press(cell,0,24,()->{ if(tab!=target)render(target,true);else scroll.smoothScrollTo(0,0); });
+            cell.addView(label(titles[i],12,tint,selected),W,W);
+            press(cell,0,16,()->{
+                if(tab!=target){
+                    cell.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    render(target,true);
+                }else scroll.smoothScrollTo(0,0);
+            });
             cell.setSelected(selected);
-            flex(nav,cell);
+            flex(tabs,cell);
         }
+        nav.addView(tabs,F,W);
         shell.addView(nav);
         if(animate && sheets.isEmpty() && android.animation.ValueAnimator.areAnimatorsEnabled()){
-            page.setTranslationY(dp(7));
-            page.animate().translationY(0).setDuration(160)
+            page.setTranslationY(dp(5));
+            page.animate().translationY(0).setDuration(155)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         }
     }
 
+    private void rule(LinearLayout parent,int from){
+        View lineView=new View(this);lineView.setBackgroundColor(line);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(F,Math.max(1,Math.round(getResources().getDisplayMetrics().density*.5f)));
+        params.setMarginStart(dp(from));parent.addView(lineView,params);
+    }
     private String draft="";
     private EditText homeNumber;
-    private void home() {
-        homeLayout=homeLayout(getResources().getConfiguration());
+    private void home(ScrollView scroll) {
+        Configuration config=getResources().getConfiguration();
+        homeLayout=homeLayout(config);
         boolean wide=homeLayout==2;
+        boolean signed=api.loggedIn();
+        boolean tight=config.screenHeightDp<700 || config.fontScale>1.2f;
         LinearLayout main=wide?row():col();
         LinearLayout entry=col();
-        entry.setBackground(round(surface,24));
-        pad(entry,18,14);
-        LinearLayout bar=row();
-        flex(bar,label("会议号",17,ink,true));
-        LinearLayout paste=row();
-        paste.setMinimumHeight(dp(48));
-        press(paste,0,12,this::pasteInvitation);
-        paste.addView(icon("paste",blue,17),dp(22),dp(22));
-        space(paste,4);
-        paste.addView(label("粘贴邀请",14,blue,true));
-        bar.addView(paste,W,W);
-        entry.addView(bar);
-
+        final Identity.Ribbon signal=new Identity.Ribbon(this);
+        if(!wide){
+            int fullHeight=Math.min(175,Math.max(86,(config.screenHeightDp-420)/2));
+            int height=signed?(tight?62:90):(tight?90:fullHeight);
+            int above=signed?5:tight?6:Math.min(52,Math.max(20,(config.screenHeightDp-630)/5));
+            int below=signed?12:tight?16:42;
+            LinearLayout.LayoutParams ribbon=new LinearLayout.LayoutParams(F,dp(height));
+            ribbon.topMargin=dp(above);
+            ribbon.bottomMargin=dp(below);
+            ribbon.leftMargin=ribbon.rightMargin=-page.getPaddingLeft();
+            page.addView(signal,ribbon);
+            // Let the keyboard and split-screen take space from the artwork first.
+            scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if(b-t==ob-ot)return;
+                float ratio=Math.min(1f,Math.max(0,b-t-dp(tight?350:368))/(float)dp(height+above+below));
+                int h=Math.round(dp(height)*ratio);
+                if(ribbon.height==h)return;
+                ribbon.height=h;
+                ribbon.topMargin=Math.round(dp(above)*ratio);
+                ribbon.bottomMargin=Math.round(dp(below)*ratio);
+                signal.setLayoutParams(ribbon);
+            });
+        }else space(page,18);
         // Keep the native IME, hardware keypad, cursor and accessibility editing.
         EditText number=new EditText(this){
             @Override public boolean onTextContextMenuItem(int id) {
@@ -228,37 +267,61 @@ public final class MainActivity extends UI {
         homeNumber=number;
         number.setSingleLine();
         number.setBackground(null);
-        number.setHint("输入 9 位会议号");
-        number.setHintTextColor(dark?0xff9daac0:0xff78869b);
+        boolean shortHint=(homeLayout==0 && config.fontScale>1.18f) || config.fontScale>1.55f;
+        number.setHint(shortHint?"会议号":"输入 9 位会议号");
+        number.setHintTextColor(sub);
         number.setContentDescription("会议号");
         number.setTextColor(ink);
-        number.setTextSize(22);
-        number.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        number.setTextSize(17);
         number.setRawInputType(InputType.TYPE_CLASS_NUMBER);
         number.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         number.setPadding(0,0,0,0);
+        number.setIncludeFontPadding(false);
+        number.setTypeface(Typeface.create(Typeface.DEFAULT,500,false));
         number.setMinHeight(dp(58));
         number.setFilters(new InputFilter[]{(src,start,end,dst,from,to)->{
             String next=dst.subSequence(0,from).toString()+src.subSequence(start,end)+dst.subSequence(to,dst.length());
             return RoomNumber.digits(next)==null?dst.subSequence(from,to):null;
         }});
         LinearLayout field=row();
+        field.setMinimumHeight(dp(62));
+        pad(field,16,3);
         flex(field,number);
-        View clear=icon("close",sub,18);
+        View clear=icon("close",sub,19);
         clear.setContentDescription("清空会议号");
-        press(clear,0,24,()->{number.setText("");focusNumber(number);});
-        field.addView(clear,dp(42),dp(48));
+        press(clear,0,22,()->{number.setText("");focusNumber(number);});
+        field.addView(clear,dp(48),dp(48));
+        LinearLayout paste=row();
+        press(paste,0,10,this::pasteInvitation);
+        paste.setMinimumHeight(dp(48));
+        paste.setMinimumWidth(dp(56));
+        paste.setGravity(Gravity.CENTER);
+        paste.setContentDescription("粘贴会议号或邀请链接");
+        paste.addView(icon("paste",blue,17),dp(21),dp(24));
+        if(homeLayout!=0 && config.fontScale<1.25f){
+            space(paste,3);
+            paste.addView(label("粘贴",14,blue,true));
+        }
+        field.addView(paste,W,W);
         entry.addView(field);
-        View underline=new View(this);
-        underline.setBackgroundColor(line);
-        entry.addView(underline,F,Math.max(1,dp(1)));
-        number.setOnFocusChangeListener((v,on)->underline.setBackgroundColor(on?blue:line));
+        android.graphics.drawable.GradientDrawable outline=round(surface,17);
+        field.setBackground(outline);
+        field.setOnClickListener(v->focusNumber(number));
+        number.setOnFocusChangeListener((v,on)->{
+            outline.setStroke(on?dp(1):0,blue);
+            if(on)signal.pulse();
+        });
         TextView error=label("",14,red,false);
         error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         error.setVisibility(View.GONE);
         entry.addView(error);
-        space(entry,18);
-        TextView go=button("加入会议",null);
+        space(entry,12);
+        LinearLayout go=row();
+        go.setGravity(Gravity.CENTER);
+        go.setMinimumHeight(dp(56));
+        go.addView(label("加入会议",17,white,true));
+        space(go,9);
+        go.addView(icon("arrow",white,20),dp(22),dp(26));
         number.addTextChangedListener(new TextWatcher(){
             boolean formatting;
             int deletedSpace=-1;
@@ -287,6 +350,10 @@ public final class MainActivity extends UI {
                 }
                 draft=e.toString();
                 clear.setVisibility(e.length()==0?View.GONE:View.VISIBLE);
+                paste.setVisibility(e.length()==0?View.VISIBLE:View.GONE);
+                int desired=e.length()==0?17:homeLayout==0||config.fontScale>1.18f?20:23;
+                if(Math.abs(number.getTextSize()-desired*getResources().getDisplayMetrics().scaledDensity)>1f)number.setTextSize(desired);
+                if(e.length()>0 && number.hasFocus())signal.pulse();
                 error.setVisibility(View.GONE);
                 number.setLetterSpacing(e.length()==0 || homeLayout==0 || getResources().getConfiguration().fontScale>1.2f?0:.065f);
                 formatting=false;
@@ -305,47 +372,37 @@ public final class MainActivity extends UI {
             requireLogin(()->enter(id,"",prefs.getBoolean("quiet",true)));
         };
         submit(number,attempt);
-        go.setOnClickListener(v->attempt.run());
+        press(go,accent,17,attempt);
         entry.addView(go);
-        space(entry,4);
         if(wide)flex(main,entry);else main.addView(entry);
-        space(main,12);
-
+        space(main,wide?36:signed?16:tight?20:34);
         LinearLayout actions=wide?col():row();
         for(int i=0;i<2;i++){
             boolean schedule=i==1;
-            LinearLayout cell=row();
-            cell.setGravity(Gravity.CENTER);
-            press(cell,surface,20,()->requireLogin(()->create(schedule)));
-            pad(cell,6,16);
-            int color=schedule?(dark?0xff77ddd0:0xff087e73):blue;
-            View mark=icon(schedule?"calendar":"plus",color,23);
-            mark.setBackground(round(schedule?(dark?0xff143937:0xffddf6f0):soft,12));
-            boolean narrow=homeLayout==0||getResources().getConfiguration().fontScale>1.12f;
-            int size=dp(narrow?31:39);
+            LinearLayout cell=wide?row():col();
+            cell.setGravity(wide?Gravity.CENTER_VERTICAL:Gravity.CENTER_HORIZONTAL);
+            press(cell,0,14,()->requireLogin(()->create(schedule)));
+            pad(cell,4,wide?10:8);
+            View mark=icon(schedule?"plan":"launch",ink,wide?24:28);
+            mark.setBackground(round(surface,26));
+            int size=dp(wide?44:52);
             cell.addView(mark,size,size);
-            space(cell,narrow?5:9);
-            TextView name=label(schedule?"预定会议":"发起会议",narrow?14:16,ink,true);
+            space(cell,wide?13:10);
+            TextView name=label(schedule?"预约会议":"发起会议",15,ink,true);
             name.setGravity(Gravity.CENTER);
             cell.addView(name,W,W);
-            if(i>0)space(actions,12);
             if(wide)actions.addView(cell);else flex(actions,cell);
         }
         if(wide)flex(main,actions);else main.addView(actions);
         page.addView(main);
-        space(page,22);
-        if(!api.loggedIn()) {
-            preferences();
-            return;
-        }
+        if(!signed)return;
+        space(page,20);
         LinearLayout recent=row();
         flex(recent,label("最近会议",19,ink,true));
-        TextView all=action("全部记录",0,blue,()->history(1));
-        pad(all,6,4);
-        all.setTextSize(14);
+        TextView all=action("全部记录",0,sub,()->history(1));
+        pad(all,4,4);all.setTextSize(14);all.setMinHeight(dp(48));
         recent.addView(all,W,W);
         page.addView(recent);
-        space(page,4);
         LinearLayout list=col();
         page.addView(list);
         meetings(list,1,6,false);
@@ -380,85 +437,76 @@ public final class MainActivity extends UI {
         return new SimpleDateFormat(pattern,Locale.CHINA).format(new Date(time));
     }
     static String pretty(String id) { return id.replaceFirst("^(\\d{3})(\\d{3})(\\d{3})$","$1 $2 $3"); }
-    private void preferences() {
-        page.addView(label("入会设置",18,ink,true));
-        space(page,12);
-        LinearLayout box=col();
-        box.setBackground(round(surface,20));
-        pad(box,16,4);
+    private void audioPreferences(LinearLayout group) {
         for(int i=0;i<2;i++){
             boolean mic=i==0;
             String key=mic?"quiet":"speaker";
             LinearLayout cell=row();
-            cell.addView(icon(mic?"muted":"audio",sub,20),dp(24),dp(24));
-            space(cell,12);
+            cell.addView(icon(mic?"muted":"audio",ink,21),dp(25),dp(25));
+            space(cell,14);
             Switch setting=toggle(mic?"默认静音加入":"使用扬声器",prefs.getBoolean(key,true));
             setting.setMinHeight(dp(60));
             setting.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(key,on).apply());
             flex(cell,setting);
-            box.addView(cell);
-            if(mic)divider(box);
+            group.addView(cell);
+            if(mic)rule(group,39);
         }
-        page.addView(box);
-    }
-    private void divider(LinearLayout group){
-        View v=new View(this);
-        v.setBackgroundColor(line);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(F,1);
-        p.setMarginStart(dp(36));group.addView(v,p);
     }
     private void shortcut(LinearLayout group,String symbol,String text,Runnable action){
-        if(group.getChildCount()!=0)divider(group);
+        if(group.getChildCount()!=0)rule(group,39);
         LinearLayout cell=row();
-        press(cell,0,14,action);
-        cell.setMinimumHeight(dp(58));
-        cell.addView(icon(symbol,blue,21),dp(24),dp(24));
-        space(cell,12);
+        press(cell,0,10,action);
+        cell.setMinimumHeight(dp(56));
+        cell.addView(icon(symbol,ink,21),dp(25),dp(25));
+        space(cell,14);
         flex(cell,label(text,16,ink,false));
-        cell.addView(icon("next",sub,18),dp(22),dp(22));
+        cell.addView(icon("next",sub,17),dp(22),dp(22));
         group.addView(cell);
     }
     void account() {
         boolean registered=api.loggedIn();
         LinearLayout account=row();
-        Runnable open=registered?null:()->requireLogin(()->{});
-        press(account,surface,22,open);
-        pad(account,18,22);
+        press(account,0,16,registered?null:()->requireLogin(()->{}));
+        pad(account,0,10);
         String name=registered?api.displayName():"登录或注册";
         if(TextUtils.isEmpty(name))name="Flow";
         View portrait;
         if(registered){
-            TextView letter=label(name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT),23,white,true);
+            TextView letter=label(name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT),26,white,true);
             letter.setGravity(Gravity.CENTER);
             portrait=letter;
-        }else portrait=icon("user",white,29);
-        portrait.setBackground(round(accent,32));
-        account.addView(portrait,dp(56),dp(56));space(account,14);
+        }else portrait=icon("profile",blue,32);
+        portrait.setBackground(round(registered?accent:soft,36));
+        account.addView(portrait,dp(66),dp(66));space(account,16);
         LinearLayout identity=col();
-        TextView title=label(name,20,ink,true);
+        TextView title=label(name,21,ink,true);
         single(title);
-        identity.addView(title);space(identity,5);
-        TextView secondary=label(registered?"@"+api.username():"同步会议记录和好友",14,sub,false);
+        identity.addView(title);space(identity,6);
+        TextView secondary=label(registered?"@"+api.username():"同步会议和好友",14,sub,false);
         single(secondary);identity.addView(secondary);
         flex(account,identity);
-        if(!registered)account.addView(icon("next",sub,20),dp(22),dp(22));
+        if(!registered)account.addView(icon("arrow",blue,22),dp(30),dp(32));
         page.addView(account);
-        if(registered) {
-            space(page,16);
-            LinearLayout links=col();
-            links.setBackground(round(surface,20));
-            pad(links,16,4);
-            shortcut(links,"calendar","我的会议",()->history(1));
+        space(page,20);
+        rule(page,0);
+        LinearLayout links=col();
+        if(registered){
+            space(page,8);
+            shortcut(links,"history","我的会议",()->history(1));
             shortcut(links,"laptop","连接设备",devices::connect);
             shortcut(links,"note","本机随记",()->notes.list(api.userId()));
             shortcut(links,"transcript","本机逐字稿",this::archive);
             page.addView(links);
+            space(page,10);rule(page,0);
         }
-        space(page,24);
-        preferences();
-        if(registered) {
-            space(page,20);
-            page.addView(action("退出登录",surface,red,()->confirm("退出登录","本机随记和逐字稿会保留，重新登录此账号后可查看。","退出",()->{
+        space(page,22);
+        page.addView(label("入会设置",14,sub,true));
+        space(page,5);
+        audioPreferences(page);
+        rule(page,0);
+        if(registered){
+            space(page,18);
+            page.addView(action("退出登录",0,red,()->confirm("退出登录","本机随记和逐字稿会保留，重新登录此账号后可查看。","退出",()->{
                 devices.close();draft="";api.logout();render(2);
             })));
         }
@@ -502,11 +550,22 @@ public final class MainActivity extends UI {
                 long when=room.optLong("scheduledAt");
                 String desc=when>0?format(when,"M月d日 HH:mm")+"  ·  ":"";
                 String name=room.optString("roomName");
-                LinearLayout tile=item(name,desc+pretty(id),()->roomDetails(room));
-                TextView state=label(status==1?"进行中":status==2?"已预定":"已结束",13,status==1?blue:sub,true);
-                tile.addView(state,1);
+                if(i>0)rule(list,0);
+                LinearLayout tile=row();
+                press(tile,0,10,()->roomDetails(room));pad(tile,0,14);
+                TextView title=label(name,16,ink,true);
+                single(title);
+                LinearLayout detail=col();detail.addView(title);
+                space(detail,5);
+                TextView meta=label(desc+pretty(id),13,sub,false);
+                meta.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+                single(meta);
+                detail.addView(meta);flex(tile,detail);
+                space(tile,10);
+                tile.addView(label(status==1?"进行中":status==2?"已预约":"已结束",13,status==1?blue:sub,status==1),W,W);
+                space(tile,6);
+                tile.addView(icon("next",sub,16),dp(18),dp(20));
                 list.addView(tile);
-                space(list,8);
             }
             if(all) {
                 LinearLayout pager=row();
@@ -532,8 +591,8 @@ public final class MainActivity extends UI {
             s.option("分享邀请",null,()->shareRoom(room));
             if(room.optBoolean("host") || room.optLong("hostId")==api.userId()) {
                 s.option("邀请好友",null,()->contacts.invite(id));
-                if(room.optInt("status")==2)s.option("取消预定",null,()->confirm("取消预定","取消后，其他人将无法加入这场会议。","取消预定",
-                    ()->api.cancelSchedule(id,(d,e)->{toast(e==null?"已取消预定":e);dismissSheets();render(tab);})));
+                if(room.optInt("status")==2)s.option("取消预约",null,()->confirm("取消预约","取消后，其他人将无法加入这场会议。","取消预约",
+                    ()->api.cancelSchedule(id,(d,e)->{toast(e==null?"已取消预约":e);dismissSheets();render(tab);})));
             }
         } else {
             s.body.addView(item("已结束",room.optInt("participantCount")+" 人参会  ·  参加 "+room.optInt("myDurationSeconds")/60+" 分钟",null));
@@ -612,7 +671,7 @@ public final class MainActivity extends UI {
     }
 
     private void create(boolean schedule) {
-        Sheet s=sheet(schedule?"预定会议":"发起会议");
+        Sheet s=sheet(schedule?"预约会议":"发起会议");
         EditText title=input(api.displayName()+"的会议");
         title.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
         s.body.addView(title);
@@ -648,7 +707,7 @@ public final class MainActivity extends UI {
         Switch quiet=toggle("静音入会",prefs.getBoolean("quiet",true));
         if(!schedule)s.body.addView(quiet);
         TextView error=errorLine(s.body);
-        String text=schedule?"确认预定":"开始会议";
+        String text=schedule?"确认预约":"开始会议";
         TextView ok=button(text,null);
         ok.setOnClickListener(v->{
             String name=title.getText().toString().trim(),pw=pass.getText().toString();

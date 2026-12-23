@@ -15,20 +15,20 @@ import java.util.*;
 abstract class UI extends Activity {
     static final int F = -1, W = -2;
     int bg, surface, ink, sub, blue, soft, red, line;
-    static final int accent = 0xff215be7, white = Color.WHITE;
+    static final int accent = 0xff2058ed, white = Color.WHITE;
     boolean dark;
     final Set<Sheet> sheets = new LinkedHashSet<>();
 
     void palette() {
         dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        bg = dark ? 0xff10141b : 0xfff4f6fb;
-        surface = dark ? 0xff1c2330 : white;
-        ink = dark ? 0xfff3f6ff : 0xff12203b;
-        sub = dark ? 0xffacb9cf : 0xff586884;
-        line = dark ? 0xff343f51 : 0xffe2e7f1;
-        blue = dark ? 0xff9cbcff : accent;
-        soft = dark ? 0xff253a60 : 0xffe5edff;
-        red = dark ? 0xffff9494 : 0xffc02a40;
+        bg = dark ? 0xff0c0f14 : 0xffffffff;
+        surface = dark ? 0xff191e26 : 0xfff3f5f8;
+        ink = dark ? 0xfff5f7fc : 0xff10141c;
+        sub = dark ? 0xffa5afbe : 0xff656e7f;
+        line = dark ? 0xff282f3a : 0xffe6e9ef;
+        blue = dark ? 0xff89adff : accent;
+        soft = dark ? 0xff192e53 : 0xffedf3ff;
+        red = dark ? 0xffff9494 : 0xffcb263c;
         Window win = getWindow();
         if (Build.VERSION.SDK_INT >= 30) win.setDecorFitsSystemWindows(false);
         win.setNavigationBarColor(bg);
@@ -78,7 +78,7 @@ abstract class UI extends Activity {
         return d;
     }
     void press(View v, int color, int r, Runnable click) {
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(color==accent ? 0x38ffffff : 0x332579eb),
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(color==accent ? 0x38ffffff : 0x192579eb),
             round(color,r),round(white,r)));
         if (click == null) return;
         v.setFocusable(true);
@@ -88,7 +88,7 @@ abstract class UI extends Activity {
         TextView b = label(name,16,fg,true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(52));
-        press(b,fill,18,click);
+        press(b,fill,14,click);
         pad(b,15,10);
         b.setAccessibilityDelegate(new View.AccessibilityDelegate(){
             @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info) {
@@ -102,8 +102,8 @@ abstract class UI extends Activity {
     TextView secondary(String s,Runnable run) { return action(s,soft,blue,run); }
     LinearLayout item(String title, String detail, Runnable open) {
         LinearLayout box = row(), texts = col();
-        press(box,surface,18,open);
-        pad(box,16,14);
+        press(box,0,10,open);
+        pad(box,8,15);
         box.setMinimumHeight(dp(58));
         TextView t = label(title,16,ink,true);
         texts.addView(t);
@@ -126,7 +126,7 @@ abstract class UI extends Activity {
         e.setTextSize(17);
         e.setSingleLine();
         e.setMinHeight(dp(56));
-        GradientDrawable resting = round(bg,16), active = round(bg,16);
+        GradientDrawable resting = round(surface,13), active = round(surface,13);
         active.setStroke(dp(2),blue);
         StateListDrawable d = new StateListDrawable();
         d.addState(new int[]{android.R.attr.state_focused},active);
@@ -149,6 +149,20 @@ abstract class UI extends Activity {
         s.setTextSize(16);
         s.setTextColor(ink);
         s.setChecked(on);
+        ColorStateList tint=new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
+            new int[]{accent,dark?0xff4f5765:0xffb9c1ce});
+        GradientDrawable thumb=round(white,13);
+        thumb.setSize(dp(26),dp(26));
+        thumb.setStroke(dp(3),tint);
+        s.setShowText(false);
+        s.setThumbDrawable(thumb);
+        s.setSwitchMinWidth(dp(46));
+        s.setSwitchPadding(dp(8));
+        GradientDrawable track=round(accent,14);
+        track.setSize(dp(46),dp(26));
+        track.setColor(tint);
+        s.setTrackDrawable(track);
+        s.setSplitTrack(false);
         s.setMinHeight(dp(54));
         return s;
     }
@@ -175,12 +189,12 @@ abstract class UI extends Activity {
             w.setBackgroundDrawable(new ColorDrawable(0));
             w.setGravity(Gravity.BOTTOM);
             w.setWindowAnimations(R.style.SheetMotion);
-            w.setDimAmount(.32f);
+            w.setDimAmount(.38f);
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             setCanceledOnTouchOutside(true);
             LinearLayout header=row();
-            flex(header,label(title,23,ink,true));
-            View close = icon("close",sub,20);
+            flex(header,label(title,22,ink,true));
+            View close = icon("close",ink,18);
             close.setContentDescription("关闭");
             press(close,0,24,this::cancel);
             header.addView(close,dp(48),dp(48));
@@ -195,8 +209,8 @@ abstract class UI extends Activity {
             body.setPadding(dp(22),dp(12),dp(22),dp(22));
             scroll.addView(body);
             scroll.setVerticalScrollBarEnabled(false);
-            GradientDrawable d = round(surface,28);
-            float r = dp(28);
+            GradientDrawable d = round(bg,24);
+            float r = dp(24);
             d.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
             scroll.setBackground(d);
             scroll.setClipToOutline(true);
@@ -286,6 +300,27 @@ abstract class UI extends Activity {
                         c.drawLine(3+i*4.5f,12-h,3+i*4.5f,12+h,p);
                     }
                     break;
+                case "sliders":
+                    lines(c,3,7,6,7,12,7,21,7,3,17,12,17,18,17,21,17);
+                    c.drawCircle(9,7,2.65f,p);c.drawCircle(15,17,2.65f,p);break;
+                case "launch":
+                    c.drawArc(3,3,19,19,62,236,false,p);
+                    lines(c,7,10,7,12,10.5f,7,10.5f,15,14,9,14,12);
+                    p.setColor(blue);lines(c,15,17,22,17,18.5f,13.5f,18.5f,20.5f);break;
+                case "plan":
+                    c.drawRoundRect(3,5,21,21,3,3,p);
+                    lines(c,7,3,7,7,17,3,17,7,3,10,21,10);
+                    p.setColor(blue);lines(c,8.5f,15.5f,11,18,11,18,15.5f,13.5f);break;
+                case "history":
+                    c.drawArc(3,3,21,21,203,303,false,p);
+                    lines(c,3,4,3,9,3,9,8,9,12,7,12,12,12,12,15,14);break;
+                case "profile":
+                    c.drawCircle(12,7,4.2f,p);
+                    path.rewind();path.moveTo(3.6f,21);path.cubicTo(4,12,20,12,20.4f,21);path.close();c.drawPath(path,p);break;
+                case "talk":
+                    path.rewind();path.moveTo(8,19);path.lineTo(4,21);path.lineTo(4,16);
+                    path.cubicTo(-2,5,11,-1,19,5);path.cubicTo(26,12,19,22,8,19);c.drawPath(path,p);
+                    lines(c,8,10,8,12,12,7.5f,12,14.5f,16,10,16,12);break;
                 case "paste":
                     c.drawRoundRect(5,4,19,21,2,2,p);c.drawRoundRect(9,2,15,6,1,1,p);
                     lines(c,9,11,15,11,9,15,13,15);break;
