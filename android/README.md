@@ -1,6 +1,6 @@
 # Flow 安卓版
 
-`0.1.0-dev.6` 是 Android 10 及以上设备的开发版，安装序号为 6。保留包名 `space.plainlist.flow` 及原签名。正式版 `0.1.0` 等用户试用确认后再发布。
+`0.1.0-dev.7` 是 Android 10 及以上设备的开发版，安装序号为 7。保留包名 `space.plainlist.flow` 及原签名。正式版 `0.1.0` 等用户试用确认后再发布。
 
 ## 安装和升级
 
@@ -12,9 +12,9 @@
 
 ## 手机操作
 
-- 首页右上角可以调节默认静音和扬声器，登录入口在底部「我的」。输入会议号时，数字按三位分组，键盘弹出后声波区域自动缩小。横屏宽度足够时，加入和发起、预约会议并排显示。
+- 首页直接调节默认静音和扬声器，登录入口在底部「我的」。会议号每三位一组，短线表示待填写的位置。可以长按输入框粘贴邀请，或将光标移到要修改的数字。横屏宽度足够时，加入和发起、预约会议并排显示。
 - 「好友」可以在本地搜索通讯录。未匹配时点「按完整用户名查找」再向服务器查询。
-- 会议中，参会者头像两侧的波形随音量变化。首页的声波仅在触摸或输入时响应，不读取麦克风。
+- 会中用「已静音」「已开麦」区分麦克风状态。检测到声音时，头像外圈和「发言中」标记会亮起。
 
 ## 实现
 
@@ -29,7 +29,7 @@
 准备 JDK 17、Android SDK Platform 35、Build Tools 35.0.0、Python 3.10+、curl、unzip 和 shasum。设置 ANDROID_HOME、JAVA_HOME、FLOW_KEYSTORE 和 FLOW_KS_PASS_FILE。使用仓库外的单条目签名库和独立密码文件，密钥和库密码应一致。升级必须保留签名并递增清单中的 versionCode。
 
 ```sh
-bash android/build.sh /absolute/output/Flow-Android-0.1.0-dev.6.apk
+bash android/build.sh /absolute/output/Flow-Android-0.1.0-dev.7.apk
 bash android/tests/run.sh
 ```
 

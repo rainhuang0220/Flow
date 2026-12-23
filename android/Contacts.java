@@ -3,7 +3,6 @@ package space.plainlist.flow;
 import android.app.Dialog;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -88,68 +87,12 @@ final class Contacts {
         row.addView(second, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
     }
 
-    /** Two voices, drawn at the device's native resolution. */
-    private final class ConversationMark extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path reply = new Path(), voice = new Path();
-        private final int[] levels = {3, 7, 13, 6, 10, 5, 2};
-
-        ConversationMark() {
-            super(a);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            reply.moveTo(38, 11);
-            reply.lineTo(70, 11);
-            reply.cubicTo(106, 11, 106, 63, 70, 63);
-            reply.lineTo(45, 63);
-            reply.quadTo(35, 71, 24, 70);
-            reply.quadTo(29, 66, 29, 61);
-            reply.cubicTo(1, 53, 8, 11, 38, 11);
-            reply.close();
-            voice.moveTo(85, 38);
-            voice.lineTo(121, 38);
-            voice.cubicTo(156, 38, 161, 77, 137, 88);
-            voice.quadTo(137, 94, 143, 99);
-            voice.quadTo(130, 99, 120, 92);
-            voice.lineTo(85, 92);
-            voice.cubicTo(48, 92, 48, 38, 85, 38);
-            voice.close();
-        }
-
-        @Override protected void onDraw(Canvas c) {
-            float scale = Math.min(getWidth() / 164f, getHeight() / 108f);
-            c.translate((getWidth() - 164 * scale) / 2, (getHeight() - 108 * scale) / 2);
-            c.scale(scale, scale);
-            c.save();
-            c.rotate(-9, 52, 38);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(a.soft);
-            c.drawPath(reply, paint);
-            paint.setColor(a.blue);
-            for (int i = 0; i < 3; i++) c.drawCircle(33 + 11 * i, 35, 2.8f, paint);
-            c.restore();
-            c.rotate(6, 102, 66);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(6);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setColor(a.bg);
-            c.drawPath(voice, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(UI.accent);
-            c.drawPath(voice, paint);
-            paint.setStrokeWidth(3.6f);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(UI.white);
-            for (int i = 0; i < levels.length; i++)
-                c.drawLine(83 + 7 * i, 65 - levels[i], 83 + 7 * i, 65 + levels[i], paint);
-        }
-    }
-
     private void signedOut(LinearLayout content) {
         int height = a.getResources().getConfiguration().screenHeightDp;
         a.space(content, Math.max(4, Math.min(176, (height - 440) * 2 / 5)));
         LinearLayout empty = a.col();
         empty.setGravity(Gravity.CENTER_HORIZONTAL);
-        empty.addView(new ConversationMark(), a.dp(142), a.dp(94));
+        empty.addView(a.icon("people", a.blue, 36), a.dp(52), a.dp(48));
         a.space(empty, 22);
         TextView headline = a.label("登录后查看好友", 20, a.ink, true);
         headline.setGravity(Gravity.CENTER);
@@ -418,7 +361,7 @@ final class Contacts {
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.setTag("");
             a.space(empty, invite == null ? 56 : 20);
-            if (invite == null) empty.addView(new ConversationMark(), a.dp(96), a.dp(64));
+            if (invite == null) empty.addView(a.icon("people", a.sub, 30), a.dp(44), a.dp(44));
             a.space(empty, 14);
             empty.addView(a.label("暂无好友", 17, a.ink, true), WRAP_CONTENT, WRAP_CONTENT);
             a.space(empty, 6);

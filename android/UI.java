@@ -300,17 +300,12 @@ abstract class UI extends Activity {
                         c.drawLine(3+i*4.5f,12-h,3+i*4.5f,12+h,p);
                     }
                     break;
-                case "sliders":
-                    lines(c,3,7,6,7,12,7,21,7,3,17,12,17,18,17,21,17);
-                    c.drawCircle(9,7,2.65f,p);c.drawCircle(15,17,2.65f,p);break;
                 case "launch":
-                    c.drawArc(3,3,19,19,62,236,false,p);
-                    lines(c,7,10,7,12,10.5f,7,10.5f,15,14,9,14,12);
-                    p.setColor(blue);lines(c,15,17,22,17,18.5f,13.5f,18.5f,20.5f);break;
+                    p.setStrokeWidth(2.2f);
+                    lines(c,4,12,20,12,12,4,12,20);break;
                 case "plan":
                     c.drawRoundRect(3,5,21,21,3,3,p);
-                    lines(c,7,3,7,7,17,3,17,7,3,10,21,10);
-                    p.setColor(blue);lines(c,8.5f,15.5f,11,18,11,18,15.5f,13.5f);break;
+                    lines(c,7,3,7,7,17,3,17,7,3,10,21,10,7.5f,15,10.5f,15);break;
                 case "history":
                     c.drawArc(3,3,21,21,203,303,false,p);
                     lines(c,3,4,3,9,3,9,8,9,12,7,12,12,12,12,15,14);break;

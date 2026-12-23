@@ -30,8 +30,7 @@ final class Meeting implements FlowMedia.Listener {
     final String id, ticket, display;
     final Handler handler=new Handler(Looper.getMainLooper());
     private final Map<String,JSONObject> peers=new LinkedHashMap<>();
-    private final Map<String,VoicePrint> voices=new HashMap<>();
-    private final Map<String,TextView> micLabels=new HashMap<>();
+    private final Map<String,SpeakerAvatar> avatars=new HashMap<>();
     private final Set<String> quietPeers=new HashSet<>();
     private JSONObject floor=new JSONObject(), panel=new JSONObject();
     private LinearLayout roster,controls,container,screen,top;
@@ -305,8 +304,7 @@ final class Meeting implements FlowMedia.Listener {
         media.unbindScreen();
         stage.removeAllViews();
         video=null;
-        voices.clear();
-        micLabels.clear();
+        avatars.clear();
         roster=null;
         if(!remote.isEmpty()) {
             a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -547,119 +545,107 @@ final class Meeting implements FlowMedia.Listener {
         viewerPrivacy.setVisibility(overlays||privacy.isEmpty()?View.GONE:View.VISIBLE);
     }
 
-    // A stable visual signature per participant. The envelope is decorative.
-    // Only PCM peaks move it. No timer, animator or frame loop while idle.
-    private final class VoicePrint extends View {
+    private final class SpeakerAvatar extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        final String initial;
+        final String initial,role;
         final boolean mine;
+        final TextView label;
+        final View muteIcon;
         final float density=a.getResources().getDisplayMetrics().density;
-        final float[] envelope=new float[96];
-        final float[] ticks=new float[72*4];
-        int bars;
-        float radius,outer,spacing,baseline,from,to;
+        final Runnable stopSpeaking=this::endSpeech;
+        float radius,baseline,from,to;
         long changed;
-        boolean quiet;
+        boolean quiet,speaking;
 
-        VoicePrint(String name,boolean mine) {
+        SpeakerAvatar(String name,boolean mine,String role,TextView label,View muteIcon) {
             super(a);
             this.mine=mine;
+            this.role=role;
+            this.label=label;
+            this.muteIcon=muteIcon;
             initial=name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(Typeface.create(Typeface.DEFAULT,600,false));
-            paint.setStrokeCap(Paint.Cap.ROUND);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            int seed=name.hashCode();
-            for(int i=0;i<envelope.length;i++){
-                seed=seed*1664525+1013904223;
-                envelope[i]=.42f+.58f*((seed>>>16)/65535f);
-            }
         }
 
         @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
-            outer=Math.min(h*.44f,w*.31f);
-            radius=outer*.74f;
+            radius=Math.min(w,h)*.5f-7*density;
+            if(radius<=0)return;
             paint.setTextSize(radius*.8f);
-            if(paint.measureText(initial)>radius*1.4f)
-                paint.setTextSize(paint.getTextSize()*radius*1.4f/paint.measureText(initial));
+            float width=paint.measureText(initial);
+            if(width>radius*1.4f)paint.setTextSize(paint.getTextSize()*radius*1.4f/width);
             baseline=-(paint.ascent()+paint.descent())*.5f;
-            int n=0;
-            for(int i=0;i<72;i++){
-                double angle=i*Math.PI/36;
-                float dx=(float)Math.cos(angle),dy=(float)Math.sin(angle);
-                float inner=outer*(i%6==0?.864f:.934f);
-                ticks[n++]=dx*inner;
-                ticks[n++]=dy*inner;
-                ticks[n++]=dx*outer;
-                ticks[n++]=dy*outer;
+        }
+
+        void setMuted(boolean muted) {
+            quiet=muted;
+            if(quiet) {
+                removeCallbacks(stopSpeaking);
+                speaking=false;
+                invalidate();
             }
-            float room=Math.max(0,Math.min(w*.5f-outer-8*density,148*density));
-            bars=Math.min(envelope.length/2,(int)(room/(outer>45*density?4.8f:3.4f)/density));
-            spacing=room/Math.max(1,bars);
+            muteIcon.setVisibility(quiet?VISIBLE:GONE);
+            updateStatus();
+        }
+
+        private void updateStatus() {
+            updateLabel(label,role+(quiet?"已静音":speaking?"发言中":"已开麦"));
+            label.setTextColor(speaking?a.blue:a.sub);
+        }
+
+        private void endSpeech() {
+            speaking=false;
+            updateStatus();
+            invalidate();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(stopSpeaking);
+            super.onDetachedFromWindow();
         }
 
         private float amplitude(long now) {
-            float t=Math.min(1f,(now-changed)/(to>from?105f:165f));
-            float left=1f-t;
+            float left=Math.max(0f,1f-(now-changed)/110f);
             return to+(from-to)*left*left;
         }
 
         void level(float peak) {
-            float target=quiet?0f:Math.min(1f,Math.max(0f,peak));
-            if(target==to)return;
+            if(quiet||peak<=0)return;
+            // Meter samples arrive every 180 ms. Bridge one missed sample and
+            // clear the indicator even when a track stops without a final zero.
+            removeCallbacks(stopSpeaking);
+            postDelayed(stopSpeaking,390);
             long now=SystemClock.uptimeMillis();
-            from=amplitude(now);
-            to=target;
+            from=speaking?amplitude(now):0f;
+            to=Math.min(1f,peak);
             changed=now;
+            if(!speaking) {
+                speaking=true;
+                updateStatus();
+            }
             postInvalidateOnAnimation();
-        }
-
-        void silence(boolean value) {
-            if(quiet==value)return;
-            quiet=value;
-            if(quiet)level(0);
-            invalidate();
         }
 
         @Override protected void onDraw(Canvas canvas) {
             if(radius<=0)return;
-            long now=SystemClock.uptimeMillis();
-            float level=amplitude(now);
             canvas.translate(getWidth()*.5f,getHeight()*.5f);
-            // Narrow vertical strokes with a tapered, asymmetric outline.
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1f,spacing*.46f));
-            for(int side=0;side<2;side++){
-                for(int i=0;i<bars;i++){
-                    float f=(i+.5f)/bars;
-                    float x=(side==0?-1:1)*(outer+density*5+(i+.5f)*spacing);
-                    float shape=(float)Math.sin(Math.PI*f);
-                    float ripple=envelope[side*48+i];
-                    float h=(quiet?.26f:.38f)+.63f*level*(.65f+ripple);
-                    float peak=outer*h*shape*ripple*(1-.55f*f);
-                    paint.setColor(a.blue);
-                    paint.setAlpha(Math.min(255,(int)((quiet?74:145)+90*level+32*shape)));
-                    canvas.drawLine(x,-peak,x,peak,paint);
-                }
-            }
-            paint.setStrokeWidth(Math.max(1f,Math.min(1.4f*density,outer*.025f)));
-            paint.setColor(a.line);
-            canvas.drawLines(ticks,paint);
-            paint.setColor(a.blue);
-            paint.setAlpha(quiet?125:235);
-            if(level>0) {
-                int span=Math.max(1,Math.min(36,(int)(36*level)));
-                canvas.drawLines(ticks,0,4*span,paint);
-                canvas.drawLines(ticks,4*(72-span),4*span,paint);
-            } else if(mine) {
-                for(int i=0;i<72;i+=18)canvas.drawLines(ticks,4*i,4,paint);
+            if(speaking) {
+                long now=SystemClock.uptimeMillis();
+                float level=amplitude(now);
+                float stroke=(1.5f+1.5f*level)*density;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(stroke);
+                paint.setColor(a.blue);
+                paint.setAlpha(160+Math.round(95*level));
+                canvas.drawCircle(0,0,radius+3*density+stroke*.5f,paint);
+                if(from!=to&&now-changed<110)postInvalidateOnAnimation();
             }
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(mine?accent:a.soft);
             canvas.drawCircle(0,0,radius,paint);
             paint.setColor(mine?white:a.blue);
             canvas.drawText(initial,0,baseline,paint);
-            if(from!=to && now-changed<(to>from?105:165))postInvalidateOnAnimation();
         }
     }
 
@@ -673,8 +659,7 @@ final class Meeting implements FlowMedia.Listener {
         if(closed)return;
         badges();
         if(!remote.isEmpty())return;
-        voices.clear();
-        micLabels.clear();
+        avatars.clear();
         roster.removeAllViews();
         List<String> ids=new ArrayList<>(peers.keySet());
         if(ids.isEmpty())ids.add(self);
@@ -712,23 +697,30 @@ final class Meeting implements FlowMedia.Listener {
         LinearLayout tile=a.col();
         tile.setGravity(Gravity.CENTER);
         boolean dense=count>8;
-        a.pad(tile,large?0:5,compact||dense?9:large?24:17);
+        a.pad(tile,large?0:5,compact||dense?9:large?22:15);
         a.press(tile,0,8,this::members);
-        VoicePrint voice=new VoicePrint(name,mine);
-        voices.put(peer,voice);
-        int height=compact?(solo?104:78):solo?184:large?134:dense?76:96;
-        tile.addView(voice,F,a.dp(height));
-        a.space(tile,compact?6:large?16:8);
-        TextView title=a.label(name+(mine?"（我）":""),solo&&!compact?25:large?20:16,a.ink,true);
+        String role=isPresenter(peer)?"主讲人  ·  ":host&&mine?"主持人  ·  ":"";
+        TextView micLabel=a.label("",large?14:12,a.sub,false);
+        a.single(micLabel);
+        View muteIcon=a.icon("muted",a.sub,large?16:14);
+        SpeakerAvatar avatar=new SpeakerAvatar(name,mine,role,micLabel,muteIcon);
+        avatars.put(peer,avatar);
+        int size=compact?(solo?84:64):solo?118:large?92:dense?62:74;
+        tile.addView(avatar,a.dp(size),a.dp(size));
+        a.space(tile,compact?4:large?10:6);
+        TextView title=a.label(name+(mine?"（我）":""),solo&&!compact?23:large?19:16,a.ink,true);
         a.single(title);
         title.setGravity(Gravity.CENTER);
         tile.addView(title,F,W);
-        a.space(tile,large?7:4);
-        TextView micLabel=a.label("",large?14:12,a.sub,false);
-        micLabel.setGravity(Gravity.CENTER);
-        a.single(micLabel);
-        tile.addView(micLabel,F,W);
-        micLabels.put(peer,micLabel);
+        a.space(tile,large?6:4);
+        LinearLayout micState=a.row();
+        micState.setGravity(Gravity.CENTER);
+        int iconSize=a.dp(large?17:15);
+        LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(iconSize,iconSize);
+        iconParams.setMarginEnd(a.dp(4));
+        micState.addView(muteIcon,iconParams);
+        micState.addView(micLabel,W,W);
+        tile.addView(micState,F,W);
         updateMic(peer);
         if(solo&&connected&&!compact){
             a.space(tile,26);
@@ -744,17 +736,12 @@ final class Meeting implements FlowMedia.Listener {
         return tile;
     }
     private void updateMic(String peer) {
-        TextView label=micLabels.get(peer);
-        if(label==null)return;
-        boolean quiet=self.equals(peer)?muted:quietPeers.contains(peer);
-        String role=isPresenter(peer)?"主讲人  ·  ":host&&self.equals(peer)?"主持人  ·  ":"";
-        updateLabel(label,role+(quiet?"已静音":"麦克风已打开"));
-        label.setTextColor(quiet?a.sub:a.blue);
-        voices.get(peer).silence(quiet);
+        SpeakerAvatar avatar=avatars.get(peer);
+        if(avatar!=null)avatar.setMuted(self.equals(peer)?muted:quietPeers.contains(peer));
     }
     @Override public void onLevel(String peer,float level) {
-        VoicePrint voice=voices.get(peer);
-        if(voice!=null&&!closed)voice.level(level);
+        SpeakerAvatar avatar=avatars.get(peer);
+        if(avatar!=null&&!closed)avatar.level(level);
     }
     @Override public void onState(String value) {
         if(closed)return;
