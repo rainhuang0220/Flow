@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict')
-const { spawn } = require('node:child_process')
 const { mkdirSync } = require('node:fs')
 const { join, dirname } = require('node:path')
 const screenshot = (name) => {
@@ -46,25 +45,38 @@ async function reachable(page, selector) {
 }
 
 async function main() {
-  const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
-    cwd: __dirname + '/../..', stdio: ['ignore', 'pipe', 'pipe'], detached: true
+  const { createServer } = await import('vite')
+  const vite = await createServer({
+    root: join(__dirname, '../..'), server: { port, strictPort: true, host: '127.0.0.1' }
   })
-  let viteLog = ''
-  vite.stdout.on('data', chunk => { viteLog += chunk })
-  vite.stderr.on('data', chunk => { viteLog += chunk })
   let browser
   try {
-    let ready = false
-    for (let i = 0; i < 100; i++) {
-      try { ready = (await fetch(base)).ok } catch {}
-      if (ready) break
-      await delay(200)
-    }
-    assert(ready, 'Vite failed to start\n' + viteLog.slice(-2000))
+    await vite.listen()
     browser = await puppeteer.launch({
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       headless: true, args: ['--no-sandbox']
     })
+    const install = '[data-testid="install-dialog"][open]'
+    const dotButton = '[data-testid="flow-install"]'
+    const visitor = await browser.newPage()
+    await visitor.setRequestInterception(true)
+    visitor.on('request', req => new URL(req.url()).pathname === '/sfu/health'
+      ? req.respond({ contentType: 'application/json', body: '{}' }) : req.continue())
+    await visitor.goto(base)
+    await visitor.waitForSelector(dotButton)
+    assert.equal(await visitor.$('[data-testid="flow-pocket"]'), null)
+    await visitor.click(dotButton)
+    await visitor.waitForSelector(install)
+    assert.deepEqual(await visitor.$$eval(install + ' h3', nodes => nodes.map(node => node.textContent)), ['macOS', 'Windows', 'Android'])
+    await visitor.keyboard.press('Escape')
+    await visitor.waitForFunction(sel => document.activeElement.matches(sel), {}, dotButton)
+    await visitor.keyboard.press('Enter')
+    await visitor.waitForSelector(install)
+    await visitor.mouse.click(5, 5)
+    await visitor.waitForSelector(install, { hidden: true })
+    await visitor.close()
+    console.log('PASS: signed-out installer, Escape, focus return, keyboard and outside click')
+
     const page = await browser.newPage()
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
     await page.evaluateOnNewDocument(() => {
@@ -93,7 +105,7 @@ async function main() {
     })
     await page.setViewport({ width: 1440, height: 900 })
     await page.goto(base)
-    await page.waitForSelector('[data-testid="flow-pocket"]')
+    await page.waitForSelector('[data-testid="flow-install"]')
     await page.waitForFunction(() => /^\d{4}\.\d{2}\.\d{2} · \d{2}:\d{2} ·/.test(document.querySelector('.clock-ink')?.dataset.time))
     assert.equal(await page.$eval('.clock-fallback', el => getComputedStyle(el).visibility), 'hidden')
     assert.equal(await page.$$('.clock-ink').then(nodes => nodes.length), 1)
@@ -112,6 +124,11 @@ async function main() {
       const rect = el.getBoundingClientRect()
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
     })
+    await page.mouse.click(dot.x, dot.y)
+    await page.waitForSelector(install)
+    assert.equal(await page.$('dialog.pocket[open]'), null)
+    await page.keyboard.press('Escape')
+    await page.waitForSelector(install, { hidden: true })
     await page.mouse.move(dot.x, dot.y)
     await page.mouse.down()
     await page.mouse.move(dot.x + 18, dot.y, { steps: 3 })
@@ -138,15 +155,15 @@ async function main() {
     assert.equal(await page.$eval(arcade + ' .hud', el => /[\u4e00-\u9fff]/.test(el.textContent)), false)
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.scene')).opacity === '1')
     await page.screenshot({ path: screenshot('flow-v6-arcade.png') })
-    assert.equal(await page.$('dialog.pocket[open]'), null, 'release must not open notes after long press')
+    assert.equal(await page.$(install), null, 'release must not open downloads after long press')
     await page.keyboard.press('ArrowLeft')
     await page.waitForFunction(() => Number(document.querySelector('[data-testid="arcade-score"]').textContent) > 0)
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('[data-testid="flow-arcade"]').open)
-    await page.waitForFunction(() => document.activeElement.matches('[data-testid="flow-pocket"]'))
+    await page.waitForFunction(() => document.activeElement.matches('[data-testid="flow-install"]'))
     // Escape restores the trigger's keyboard focus, but the type-sized glyph
     // box must never receive a rectangular outline.
-    const returnFocus = await page.$eval('[data-testid="flow-pocket"]', el => {
+    const returnFocus = await page.$eval('[data-testid="flow-install"]', el => {
       const core = el.querySelector('.dot-core')
       return { visible: el.matches(':focus-visible'), triggerOutline: getComputedStyle(el).outlineStyle,
         coreOutline: getComputedStyle(core).outlineStyle, coreRadius: getComputedStyle(core).borderRadius }
@@ -193,11 +210,16 @@ async function main() {
         return req.continue()
       })
       await phone.goto(base)
-      await phone.waitForSelector('[data-testid="flow-pocket"]')
+      await phone.waitForSelector('[data-testid="flow-install"]')
       const core = await boxOf(phone, '.dot-core')
       const x = core.x + core.width / 2
       const y = core.y + core.height / 2
       await phone.touchscreen.tap(x, y)
+      await phone.waitForSelector(install)
+      assert(await phone.$eval(install, el => el.scrollWidth <= el.clientWidth + 1))
+      await phone.tap(install + ' header button')
+      await phone.waitForSelector(install, { hidden: true })
+      await phone.tap('[data-testid="flow-pocket"]')
       await phone.waitForSelector('.pocket[open]')
       await phone.tap('.pocket .close')
       await phone.waitForFunction(() => !document.querySelector('.pocket').open)
@@ -360,7 +382,7 @@ async function main() {
     console.log('PASS: home history scroll, responsive layout, room ID validation and create dialog')
   } finally {
     if (browser) await browser.close()
-    try { process.kill(-vite.pid, 'SIGTERM') } catch {}
+    await vite.close()
   }
 }
 main().catch(err => { console.error(err); process.exitCode = 1 })

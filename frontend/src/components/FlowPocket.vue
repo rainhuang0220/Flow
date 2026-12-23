@@ -1,11 +1,11 @@
 <template>
-  <button ref="trigger" type="button" class="pocket-dot" aria-label="打开个人空间" aria-description="长按或 Shift 加 Enter 进入游戏"
-    aria-haspopup="dialog" :aria-expanded="opened || arcadeOpen" data-testid="flow-pocket"
-    @click="tap" @pointerdown="beginPress" @pointermove="movePress" @pointerup="finishPress"
-    @pointercancel="cancelPress" @lostpointercapture="finishPress" @contextmenu.prevent @keydown.shift.enter.prevent="launch">
-    <span class="dot-letter" aria-hidden="true">.</span><span ref="dot" class="dot-core" :class="{ holding, flying: arcadeOpen }" aria-hidden="true"></span>
+  <button ref="trigger" type="button" class="user-name" title="打开个人空间" aria-haspopup="dialog"
+    :aria-expanded="opened" data-testid="flow-pocket" @click="open">
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 2.5h10a2.5 2.5 0 0 1 2.5 2.5v7L12 17.5H5A2.5 2.5 0 0 1 2.5 15V5A2.5 2.5 0 0 1 5 2.5Z"/><path d="M12 17.5V12h5.5M6 7h8M6 10h4"/>
+    </svg>
+    <slot /><span class="space-label">，打开个人空间</span>
   </button>
-  <FlowArcade ref="arcade" @closed="returnToDot" />
   <Teleport to="body">
     <dialog ref="dialog" class="pocket" aria-label="个人空间" @close="closed" @click.self="close">
       <div class="pocket-body">
@@ -41,8 +41,7 @@
   </Teleport>
 </template>
 <script setup>
-import { computed, nextTick, onUnmounted, ref } from 'vue'
-import FlowArcade from './FlowArcade.vue'
+import { computed, nextTick, ref } from 'vue'
 const props = defineProps({ account: { type: [String, Number], required: true } })
 const legacyKey = 'flow.pocket.' + props.account
 const key = legacyKey + '.space.v1'
@@ -50,51 +49,6 @@ const cards = ref([])
 const error = ref('')
 const writable = ref(true)
 const removed = ref(null)
-const dot = ref(null)
-const arcade = ref(null)
-const arcadeOpen = ref(false)
-const holding = ref(false)
-let press
-let pressTimer
-let suppressClick = false
-
-function beginPress(event) {
-  if (!event.isPrimary || event.button !== 0 || arcadeOpen.value) return
-  suppressClick = false
-  holding.value = true
-  press = { id: event.pointerId, x: event.clientX, y: event.clientY }
-  event.currentTarget.setPointerCapture(event.pointerId)
-  pressTimer = setTimeout(launch, 440)
-}
-function movePress(event) {
-  if (press?.id !== event.pointerId || Math.hypot(event.clientX - press.x, event.clientY - press.y) < 12) return
-  cancelPress()
-}
-function finishPress(event) {
-  if (press?.id === event.pointerId) clearPress()
-}
-function cancelPress() { suppressClick = true; clearPress() }
-function clearPress() {
-  clearTimeout(pressTimer)
-  press = null
-  holding.value = false
-}
-function tap(event) {
-  if (arcadeOpen.value || (suppressClick && event.detail > 0)) return
-  open()
-}
-function launch() {
-  if (arcadeOpen.value || opened.value || !dot.value) return
-  suppressClick = true
-  clearPress()
-  arcadeOpen.value = true
-  arcade.value.show(() => dot.value.getBoundingClientRect())
-}
-function returnToDot() {
-  arcadeOpen.value = false
-  trigger.value?.focus({ preventScroll: true })
-}
-onUnmounted(clearPress)
 const trigger = ref(null)
 const dialog = ref(null)
 const board = ref(null)
@@ -144,6 +98,7 @@ function save() {
   catch { error.value = '本机存储失败，内容尚未保存' }
 }
 function open() { dialog.value.showModal(); opened.value = true }
+defineExpose({ open })
 function close() { dialog.value.close() }
 function closed() { opened.value = false; trigger.value?.focus() }
 function travel() { return Math.max(0, (board.value?.clientWidth || 740) - cardWidth - padding * 2) }
@@ -205,19 +160,10 @@ function moveKey(event, card) {
 }
 </script>
 <style scoped>
-.pocket-dot { position: relative; display: inline-block; touch-action: none; user-select: none; -webkit-touch-callout: none; background: none; padding: 0; margin: 0; border: 0; font: inherit; letter-spacing: inherit; line-height: inherit; color: var(--signal); cursor: pointer; }
-.dot-letter { color: transparent; }
-.dot-core {
-  position: absolute; width: .20em; height: .20em; left: calc(50% - .025em); bottom: .15em;
-  border-radius: 50%; background: var(--signal); transform: translateX(-50%);
-  transition: transform 180ms cubic-bezier(.22,.75,.25,1); pointer-events: none;
-}
-.dot-core.flying { visibility: hidden; }
-.dot-core.holding { transform: translateX(-50%) scale(1.14); }
-@media (prefers-reduced-motion: reduce) { .dot-core { transition: none; } }
-/* Keep keyboard focus visible on the dot, not the full-height typographic box. */
-.pocket-dot:focus-visible { outline: none; }
-.pocket-dot:focus-visible .dot-core { outline: 2px solid var(--signal); outline-offset: 3px; }
+button.user-name { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; font: 600 13px var(--font-body); color: var(--text-1); }
+.user-name svg { color: var(--text-2); }
+.user-name:hover, .user-name:hover svg { color: var(--signal); }
+.space-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pocket { position: fixed; inset: 0; margin: auto; width: min(800px, calc(100% - 28px)); max-height: calc(100% - 28px); border: 1px solid var(--line); border-radius: 18px; background: var(--ink-2); color: var(--text-1); box-shadow: 0 24px 80px #0f172a24; padding: 0; }
 .pocket::backdrop { background: #0f172a20; }
 .pocket-body { padding: 18px; font: 14px/1.5 var(--font-body, sans-serif); }

@@ -65,6 +65,7 @@ dump.rdb
 
 # Flow 项目特定
 /output/quality-runs/
+/output/client-downloads/
 .sfu-bin
 
 frontend/src/auto-imports.d.ts

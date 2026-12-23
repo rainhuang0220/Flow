@@ -71,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
   // 实时通路：放行，绝不缓存
-  if (/^\/(api|sfu|ws|internal)(\/|$)/.test(url.pathname)) return
+  if (/^\/(api|sfu|ws|internal|downloads)(\/|$)/.test(url.pathname)) return
   // SW 自身与 manifest 交给浏览器协商更新，不进运行时缓存
   if (url.pathname === '/sw.js' || url.pathname === '/manifest.webmanifest') return
 

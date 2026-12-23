@@ -5,7 +5,8 @@
     <header class="topbar">
       <div class="wordmark">FLOW<span class="wordmark-dot">·</span><span class="wordmark-sub">会议</span></div>
       <div v-if="authStore.isLoggedIn" class="user-box">
-        <span class="user-name">{{ authStore.displayName || authStore.username }}</span>
+        <FlowPocket v-if="authStore.userId" ref="pocket" :key="authStore.userId" :account="authStore.userId">{{ authStore.displayName || authStore.username || '我的空间' }}</FlowPocket>
+        <span v-else class="user-name">{{ authStore.displayName || authStore.username }}</span>
         <button type="button" class="login-link" data-testid="open-friends" :aria-pressed="friendsOpen" @click="toggleFriends">好友<span v-if="Object.keys(friendUnread).length" class="friend-unread-dot" aria-label="有未读私聊"></span></button>
         <router-link to="/history" class="login-link">我的会议</router-link>
         <router-link v-if="authStore.role === 'ADMIN'" to="/admin" class="login-link">管理</router-link>
@@ -18,7 +19,7 @@
       <!-- 左：品牌与氛围 -->
       <section class="left">
         <div class="onair-line" :data-testid="stats ? 'service-status' : undefined"><span class="onair-dot"></span><span class="onair-text">READY</span></div>
-        <h1 class="display" aria-label="Flow">FL<FlowClock />W<FlowPocket v-if="authStore.isLoggedIn && authStore.userId" :key="authStore.userId" :account="authStore.userId" /><span v-else class="display-dot">.</span></h1>
+        <h1 class="display" aria-label="Flow">FL<FlowClock />W<FlowDot v-if="!bundled || hasPocket" :playable="hasPocket" @pocket="pocket?.open()" /><span v-else class="display-dot">.</span></h1>
         <p class="tagline">让想法流动起来</p>
         <p class="subline">打开浏览器就开会 —— 输入会议号即可加入</p>
       </section>
@@ -204,6 +205,7 @@ import { sendInvitations, newClientRequestId, PAGE_LIMIT } from '@/utils/friends
 import CaptionPreparation from '@/components/CaptionPreparation.vue'
 import InvitePushToggle from '@/components/friends/InvitePushToggle.vue'
 import FlowClock from '@/components/FlowClock.vue'
+import FlowDot from '@/components/FlowDot.vue'
 import FlowPocket from '@/components/FlowPocket.vue'
 import FriendsPanel from '@/components/friends/FriendsPanel.vue'
 import { pwaState, promptInstall, dismissInstall } from '@/utils/pwa'
@@ -214,6 +216,8 @@ const router = useRouter()
 const route = useRoute()
 const meetingStore = useMeetingStore()
 const authStore = useAuthStore()
+const pocket = ref(null)
+const hasPocket = computed(() => Boolean(authStore.isLoggedIn && authStore.userId))
 const friendUnread = ref({})
 let unreadTimer
 async function fetchFriendUnread() {

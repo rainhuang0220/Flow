@@ -6,7 +6,9 @@ Flow 提供基于浏览器的会议体验，无需安装原生客户端。用户
 
 项目采用 Spring Boot 控制平面与 Go SFU 媒体服务分离的架构，支持独立部署，使会议服务和业务数据由部署者自行管理。
 
-**在线体验：** [flow.plainlist.space](https://flow.plainlist.space) · [Android 0.1.0-dev 开发版](https://flow.plainlist.space/android-0.1.0-dev.html) · [自托管部署](deploy/README.md) · [本地开发](docs/product/development.md)
+**在线体验：** [flow.plainlist.space](https://flow.plainlist.space) · [客户端下载（macOS、Windows、Android）](https://flow.plainlist.space/?install=1) · [自托管部署](deploy/README.md) · [本地开发](docs/product/development.md)
+
+单击首页大号 FLOW 末尾的蓝点即可下载客户端，无需登录。当前提供 0.1.0-dev 开发版，macOS 包未公证，Windows 包未签名。安装说明和 SHA-256 校验值可在下载窗口中查看。登录后单击右上角用户名打开个人空间。
 
 ## 项目文档
 

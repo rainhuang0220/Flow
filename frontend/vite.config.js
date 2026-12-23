@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { clientDownloads } from './scripts/installers.mjs'
 import { offlineSurf } from './scripts/surf.mjs'
 import { companionDownload } from './scripts/companion.mjs'
 import vue from '@vitejs/plugin-vue'
@@ -38,6 +39,7 @@ export default defineConfig({
   plugins: [
     vue(),
     companionDownload(),
+    clientDownloads(),
     process.env.VITE_PACKAGED !== '1' && offlineSurf(),
     AutoImport({
       resolvers: [ElementPlusResolver()],
