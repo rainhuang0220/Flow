@@ -1,18 +1,33 @@
-# Android 内置版
+# Flow 安卓版
 
-适用于 Android 10 及以上，需要支持 WebAssembly SIMD、模块 Worker 和 DecompressionStream 的新版 Android System WebView。登录、入会和通话仍需连接 https://flow.plainlist.space 。界面、字幕引擎及中英模型随 APK 一起安装，启动时不请求模型。选择功能后才在本机解压并初始化。逐字稿保存在应用数据中，导出时通过系统文件选择器选位置。卸载会丢失未导出的稿件。
+`0.1.0-dev.4` 是 Android 10 及以上设备的开发版，安装序号为 4。保留包名 `space.plainlist.flow` 及原签名。正式版 `0.1.0` 等用户试用确认后再发布。
 
-## 版本与升级
+## 安装和升级
 
-当前测试包为 `0.1.0-dev`。使用原签名，Android 内部安装序号 `versionCode` 为 3，已安装旧包的用户可直接覆盖升级。安装序号独立于对外版本号。完成本轮用户测试并确认发布后才使用 `0.1.0` 正式版本号和标签。
+1. 直接覆盖旧测试包，首次打开时重新登录原账号。请勿卸载旧包或清除应用数据。
+2. 需要旧记录时，在「我的」中分别进入「本机逐字稿」和「本机随记」，点「导入旧版…」。只读取同一账号的旧资料，导入后原件仍保留。可通过系统文件选择器导出。
+3. 加入会议默认静音。开麦时允许录音，允许通知后可从通知栏返回会议、静音或离开。共享屏幕每次都需要系统授权。为避免把私人内容分享出去，请优先选择单个应用。
+4. 通过「加入会议」粘贴邀请，或把链接从其他应用分享到 Flow。长按启动图标也可直接发起或加入会议。
 
-## 构建
+## 实现
 
-准备 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0、Node、Python 3.10+、curl。设置 ANDROID_HOME 和 JAVA_HOME，使用仓库外的单条目签名库 FLOW_KEYSTORE 和密码文件 FLOW_KS_PASS_FILE。私钥密码应与签名库一致，后续升级需保留同一签名。发布升级前递增 AndroidManifest.xml 中的 versionCode。
+- Android View 负责全部页面、底部操作面板、白板与编辑器。只有手动导入旧数据时才使用禁止联网的隐藏 WebView 读取原有 IndexedDB。构建时不打包网站。
+- OkHttp 连接 https://flow.plainlist.space 的控制接口和 SFU 信令。WebRTC Android 直接采集与播放语音，MediaProjection 发送屏幕，SurfaceViewRenderer 渲染远端共享。旋转时保留会议连接。通话期间运行前台服务，离会释放媒体、音频焦点和唤醒锁。
+- SenseVoice、OPUS-MT 和 ONNX Runtime 随 APK 安装，首次启用时按需解压到应用缓存。语言识别和双向翻译在设备端完成。登录和参会需要联网。主持人转录按服务端授权保存文字，个人字幕不写入逐字稿。
+- 会议记录、好友和邀请使用原有服务。个人随记和逐字稿按账号保存在应用私有目录。逐字稿可导出 TXT 或 JSON，随记使用 Markdown。
+- Android 10、11 通过系统音频路由选择耳机。Android 12 及以上可在会议「音频」中指定通信设备。来电或耳机断开后检查输出设备，恢复时请手动开麦。
+
+## 构建与验证
+
+准备 JDK 17、Android SDK Platform 35、Build Tools 35.0.0、Python 3.10+、curl、unzip 和 shasum。设置 ANDROID_HOME、JAVA_HOME、FLOW_KEYSTORE 和 FLOW_KS_PASS_FILE。使用仓库外的单条目签名库和独立密码文件，密钥和库密码应一致。升级必须保留签名并递增清单中的 versionCode。
 
 ```sh
-(cd frontend && npm ci)
-bash android/build.sh /absolute/output/Flow.apk
+bash android/build.sh /absolute/output/Flow-Android-0.1.0-dev.4.apk
+bash android/tests/run.sh
 ```
 
-模型构建与网页版共用固定版本及校验。可设置 FLOW_MODEL_CACHE 复用构建机缓存。FLOW_DEBUG=1 仅供隔离模拟器调试，交付构建不要设置。测试时检查离线加载中英模型、麦克风系统权限、加入会议、个人字幕、主持转录、结束后查看和导出。应用内资源变化需要更新 APK。
+首次构建下载并核对 Maven 依赖及模型摘要。可用 FLOW_ANDROID_CACHE 和 FLOW_MODEL_CACHE 指定缓存目录。若已有 frontend/public/captions-v1，构建会核对并复用这些文件。无需启动网页开发服务器。
+
+仅限独立模拟器使用 FLOW_DEBUG=1。调试构建可额外设置 FLOW_SKIP_MODELS=1 省略模型，此时不能测试字幕。完整调试包可将 16 kHz 单声道有符号小端 PCM 放到应用缓存的 fixture.pcm，在启动时传入 captionTest 布尔值，查看 CaptionSmoke 日志。发布构建不含测试类。
+
+发布前按原签名覆盖安装，核对首次安装时间、签名及安装序号。测试登录、带密码会议、拒绝麦克风权限后收听、开麦与静音、横屏、切后台、重连、屏幕共享和结束会议。实体耳机、弱网、耗电及不同厂商的后台策略需在对应设备上检查。

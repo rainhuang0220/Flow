@@ -1,0 +1,4 @@
+<resources>
+    <string name="join">加入会议</string>
+    <string name="create">发起会议</string>
+</resources>

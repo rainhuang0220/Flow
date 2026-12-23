@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="join" android:shortcutShortLabel="@string/join" android:icon="@drawable/mark">
+        <intent android:action="space.plainlist.flow.JOIN" android:targetPackage="space.plainlist.flow" android:targetClass="space.plainlist.flow.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="create" android:shortcutShortLabel="@string/create" android:icon="@drawable/mark">
+        <intent android:action="space.plainlist.flow.CREATE" android:targetPackage="space.plainlist.flow" android:targetClass="space.plainlist.flow.MainActivity"/>
+    </shortcut>
+</shortcuts>

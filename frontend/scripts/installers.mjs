@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Only the official client site ships these public development builds.
-// Keep large binaries out of self-hosted builds and the Android WebView.
+// Keep large binaries out of self-hosted and packaged desktop builds.
 const directory = fileURLToPath(new URL('../../output/client-downloads/', import.meta.url))
 const candidates = [
   ['macOS', 'Apple 芯片', 'Flow-macOS-arm64-0.1.0-dev.dmg', '09bdedecc6b9c4ccd85ed3c741859482f617bb2af84132f4b53c6c6ebbf7f78b'],
@@ -13,7 +13,7 @@ const candidates = [
   ['Windows', 'x64', 'Flow-Windows-x64-0.1.0-dev.zip', '06533bfe6cd3304193165580bbbafb2b0bbb9960c72bf250346d29065ec322e2'],
   ['Windows', 'ARM64', 'Flow-Windows-arm64-0.1.0-dev.zip', '2d1283cb37c0be793dc0e9dc02a2526294e674e2b4094c5a8c2edb148170f686'],
   ['Windows', 'x86', 'Flow-Windows-x86-0.1.0-dev.zip', '44931af00a2cb3ba78ad093f39b55295008e917b324d11bbd201c27d8a9c4169'],
-  ['Android', '通用', 'Flow-Android-0.1.0-dev.apk', 'aa0c800550673d8095357bde9160a2407fb39ee3fb28cffb43dcd16930a5812e']
+  ['Android', '通用', 'Flow-Android-0.1.0-dev.4.apk', '4551d083acf2040b9486417d355e544b18097ead01d95fef436d44bff5fa3897']
 ]
 const mime = { dmg: 'application/x-apple-diskimage', zip: 'application/zip', apk: 'application/vnd.android.package-archive' }
 
