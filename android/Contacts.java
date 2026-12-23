@@ -7,7 +7,11 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputFilter;
-import android.text.TextUtils;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.inputmethod.InputMethodManager;
+import java.util.Locale;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,6 +21,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -45,6 +50,10 @@ final class Contacts {
     private LinearLayout requests;
     private Dialog conversation;
     private String lastInbox;
+    private EditText search;
+    private TextView noMatch;
+    private final HashMap<Long,String> drafts = new HashMap<>();
+    private long draftAccount;
     private int revision;
 
     Contacts(MainActivity a, FlowApi api) {
@@ -58,6 +67,12 @@ final class Contacts {
         revision++;
         handler.removeCallbacksAndMessages(null);
         directory = requests = null;
+        search = null;
+        noMatch = null;
+        if (api.userId() != draftAccount) {
+            drafts.clear();
+            draftAccount = api.userId();
+        }
         badges.clear();
         counts.clear();
         if (conversation != null) conversation.dismiss();
@@ -72,19 +87,139 @@ final class Contacts {
     void render(LinearLayout content) {
         dispose();
         if (!api.loggedIn() || api.isGuest()) {
-            content.addView(a.item("登录后查看好友", "收发消息、处理邀请和好友申请", () -> a.requireLogin(() -> {})));
+            int spare = Math.max(16, Math.min(114, (a.getResources().getConfiguration().screenHeightDp - 510) / 3));
+            a.space(content, spare);
+            LinearLayout empty = a.col();
+            empty.setGravity(Gravity.CENTER_HORIZONTAL);
+            a.pad(empty, 12, 12);
+            View people = a.icon("people", a.blue, 38);
+            people.setBackground(a.round(a.soft, 42));
+            empty.addView(people, a.dp(82), a.dp(82));
+            a.space(empty, 22);
+            TextView headline = a.label("和好友一起开会", 20, a.ink, true);
+            headline.setGravity(Gravity.CENTER);
+            empty.addView(headline);
+            a.space(empty, 9);
+            TextView copy = a.label("登录后可添加好友、收发消息，\n也能直接邀请好友参会。", 15, a.sub, false);
+            copy.setGravity(Gravity.CENTER);
+            copy.setLineSpacing(a.dp(3), 1);
+            empty.addView(copy);
+            a.space(empty, 24);
+            TextView login = a.button("去「我的」登录", () -> a.render(2));
+            a.pad(login, 26, 12);
+            empty.addView(login, WRAP_CONTENT, WRAP_CONTENT);
+            content.addView(empty);
             return;
         }
         LinearLayout actions = a.row();
-        split(actions, a.button("添加好友", this::add), a.secondary("已发出", this::outgoing));
+        search = a.input("搜索好友");
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        search.setBackground(a.round(a.surface, 18));
+        search.setMinHeight(a.dp(52));
+        search.setFilters(new InputFilter[]{new InputFilter.LengthFilter(50)});
+        FrameLayout box = new FrameLayout(a);
+        box.addView(search, MATCH_PARENT, WRAP_CONTENT);
+        View clear = a.icon("close", a.sub, 18);
+        clear.setVisibility(View.GONE);
+        clear.setContentDescription("清除搜索");
+        a.press(clear, 0, 24, () -> { if (search != null) search.setText(""); });
+        box.addView(clear, new FrameLayout.LayoutParams(a.dp(48), a.dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+        a.flex(actions, box);
+        a.space(actions, 10);
+        actions.addView(a.button("添加好友", () -> add(query())), WRAP_CONTENT, WRAP_CONTENT);
         content.addView(actions);
         requests = a.col();
         content.addView(requests);
-        section(content, "我的好友");
+        a.space(content, 12);
+        LinearLayout header = a.row();
+        a.flex(header, a.label("通讯录", 18, a.ink, true));
+        header.addView(a.action("已发出", 0, a.blue, this::outgoing), WRAP_CONTENT, WRAP_CONTENT);
+        content.addView(header);
         directory = a.col();
+        noMatch = a.secondary("查找完整用户名", () -> add(query()));
+        noMatch.setVisibility(View.GONE);
+        content.addView(noMatch);
         content.addView(directory);
         directory.addView(note("正在加载好友…"));
+        observe(search, () -> {
+            if (search == null) return;
+            boolean empty = search.length() == 0;
+            clear.setVisibility(empty ? View.GONE : View.VISIBLE);
+            search.setPaddingRelative(a.dp(16), a.dp(12), a.dp(empty ? 16 : 48), a.dp(12));
+            filter();
+        });
+        search.setOnEditorActionListener((v, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            if (noMatch != null && noMatch.getVisibility() == View.VISIBLE) add(query());
+            else hideKeyboard(v);
+            return true;
+        });
         reload();
+    }
+
+    private static void observe(EditText field, Runnable onEdit) {
+        field.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(Editable text) { onEdit.run(); }
+        });
+    }
+
+    private void hideKeyboard(View field) {
+        if (field.isAttachedToWindow())
+            a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(field.getWindowToken(), 0);
+        field.clearFocus();
+    }
+
+    private String query() {
+        return search == null ? "" : account(search);
+    }
+
+    private static String account(EditText input) {
+        return input.getText().toString().trim().replaceFirst("^@", "").trim();
+    }
+
+    // Filter the visible address book locally. An exact server lookup only
+    // happens after the user explicitly submits a username.
+    private void filter() {
+        if (directory == null) return;
+        String key = query().toLowerCase(Locale.ROOT);
+        requests.setVisibility(key.isEmpty() ? View.VISIBLE : View.GONE);
+        boolean found = false;
+        for (int i = 0; i < directory.getChildCount(); i++) {
+            View row = directory.getChildAt(i);
+            if (!(row.getTag() instanceof String)) continue;
+            String text = (String) row.getTag();
+            boolean visible = key.isEmpty() || text.contains(key);
+            row.setVisibility(visible ? View.VISIBLE : View.GONE);
+            found |= visible;
+        }
+        noMatch.setVisibility(key.isEmpty() || found ? View.GONE : View.VISIBLE);
+    }
+
+    private LinearLayout profile(JSONObject person, Runnable click) {
+        String title = name(person).trim();
+        LinearLayout row = a.row();
+        a.press(row, a.surface, 18, click);
+        a.pad(row, 14, 12);
+        String initial = title.isEmpty() ? "?" : title.substring(0, title.offsetByCodePoints(0, 1));
+        TextView avatar = a.label(initial.toUpperCase(Locale.ROOT), 18, a.blue, true);
+        avatar.setBackground(a.round(a.soft, 22));
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(avatar, a.dp(44), a.dp(44));
+        a.space(row, 12);
+        LinearLayout details = a.col();
+        TextView display = a.label(title, 16, a.ink, true);
+        a.single(display);
+        details.addView(display);
+        a.space(details, 3);
+        TextView username = a.label("@" + person.optString("username"), 13, a.sub, false);
+        a.single(username);
+        details.addView(username);
+        a.flex(row, details);
+        return row;
     }
 
     private void section(LinearLayout parent, String title) {
@@ -100,7 +235,8 @@ final class Contacts {
     }
 
     private String name(JSONObject person) {
-        return person.isNull("displayName") ? person.optString("username") : person.optString("displayName");
+        String display = person.optString("displayName", "").trim();
+        return person.isNull("displayName") || display.isEmpty() ? person.optString("username") : display;
     }
 
     private void reload() {
@@ -168,15 +304,20 @@ final class Contacts {
     private void showFriends(LinearLayout list, JSONObject data, UI.Sheet invite, String room) {
         JSONArray items = data.optJSONArray("items");
         if (items == null || items.length() == 0) {
-            list.addView(note("还没有好友，按用户名添加第一位好友。"));
+            TextView empty = note("还没有好友。使用对方的用户名发送好友申请。");
+            empty.setTag("");
+            list.addView(empty);
+            if (invite == null) filter();
             return;
         }
         for (int i = 0; i < items.length(); i++) {
-            if (list.getChildCount() > 0) a.space(list, 6);
             JSONObject person = items.optJSONObject(i);
+            if (person == null) continue;
             String username = person.optString("username");
             if (invite != null) {
-                LinearLayout row = a.item(name(person), "@" + username, () -> {});
+                if (list.getChildCount() > 0) a.space(list, 6);
+                LinearLayout row = profile(person, () -> {});
+                row.addView(a.label("邀请", 14, a.blue, true));
                 row.setOnClickListener(v -> {
                     v.setEnabled(false);
                     api.invite(room, username, (result, error) -> {
@@ -196,21 +337,27 @@ final class Contacts {
                 list.addView(row);
             } else {
                 long id = person.optLong("friendshipId");
-                LinearLayout line = a.row();
-                line.setGravity(Gravity.CENTER_VERTICAL);
-                line.addView(a.item(name(person), "@" + username, () -> new Chat(person).open()),
-                    new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-                TextView unread = a.label("", 13, a.blue, true);
-                unread.setBackground(a.round(a.soft, 20));
-                a.pad(unread, 10, 4);
-                unread.setOnClickListener(v -> new Chat(person).open());
+                LinearLayout line = profile(person, () -> {
+                    if (search != null) hideKeyboard(search);
+                    new Chat(person).open();
+                });
+                line.setTag((name(person) + " " + username).toLowerCase(Locale.ROOT));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+                params.bottomMargin = a.dp(6);
+                line.setLayoutParams(params);
+                TextView unread = a.label("", 13, UI.white, true);
+                unread.setBackground(a.round(UI.accent, 20));
+                a.pad(unread, 9, 4);
                 line.addView(unread);
+                a.space(line, 8);
+                line.addView(a.icon("chat", a.sub, 20), a.dp(24), a.dp(24));
                 badges.put(id, unread);
                 badge(id);
                 list.addView(line);
             }
         }
         more(list, data, "/friends?", page -> showFriends(list, page, invite, room));
+        if (invite == null) filter();
     }
 
     private void more(LinearLayout list, JSONObject data, String path, java.util.function.Consumer<JSONObject> append) {
@@ -306,36 +453,49 @@ final class Contacts {
         s.show();
     }
 
-    private void add() {
+    private void add(String initial) {
+        if (search != null) hideKeyboard(search);
         UI.Sheet sheet = a.sheet("添加好友");
         EditText input = a.input("输入对方的用户名");
         input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        input.setText(initial);
+        input.setSelection(input.length());
         input.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(50) });
         LinearLayout results = a.col();
         Runnable search = () -> {
-            String account = input.getText().toString().trim();
+            String account = account(input);
+            if (!input.isEnabled()) return;
             if (account.isEmpty()) { input.setError("请输入用户名"); return; }
             results.removeAllViews();
+            hideKeyboard(input);
             results.addView(note("正在查找…"));
             api.get("/friends/lookup?username=" + Uri.encode(account), (data, error) -> {
-                if (!sheet.isShowing() || !account.equals(input.getText().toString().trim())) return;
+                if (!sheet.isShowing() || !account.equals(account(input))) return;
                 results.removeAllViews();
                 if (error != null) { results.addView(note(error)); return; }
-                results.addView(note(name(data) + "  ·  @" + data.optString("username")));
+                results.addView(profile(data, null));
                 String direction = data.optString("direction");
                 if ("friend".equals(direction)) {
                     results.addView(a.button("发消息", () -> { sheet.dismiss(); new Chat(data).open(); }));
                 } else if ("outbound".equals(direction)) {
                     results.addView(note("已发出申请，等待对方接受"));
                 } else {
-                    results.addView(a.button("inbound".equals(direction) ? "接受好友申请" : "发送好友申请", () ->
+                    TextView submit = a.button("inbound".equals(direction) ? "接受好友申请" : "发送好友申请", () -> {});
+                    submit.setOnClickListener(button -> {
+                        button.setEnabled(false);
+                        input.setEnabled(false);
                         api.addFriend(account, (response, failure) -> {
+                            button.setEnabled(true);
+                            input.setEnabled(true);
                             if (failure != null) { a.toast(failure); return; }
                             sheet.dismiss();
                             a.toast("ACCEPTED".equals(response.optString("status")) ? "已成为好友" : "已发出好友申请");
                             reload();
-                        })));
+                        });
+                    });
+                    results.addView(submit);
                 }
             });
         };
@@ -344,17 +504,17 @@ final class Contacts {
             search.run();
             return true;
         });
-        input.addTextChangedListener(new android.text.TextWatcher() {
-            public void afterTextChanged(android.text.Editable s) { results.removeAllViews(); }
-            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
-            public void onTextChanged(CharSequence s,int start,int before,int count) {}
-        });
-        sheet.body.addView(input);
+        observe(input, results::removeAllViews);
+        LinearLayout controls = a.row();
+        a.flex(controls, input);
+        a.space(controls, 8);
+        controls.addView(a.button("查找", search), WRAP_CONTENT, WRAP_CONTENT);
+        sheet.body.addView(controls);
         a.space(sheet.body, 10);
-        sheet.body.addView(a.button("查找", search));
         sheet.body.addView(results);
         sheet.show();
-        sheet.focus(input);
+        if (initial.isEmpty()) sheet.focus(input);
+        else search.run();
     }
 
     void invite(String roomId) {
@@ -427,13 +587,17 @@ final class Contacts {
     /** The input stays above the IME while only the list scrolls. */
     private final class Chat extends BaseAdapter {
         private final long id;
-        private final String who;
+        private final String who, username;
+        private final long owner = api.userId();
         private final NativePanel dialog = new NativePanel(a);
         private final ArrayList<JSONObject> messages = new ArrayList<>();
         private final ListView list = new ListView(a);
         private final EditText input = a.input("输入消息");
         private final TextView send = a.button("发送", this::send);
-        private final TextView earlier = a.secondary("查看更早消息", () -> fetch(true));
+        private final TextView earlier = a.action("查看更早消息", 0, a.blue, () -> fetch(true));
+        private final TextView latest = a.secondary("查看新消息", () -> {
+            if (!messages.isEmpty()) list.setSelection(getCount() - 1);
+        });
         private final TextView status = note("正在读取消息…");
         private final Runnable refresh = () -> fetch(false);
         private long read;
@@ -443,6 +607,7 @@ final class Contacts {
         Chat(JSONObject person) {
             id = person.optLong("friendshipId");
             who = name(person);
+            username = person.optString("username");
         }
 
         void open() {
@@ -451,25 +616,47 @@ final class Contacts {
             LinearLayout root = dialog.root;
             LinearLayout top = a.row();
             top.setGravity(Gravity.CENTER_VERTICAL);
-            a.pad(top, 12, 8);
-            top.addView(a.secondary("返回", dialog::dismiss), WRAP_CONTENT, WRAP_CONTENT);
-            TextView title = a.label(who, 18, a.ink, true);
-            title.setSingleLine(true);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            title.setGravity(Gravity.CENTER);
-            a.pad(title, 10, 0);
-            top.addView(title, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-            top.addView(a.secondary("更多", this::details), WRAP_CONTENT, WRAP_CONTENT);
+            a.pad(top, 8, 4);
+            top.setBackgroundColor(a.surface);
+            View back = a.icon("next", a.ink, 22);
+            back.setRotation(180);
+            back.setContentDescription("返回好友列表");
+            a.press(back, 0, 24, dialog::dismiss);
+            top.addView(back, a.dp(48), a.dp(48));
+            LinearLayout identity = a.col();
+            identity.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView title = a.label(who, 17, a.ink, true);
+            a.single(title);
+            identity.addView(title, WRAP_CONTENT, WRAP_CONTENT);
+            if (!username.isEmpty() && !who.equals(username)) {
+                TextView sub = a.label("@" + username, 12, a.sub, false);
+                a.single(sub);
+                identity.addView(sub, WRAP_CONTENT, WRAP_CONTENT);
+            }
+            a.flex(top, identity);
+            View options = a.icon("more", a.ink, 24);
+            options.setContentDescription("好友信息");
+            a.press(options, 0, 24, this::details);
+            top.addView(options, a.dp(48), a.dp(48));
             root.addView(top);
             earlier.setVisibility(View.GONE);
+            earlier.setTextSize(14);
+            earlier.setMinHeight(a.dp(48));
             root.addView(earlier);
             list.setDivider(null);
             list.setAdapter(this);
             list.setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
             list.setClipToPadding(false);
             a.pad(list, 14, 8);
-            list.setOnScrollChangeListener((v, x, y, oldX, oldY) -> markRead());
+            list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+                @Override public void onScrollStateChanged(android.widget.AbsListView view, int state) {}
+                @Override public void onScroll(android.widget.AbsListView view, int start, int count, int total) {
+                    if (count > 0 && start + count == total) markRead();
+                }
+            });
             root.addView(list, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+            latest.setVisibility(View.GONE);
+            root.addView(latest);
             status.setGravity(Gravity.CENTER);
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             root.addView(status);
@@ -478,15 +665,32 @@ final class Contacts {
             compose.setBackgroundColor(a.surface);
             a.pad(compose, 12, 10);
             input.setSingleLine(false);
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            input.setMinHeight(a.dp(50));
             input.setMaxLines(4);
             input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
-            input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+            input.setOnKeyListener((v, code, key) -> {
+                if (code != android.view.KeyEvent.KEYCODE_ENTER || !key.isCtrlPressed()) return false;
+                if (key.getAction() == android.view.KeyEvent.ACTION_DOWN && key.getRepeatCount() == 0) send();
+                return true;
+            });
+            observe(input, this::sendState);
+            input.setText(drafts.getOrDefault(id, ""));
+            input.setSelection(input.length());
+            sendState();
             compose.addView(input, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
             compose.addView(new View(a), a.dp(10), 1);
             compose.addView(send, WRAP_CONTENT, WRAP_CONTENT);
             root.addView(compose);
             dialog.setOnDismissListener(d -> {
                 handler.removeCallbacks(refresh);
+                if (api.userId() == owner && draftAccount == owner) {
+                    String draft = input.getText().toString();
+                    if (forbidden || draft.trim().isEmpty() || (sending && draft.trim().equals(retryText))) drafts.remove(id);
+                    else drafts.put(id, draft);
+                }
                 if (conversation == dialog) conversation = null;
                 if (directory != null && directory.isAttachedToWindow()) updateInbox(revision);
             });
@@ -494,14 +698,22 @@ final class Contacts {
             fetch(false);
         }
 
+        private void sendState() {
+            boolean available = !sending && !forbidden && !input.getText().toString().trim().isEmpty();
+            send.setEnabled(available);
+            send.setAlpha(available || sending ? 1f : .45f);
+        }
+
         private void details() {
             UI.Sheet sheet = a.sheet("好友信息");
-            sheet.body.addView(note(who));
+            sheet.body.addView(a.item(who, "@" + username + "  ·  复制用户名", () -> a.copy(username)));
+            a.space(sheet.body, 10);
             TextView remove = a.secondary("移除好友", () -> {
                 sheet.body.removeViews(2, sheet.body.getChildCount() - 2);
                 sheet.body.addView(note("确认将 " + who + " 移出好友？移除后将无法继续聊天。"));
                 sheet.body.addView(a.button("确认移除", () -> api.friend(id, "remove", (result, error) -> {
                     if (error != null) { a.toast(error); return; }
+                    forbidden = true;
                     sheet.dismiss();
                     dialog.dismiss();
                     reload();
@@ -520,6 +732,7 @@ final class Contacts {
 
         private void markRead() {
             if (!dialog.isShowing() || !list.hasWindowFocus() || list.canScrollVertically(1) || messages.isEmpty()) return;
+            latest.setVisibility(View.GONE);
             long through = getItemId(getCount() - 1);
             if (through <= read) return;
             long previous = read;
@@ -553,7 +766,8 @@ final class Contacts {
                     forbidden = result.optInt("code") == 404;
                     message(forbidden ? "好友关系已变更，无法继续聊天" : error, true);
                     if (forbidden) {
-                        send.setEnabled(false);
+                        input.setEnabled(false);
+                        sendState();
                         earlier.setVisibility(View.GONE);
                         return;
                     }
@@ -573,6 +787,7 @@ final class Contacts {
                         notifyDataSetChanged();
                         if (older) list.setSelectionFromTop(pos + count, top - list.getPaddingTop());
                         else if (first || atEnd || scrollOnSend) list.setSelection(getCount() - 1);
+                        else latest.setVisibility(View.VISIBLE);
                         if (!older && !first && result.optBoolean("hasMore")) nextPage = true;
                     }
                     if (!older && !nextPage) scrollOnSend = false;
@@ -589,12 +804,12 @@ final class Contacts {
             if (!text.equals(retryText)) clientId = UUID.randomUUID().toString();
             retryText = text;
             sending = true;
-            send.setEnabled(false);
+            sendState();
             send.setText("发送中");
             api.sendMessage(id, text, clientId, (data, error) -> {
                 if (!dialog.isShowing()) return;
                 sending = false;
-                send.setEnabled(!forbidden);
+                sendState();
                 send.setText("发送");
                 if (error != null) {
                     message(error + "，点发送重试", true);
@@ -618,7 +833,7 @@ final class Contacts {
             LinearLayout line = (LinearLayout) recycled;
             if (line == null) {
                 line = a.col();
-                a.pad(line, 0, 6);
+                a.pad(line, 0, 4);
                 TextView bubble = a.label("", 16, a.ink, false);
                 bubble.setTextIsSelectable(true);
                 a.pad(bubble, 14, 10);
@@ -632,11 +847,17 @@ final class Contacts {
             line.setGravity(self ? Gravity.END : Gravity.START);
             TextView bubble = (TextView) line.getChildAt(0);
             bubble.setMaxWidth(Math.min(a.dp(440), Math.max(a.dp(110), parent.getWidth() * 4 / 5)));
-            bubble.setBackground(a.round(self ? a.soft : a.surface, 18));
+            bubble.setBackground(a.round(self ? UI.accent : a.surface, 18));
+            bubble.setTextColor(self ? UI.white : a.ink);
             bubble.setText(m.optString("text"));
             String stamp = m.optString("at");
+            TextView time = (TextView) line.getChildAt(1);
+            JSONObject next = position + 1 < getCount() ? getItem(position + 1) : null;
+            boolean grouped = next != null && next.optBoolean("self") == self && stamp.length() >= 16
+                && next.optString("at").startsWith(stamp.substring(0, 16));
+            time.setVisibility(grouped ? View.GONE : View.VISIBLE);
             if (stamp.length() >= 16) stamp = stamp.substring(5, 16).replace('T', ' ');
-            ((TextView) line.getChildAt(1)).setText(stamp);
+            time.setText(stamp);
             return line;
         }
     }

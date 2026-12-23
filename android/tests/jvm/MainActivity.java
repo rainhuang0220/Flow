@@ -1,6 +1,7 @@
 package space.plainlist.flow;
 class MainActivity extends UI {
   void requireLogin(Runnable r) {}
+  void render(int tab) {}
   void join(String room) {}
 }
 class R { static class style { static int SheetMotion; } }

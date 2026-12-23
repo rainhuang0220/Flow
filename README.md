@@ -8,7 +8,7 @@ Flow 提供基于浏览器的会议体验，无需安装原生客户端。用户
 
 **在线体验：** [flow.plainlist.space](https://flow.plainlist.space) · [客户端下载（macOS、Windows、Android）](https://flow.plainlist.space/?install=1) · [自托管部署](deploy/README.md) · [本地开发](docs/product/development.md)
 
-**[下载 Flow 安卓原生开发版 0.1.0-dev.4](https://github.com/rainhuang0220/Flow/releases/download/android-0.1.0-dev.4/Flow-Android-0.1.0-dev.4.apk)**（Android 10+）。直接覆盖安装并重新登录，保留旧版数据。详见[升级和导入本机记录](android/README.md)。
+**[下载 Flow 安卓原生开发版 0.1.0-dev.5](https://github.com/rainhuang0220/Flow/releases/download/android-0.1.0-dev.5/Flow-Android-0.1.0-dev.5.apk)**（Android 10+）。直接覆盖安装，从旧版升级后在「我的」登录，保留旧版数据。详见[升级和导入本机记录](android/README.md)。
 
 单击首页大号 FLOW 末尾的蓝点即可下载客户端，无需登录。macOS 和 Windows 目前提供 0.1.0-dev 开发版，macOS 包未公证，Windows 包未签名。安装说明和 SHA-256 校验值可在下载窗口中查看。登录后单击右上角用户名打开个人空间。
 

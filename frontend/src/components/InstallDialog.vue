@@ -67,13 +67,13 @@ const platforms = ref([
     icon: 'M2 4.5 10.5 3.3V11H2zM12 3l10-1.5V11H12zM2 12.5h8.5v8.1L2 19.4zM12 12.5h10v10L12 21z'
   },
   {
-    name: 'Android', version: '0.1.0-dev.4', note: 'Android 10+ · 原生开发版',
-    guide: '直接覆盖安装并重新登录。请勿卸载或清除数据。在「我的」中分别打开本机随记和本机逐字稿，按需导入旧记录。安装包内含中英字幕模型。',
+    name: 'Android', version: '0.1.0-dev.5', note: 'Android 10+ · 0.1.0-dev.5',
+    guide: '直接覆盖安装，请勿卸载或清除数据。从旧版升级后，在「我的」登录并按需导入本机随记、逐字稿。安装包内含中英字幕模型。',
     icon: 'M6.2 7.2 4.4 4a.55.55 0 1 1 1-.55l1.85 3.25a12 12 0 0 1 9.5 0L18.6 3.45a.55.55 0 1 1 1 .55l-1.8 3.2C21 9 23.3 12.1 23.6 16H.4C.7 12.1 3 9 6.2 7.2Zm.5 3.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm10.6 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z'
   }
 ].map(item => ({
   ...item, index: 0,
-  fallback: item.name === 'Android' ? 'https://github.com/rainhuang0220/Flow/releases/tag/android-0.1.0-dev.4'
+  fallback: item.name === 'Android' ? 'https://github.com/rainhuang0220/Flow/releases/tag/android-0.1.0-dev.5'
     : 'https://github.com/rainhuang0220/Flow/releases/tag/clients-0.1.0-dev',
   builds: installers.filter(build => build.platform === item.name),
   get current() { return this.builds[this.index] }

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="space.plainlist.flow" android:versionCode="4" android:versionName="0.1.0-dev.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="space.plainlist.flow" android:versionCode="5" android:versionName="0.1.0-dev.5">
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

@@ -2,11 +2,14 @@ package space.plainlist.flow;
 
 import android.Manifest;
 import android.content.*;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.text.TextUtils;
 import android.view.*;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.*;
 import org.json.*;
 import org.webrtc.SurfaceViewRenderer;
@@ -34,6 +37,13 @@ final class Meeting implements FlowMedia.Listener {
     private LinearLayout roster,controls,container,screen,top;
     private FrameLayout stage;
     private TextView status,line,chat,people,notice;
+    private SurfaceViewRenderer video;
+    private LinearLayout previewBar,viewerHeader,viewerDock,viewerFooter;
+    private TextView viewerCaption,viewerMic,viewerFit,viewerRotate,viewerPrivacy,viewerTitle;
+    private String presenter;
+    private boolean fullscreen,overlays,orientationRequested;
+    private int savedOrientation,savedBarBehavior;
+    private final Runnable autoHide=()->showOverlays(false);
     private final boolean deviceEnabled;
     private boolean compact,dark;
     private int maxColumns;
@@ -82,6 +92,7 @@ final class Meeting implements FlowMedia.Listener {
     }
     void resume() {
         if(closed)return;
+        if(fullscreen) immersive();
         if(connected) refresh();
         if(micAllowed&&a.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
             micAllowed=false;media.setMuted(true);
@@ -94,6 +105,7 @@ final class Meeting implements FlowMedia.Listener {
     void finish(boolean leave) {
         if(closed)return;
         closed=true;
+        exitViewer();
         handler.removeCallbacksAndMessages(null);
         a.dismissSheets();
         cancelPendingMic();
@@ -118,6 +130,10 @@ final class Meeting implements FlowMedia.Listener {
                 layout();
                 controls();
                 tiles();
+            }
+            if(fullscreen) {
+                immersive();
+                updateViewer();
             }
             return;
         }
@@ -151,7 +167,11 @@ final class Meeting implements FlowMedia.Listener {
         screen.addView(top);
         status=a.label(state,14,a.sub,true);
         status.setGravity(Gravity.CENTER);
-        status.setOnClickListener(v->{if(failed)media.retry();else members();});
+        status.setOnClickListener(v->{
+            if(failed)media.retry();
+            else if(video!=null&&compact)enterViewer();
+            else members();
+        });
         a.pad(status,8,4);
         screen.addView(status);
         stage=new FrameLayout(a);
@@ -167,6 +187,7 @@ final class Meeting implements FlowMedia.Listener {
         screen.addView(line);
         controls=a.row();
         controls.setBackgroundColor(a.surface);
+        controls.setElevation(a.dp(5));
         container.addView(controls);
         layout();
         stage();controls();caption();
@@ -182,7 +203,7 @@ final class Meeting implements FlowMedia.Listener {
     private void caption(){
         if(line==null)return;
         line.setText(currentLine);
-        line.setVisibility(currentLine.isEmpty()?View.GONE:View.VISIBLE);
+        line.setVisibility(fullscreen||currentLine.isEmpty()?View.GONE:View.VISIBLE);
         badges();
     }
     private void badges(){
@@ -191,10 +212,12 @@ final class Meeting implements FlowMedia.Listener {
         updateLabel(chat,tools.unread()>0?"聊天 "+Math.min(99,tools.unread()):"聊天");
         String text=sharing?"正在共享屏幕  ·  点此停止":lastRequests>0?lastRequests+" 项入会或发言申请":
             captions.isRecording()?"正在本机转录":paused()?"主持人已暂停互动":"";
-        updateLabel(notice,text);notice.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE);
-        updateLabel(status,state);
+        updateLabel(notice,text);notice.setVisibility(fullscreen||text.isEmpty()?View.GONE:View.VISIBLE);
+        updateLabel(status,video!=null&&compact&&connected?"正在共享屏幕  ·  全屏查看":state);
+        if(video!=null)previewBar.setVisibility(fullscreen||compact?View.GONE:View.VISIBLE);
         int color=failed?a.red:connected?a.blue:a.sub;
         if(status.getCurrentTextColor()!=color)status.setTextColor(color);
+        if(fullscreen)updateViewer();
     }
     private static void updateLabel(TextView view,String value) {
         if(!TextUtils.equals(view.getText(),value))view.setText(value);
@@ -203,12 +226,16 @@ final class Meeting implements FlowMedia.Listener {
         LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);
         a.press(cell,0,16,()->{controls.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);run.run();});
         a.pad(cell,0,compact?2:9);
-        View icon=a.icon(symbol,active?white:a.ink,23);
-        icon.setBackground(a.round(active?accent:a.bg,24));
-        cell.addView(icon,a.dp(48),a.dp(compact?32:42));
+        boolean silenced="muted".equals(symbol);
+        View icon=a.icon(symbol,active?white:silenced?a.red:a.ink,23);
+        icon.setBackground(a.round(active?accent:silenced?(a.dark?0xff472431:0xffffe6ea):a.bg,24));
+        cell.addView(icon,a.dp(52),a.dp(compact?32:42));
         a.space(cell,compact?2:5);
-        TextView title=a.label(name,13,active?a.blue:a.ink,true);
+        TextView title=a.label(name,13,active?a.blue:silenced?a.red:a.ink,true);
+        a.single(title);
         title.setGravity(Gravity.CENTER);
+        if("mic".equals(symbol)||silenced)
+            cell.setContentDescription(silenced?"麦克风已关闭，"+name:"麦克风已打开，静音");
         cell.addView(title,W,W);
         a.flex(controls,cell);
         return title;
@@ -229,24 +256,24 @@ final class Meeting implements FlowMedia.Listener {
         badges();
     }
     private void stage() {
+        handler.removeCallbacks(autoHide);
         media.unbindScreen();
         stage.removeAllViews();
+        video=null;
         rings.clear();
         micLabels.clear();
         roster=null;
         if(!remote.isEmpty()) {
             a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            SurfaceViewRenderer video=new SurfaceViewRenderer(a);
+            video=new SurfaceViewRenderer(a);
             stage.setBackgroundColor(Color.BLACK);
             stage.addView(video,new FrameLayout.LayoutParams(W,W,Gravity.CENTER));
             media.bindScreen(video,remote);
-            video.setOnClickListener(v->{
-                zoom=!zoom;
-                video.setLayoutParams(new FrameLayout.LayoutParams(zoom?F:W,zoom?F:W,Gravity.CENTER));
-                video.setScalingType(zoom?org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL:
-                        org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT);
-            });
+            viewer();
         } else {
+            stage.setOnClickListener(null);
+            stage.setClickable(false);
+            stage.setContentDescription(null);
             stage.setBackgroundColor(0);
             a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             ScrollView scroll=new ScrollView(a);
@@ -258,6 +285,225 @@ final class Meeting implements FlowMedia.Listener {
             tiles();
         }
     }
+    // The same SurfaceView stays attached when entering, rotating or leaving
+    // fullscreen. Changing its parent would discard the current video surface.
+    private void viewer() {
+        JSONObject source=peers.get(remote);
+        presenter=source==null?"共享屏幕":source.optString("name","参会者")+" 正在共享屏幕";
+        previewBar=shade(false);
+        TextView previewName=a.label(presenter,14,white,true);
+        a.single(previewName);
+        a.flex(previewBar,previewName);
+        previewBar.addView(viewerAction("全屏",this::enterViewer));
+        stage.addView(previewBar,new FrameLayout.LayoutParams(F,W,Gravity.BOTTOM));
+
+        viewerHeader=shade(true);
+        viewerHeader.addView(viewerAction("退出全屏",this::exitViewer));
+        a.space(viewerHeader,12);
+        viewerTitle=a.label(presenter,15,white,true);
+        a.single(viewerTitle);
+        a.flex(viewerHeader,viewerTitle);
+        viewerRotate=viewerAction("竖屏",()->{
+            requestLandscape(!landscape());
+        });
+        viewerHeader.addView(viewerRotate);
+        a.space(viewerHeader,8);
+        viewerFit=viewerAction("放大",()->{
+            setZoom(!zoom);
+            updateViewer();
+        });
+        viewerHeader.addView(viewerFit);
+        stage.addView(viewerHeader,new FrameLayout.LayoutParams(F,W,Gravity.TOP));
+
+        viewerFooter=a.col();
+        viewerFooter.setGravity(Gravity.CENTER_HORIZONTAL);
+        viewerCaption=a.label("",16,white,true);
+        viewerCaption.setGravity(Gravity.CENTER);
+        viewerCaption.setBackground(a.round(0xd90a1020,14));
+        a.pad(viewerCaption,16,8);
+        viewerCaption.setMaxLines(2);
+        viewerCaption.setEllipsize(TextUtils.TruncateAt.START);
+        LinearLayout.LayoutParams captionParams=new LinearLayout.LayoutParams(W,W);
+        captionParams.setMargins(a.dp(16),0,a.dp(16),a.dp(12));
+        viewerFooter.addView(viewerCaption,captionParams);
+        viewerDock=shade(false);
+        viewerDock.setGravity(Gravity.CENTER);
+        viewerMic=viewerAction("开麦",this::mic);
+        viewerDock.addView(viewerMic);
+        a.space(viewerDock,8);
+        viewerDock.addView(viewerAction("音频",audio::show));
+        a.space(viewerDock,8);
+        viewerDock.addView(viewerAction("字幕",()->captions.show(host)));
+        a.space(viewerDock,8);
+        viewerDock.addView(viewerAction("更多",this::more));
+        viewerFooter.addView(viewerDock,F,W);
+        stage.addView(viewerFooter,new FrameLayout.LayoutParams(F,W,Gravity.BOTTOM));
+
+        viewerPrivacy=viewerAction("",()->{
+            if(sharing)media.stopShare();
+            else if(!muted)media.setMuted(true);
+        });
+        FrameLayout.LayoutParams privacyParams=new FrameLayout.LayoutParams(W,W,Gravity.TOP|Gravity.END);
+        privacyParams.setMargins(a.dp(8),a.dp(8),a.dp(12),0);
+        stage.addView(viewerPrivacy,privacyParams);
+        stage.setOnClickListener(v->{
+            if(fullscreen)showOverlays(!overlays);
+            else enterViewer();
+        });
+        applyViewer();
+    }
+
+    private TextView viewerAction(String title,Runnable run) {
+        TextView button=a.action(title,0xc62a3242,white,()->{
+            if(closed||video==null)return;
+            if(fullscreen)showOverlays(true);
+            run.run();
+        });
+        button.setTextSize(14);
+        a.single(button);
+        button.setMinWidth(a.dp(54));
+        button.setMinHeight(a.dp(48));
+        a.pad(button,12,6);
+        return button;
+    }
+
+    private LinearLayout shade(boolean header) {
+        LinearLayout row=a.row();
+        row.setBackground(new GradientDrawable(header?GradientDrawable.Orientation.TOP_BOTTOM:
+                GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xe1091120,0x00091120}));
+        row.setPadding(a.dp(14),a.dp(header?8:18),a.dp(14),a.dp(header?18:8));
+        return row;
+    }
+
+    private boolean landscape() {
+        return a.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+    private boolean canRotate(){return !a.isInMultiWindowMode()&&!a.isInPictureInPictureMode();}
+    private void requestLandscape(boolean wide) {
+        if(!canRotate())return;
+        orientationRequested=true;
+        a.setRequestedOrientation(wide?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+    }
+
+    private void enterViewer() {
+        if(fullscreen||video==null||closed)return;
+        savedOrientation=a.getRequestedOrientation();
+        if(Build.VERSION.SDK_INT>=30) {
+            WindowInsetsController c=a.getWindow().getInsetsController();
+            if(c!=null)savedBarBehavior=c.getSystemBarsBehavior();
+        }
+        fullscreen=true;
+        applyViewer();
+        requestLandscape(true);
+    }
+
+    private void immersive() {
+        Window window=a.getWindow();
+        window.setStatusBarColor(Color.BLACK);
+        window.setNavigationBarColor(Color.BLACK);
+        if(Build.VERSION.SDK_INT>=30) {
+            WindowInsetsController c=window.getInsetsController();
+            if(c!=null) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            }
+        } else {
+            window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|
+                View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        }
+    }
+
+    private void exitViewer() {
+        if(!fullscreen)return;
+        fullscreen=false;
+        handler.removeCallbacks(autoHide);
+        if(Build.VERSION.SDK_INT>=30) {
+            WindowInsetsController c=a.getWindow().getInsetsController();
+            if(c!=null){
+                c.setSystemBarsBehavior(savedBarBehavior);
+                c.show(WindowInsets.Type.systemBars());
+            }
+        }
+        a.palette();
+        a.root.setBackgroundColor(a.bg);
+        if(orientationRequested) {
+            orientationRequested=false;
+            a.setRequestedOrientation(savedOrientation);
+        }
+        if(!closed&&video!=null) {
+            setZoom(false);
+            applyViewer();
+        }
+    }
+
+    void back() {
+        if(fullscreen)exitViewer();
+        else if(!closed)leaveSheet();
+    }
+
+    private void applyViewer() {
+        int chrome=fullscreen?View.GONE:View.VISIBLE;
+        top.setVisibility(chrome);
+        status.setVisibility(chrome);
+        controls.setVisibility(chrome);
+        previewBar.setVisibility(compact?View.GONE:chrome);
+        viewerFooter.setVisibility(fullscreen?View.VISIBLE:View.GONE);
+        a.root.setBackgroundColor(fullscreen?Color.BLACK:a.bg);
+        if(fullscreen)immersive();
+        else {
+            viewerHeader.setVisibility(View.GONE);
+            viewerPrivacy.setVisibility(View.GONE);
+            stage.setContentDescription("全屏查看共享屏幕");
+        }
+        if(fullscreen)showOverlays(true);
+        caption();
+    }
+
+    private void setZoom(boolean enabled) {
+        zoom=enabled;
+        video.setLayoutParams(new FrameLayout.LayoutParams(zoom?F:W,zoom?F:W,Gravity.CENTER));
+        video.setScalingType(zoom?org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL:
+                org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT);
+    }
+
+    private void showOverlays(boolean visible) {
+        if(!fullscreen||closed||video==null)return;
+        handler.removeCallbacks(autoHide);
+        overlays=visible;
+        stage.setContentDescription(visible?"隐藏全屏控制":"显示全屏控制");
+        for(LinearLayout v:new LinearLayout[]{viewerHeader,viewerDock}) {
+            v.animate().cancel();
+            // Don't allow a tap to open the microphone while the dock fades out.
+            for(int i=0;i<v.getChildCount();i++)v.getChildAt(i).setEnabled(visible);
+            if(visible)v.setVisibility(View.VISIBLE);
+            v.animate().alpha(visible?1f:0f).setDuration(150).withEndAction(()->{
+                if(!visible&&!overlays)v.setVisibility(View.GONE);
+            }).start();
+        }
+        updateViewer();
+        AccessibilityManager manager=a.getSystemService(AccessibilityManager.class);
+        if(visible&&!manager.isTouchExplorationEnabled()) {
+            int delay=manager.getRecommendedTimeoutMillis(3600,AccessibilityManager.FLAG_CONTENT_CONTROLS|
+                    AccessibilityManager.FLAG_CONTENT_TEXT);
+            handler.postDelayed(autoHide,delay);
+        }
+    }
+
+    private void updateViewer() {
+        if(!fullscreen||closed||video==null)return;
+        viewerRotate.setVisibility(canRotate()?View.VISIBLE:View.GONE);
+        updateLabel(viewerTitle,sharing?"正在共享本机屏幕":captions.isRecording()?"正在转录  ·  "+presenter:presenter);
+        updateLabel(viewerRotate,landscape()?"竖屏":"横屏");
+        updateLabel(viewerFit,zoom?"适应":"放大");
+        updateLabel(viewerMic,muted?(!holds(false)&&!host?"举手":"开麦"):"静音");
+        updateLabel(viewerCaption,currentLine);
+        viewerCaption.setVisibility(currentLine.isEmpty()?View.GONE:View.VISIBLE);
+        String privacy=sharing?"停止共享":!muted?"麦克风已开 · 静音":captions.isRecording()?"正在转录":"";
+        updateLabel(viewerPrivacy,privacy);
+        viewerPrivacy.setVisibility(overlays||privacy.isEmpty()?View.GONE:View.VISIBLE);
+    }
+
     private void tiles() {
         if(closed)return;
         badges();
@@ -327,7 +573,10 @@ final class Meeting implements FlowMedia.Listener {
             a.toast(value.equals("ended")?"会议已结束":"入会授权已失效，请重新加入");
             finish(false);return;
         }
-        if(value.equals("reconnecting")||failed){captions.disconnect();openOnJoin=false;}
+        if(value.equals("reconnecting")||failed){
+            if(!remote.isEmpty())onShare(remote,false);
+            captions.disconnect();openOnJoin=false;
+        }
         state=connected?"已连接":failed?"连接中断  ·  点此重试":value.equals("connecting")?"正在连接…":"网络中断，正在重连…";
         if(connected) {
             a.devices.connected(id);
@@ -359,6 +608,8 @@ final class Meeting implements FlowMedia.Listener {
     }
     @Override public void onShare(String peer,boolean visible) {
         if(closed||!visible&&!remote.equals(peer))return;
+        if(!visible)exitViewer();
+        if(visible&&remote.equals(peer))return;
         remote=visible?peer:"";zoom=false;stage();
     }
     @Override public void onMuted(boolean value) {
@@ -572,6 +823,8 @@ final class Meeting implements FlowMedia.Listener {
         s.show();
     }
     void leaveSheet(){
+        if(fullscreen){exitViewer();return;}
+        if(closed)return;
         UI.Sheet s=a.sheet("离开会议？");
         s.body.addView(a.action("离开会议",0xffc53143,white,()->finish(true)));
         a.space(s.body,10);

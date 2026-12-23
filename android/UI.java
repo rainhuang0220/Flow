@@ -286,6 +286,15 @@ abstract class UI extends Activity {
                         c.drawLine(3+i*4.5f,12-h,3+i*4.5f,12+h,p);
                     }
                     break;
+                case "paste":
+                    c.drawRoundRect(5,4,19,21,2,2,p);c.drawRoundRect(9,2,15,6,1,1,p);
+                    lines(c,9,11,15,11,9,15,13,15);break;
+                case "note":
+                    c.drawRoundRect(4,3,20,21,3,3,p);lines(c,9,9,15,9,9,14,13,14);break;
+                case "transcript":
+                    c.drawRoundRect(2,4,22,20,3,3,p);lines(c,6,10,10,10,14,10,18,10,6,14,8,14,12,14,18,14);break;
+                case "laptop":
+                    c.drawRoundRect(4,4,20,17,2,2,p);lines(c,2,20,22,20);break;
                 case "calendar":
                     c.drawRoundRect(3,5,21,21,3,3,p); lines(c,7,3,7,7,17,3,17,7,3,10,21,10,7,15,10,15); break;
                 case "plus": c.drawCircle(12,12,9,p); lines(c,8,12,16,12,12,8,12,16); break;

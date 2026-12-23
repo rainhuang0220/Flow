@@ -13,7 +13,7 @@ const variants = [
   ['Windows', 'x64', 'Flow-Windows-x64-0.1.0-dev.zip'],
   ['Windows', 'ARM64', 'Flow-Windows-arm64-0.1.0-dev.zip'],
   ['Windows', 'x86', 'Flow-Windows-x86-0.1.0-dev.zip'],
-  ['Android', null, 'Flow-Android-0.1.0-dev.4.apk']
+  ['Android', null, 'Flow-Android-0.1.0-dev.5.apk']
 ]
 
 async function digest(path) {
