@@ -204,34 +204,22 @@ bash android/tests/run.sh
 
 Flow 采用 [MIT License](LICENSE) 开源协议。
 
-## 三款 SFU 的音频转发与单、双连接对照
+## 三款 SFU 的音频转发实测
 
-2026-12-19 · 同机 20 席，1 人发言、19 人收听。三款媒体服务在同一台 Apple M4 上轮流运行，各测 6 轮。每轮预热 8 秒、采样 10 秒，每款服务的听众共收齐 57,000 个音频包。
-
-| 音频转发指标 | Flow SFU | Janus VideoRoom | Jitsi Videobridge |
+| [20 人同机](docs/product/meeting-benchmarks.md#20-人同机音频转发 "测试环境、计时范围与 CPU 统计") · [18 轮](docs/product/meeting-records/evidence/relay-audio.jsonl "查看 18 轮原始记录") | [Flow SFU](docs/product/meeting-benchmarks.md#单连接的收益 "查看 Flow 单、双连接的 5 对实验") | [Janus VideoRoom](https://janus.conf.meetecho.com/docs/videoroom.html) | [Jitsi Videobridge](https://github.com/jitsi/jitsi-videobridge/blob/master/doc/rest-colibri2.md) |
 | --- | ---: | ---: | ---: |
-| 延迟中位数（ms） | 0.68 | 0.77 | 1.13 |
-| P95 延迟（ms） | 1.36 | 1.73 | 2.01 |
-| 服务端 CPU（单核） | 6.8% | 13.0% | 28.8% |
-
-计时从发送端写入 RTP 包前到听众端读包返回，包含同机网络栈，不含公网传输、采集、编解码、缓冲和播放。先算每轮的中位数和 P95，再各取 6 轮中位数。CPU 只统计媒体服务进程，100% 对应一个逻辑核。[测试环境与方法](docs/product/meeting-benchmarks.md#20-人同机音频转发) · [18 轮原始数据](docs/product/meeting-records/evidence/relay-audio.jsonl)
-
-**语音与 720p 共享共用一条连接，总连接数减半。** 在 Flow SFU 的 [5 对实验](docs/product/meeting-benchmarks.md#单连接的收益)中，单连接同房共用 20 条连接，双连接分房共用 40 条。两组的音频延迟中位数分别为 0.66 和 0.57 ms，服务端 CPU 占用中位数分别为 14.0% 和 14.3%。两组 CPU 波动范围重叠，尚无法确认单连接能稳定降低 CPU 占用。
+| 延迟中位数（ms） | **0.68** | 0.77 | 1.13 |
+| P95 延迟（ms） | **1.36** | 1.73 | 2.01 |
+| 服务端 CPU（单核） | **6.8%** | 13.0% | 28.8% |
 
 ## 五款会议系统的规格
 
-[2026-12-19 规格快照](docs/product/meeting-benchmarks.md#五款产品怎么比) · ∞ 表示没有套餐时限，实际时长受部署环境和连接稳定性影响。— 表示没有统一规格。
-
-| 会议规格 | Flow<br>自建 | 腾讯会议<br>免费版 | 飞书会议<br>已认证基础版 | Jitsi Meet<br>自建 | Nextcloud Talk<br>自建 · HPB |
-| --- | --- | --- | --- | --- | --- |
-| 单场时长（分钟） | ∞ | 40 | 60 | ∞ | ∞ |
-| 参会上限（人） | 50 | 100 | 25 | — | — |
-| 共享分辨率 | 2.5K | 2.5K | 2K | 可配置 | 自动协商 |
-| 共享帧率（fps） | 30 | 30 | 30 | 30 | — |
-| 摄像头视频 | 未提供 | 支持 | 支持 | 支持 | 支持 |
-| 实时字幕 | 内置 | 限时体验 | 商业版起 | 加装 Jigasi | 加装转录应用 |
+| [会议规格](docs/product/meeting-benchmarks.md#云会议资料与表格口径 "时长、人数、画质和符号说明")<br>2026-12-19 | [Flow](docs/product/meeting-benchmarks.md#五款产品怎么比 "会议模式、媒体服务与字幕部署")<br>自建 | [腾讯会议](https://meeting.tencent.com/buy/?mid=web.p.ygw.gmzn)<br>免费版 | [飞书会议](https://www.feishu.cn/hc/zh-CN/articles/778360370936-视频会议常见上限)<br>已认证基础版 | [Jitsi Meet](https://github.com/jitsi/jitsi-meet/blob/master/config.js "桌面共享配置")<br>自建 | [Nextcloud Talk](https://portal.nextcloud.com/article/Nextcloud-Talk/High-Performance-Backend/Requirements)<br>自建 · HPB |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| 单场时长（分钟） | **∞** | 40 | 60 | **∞** | **∞** |
+| 参会上限（人） | 50 | **100** | 25 | — | — |
+| [共享分辨率](docs/product/meeting-benchmarks.md#会中切换共享画质 "共享画质与接收端实测") | **2.5K** | **2.5K** | 2K | 可配置 | 自动协商 |
+| [共享帧率](docs/product/meeting-benchmarks.md#云会议资料与表格口径 "帧率与分辨率分开比较")（fps） | **30** | **30** | **30** | **30** | — |
+| 摄像头视频 | 未提供 | **支持** | **支持** | **支持** | **支持** |
+| [实时字幕](docs/product/meeting-benchmarks.md#对照表的公开依据 "查看各产品字幕启用方式和来源") | **内置** | 限时体验 | 商业版起 | 加装 Jigasi | 加装转录应用 |
 | 媒体服务 | Flow SFU | 厂商托管 | 厂商托管 | Videobridge | Janus |
-
-- **时长与人数**　腾讯会议按 3 人及以上常规会议、不用加时卡计算。每人按一台终端计，Flow 主持会议上限 50 人，自由讨论上限 20 人。自建容量还受部署资源和网络制约。
-- **屏幕共享**　分辨率与帧率上限分开列示。Flow 的[接收端测试](docs/product/meeting-benchmarks.md#会中切换共享画质)中，16∶10 和 16∶9 各测 6 轮，清晰档分别收到 2560 × 1600 和 2560 × 1440。飞书的 2K 受额度限制，30 fps 对应 720p 流畅模式。Jitsi 的 30 fps 为配置示例。
-- **字幕与部署**　字幕一行只比较启用方式，未横测识别准确率。Flow 在浏览器本机运行原文识别模型，首次准备约 165 MiB。Nextcloud Talk 按启用高性能后端（HPB）列示。[规格来源与口径](docs/product/meeting-benchmarks.md#云会议资料与表格口径)

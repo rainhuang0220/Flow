@@ -204,34 +204,22 @@ Backend tests require a [separate test database](docs/product/development.md). F
 
 Flow is available under the [MIT License](LICENSE).
 
-## Audio forwarding across three SFUs and single vs. dual connections
+## Audio forwarding across three SFUs
 
-2026-12-19 · 20 participants on one machine, with 1 speaker and 19 listeners. We ran the three media servers in turn on the same Apple M4 Mac, with 6 runs per server. Each run included an 8-second warm-up and 10 seconds of sampling. For each server, listeners received all 57,000 expected audio packets.
-
-| Audio forwarding metric | Flow SFU | Janus VideoRoom | Jitsi Videobridge |
+| [20 local peers](docs/product/meeting-benchmarks.md#20-人同机音频转发 "Test setup, timing and CPU measurement") · [18 runs](docs/product/meeting-records/evidence/relay-audio.jsonl "Raw results from all 18 runs") | [Flow SFU](docs/product/meeting-benchmarks.md#单连接的收益 "Five paired trials of single vs. dual connections") | [Janus VideoRoom](https://janus.conf.meetecho.com/docs/videoroom.html) | [Jitsi Videobridge](https://github.com/jitsi/jitsi-videobridge/blob/master/doc/rest-colibri2.md) |
 | --- | ---: | ---: | ---: |
-| Median latency (ms) | 0.68 | 0.77 | 1.13 |
-| P95 latency (ms) | 1.36 | 1.73 | 2.01 |
-| Server CPU (one core) | 6.8% | 13.0% | 28.8% |
-
-We timed each RTP packet from just before the sender called `WriteRTP` until `ReadRTP` returned on the receiving end. This includes the local network stack and excludes internet transit, capture, encoding, decoding, buffering and playback. We calculated the median and P95 for each run, then took the median of each metric across all 6 runs. CPU usage covers only the media server process, with 100% equal to one logical core. [Test setup and methodology](docs/product/meeting-benchmarks.md#20-人同机音频转发) · [Raw data from all 18 runs](docs/product/meeting-records/evidence/relay-audio.jsonl)
-
-**Using one connection for audio and 720p screen sharing halved the connection count.** In [5 paired trials](docs/product/meeting-benchmarks.md#单连接的收益) on the same Flow SFU, one connection per participant in a single room required 20 connections in total. Separate connections for audio and screen sharing in two rooms required 40. Median audio latency was 0.66 ms and 0.57 ms, respectively. Median server CPU usage was 14.0% and 14.3%. The CPU ranges overlapped, so these results do not establish consistent CPU savings.
+| Median latency (ms) | **0.68** | 0.77 | 1.13 |
+| P95 latency (ms) | **1.36** | 1.73 | 2.01 |
+| Server CPU (one core) | **6.8%** | 13.0% | 28.8% |
 
 ## Five meeting platforms compared
 
-[Specifications as of 2026-12-19](docs/product/meeting-benchmarks.md#五款产品怎么比) · ∞ means the plan imposes no time limit. Operators of self-hosted systems can still set timeouts. An em dash (—) means there is no single specification.
-
-| Feature | Flow<br>Self-hosted | Tencent Meeting<br>Free | Feishu Meetings<br>Basic · verified | Jitsi Meet<br>Self-hosted | Nextcloud Talk<br>Self-hosted · HPB |
-| --- | --- | --- | --- | --- | --- |
-| Meeting duration (min) | ∞ | 40 | 60 | ∞ | ∞ |
-| Participant limit | 50 | 100 | 25 | — | — |
-| Screen sharing resolution | 2.5K | 2.5K | 2K | Configurable | Auto-negotiated |
-| Screen sharing frame rate (fps) | 30 | 30 | 30 | 30 | — |
-| Camera video | No | Yes | Yes | Yes | Yes |
-| Live captions | Built in | Limited-time trial | Business plan or higher | Add Jigasi | Add a transcription app |
+| [Specifications](docs/product/meeting-benchmarks.md#云会议资料与表格口径 "Duration, capacity, screen quality and symbols")<br>2026-12-19 | [Flow](docs/product/meeting-benchmarks.md#五款产品怎么比 "Meeting modes, media services and captions")<br>Self-hosted | [Tencent Meeting](https://meeting.tencent.com/buy/?mid=web.p.ygw.gmzn)<br>Free | [Feishu Meetings](https://www.feishu.cn/hc/zh-CN/articles/778360370936-视频会议常见上限)<br>Basic · verified | [Jitsi Meet](https://github.com/jitsi/jitsi-meet/blob/master/config.js "Screen sharing settings")<br>Self-hosted | [Nextcloud Talk](https://portal.nextcloud.com/article/Nextcloud-Talk/High-Performance-Backend/Requirements)<br>Self-hosted · HPB |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| Duration (min) | **∞** | 40 | 60 | **∞** | **∞** |
+| Participant limit | 50 | **100** | 25 | — | — |
+| [Share resolution](docs/product/meeting-benchmarks.md#会中切换共享画质 "Receiver-side screen sharing tests") | **2.5K** | **2.5K** | 2K | Configurable | Auto-negotiated |
+| [Frame rate](docs/product/meeting-benchmarks.md#云会议资料与表格口径 "Frame rates and resolutions are listed separately") (fps) | **30** | **30** | **30** | **30** | — |
+| Camera video | No | **Yes** | **Yes** | **Yes** | **Yes** |
+| [Live captions](docs/product/meeting-benchmarks.md#对照表的公开依据 "Caption availability and sources") | **Built in** | Limited-time trial | Business plan or higher | Add Jigasi | Add a transcription app |
 | Media server | Flow SFU | Vendor-hosted | Vendor-hosted | Videobridge | Janus |
-
-- **Duration and capacity.** Tencent Meeting figures apply to standard meetings with 3 or more participants and no time extensions. The comparison assumes one device per person. Flow supports up to 50 participants in moderated meetings and 20 in open discussions. Capacity on self-hosted systems also depends on server resources and network conditions.
-- **Screen sharing.** Resolution and frame rate limits are listed separately. Flow’s [receiver-side tests](docs/product/meeting-benchmarks.md#会中切换共享画质) covered 16:10 and 16:9, with 6 runs per aspect ratio. In high-detail mode, the receiver decoded 2560 × 1600 and 2560 × 1440, respectively. Feishu’s 2K option is subject to a quota. Its 30 fps figure applies to 720p smooth mode. Jitsi’s 30 fps figure is an example configuration.
-- **Captions and deployment.** The table compares how to enable captions. We did not benchmark recognition accuracy across platforms. Flow runs speech recognition locally in the browser, with an initial model download of about 165 MiB. Flow, Jitsi Meet and Nextcloud Talk use open-source, self-hosted deployments here. Nextcloud Talk uses its High Performance Backend (HPB). [Sources and definitions](docs/product/meeting-benchmarks.md#云会议资料与表格口径)
