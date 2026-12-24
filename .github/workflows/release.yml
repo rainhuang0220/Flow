@@ -89,7 +89,7 @@ jobs:
   # architecture-specific archives with the default Compose image names.
   offline-images:
     needs: [images, bundle]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -109,18 +109,24 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
+          docker version
+          platform="linux/$ARCH"
           images=()
           for service in mysql spring sfu web turn; do
             remote="$REGISTRY/${GITHUB_REPOSITORY_OWNER,,}/flow/$service:$GITHUB_REF_NAME"
             local_name="flow/$service:local"
-            docker pull --platform "linux/$ARCH" "$remote"
+            docker pull --platform "$platform" "$remote"
             docker tag "$remote" "$local_name"
-            test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$local_name")" = "linux/$ARCH"
+            actual=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$local_name")
+            echo "$local_name: $actual (expected $platform)"
+            test "$actual" = "$platform"
             images+=("$local_name")
           done
           file="flow-$GITHUB_REF_NAME-linux-$ARCH.tar.gz"
           docker save "${images[@]}" | gzip -1 > "$file"
-          tar -xOzf "$file" manifest.json | jq -e '([.[]|.RepoTags[]?] | unique) == ["flow/mysql:local","flow/sfu:local","flow/spring:local","flow/turn:local","flow/web:local"]'
+          tar -xOzf "$file" manifest.json | jq -e '
+            [.[] | .RepoTags[]? | ltrimstr("docker.io/")] | sort ==
+              ["flow/mysql:local","flow/sfu:local","flow/spring:local","flow/turn:local","flow/web:local"]'
           sha256sum "$file" > "$file.sha256"
       - name: Attach the Docker archive and its checksum
         env:
