@@ -1,6 +1,6 @@
 # Flow roadmap
 
-当前工作见[会议质量迭代计划与验收清单](meeting-quality-plan.md)。下文保留早期里程碑与当时的验证范围。
+当前里程碑为 [v0.1.0](progress.md)，包括网页版、原生 Android 客户端和自托管部署。另见[会议质量验收记录](meeting-quality-automation.md)。下文保留早期里程碑与当时的验证范围。
 
 Flow is a self-hosted meeting for a person or a small team: open a browser, join with a room number, talk, and look at a shared screen. The course checklist is the floor. It is not the product, and RC1 is not the end of the project.
 

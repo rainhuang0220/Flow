@@ -13,7 +13,7 @@ const candidates = [
   ['Windows', 'x64', 'Flow-Windows-x64-0.1.0-dev.zip', '06533bfe6cd3304193165580bbbafb2b0bbb9960c72bf250346d29065ec322e2'],
   ['Windows', 'ARM64', 'Flow-Windows-arm64-0.1.0-dev.zip', '2d1283cb37c0be793dc0e9dc02a2526294e674e2b4094c5a8c2edb148170f686'],
   ['Windows', 'x86', 'Flow-Windows-x86-0.1.0-dev.zip', '44931af00a2cb3ba78ad093f39b55295008e917b324d11bbd201c27d8a9c4169'],
-  ['Android', '通用', 'Flow-Android-0.1.0-dev.7.apk', '7f7cfa741ed6bcb5f7eccd18f9fc4c29fcdce770c2a22f4d7eb35f110d286169']
+  ['Android', '通用', 'Flow-Android-0.1.0.apk', '05dc213486f3955ec044302913d5b1eb4c1246b85becc11e5de688073b7e0546']
 ]
 const mime = { dmg: 'application/x-apple-diskimage', zip: 'application/zip', apk: 'application/vnd.android.package-archive' }
 

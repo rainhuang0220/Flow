@@ -9,7 +9,7 @@
             <svg viewBox="0 0 20 20" width="18" height="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg>
           </button>
         </header>
-        <p class="intro">开发版 · 连接 flow.plainlist.space</p>
+        <p class="intro">连接 flow.plainlist.space</p>
         <ul>
           <li v-for="item in platforms" :key="item.name">
             <svg class="platform" width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path :d="item.icon"/></svg>
@@ -57,23 +57,23 @@ const currentOS = /Android/i.test(ua) ? 'Android' : /Windows/i.test(ua) ? 'Windo
 
 const platforms = ref([
   {
-    name: 'macOS', version: '0.1.0-dev', note: 'macOS 14+ · 未公证',
+    name: 'macOS', version: '0.1.0-dev', note: 'macOS 14+ · 开发版 · 未公证',
     guide: '打开磁盘映像，将 Flow 拖入「应用程序」。仅有临时签名，系统可能阻止打开。共享屏幕请使用网页版。',
     icon: 'M17 1c.1 2.6-1.9 5-4.6 5 0-2.4 2-4.8 4.6-5ZM20.7 8.4c-4.5 2.9-3.5 8 .5 9.4-1.1 2.2-2.7 5.1-4.8 5.1-1.5 0-2.1-.9-4-.9s-2.6.9-4 .9C5.3 22.9 2.3 16.7 2.3 13 2.3 8.5 5 6.2 8 6.2c1.8 0 3.1 1.1 4.3 1.1s2.9-1.3 5-1.1c1.4.1 2.6.8 3.4 2.2Z'
   },
   {
-    name: 'Windows', version: '0.1.0-dev', note: '需 WebView2 · 未签名',
+    name: 'Windows', version: '0.1.0-dev', note: '需 WebView2 · 开发版 · 未签名',
     guide: '完整解压 ZIP，双击 Install.cmd。安装后按窗口提示的路径打开 Flow.exe。',
     icon: 'M2 4.5 10.5 3.3V11H2zM12 3l10-1.5V11H12zM2 12.5h8.5v8.1L2 19.4zM12 12.5h10v10L12 21z'
   },
   {
-    name: 'Android', version: '0.1.0-dev.7', note: 'Android 10+ · 0.1.0-dev.7',
+    name: 'Android', version: '0.1.0', note: 'Android 10+ · 0.1.0',
     guide: '直接覆盖安装，请勿卸载或清除数据。从旧版升级后，在「我的」登录并按需导入本机随记、逐字稿。安装包内含中英字幕模型。',
     icon: 'M6.2 7.2 4.4 4a.55.55 0 1 1 1-.55l1.85 3.25a12 12 0 0 1 9.5 0L18.6 3.45a.55.55 0 1 1 1 .55l-1.8 3.2C21 9 23.3 12.1 23.6 16H.4C.7 12.1 3 9 6.2 7.2Zm.5 3.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm10.6 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z'
   }
 ].map(item => ({
   ...item, index: 0,
-  fallback: item.name === 'Android' ? 'https://github.com/rainhuang0220/Flow/releases/tag/android-0.1.0-dev.7'
+  fallback: item.name === 'Android' ? 'https://github.com/rainhuang0220/Flow/releases/tag/v0.1.0'
     : 'https://github.com/rainhuang0220/Flow/releases/tag/clients-0.1.0-dev',
   builds: installers.filter(build => build.platform === item.name),
   get current() { return this.builds[this.index] }
