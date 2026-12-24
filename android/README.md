@@ -1,6 +1,8 @@
 # Flow 安卓版
 
-`0.1.0-dev.7` 是 Android 10 及以上设备的开发版，安装序号为 7。保留包名 `space.plainlist.flow` 及原签名。正式版 `0.1.0` 等用户试用确认后再发布。
+[下载 Android v0.1.0](https://github.com/rainhuang0220/Flow/releases/download/v0.1.0/Flow-Android-0.1.0.apk) · [SHA-256](https://github.com/rainhuang0220/Flow/releases/download/v0.1.0/Flow-Android-0.1.0.apk.sha256) · [全部客户端](https://flow.plainlist.space/?install=1)
+
+支持 Android 10 及以上，安装序号为 8（`versionCode`）。沿用原包名 `space.plainlist.flow` 和签名，可直接覆盖升级。
 
 ## 安装和升级
 
@@ -29,7 +31,7 @@
 准备 JDK 17、Android SDK Platform 35、Build Tools 35.0.0、Python 3.10+、curl、unzip 和 shasum。设置 ANDROID_HOME、JAVA_HOME、FLOW_KEYSTORE 和 FLOW_KS_PASS_FILE。使用仓库外的单条目签名库和独立密码文件，密钥和库密码应一致。升级必须保留签名并递增清单中的 versionCode。
 
 ```sh
-bash android/build.sh /absolute/output/Flow-Android-0.1.0-dev.7.apk
+bash android/build.sh /absolute/output/Flow-Android-0.1.0.apk
 bash android/tests/run.sh
 ```
 
